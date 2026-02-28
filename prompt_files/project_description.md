@@ -1,0 +1,8 @@
+The idea is a web-based connections-oriented multiplayer game based off of the classic pop culture game of "Six Degrees of Kevin Bacon". As a working real- ife example, we
+will be using Cine2Nerdle Battles (https://www.cinenerdle2.app/battle).
+
+Overall, this game uses connection-oriented data and challenges players to continuously make links between different nodes of a given subject as long as they can until one player cannot continue. Specifically, we will implement this game for NHL players and their teammates. That is, can the players continue to name teammates of a given player until they can't anymore or run out of time. Players can also use powerups to help them out during the game, such as skips, listing of teams, escapes, etc. Users will be able to join private or public lobbies to play the game against 2 or more other players. Users will also be able to make friends on the application, and be able to interact with them (challenge, chat, etc). Players can interact with the leaderboards as well.
+
+This project will solve the issue of the lack of fun NHL connection-based web games on the internet. Casual and hardcore hockey fans currently do not have enough outlets to show off their extensive knowledge, and this application will fill that void. The users of this project will primarily consist of hockey fans who want to flex their knowledge of the sport.
+
+This would be a web app, using React as a front-end framework; Node.js as the back-end; and SQLite and Neo4j for data storage. This application touches on many aspects of software development, such as graph data structures, multiplayer communication, optimization algorithms, data collection using APIs, and a robust game logic system.

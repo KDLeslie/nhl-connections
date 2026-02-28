@@ -95,6 +95,23 @@
 - **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
 - **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
 
+### Constitutional Requirements *(mandatory)*
+
+- **CR-001 (Architecture)**: Feature MUST preserve frontend/backend boundaries and
+  identify affected paths.
+- **CR-002 (Data Boundaries)**: Feature MUST declare data ownership split between
+  SQLite (identity/social/leaderboards) and Neo4j (NHL graph + validation logic).
+- **CR-003 (Security)**: Feature MUST define authentication requirements, RBAC role
+  access (`admin`, `registered_user`, `guest_user`), and secret handling.
+- **CR-004 (Real-Time Integrity)**: Multiplayer behavior MUST define server-authoritative
+  turn/timer/validation rules plus disconnect/resync handling.
+- **CR-005 (Testing and CI)**: Feature MUST define required automated tests
+  (integration and contract when interfaces change) and CI merge criteria.
+- **CR-006 (Traceability)**: Feature MUST map user stories to `UCs/`, `SCs/`, and
+  acceptance tests in `ATs/`.
+- **CR-007 (Documentation)**: Feature MUST identify updates for file headers,
+  function-level docs, and Storybook for changed frontend components.
+
 ### Key Entities *(include if feature involves data)*
 
 - **[Entity 1]**: [What it represents, key attributes without implementation]

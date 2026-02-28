@@ -1,0 +1,3 @@
+# Constitution
+
+/prompts:speckit.constitution Use the file `./prompt_files/constitution_prompt.md` to guide your constitution creation. Please also look at `./prompt_files/project_description.md` for a better idea of the project, and `./prompt_files/user-stories.md` for the list of user stories that must be fully implemented for this project. All of the use cases for this project are found in the `UCs` subfolder, each named `UC-XX.md` for each numbered use case. The scenarios for these use casa are found in the `SCs` subfolder, each named `SC-XX.md`. The acceptance tests for these use cases are found in the `ACs` subfolder, each named `AT-XX.md`.

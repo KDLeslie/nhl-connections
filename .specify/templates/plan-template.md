@@ -31,7 +31,20 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+- [ ] **Architecture Gate**: Plan preserves React frontend + Node.js backend
+      boundaries and data ownership (SQLite for identity/social/leaderboards,
+      Neo4j for player-graph gameplay validation).
+- [ ] **Security Gate**: AuthN/AuthZ impacts are defined, RBAC roles
+      (`admin`, `registered_user`, `guest_user`) are identified, and secrets
+      handling via `.env` or secret store is documented.
+- [ ] **Real-Time Integrity Gate**: Turn state, timers, and move validation are
+      server-authoritative; disconnect and resynchronization behavior is defined.
+- [ ] **Quality Gate**: Required automated tests are specified (integration per
+      user story and contract tests for API/WebSocket contract changes).
+- [ ] **Traceability Gate**: Requirements traceability is mapped across user
+      stories, `UCs/`, `SCs/`, and acceptance tests in `ATs/`.
+- [ ] **Documentation Gate**: Applicable style-guide, file/function
+      documentation, and Storybook update tasks are included.
 
 ## Project Structure
 
