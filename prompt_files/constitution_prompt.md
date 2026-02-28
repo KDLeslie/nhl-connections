@@ -1,0 +1,37 @@
+While generating the constitution, please keep the following in mind:
+
+- Folder structure
+    - Backend & frontend are in separate folders.
+    - Each front-end component is in its own subfolder. That folder will contain the component, the compenents' tests, and the storybook file for easy viewing.
+- Security principles
+    - Passwords are encrypted and stored securely. No plaintext password management will be tolerated.
+    - Authentication is required to access profile-specific data
+    - Role-based access control shall be used (eg. users cannot access database directly)
+        - Those roles are: admin, registered user, guest user
+    - Any API keys and passwords are in .env files and not pushed to the repository
+- Frameworks & languages
+    - React frontend
+    - Node.js backend
+    - SQLite database for users (login, leaderboards, friends lists, etc)
+    - Neo4j graph database for game-specific data (NHL players and their connections)
+- GitHub Integration & CI/CD
+    - Each feature shall have its own branch
+    - GitHub Actions should run on each push to run the build and tests
+    - GitHub Actions should run on each PR merge to run the build, tests, and deploy
+        - Deployment should be free and easily accessible for students
+- Dev/prod environments
+    - There should be a development environment for testing and validation
+    - There should be a production environment for use after features are completed
+- Coding standards
+    - Code follows DRY principle
+    - Code does not have any common "code smells"
+    - Use the Google JavaScript style guide (found in the file `google_js_style_guide.md`) for any raw JS code
+    - Use the React style guide (found in the file `react_style_guide.md`) for any React code
+- Naming convention
+    - camelCasing is generally what we want
+- Documentation standards
+    - Each file has a comment at the beginning describing the contents and reasoning behind the file
+    - Each function has a function header
+    - Difficult-to-read code has additional comments to read with understanding
+- Archtecture patterns
+    - MVC
