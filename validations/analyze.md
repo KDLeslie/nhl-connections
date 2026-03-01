@@ -127,3 +127,126 @@ Primarily infrastructure/polish tasks not tied to a single FR key (expected and 
 Suggested commands:
 - `Run /speckit.implement`
 - Optional cleanup: `Run /speckit.tasks` only if you want to reword the dependency graph label for clarity.
+## UC-02
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | constitution.md:32-33, tasks.md:68-70, tasks.md:80-83 | Constitution requires frontend components in per-component subfolders with Storybook files; tasks add frontend page/service/test work but no Storybook/component-structure task. | Add explicit tasks for component-subfolder structure and Storybook updates for all changed frontend components. |
+| C2 | Constitution Alignment | CRITICAL | constitution.md:94-96, spec.md:79, tasks.md | Auth/authz is in scope (`guest_user` role boundaries) but tasks lack an explicit RBAC/authz enforcement task. | Add explicit backend authorization guard task(s) and related test task(s) for guest role boundaries. |
+| C3 | Constitution Alignment | CRITICAL | constitution.md:61-63, constitution.md:97-98, tasks.md | Constitution mandates CI build/test enforcement on push/PR; tasks do not include explicit CI pipeline/update task. | Add CI workflow task(s) to run contract + integration tests for this feature on PR/push. |
+| G1 | Coverage Gap | HIGH | spec.md:70, tasks.md:51-70 | NFR-001 requires safe-retry transition within 5 seconds, but no task explicitly validates or enforces timing threshold. | Add performance assertion task(s) (integration/contract) and implementation task for timing measurement/guardrail. |
+| D1 | Duplication | MEDIUM | spec.md:51-52 | FR-004 (“core guest-eligible gameplay features”) overlaps with FR-004a (“all gameplay modes including ranked”), creating redundant scope phrasing. | Consolidate wording or make FR-004 a pointer to FR-004a to avoid drift. |
+| U1 | Ambiguity | MEDIUM | spec.md:51 | “core guest-eligible gameplay features” is vague and not directly measurable. | Replace with specific capability language (or align directly to mode-access rule in FR-004a). |
+| I1 | Inconsistency | LOW | tasks.md:80-83, tasks.md:138-153 | Polish phase mixes documentation validation with implementation closure but does not explicitly include constitution-required file/function documentation updates. | Add a documentation update task for changed source files/function-level docs in affected backend/frontend paths. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| play-as-guest-option | Yes | T022, T029 | API + UI entry work present |
+| create-temporary-guest-session | Yes | T008, T022 | Lifecycle + route handling |
+| start-game-only-after-session-success | Yes | T022, T023 | Initial start flow service + route |
+| allow-guest-gameplay-without-account | Yes | T022, T029 | Covered functionally via flow tasks |
+| allow-all-modes-including-ranked | Yes | T022, T029 | Mode access response + UI handling |
+| terminate-on-exit | Yes | T025, T017 | Endpoint + integration scenario |
+| prevent-terminated-session-reuse | Yes | T026, T016, T021 | Guard + contract/integration tests |
+| delete-guest-state-on-termination | Yes | T025, T023 | Termination + cleanup tasks |
+| creation-failure-error-message | Yes | T022, T018 | Route + integration test |
+| block-gameplay-on-creation-failure | Yes | T014, T018, T022 | Contract + integration + implementation |
+| safe-retry-state-on-start-failure | Yes | T019, T022, T023, T029 | Start-failure safe-state coverage |
+| cleanup-partial-game-state-on-start-failure | Yes | T019, T023 | Explicit cleanup task/test |
+| retry-flow-after-creation-failure | Yes | T018, T029 | Recovery behavior represented |
+| no-inactivity-timeout-while-active | Yes | T005, T009 | Lifecycle model + policy helper |
+| one-retry-attempt-within-3-minutes | Yes | T009, T024, T015, T020 | Policy + route + tests |
+| terminate-after-retry-fail-or-expiry | Yes | T009, T024, T015, T020 | Retry-expiry handling coverage |
+| cooldown-3-failures-in-5-minutes | Yes | T010, T027, T014, T018 | Policy + response + tests |
+| cooldown-retry-after-seconds-messaging | Yes | T027, T029, T014 | API payload + UI behavior |
+| nfr-safe-retry-within-5-seconds | **No** | — | Missing explicit timing enforcement/validation task |
+| nfr-observability-events | Yes | T007, T011 | Event model + service logger |
+| nfr-no-secrets-in-logs | Yes | T007, T011 | Secret-safe metadata/logging rule tasks |
+| nfr-active-vs-retry-state-timer-consistency | Yes | T005, T009, T033 | Lifecycle/policy + consistency validation |
+| traceability-to-uc-sc-at | Yes | T013, T032 | Traceability update tasks included |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Missing explicit Storybook/component-structure tasks for frontend changes.
+- **C2 (CRITICAL)**: Missing explicit authz/RBAC task coverage for guest role boundary enforcement.
+- **C3 (CRITICAL)**: Missing explicit CI gate task coverage.
+
+### Unmapped Tasks
+
+Primarily scaffolding/polish tasks not tied to a single requirement key (expected but should remain intentional):
+- T001, T002, T003, T004, T012, T031, T034
+
+### Metrics
+
+- Total Requirements: **23** (19 FR + 4 NFR)
+- Total Tasks: **34**
+- Coverage % (requirements with >=1 task): **95.7%** (22/23)
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **3**
+
+## Next Actions
+
+- CRITICAL issues exist; resolve before `/speckit.implement`.
+1. Run `/speckit.tasks` to add explicit Storybook/component-structure, authz/RBAC, and CI tasks.
+2. Run `/speckit.tasks` (or manual task refinement) to add explicit NFR-001 timing validation/enforcement tasks.
+3. Optionally run `/speckit.specify` to tighten FR-004 wording and remove FR-004/FR-004a overlap.
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: All three CRITICAL constitution issues are task-layer gaps and require explicit task coverage updates:
+	  - **C1 (CRITICAL)**: Missing Storybook/component-structure tasks for frontend changes.
+	  - **C2 (CRITICAL)**: Missing explicit authz/RBAC enforcement + tests for `guest_user` boundaries.
+	  - **C3 (CRITICAL)**: Missing CI gate task coverage for required build/test enforcement.
+	- **Why (coverage)**: **G1 (HIGH)** is also a task gap (`nfr-safe-retry-within-5-seconds` has no explicit task).
+	- **Expected outcome**: `tasks.md` includes explicit tasks for Storybook/component structure, RBAC/authz guards and tests, CI workflow gates, and NFR-001 timing enforcement/validation.
+
+2. **Run `/speckit.specify`**
+	- **Why**: Remaining issues are specification-quality wording problems:
+	  - **D1 (MEDIUM)**: FR-004 and FR-004a duplication/overlap.
+	  - **U1 (MEDIUM)**: FR-004 wording ambiguity (“core guest-eligible gameplay features”).
+	- **Expected outcome**: `spec.md` has de-duplicated, measurable FR wording (either consolidated FR-004/FR-004a or pointer-style wording).
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: The reported gaps are concentrated in tasks/spec clarity and constitution-required task coverage, not in architectural/technical-context planning.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL issues (**C1**, **C2**, **C3**) are closed and `nfr-safe-retry-within-5-seconds` has explicit task coverage.
+- After reruns, re-run analysis and proceed only when Critical Issues Count is 0 and coverage is 23/23 requirements.
+
+------------------------------------------------
+
+After running spec-kit commands to fix the issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/polish tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/CI work):
+- T001, T002, T003, T004, T012, T039, T040, T041, T042, T043, T044
+
+### Metrics
+- Total Requirements: **23** (19 FR + 4 NFR)
+- Total Tasks: **44**
+- Coverage % (requirements with >=1 mapped task): **100%** (23/23)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`

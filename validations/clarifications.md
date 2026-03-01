@@ -54,3 +54,60 @@ Options
 
 #### My response: C
 ----------------------------------------
+
+## UC-02
+
+## Question 1: What guest session data retention policy should apply when a guest session ends?
+Options
+- A: Keep guest progress across app restarts on the same device
+- B: Delete all guest progress when the guest session ends
+- C: Keep progress for a short window (e.g., 24 hours), then delete
+- D: Keep only non-identifying stats, delete gameplay progress
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 2: What gameplay mode access should guest users have?
+Options
+- A: Guests can access all modes, including ranked competitive play
+- B: Guests can access only unranked/casual modes
+- C: Guests can access only offline/local play
+- D: Guests can access one limited trial match type only
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 3: What inactivity timeout should apply to guest sessions?
+Options
+- A: No inactivity timeout; session lasts until explicit exit
+- B: End guest session after 30 minutes of inactivity
+- C: End guest session after 10 minutes of inactivity
+- D: End guest session after 2 hours of inactivity
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 4: What should happen to a guest session if game session start fails?
+Options
+- A: Immediately terminate guest session when game start fails
+- B: Keep guest session active indefinitely until manual cancel
+- C: Keep guest session active for one retry window, then auto-terminate if retry not successful
+- D: Always keep guest session active and return to menu without cleanup
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C
+----------------------------------------
+
+## Question 5: What rate-limiting policy should apply to repeated guest session creation failures?
+Options
+- A: No rate limit on guest session creation attempts
+- B: Moderate throttling after repeated failures (temporary cooldown)
+- C: Strict throttling with quick lockout
+- D: CAPTCHA challenge after repeated attempts
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------

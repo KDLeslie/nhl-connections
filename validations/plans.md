@@ -50,3 +50,45 @@ Gap closure check:
 - FR-021 retry eligibility semantics (`retryAfterSeconds`) are now explicit in data model + contract and contract response schema marks it required.
 
 Conclusion: previously reported congruence gaps are fixed.
+
+## UC-02
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, temporary guest session-domain data, and keeps durable account/profile ownership separate).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes guest lifecycle entities and quantified policy state that match the FR set: retry window (one attempt within 3 minutes), cooldown rule (3 failures in 5 minutes -> 2-minute cooldown), no inactivity timeout while active, and non-reuse after termination.
+
+Includes cleanup and observability semantics that support FR-006a, FR-010, FR-013a, FR-014/FR-014a, and NFR logging constraints.
+
+No major data-model congruence gaps found for UC-02 FR details.
+
+### contracts interfaces check
+
+Contract covers guest start, retry start, and end-session operations, and includes quantified policy rules and `retryAfterSeconds` in throttling responses.
+
+Contract is congruent for creation-failure handling (FR-007/FR-008/FR-011), cooldown behavior (FR-014/FR-014a), retry window/termination (FR-013/FR-013a), role boundary guarantees, and termination/non-reuse behavior (FR-005/FR-006/FR-006a).
+
+Congruence gap remains: the interface does not explicitly define the initial-start failure path where guest session creation succeeds but game session start fails (FR-009/FR-009a/FR-010). `POST /api/guest/sessions` currently defines success, creation failure, and throttling, but not a distinct response contract for "guest created, game start failed" that returns safe-retry-state semantics.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `contracts/guest-session-api.md` explicitly models the FR-009/FR-009a/FR-010 path for initial guest start failure after successful guest session creation (including safe retry state and retry-window behavior in that response).
+
+### UC-02 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+- Initial-start failure path for `POST /api/guest/sessions` is now explicit in contract via **Initial Start Failure After Guest Session Creation** response.
+- Contract now returns safe-retry-state semantics (`safeRetryState`, `guestSessionStatus = retry_pending`, retry window payload with allowed/remaining attempts and expiry seconds).
+- Retry-window behavior is explicitly modeled in initial-start failure response and aligned with FR-009/FR-009a/FR-010/FR-013/FR-013a.
+- Partial initial game-start cleanup behavior is now explicitly guaranteed in contract.
+
+Conclusion: previously reported UC-02 contract congruence gap is fixed.

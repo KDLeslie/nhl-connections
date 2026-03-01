@@ -15,3 +15,15 @@ After Phase 2, the sequence is mostly parallelizable as documented. Within each 
 Phase 6 items (FR-018 metric policy test/implementation, Storybook tasks, CI workflow, frontend component tests) are placed after core story work, which is acceptable and does not introduce circular or deadlocking dependencies.
 
 So, there are no invalid blocking dependencies in the UC-01 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-02
+
+There are phase-level blocking dependencies in `specs/002-guest-play/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before user-story completion, and that is appropriate because guest lifecycle models/services, retry/cooldown policy helpers, event logging, and route scaffolding are shared prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1 test tasks (T014-T023) are intentionally front-loaded and parallelizable, with backend implementation tasks following, then frontend integration/refactor/storybook/component-test work following backend/API client readiness.
+
+The added authz guard, timing enforcement, Storybook/component-structure, and CI-gate tasks are placed in a consistent order (core implementation first, then polish/cross-cutting validation) and do not introduce circular or deadlocking dependencies.
+
+So, there are no invalid blocking dependencies in the UC-02 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.

@@ -6,12 +6,10 @@
 
 /prompts:speckit.specify Each feature should come from a single user story. Each feature should have its own Git branch, following the naming convention as follows: `XXX-description-of-branch`, where XXX is the use case number. For each use case provided in the folders, please create the specification from the Use Case (in `UCs`) and the acceptance tests (in `ATs`). Please do this for UC-XX.
 
-The above was run for each user story.
-
 /prompts:speckit.clarify UC-XX. Please output your clarification questions, along with my answers, to the file `validations/clarifications.md` in the correct spot for this current use case. Please do it in the format:
 
 ```
-## UC-01
+## UC-XX
 
 ## Question 1: (question)
 

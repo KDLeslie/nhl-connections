@@ -111,3 +111,128 @@ Will rerun specify to fix these.
 - [x] CHK027 Is a requirement ID traceability scheme sufficiently stable for PR reviewers to map each security requirement to at least one scenario and success criterion? [Traceability, Spec §FR-011-FR-015, Spec §CR-006]
 
 #### Summary: 27/27 items checked complete.
+
+## UC-02
+
+
+**Q1. What source scope should the checklist evaluate?**
+A) Spec-only (`spec.md`)
+B) Spec + Plan
+C) Spec + Plan + Contracts + Data Model
+
+**Q2. What rigor level should I target?**
+A) Lightweight author self-check
+B) PR reviewer gate (standard)
+C) Release-readiness gate (strict)
+
+**Q3. Which focus area should be mandatory in this checklist?**
+A) Functional clarity + scenario coverage
+B) Security/RBAC + abuse/throttling requirements
+C) Traceability + measurable acceptance criteria
+D) Balanced mix of A+B+C
+
+#### My response: C, B, D
+
+### UC-02 Checked Checklist (balanced.md)
+
+- [x] CHK001 Are requirements defined for all UC-02 primary and extension flows (success, guest-create failure, game-start failure, retry, exit termination)? [Completeness, Spec §User Scenarios & Testing]
+- [x] CHK002 Are requirements explicit about guest mode access scope, including ranked and non-ranked play? [Completeness, Spec §FR-004a, Contract §Behavioral Guarantees]
+- [x] CHK003 Are requirements documented for session lifecycle end conditions (explicit exit, retry-window expiry, creation failure)? [Completeness, Spec §FR-005/FR-013, Data Model §GuestSession State Transitions]
+- [ ] CHK004 Are requirements for repeated failure cooldown behavior and retry messaging documented with sufficient detail for review? [Completeness, Spec §FR-014, Spec §Edge Cases, Contract §Throttling Failure]
+- [ ] CHK005 Is "moderate temporary cooldown throttling" defined with measurable thresholds/window values rather than qualitative wording only? [Clarity, Ambiguity, Spec §FR-014]
+- [ ] CHK006 Is "one retry window" precisely defined (duration, attempt count, expiry trigger) in requirement text? [Clarity, Ambiguity, Spec §FR-013, Contract §Retry Game Start]
+- [ ] CHK007 Is "safe retry state" defined with unambiguous required user/system state outcomes? [Clarity, Spec §Acceptance Scenario 4, Spec §FR-009]
+- [x] CHK008 Are guest credential deletion expectations clearly scoped (which data artifacts, when deletion occurs, and no reuse rule)? [Clarity, Spec §FR-006a, Data Model §Data Lifecycle Rules]
+- [x] CHK009 Do role and access requirements remain consistent across spec, contract, and data model (`guest_user` only, no elevation in guest flow)? [Consistency, Spec §CR-003, Contract §Behavioral Guarantees, Data Model §GuestSession Validation]
+- [x] CHK010 Do lifecycle transitions in data model align with functional requirements for retry and termination behavior? [Consistency, Spec §FR-012/FR-013, Data Model §GuestSession State Transitions]
+- [x] CHK011 Do failure expectations align between acceptance scenarios, functional requirements, and API failure responses? [Consistency, Spec §Acceptance Scenarios 3-5, Spec §FR-007/FR-009/FR-014, Contract §Failure Responses]
+- [x] CHK012 Do non-persistence assumptions for guest data align with entity lifecycle and contract guarantees? [Consistency, Spec §Assumptions, Data Model §Data Lifecycle Rules, Contract §Behavioral Guarantees]
+- [x] CHK013 Are success criteria objectively measurable without implementation-dependent interpretation? [Measurability, Spec §SC-001..SC-004]
+- [ ] CHK014 Are acceptance criteria specific enough to determine pass/fail for retry-window behavior? [Acceptance Criteria, Spec §Acceptance Scenario 4, Spec §FR-013]
+- [ ] CHK015 Are acceptance criteria specific enough to determine pass/fail for cooldown throttling and retry-after messaging? [Acceptance Criteria, Spec §FR-014, Contract §Throttling Failure]
+- [x] CHK016 Is there clear criteria that distinguish "guest session created" from "game session active" in requirement wording? [Clarity, Measurability, Spec §FR-002/FR-003, Data Model §GuestSession/GameSession]
+- [x] CHK017 Are primary, alternate, exception, and recovery scenario classes all represented by explicit requirements? [Coverage, Spec §User Scenarios & Testing, Spec §FR-001..FR-014]
+- [x] CHK018 Are requirements defined for the recovery path after transient guest-session creation failure? [Coverage, Spec §Acceptance Scenario 5, Spec §FR-011]
+- [x] CHK019 Are requirements explicit about behavior when retry after start failure also fails? [Coverage, Spec §FR-013, Contract §Start Failure During Retry]
+- [x] CHK020 Are boundary conditions for immediate exit after session start addressed in requirements text and lifecycle model? [Edge Case, Spec §Edge Cases, Data Model §GuestSession State Transitions]
+- [x] CHK021 Are requirements defined for attempts to reuse terminated guest session identifiers/tokens? [Edge Case, Spec §FR-006, Contract §Behavioral Guarantees, Data Model §Data Lifecycle Rules]
+- [x] CHK022 Are outage/repeated-failure edge cases covered with explicit expected behavior and user communication requirements? [Edge Case, Spec §Edge Cases, Spec §FR-014]
+- [x] CHK023 Are security requirements sufficiently explicit for temporary credential handling and non-escalation of privileges? [Non-Functional, Spec §CR-003, Spec §FR-006a]
+- [x] CHK024 Are reliability requirements for failure recovery expressed in measurable or objectively reviewable terms? [Non-Functional, Spec §FR-009/FR-011/FR-013, Spec §SC-002/SC-003]
+- [ ] CHK025 Are observability/logging requirements for throttling and retry-window termination explicitly specified or intentionally excluded? [Gap, Non-Functional, Plan §Quality Gate]
+- [x] CHK026 Are assumptions about temporary guest data storage and deletion validated by explicit requirements rather than implied behavior? [Assumption, Spec §Assumptions, Spec §FR-006a]
+- [ ] CHK027 Are dependencies on session services and retry mechanisms documented as requirement-level dependencies? [Dependency, Plan §Technical Context, Contract §Operations]
+- [x] CHK028 Are assumptions about all-mode (including ranked) guest access reconciled with security/abuse constraints in requirements? [Assumption, Conflict, Spec §FR-004a, Spec §FR-014]
+- [ ] CHK029 Is there any unresolved ambiguity between "no inactivity timeout" and "auto-terminate after failed retry window" conditions? [Ambiguity, Conflict, Spec §FR-012/FR-013]
+- [ ] CHK030 Is a stable traceability mapping defined from FR items to UC-02/SC-02/AT-02 and contract/data-model sections? [Traceability, Spec §CR-006, Plan §Traceability Gate]
+- [ ] CHK031 Are terms such as "temporary," "safe state," and "retry window" defined consistently across all artifacts? [Consistency, Ambiguity, Spec §FR-009/FR-013, Plan §Summary, Data Model §GuestSession]
+
+#### Summary: 20/31 items checked complete.
+
+### UC-02 validation outcome (balanced.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 11 checklist items remain incomplete (CHK004, CHK005, CHK006, CHK007, CHK014, CHK015, CHK025, CHK027, CHK029, CHK030, CHK031), primarily around measurable definitions, ambiguity removal, dependency specification, observability requirements, and cross-artifact traceability.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK004** (cooldown behavior + retry messaging detail): **Necessary = Yes**. Without specific requirement wording, CMS behavior for repeated failures can diverge across clients and backend services.
+- **CHK005** (quantified throttling thresholds/window): **Necessary = Yes**. Ambiguous throttling causes inconsistent abuse handling and weak acceptance criteria.
+- **CHK006** (precise retry-window definition): **Necessary = Yes**. Retry-window ambiguity directly affects session lifecycle, termination timing, and test determinism.
+- **CHK007** (clear safe-retry-state definition): **Necessary = Yes**. The CMS must define exact user/system state after failure to avoid contradictory recovery behavior.
+- **CHK014** (pass/fail criteria for retry-window behavior): **Necessary = Yes**. Reviewer and QA validation requires objective criteria for timeout/termination outcomes.
+- **CHK015** (pass/fail criteria for throttling + retryAfter): **Necessary = Yes**. Cooldown messaging and blocked-access rules need measurable acceptance boundaries.
+- **CHK025** (observability/logging requirements): **Necessary = Yes**. Operational monitoring is required to diagnose throttling, retry-expiry, and reuse-attempt issues in production.
+- **CHK027** (requirement-level dependency clarity): **Necessary = Yes**. Session-management and game-start dependencies must be explicit so design and tests match system constraints.
+- **CHK029** (ambiguity between no inactivity timeout vs retry-window termination): **Necessary = Yes**. Unresolved lifecycle conflict risks inconsistent session handling and incorrect edge-case behavior.
+- **CHK030** (stable FR-to-UC/SC/AT traceability): **Necessary = Yes**. Traceability is required by the project constitution and PR review workflow.
+- **CHK031** (term consistency: temporary/safe state/retry window): **Necessary = Yes**. Inconsistent terminology leads to interpretation drift across spec, plan, and contracts.
+
+### Recommendation
+
+Not ready for the next step at the first UC-02 checklist pass. The 11 incomplete items above were all necessary for CMS-quality requirements and required specification updates before planning confidence.
+
+Reran /specify and /plan.
+
+### UC-02 Recheck (balanced.md)
+
+- [x] CHK001 Are requirements defined for all UC-02 primary and extension flows (success, guest-create failure, game-start failure, retry, exit termination)? [Completeness, Spec §User Scenarios & Testing]
+- [x] CHK002 Are requirements explicit about guest mode access scope, including ranked and non-ranked play? [Completeness, Spec §FR-004a, Contract §Behavioral Guarantees]
+- [x] CHK003 Are requirements documented for session lifecycle end conditions (explicit exit, retry-window expiry, creation failure)? [Completeness, Spec §FR-005/FR-013, Data Model §GuestSession State Transitions]
+- [x] CHK004 Are requirements for repeated failure cooldown behavior and retry messaging documented with sufficient detail for review? [Completeness, Spec §FR-014, Spec §Edge Cases, Contract §Throttling Failure]
+- [x] CHK005 Is "moderate temporary cooldown throttling" defined with measurable thresholds/window values rather than qualitative wording only? [Clarity, Ambiguity, Spec §FR-014]
+- [x] CHK006 Is "one retry window" precisely defined (duration, attempt count, expiry trigger) in requirement text? [Clarity, Ambiguity, Spec §FR-013, Contract §Retry Game Start]
+- [x] CHK007 Is "safe retry state" defined with unambiguous required user/system state outcomes? [Clarity, Spec §Acceptance Scenario 4, Spec §FR-009]
+- [x] CHK008 Are guest credential deletion expectations clearly scoped (which data artifacts, when deletion occurs, and no reuse rule)? [Clarity, Spec §FR-006a, Data Model §Data Lifecycle Rules]
+- [x] CHK009 Do role and access requirements remain consistent across spec, contract, and data model (`guest_user` only, no elevation in guest flow)? [Consistency, Spec §CR-003, Contract §Behavioral Guarantees, Data Model §GuestSession Validation]
+- [x] CHK010 Do lifecycle transitions in data model align with functional requirements for retry and termination behavior? [Consistency, Spec §FR-012/FR-013, Data Model §GuestSession State Transitions]
+- [x] CHK011 Do failure expectations align between acceptance scenarios, functional requirements, and API failure responses? [Consistency, Spec §Acceptance Scenarios 3-5, Spec §FR-007/FR-009/FR-014, Contract §Failure Responses]
+- [x] CHK012 Do non-persistence assumptions for guest data align with entity lifecycle and contract guarantees? [Consistency, Spec §Assumptions, Data Model §Data Lifecycle Rules, Contract §Behavioral Guarantees]
+- [x] CHK013 Are success criteria objectively measurable without implementation-dependent interpretation? [Measurability, Spec §SC-001..SC-004]
+- [x] CHK014 Are acceptance criteria specific enough to determine pass/fail for retry-window behavior? [Acceptance Criteria, Spec §Acceptance Scenario 4, Spec §FR-013]
+- [x] CHK015 Are acceptance criteria specific enough to determine pass/fail for cooldown throttling and retry-after messaging? [Acceptance Criteria, Spec §FR-014, Contract §Throttling Failure]
+- [x] CHK016 Is there clear criteria that distinguish "guest session created" from "game session active" in requirement wording? [Clarity, Measurability, Spec §FR-002/FR-003, Data Model §GuestSession/GameSession]
+- [x] CHK017 Are primary, alternate, exception, and recovery scenario classes all represented by explicit requirements? [Coverage, Spec §User Scenarios & Testing, Spec §FR-001..FR-014]
+- [x] CHK018 Are requirements defined for the recovery path after transient guest-session creation failure? [Coverage, Spec §Acceptance Scenario 5, Spec §FR-011]
+- [x] CHK019 Are requirements explicit about behavior when retry after start failure also fails? [Coverage, Spec §FR-013, Contract §Start Failure During Retry]
+- [x] CHK020 Are boundary conditions for immediate exit after session start addressed in requirements text and lifecycle model? [Edge Case, Spec §Edge Cases, Data Model §GuestSession State Transitions]
+- [x] CHK021 Are requirements defined for attempts to reuse terminated guest session identifiers/tokens? [Edge Case, Spec §FR-006, Contract §Behavioral Guarantees, Data Model §Data Lifecycle Rules]
+- [x] CHK022 Are outage/repeated-failure edge cases covered with explicit expected behavior and user communication requirements? [Edge Case, Spec §Edge Cases, Spec §FR-014]
+- [x] CHK023 Are security requirements sufficiently explicit for temporary credential handling and non-escalation of privileges? [Non-Functional, Spec §CR-003, Spec §FR-006a]
+- [x] CHK024 Are reliability requirements for failure recovery expressed in measurable or objectively reviewable terms? [Non-Functional, Spec §FR-009/FR-011/FR-013, Spec §SC-002/SC-003]
+- [x] CHK025 Are observability/logging requirements for throttling and retry-window termination explicitly specified or intentionally excluded? [Gap, Non-Functional, Plan §Quality Gate]
+- [x] CHK026 Are assumptions about temporary guest data storage and deletion validated by explicit requirements rather than implied behavior? [Assumption, Spec §Assumptions, Spec §FR-006a]
+- [x] CHK027 Are dependencies on session services and retry mechanisms documented as requirement-level dependencies? [Dependency, Plan §Technical Context, Contract §Operations]
+- [x] CHK028 Are assumptions about all-mode (including ranked) guest access reconciled with security/abuse constraints in requirements? [Assumption, Conflict, Spec §FR-004a, Spec §FR-014]
+- [x] CHK029 Is there any unresolved ambiguity between "no inactivity timeout" and "auto-terminate after failed retry window" conditions? [Ambiguity, Conflict, Spec §FR-012/FR-013]
+- [x] CHK030 Is a stable traceability mapping defined from FR items to UC-02/SC-02/AT-02 and contract/data-model sections? [Traceability, Spec §CR-006, Plan §Traceability Gate]
+- [x] CHK031 Are terms such as "temporary," "safe state," and "retry window" defined consistently across all artifacts? [Consistency, Ambiguity, Spec §FR-009/FR-013, Plan §Summary, Data Model §GuestSession]
+
+#### Summary: 31/31 items checked complete.
+
+### UC-02 recheck validation outcome
+
+Result: **Pass** for standard PR review gate.
+
+Reason: All previously open checklist items were resolved in spec updates (quantified cooldown/retry rules, safe-state definition, observability/dependency requirements, terminology normalization, and explicit traceability matrix).
