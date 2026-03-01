@@ -51,3 +51,35 @@ Key entities, assumptions, and dependencies all look plausible with respect to t
 The success criteria are not direct restatements from UC-02/SC-02/AT-02, but they are reasonable measurable outcomes and do not conflict with the use case.
 
 Validation result: pass for UC-02 under the updated criterion (clarification changes allowed).
+
+## UC-03
+
+User story is from the summary of UC-03, and is consistent with SC-03 main scenario narrative.
+Main acceptance scenario is repeated from AT-03-01.
+Main flow outcome (registered player authenticates, session is established, and profile/ELO data is loaded before access) is repeated from SC-03 main narrative and AT-03-01 expected results.
+Main flow “Remember Me” behavior is repeated from UC-03 step 3, SC-03 main narrative, and AT-03-02.
+Side flow is repeated from UC-03 extension 4a and SC-03 Alternative Path 4a.
+Side flow is repeated from AT-03-03.
+Side flow is repeated from UC-03 extension 4b and SC-03 Alternative Path 4b.
+Side flow is repeated from AT-03-04.
+Recovery flow is repeated from AT-03-05.
+Side flow is repeated from UC-03 extension 4c and SC-03 Alternative Path 4c.
+Side flow is repeated from AT-03-06.
+Side flow is repeated from AT-03-07.
+Side flow is repeated from UC-03 extension 5a and SC-03 Alternative Path 5a.
+Side flow is repeated from AT-03-08.
+Side flow is repeated from UC-03 extension 6a and SC-03 Alternative Path 6a.
+Side flow is repeated from AT-03-10.
+Side flow is repeated from UC-03 extension 6b and SC-03 Alternative Path 6b.
+Side flow is repeated from AT-03-11.
+Session-management behavior is repeated from AT-03-12.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-018 map to UC-03/SC-03/AT-03 flow behavior.
+FR-008/FR-009 lockout thresholds and duration, FR-012a one-time-code MFA scope, FR-014 concurrent-session policy choice, FR-017 partial-profile access handling, and FR-018 no inactivity timeout come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-03/SC-03/AT-03, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-03 under the updated criterion (clarification changes allowed).

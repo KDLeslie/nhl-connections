@@ -27,3 +27,17 @@ After Phase 2, the sequence remains parallelizable as documented. US1 test tasks
 The added authz guard, timing enforcement, Storybook/component-structure, and CI-gate tasks are placed in a consistent order (core implementation first, then polish/cross-cutting validation) and do not introduce circular or deadlocking dependencies.
 
 So, there are no invalid blocking dependencies in the UC-02 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-03
+
+There are phase-level blocking dependencies in `specs/003-secure-login/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared auth policies, schema/error mapping, route wiring, and auth service scaffolding are required before story-level implementation.
+
+After Phase 2, US1/US2/US3 are allowed to proceed in parallel at story level, and this is now controlled by an explicit shared-file execution constraint for `LoginService.js`, `controller.js`, and `LoginPage.tsx`. That sequencing note directly addresses file contention risk without creating circular dependencies.
+
+Within stories, the documented order (tests first, models before services, services before controllers/endpoints, backend contract alignment before frontend wiring) is coherent and does not introduce deadlocks.
+
+Polish/cross-cutting tasks are placed after story work and function as closure checks (traceability, full suite runs, observability verification), which is acceptable and non-blocking.
+
+So, there are no invalid blocking dependencies in the UC-03 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.

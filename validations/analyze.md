@@ -1,4 +1,4 @@
-## UC-01
+# UC-01
 
 I followed a strict read-only analysis. I did **not** modify files, including `validations/analyze.md`.
 
@@ -127,7 +127,8 @@ Primarily infrastructure/polish tasks not tied to a single FR key (expected and 
 Suggested commands:
 - `Run /speckit.implement`
 - Optional cleanup: `Run /speckit.tasks` only if you want to reword the dependency graph label for clarity.
-## UC-02
+
+# UC-02
 
 ## Specification Analysis Report
 
@@ -246,6 +247,170 @@ Primarily scaffolding/polish tasks not tied to a single requirement key (expecte
 
 ## Next Actions
 - No blocking issues remain from the previous analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
+# UC-03
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| I1 | Inconsistency | HIGH | `spec.md:165-168`, `spec.md:94,99,101` | Traceability matrix groups stop at `FR-011..FR-012` and `FR-016..FR-017`, but refined requirements `FR-012b`, `FR-016a`, `FR-017a` are not explicitly represented in matrix grouping. | Update traceability matrix rows to explicitly include the refined requirement IDs. |
+| A1 | Ambiguity | MEDIUM | `plan.md:18` | Performance goal uses non-measurable phrasing (“normal user expectations”, “few seconds”). | Replace with concrete measurable threshold(s) or explicitly defer as out of scope. |
+| A2 | Ambiguity | MEDIUM | `spec.md:97` | `FR-015` says “notify the player of the outcome” but does not define minimum notification semantics. | Add requirement-level notification minimums (e.g., message category/content expectations). |
+| U1 | Underspecification | MEDIUM | `spec.md:75`, `tasks.md` | Edge case for invalid/expired remember-me token exists, but explicit functional requirement + task coverage is not clearly stated. | Add an explicit FR and one contract/integration task for remember-me invalidation behavior, or mark intentionally excluded. |
+| G1 | Coverage Gap | MEDIUM | `spec.md:106-107`, `tasks.md:119-122` | NFR observability/security logging has implementation tasks, but no explicit verification task ensuring event emission/secret-redaction assertions. | Add contract/integration assertions for observability event shape and secret redaction. |
+| I2 | Inconsistency | MEDIUM | `tasks.md:133-141`, `tasks.md:56-58,81-82,108-109` | User stories are marked parallelizable at phase level, but multiple stories modify the same files (`LoginService.js`, `LoginPage.tsx`, `controller.js`), creating execution contention. | Keep story independence but annotate file-level sequencing constraints or split files/modules to reduce merge contention. |
+| D1 | Duplication | LOW | `spec.md:64-67`, `spec.md:98-101` | Profile-failure and profile-partial retry/denial semantics are repeated across scenarios and FRs with overlapping language. | Consolidate wording with one canonical definition reference to reduce drift risk. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| login-entry-point | Yes | T019, T020 | Controller + UI wiring |
+| credentials-prompt | Yes | T019, T020 | API + page flow |
+| remember-me-support | Yes | T011, T014, T020 | Edge invalid-token handling still underspecified |
+| credential-validation | Yes | T018, T021 | Includes invalid credential path |
+| session-after-auth-success | Yes | T016, T018 | |
+| load-profile-progress-elo-before-access | Yes | T017, T018, T037 | |
+| invalid-credentials-retry | Yes | T021, T023, T027, T028 | |
+| lockout-10x-15min | Yes | T022, T023, T026 | |
+| deny-during-lockout | Yes | T022, T023, T026 | |
+| post-lockout-recovery | Yes | T024, T026 | |
+| require-mfa-when-enabled | Yes | T029, T035 | |
+| deny-invalid-mfa | Yes | T029, T032, T035 | |
+| one-time-code-mfa-only | Yes | T005, T029, T034, T035 | |
+| mfa-retry-while-challenge-valid | Yes | T029, T032, T034, T035 | |
+| detect-concurrent-session | Yes | T031, T036 | |
+| replace-old-session-on-new-login | Yes | T031, T036, T038 | |
+| notify-player-session-outcome | Yes | T039, T038 | Notification semantics still ambiguous |
+| abort-on-profile-retrieval-failure | Yes | T030, T033, T037, T038 | |
+| retry-login-after-profile-restored | Yes | T030, T033, T037, T038 | |
+| deny-access-on-partial-profile | Yes | T030, T033, T037, T038 | |
+| full-profile-availability-criteria | Yes | T017, T030, T037 | |
+| no-inactivity-timeout | Yes | T014, T018 | |
+| observability-scope | Yes | T008, T041, T043 | Add explicit verification assertions |
+| security-logging-redaction | Yes | T008, T043 | Add explicit verification assertions |
+
+### Constitution Alignment Issues
+
+No direct constitution MUST violations detected in current artifacts.
+(Primary risks are clarity/coverage quality, not principle-level conflicts.)
+
+### Unmapped Tasks
+
+No fully unmapped tasks found; all tasks map to at least one requirement/story or cross-cutting governance objective.
+
+### Metrics
+
+- Total Requirements: **24** (22 FR + 2 NFR)
+- Total Tasks: **43**
+- Coverage % (requirements with >=1 mapped task): **100%** (24/24)
+- Ambiguity Count: **2**
+- Duplication Count: **1**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No CRITICAL blockers found; implementation can proceed.
+- Recommended before `/speckit.implement`:
+1. Fix traceability matrix mismatch for `FR-012b`, `FR-016a`, `FR-017a`.
+2. Quantify performance goal in `plan.md`.
+3. Add explicit verification tasks for observability/redaction NFRs.
+4. Clarify remember-me invalid-token behavior requirement coverage.
+
+Suggested commands:
+- `Manually refine spec.md + plan.md + tasks.md for the HIGH/MEDIUM findings`
+- `Run /speckit.analyze` to confirm closure
+- `Run /speckit.implement` once findings are accepted
+
+Would you like me to suggest concrete remediation edits for the top **4** issues?
+
+#### My actions:
+
+Validation decision: **Pass for progression with recommended refinements before implementation**.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.specify`**
+	- **Why**: The highest-severity content issues are specification-level quality gaps:
+	  - **I1 (HIGH)**: Traceability matrix does not explicitly include `FR-012b`, `FR-016a`, `FR-017a`.
+	  - **A2 (MEDIUM)**: `FR-015` notification semantics are underdefined.
+	  - **U1 (MEDIUM)**: Remember-me invalid/expired-token behavior is underspecified as a requirement.
+	  - **D1 (LOW)**: Overlap in profile failure/partial wording should be consolidated to reduce drift.
+	- **Expected outcome**: `spec.md` gains explicit FR traceability coverage and clearer requirement wording for notification and remember-me invalidation behavior.
+
+2. **Run `/speckit.plan`**
+	- **Why**: **A1 (MEDIUM)** is a plan artifact issue (`plan.md` performance goal phrasing is not measurable).
+	- **Expected outcome**: `plan.md` replaces qualitative performance language with objective thresholds (or explicitly marks it out of scope).
+
+3. **Run `/speckit.tasks`**
+	- **Why**: Task-layer refinements are needed for:
+	  - **G1 (MEDIUM)**: Add explicit verification tasks for observability event emission and secret-redaction assertions.
+	  - **I2 (MEDIUM)**: Add sequencing/file-ownership constraints (or split modules) where parallel stories currently converge on shared files.
+	  - **U1 linkage**: Add explicit contract/integration task coverage once remember-me invalidation semantics are formalized.
+	- **Expected outcome**: `tasks.md` includes testable observability/redaction verification and clearer execution constraints for shared-file modifications.
+
+Go/no-go recommendation:
+- **Go** to the next step is acceptable because Critical Issues Count is 0 and requirement-task coverage is 100%.
+- **Preferred path**: run `/speckit.specify`, `/speckit.plan`, and `/speckit.tasks` first to close the HIGH/MEDIUM quality gaps, then re-run `/speckit.analyze`, and proceed to `/speckit.implement` with lower ambiguity risk.
+
+#### My actions:
+
+Validation decision: **Pass for progression with refinements completed**.
+
+Executed follow-up path from UC-03 recommendations:
+1. Refined specification-level issues (equivalent `/speckit.specify` follow-up):
+	- Added explicit remember-me invalid/expired-token requirement (`FR-003a`) and acceptance scenario.
+	- Clarified `FR-015` notification semantics with explicit reason + next-step guidance.
+	- Updated traceability matrix coverage to explicitly include `FR-012b`, `FR-016a`, and `FR-017a`.
+	- Reduced profile failure/partial wording overlap by referencing canonical FR denial paths.
+
+2. Refined plan-level issue (equivalent `/speckit.plan` follow-up):
+	- Replaced non-measurable performance wording with quantified target:
+	  - 95% of standard non-MFA successful login flows complete account access decision within 3 seconds under expected classroom load.
+
+3. Refined task-level issues (equivalent `/speckit.tasks` follow-up):
+	- Added explicit remember-me invalidation coverage tasks:
+	  - T044, T045, T046.
+	- Added explicit observability/redaction verification tasks:
+	  - T047, T048, T049.
+	- Added shared-file execution constraint for `LoginService.js`, `controller.js`, and `LoginPage.tsx` to resolve parallel-contention inconsistency.
+
+Go/no-go recommendation:
+- **Go**. Previously discovered UC-03 analyze issues are fixed to implementation-ready quality.
+
+------------------------------------------------
+
+After running the UC-03 refinement cycle, the following metrics were found:
+
+### Issue Closure Check (from prior UC-03 report)
+- I1 Traceability mismatch for refined FR IDs: **Fixed**
+- A1 Non-measurable performance goal in plan: **Fixed**
+- A2 Underspecified `FR-015` notification semantics: **Fixed**
+- U1 Remember-me invalid-token underspecification: **Fixed**
+- G1 Missing observability/redaction verification tasks: **Fixed**
+- I2 Parallel shared-file contention inconsistency: **Fixed**
+- D1 Profile failure/partial phrasing overlap risk: **Fixed**
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+No fully unmapped tasks found; remaining setup/polish tasks are intentional cross-cutting scaffolding/documentation/validation work.
+
+### Metrics
+- Total Requirements: **25** (23 FR + 2 NFR)
+- Total Tasks: **49**
+- Coverage % (requirements with >=1 mapped task): **100%** (25/25)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain for UC-03.
 - You can proceed to implementation.
 
 Suggested commands:

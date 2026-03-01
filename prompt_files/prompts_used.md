@@ -54,10 +54,6 @@ question options
 
 Please analyze and go through the created checklist, and check off the items that are completed at this point. Please output this newly checked list to the correct spot for this use case in the file `validations/checklists.md`.
 
-### If checklist validation did not pass:
-
-/prompts:speckit.specify UC-XX. It already exists, just has to be updated. Look at the unchecked items in the generated checklist, and resolve these issues in the spec. Then, re-check the checklist for me, and tell me whether all items are now checked. If they are, you are finished. If they are not all checked, please do this prompt recursively until successful.
-
 ### The following were sent to my own GitHub Copilot agent to help me with validation.
 
 ```
@@ -66,6 +62,10 @@ For UC-XX, please check the following. You can find all the relevent files in a 
 "For any checklist items not completed, record what they were and 
 check that those items are necessary for the CMS. Justify your answers."
 ```
+
+### If checklist validation did not pass:
+
+/prompts:speckit.specify UC-XX. It already exists, just has to be updated. Look at the unchecked items in the generated checklist, and resolve these issues in the spec. Then, re-check the checklist for me, and tell me whether all items are now checked. If they are, you are finished. If they are not all checked, please do this prompt recursively until successful.
 
 ```
 For UC-XX, please check the following. You can find all the relevent files in a subfolder named `XXX-description-of-branch`, where XXX is the use case number. Then, following the pattern seen in `validations/plans.md`, please write your own validations into the file for UC-XX. Once that is done, please respond to me here with your opinion of whether we are good to go onto the next step, or if the validation did not pass. If the validation did not pass, please tell me why, so I can rerun the correct prompts in speckit.
@@ -97,12 +97,13 @@ For UC-XX, please check the following. You can find all the relevent files withi
 "Analyze the analysis table as shown in `validations/analyze.md`, and determine whether any actions should be taken to resolve any issues identified for the given use case in `validations/analyze.md`. These actions can be rerunning /specify, /plan, and/or /tasks. Please justify your action choices using valid reasons deriving from the table. Please do not edit the table in the file. Please look at how other use cases were handled in the file as a guiding template for your analysis."
 ```
 
+### If analyze validation did not pass:
+
+Follow the recommended prompt actions in `validations/analyze.md` for UC-XX. Keep running the spec-kit commands defined as needed until the analyze report correctly fixes the discovered errors.
+
+
 ```
 For UC-XX please check the following. You can find all the relevent files within a subfolder named `XXX-description-of-branch`, where XXX is the use case number. Then, following the pattern seen in tasks.md, please write your own validations into the file for UC-XX. Once that is done, please respond to me here with your opinion of whether we are good to go onto the next step, or if the validation did not pass. If the validation did not pass, please tell me why, so I can rerun the correct prompts in speckit. Look at what I did for my own analysis in the file, and use that as a style guide.
 
 "After completing the analysis of the analyze table, check that there are no blocking dependencies within the task sequence in validations/tasks.md"
 ```
-
-### If analyze validation did not pass:
-
-Follow the recommended prompt actions in `validations/analyze.md` for UC-XX. Keep running the spec-kit commands defined as needed until the analyze report correctly fixes the discovered errors.

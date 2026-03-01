@@ -111,3 +111,60 @@ Options
 
 #### My response: B
 ----------------------------------------
+
+## UC-03
+
+## Question 1: What account lockout policy should login enforce after failed attempts?
+Options
+- A: Lock for 15 minutes after 5 failed attempts
+- B: Lock for 15 minutes after 10 failed attempts
+- C: Progressive lockout: 5m, 15m, 30m after repeated threshold breaches
+- D: No lockout; only warnings
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 2: Which concurrent-session policy should be the default for login from a second device?
+Options
+- A: Allow new login and terminate previous active session
+- B: Deny new login and keep previous session active
+- C: Prompt user to choose which session to keep
+- D: Allow both sessions concurrently
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 3: What access level should be granted when profile retrieval is partial after successful authentication?
+Options
+- A: Deny all game access until full profile is available
+- B: Allow gameplay but block profile-dependent features until data is complete
+- C: Allow full access with warning banner
+- D: Allow read-only account view only
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 4: What session timeout should apply to authenticated inactive sessions?
+Options
+- A: 15 minutes inactivity timeout
+- B: 30 minutes inactivity timeout
+- C: 2 hours inactivity timeout
+- D: No inactivity timeout
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: D
+----------------------------------------
+
+## Question 5: What MFA method should this feature require for MFA-enabled accounts?
+Options
+- A: One-time code MFA only
+- B: Support both one-time code and push approval
+- C: Support one-time code, push, and backup codes
+- D: Keep MFA method unspecified in this feature
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------

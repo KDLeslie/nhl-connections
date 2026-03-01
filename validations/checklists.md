@@ -236,3 +236,95 @@ Reran /specify and /plan.
 Result: **Pass** for standard PR review gate.
 
 Reason: All previously open checklist items were resolved in spec updates (quantified cooldown/retry rules, safe-state definition, observability/dependency requirements, terminology normalization, and explicit traceability matrix).
+
+## UC-03
+
+**Q1. What checklist scope should be primary?**
+A) Security + Auth policy quality only  
+B) API/contract requirement quality only  
+C) Balanced (Security + API + NFR clarity)  
+D) Scenario coverage only (primary/alternate/exception/recovery/non-functional)
+
+**Q2. What depth should I target?**
+A) Lightweight author self-check (10-15 items)  
+B) Standard PR reviewer gate (16-25 items)  
+C) Strict release gate (26-40 items)
+
+**Q3. Who is the primary user/timing for this checklist?**
+A) Author before coding  
+B) Reviewer during PR  
+C) QA/release readiness
+
+#### My response: D, B, B
+
+### UC-03 Checked Checklist (scenarios.md)
+
+- [x] CHK001 Are requirements explicitly documented for all primary login scenarios, including standard login and remember-me login continuity? [Completeness, Spec §User Story 1, Spec §FR-001..FR-006]
+- [x] CHK002 Are alternate and exception scenario requirements fully specified for invalid credentials, lockout, and lockout recovery? [Completeness, Spec §User Story 2, Spec §FR-007..FR-010]
+- [x] CHK003 Are MFA scenario requirements complete for both success and failure paths under one-time-code MFA scope? [Completeness, Spec §User Story 3, Spec §FR-011..FR-012a]
+- [x] CHK004 Are concurrent-session scenario requirements complete for second-device login and prior-session termination outcomes? [Completeness, Spec §User Story 3 Scenario 2, Spec §FR-013..FR-015]
+- [x] CHK005 Are profile retrieval exception scenarios complete for both failure and partial-data outcomes with access-denial expectations? [Completeness, Spec §User Story 3 Scenarios 3-4, Spec §FR-016..FR-017]
+- [x] CHK006 Are lockout scenario requirements quantified with unambiguous threshold and duration language? [Clarity, Spec §FR-008..FR-009]
+- [x] CHK007 Is concurrent-session replacement wording explicit enough to avoid alternate interpretations such as deny-new-login behavior? [Clarity, Spec §FR-014, Spec §Clarifications]
+- [x] CHK008 Is inactive-session persistence wording explicit enough to distinguish inactivity from explicit logout or security revocation? [Clarity, Spec §FR-018, Spec §User Story 1 Scenario 3]
+- [ ] CHK009 Is the requirement phrase "full profile availability" defined clearly enough for reviewers to identify admission versus denial boundaries? [Clarity, Ambiguity, Spec §FR-017, Spec §Assumptions]
+- [x] CHK010 Do scenario requirements remain consistent between User Scenarios and Functional Requirements for partial-profile handling? [Consistency, Spec §User Story 3 Scenario 4, Spec §FR-017]
+- [x] CHK011 Do scenario requirements remain consistent between functional requirements and success criteria for lockout and concurrent-session outcomes? [Consistency, Spec §FR-008..FR-009, Spec §FR-014, Spec §SC-003, Spec §SC-005]
+- [x] CHK012 Do scenario expectations remain consistent between spec and API contract response semantics for invalid credentials, lockout, MFA failure, and profile unavailability? [Consistency, Spec §FR-007..FR-017, Contract §Operations]
+- [x] CHK013 Are canonical scenario terms used consistently across artifacts (`lockout`, `session replaced`, `profile unavailable`, `inactive-session persistence`)? [Consistency, Spec §Clarifications, Spec §Requirements, Plan §Summary, Contract §Quantified Policy Rules]
+- [x] CHK014 Are scenario acceptance statements measurable enough for PR reviewers to determine objective pass/fail without inferring hidden rules? [Acceptance Criteria, Spec §Acceptance Scenarios, Spec §SC-001..SC-007]
+- [x] CHK015 Are scenario-level success criteria traceable to the corresponding AT-03 items without unmapped requirement statements? [Traceability, Spec §Traceability Matrix, Spec §CR-006]
+- [ ] CHK016 Are exception and recovery requirements explicitly documented for lockout expiry recovery, MFA invalid-factor retry, and post-failure profile reload attempts? [Coverage, Exception Flow, Spec §User Story 2, Spec §User Story 3, Spec §Edge Cases]
+- [x] CHK017 Are scenario requirements explicit for superseded-session behavior after concurrent replacement (including expectations for formerly active session access)? [Coverage, Edge Case, Spec §FR-014..FR-015, Contract §Behavioral Guarantees]
+- [ ] CHK018 Are requirements explicit about whether non-functional scenario classes (security logging and policy observability for login failures/replacements) are in-scope or intentionally excluded? [Non-Functional, Gap, Plan §Constitution Check, Contract §Behavioral Guarantees]
+
+#### Summary: 15/18 items checked complete.
+
+### UC-03 validation outcome (scenarios.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 3 checklist items remain incomplete (CHK009, CHK016, CHK018), and they affect scenario-boundary clarity, recovery-path coverage, and explicit non-functional scope declarations needed for consistent implementation/review.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK009** (define “full profile availability” admission/denial boundaries): **Necessary = Yes**. The CMS needs explicit completeness criteria so login-access decisions are deterministic and reviewers can verify FR-017 behavior without interpretation drift.
+- **CHK016** (explicit exception/recovery requirements for MFA invalid-factor retry and post-failure profile reload attempts): **Necessary = Yes**. These are real recovery/error flows in authentication and profile access; without explicit requirements, backend and UI behaviors may diverge and AT coverage becomes non-deterministic.
+- **CHK018** (explicit in-scope or excluded non-functional scenario classes for security logging/observability): **Necessary = Yes**. The CMS requires clear policy on login-failure/session-replacement observability to support incident response, production diagnostics, and constitution-aligned review gates.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK009, CHK016, and CHK018 first by clarifying scenario requirements and NFR scope in `specs/003-secure-login/spec.md` (and align contracts/plan wording if updated).
+
+Suggested rerun:
+- `Run /speckit.specify`
+- `Run /speckit.plan` (only if `/speckit.specify` changes scenario/NFR scope that should be reflected in planning artifacts)
+
+### UC-03 Recheck (scenarios.md)
+
+- [x] CHK001 Are requirements explicitly documented for all primary login scenarios, including standard login and remember-me login continuity? [Completeness, Spec §User Story 1, Spec §FR-001..FR-006]
+- [x] CHK002 Are alternate and exception scenario requirements fully specified for invalid credentials, lockout, and lockout recovery? [Completeness, Spec §User Story 2, Spec §FR-007..FR-010]
+- [x] CHK003 Are MFA scenario requirements complete for both success and failure paths under one-time-code MFA scope? [Completeness, Spec §User Story 3, Spec §FR-011..FR-012a]
+- [x] CHK004 Are concurrent-session scenario requirements complete for second-device login and prior-session termination outcomes? [Completeness, Spec §User Story 3 Scenario 2, Spec §FR-013..FR-015]
+- [x] CHK005 Are profile retrieval exception scenarios complete for both failure and partial-data outcomes with access-denial expectations? [Completeness, Spec §User Story 3 Scenarios 3-4, Spec §FR-016..FR-017]
+- [x] CHK006 Are lockout scenario requirements quantified with unambiguous threshold and duration language? [Clarity, Spec §FR-008..FR-009]
+- [x] CHK007 Is concurrent-session replacement wording explicit enough to avoid alternate interpretations such as deny-new-login behavior? [Clarity, Spec §FR-014, Spec §Clarifications]
+- [x] CHK008 Is inactive-session persistence wording explicit enough to distinguish inactivity from explicit logout or security revocation? [Clarity, Spec §FR-018, Spec §User Story 1 Scenario 3]
+- [x] CHK009 Is the requirement phrase "full profile availability" defined clearly enough for reviewers to identify admission versus denial boundaries? [Clarity, Ambiguity, Spec §FR-017, Spec §Assumptions]
+- [x] CHK010 Do scenario requirements remain consistent between User Scenarios and Functional Requirements for partial-profile handling? [Consistency, Spec §User Story 3 Scenario 4, Spec §FR-017]
+- [x] CHK011 Do scenario requirements remain consistent between functional requirements and success criteria for lockout and concurrent-session outcomes? [Consistency, Spec §FR-008..FR-009, Spec §FR-014, Spec §SC-003, Spec §SC-005]
+- [x] CHK012 Do scenario expectations remain consistent between spec and API contract response semantics for invalid credentials, lockout, MFA failure, and profile unavailability? [Consistency, Spec §FR-007..FR-017, Contract §Operations]
+- [x] CHK013 Are canonical scenario terms used consistently across artifacts (`lockout`, `session replaced`, `profile unavailable`, `inactive-session persistence`)? [Consistency, Spec §Clarifications, Spec §Requirements, Plan §Summary, Contract §Quantified Policy Rules]
+- [x] CHK014 Are scenario acceptance statements measurable enough for PR reviewers to determine objective pass/fail without inferring hidden rules? [Acceptance Criteria, Spec §Acceptance Scenarios, Spec §SC-001..SC-007]
+- [x] CHK015 Are scenario-level success criteria traceable to the corresponding AT-03 items without unmapped requirement statements? [Traceability, Spec §Traceability Matrix, Spec §CR-006]
+- [x] CHK016 Are exception and recovery requirements explicitly documented for lockout expiry recovery, MFA invalid-factor retry, and post-failure profile reload attempts? [Coverage, Exception Flow, Spec §User Story 2, Spec §User Story 3, Spec §Edge Cases]
+- [x] CHK017 Are scenario requirements explicit for superseded-session behavior after concurrent replacement (including expectations for formerly active session access)? [Coverage, Edge Case, Spec §FR-014..FR-015, Contract §Behavioral Guarantees]
+- [x] CHK018 Are requirements explicit about whether non-functional scenario classes (security logging and policy observability for login failures/replacements) are in-scope or intentionally excluded? [Non-Functional, Gap, Plan §Constitution Check, Contract §Behavioral Guarantees]
+
+#### Summary: 18/18 items checked complete.
+
+### UC-03 recheck validation outcome
+
+Result: **Pass** for standard PR review gate.
+
+Reason: Previously open items were resolved by defining full-profile availability, adding explicit MFA/profile-reload recovery requirements, and explicitly scoping login observability/security logging non-functional requirements.

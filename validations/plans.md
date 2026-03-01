@@ -92,3 +92,47 @@ Gap closure check:
 - Partial initial game-start cleanup behavior is now explicitly guaranteed in contract.
 
 Conclusion: previously reported UC-02 contract congruence gap is fixed.
+
+## UC-03
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, SQLite for identity/profile/account data, and Neo4j ownership unchanged for gameplay graph).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time session integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core login entities and policy state aligned with FR set: failed-attempt tracking + lockout (10 attempts / 15 minutes), MFA challenge model, concurrent-session replacement semantics, profile-load outcome gating, and no inactivity timeout behavior.
+
+Data model is congruent for FR-008/FR-009 lockout behavior, FR-011/FR-012/FR-012a MFA handling, FR-013/FR-014 concurrent-session replacement, and FR-016/FR-017 access denial on profile failure/partial outcomes.
+
+Congruence gap remains: FR-017a defines full profile availability as required identity + progress + ELO fields with no required fields missing, but the data model does not explicitly enumerate these required-field sets as normative validation criteria for `ProfileLoadResult.status=complete`.
+
+### contracts interfaces check
+
+Contract covers primary login, MFA verification, and logout operations, and includes quantified policy rules for lockout, concurrent-session replacement, MFA method scope, profile completeness gating, and inactivity behavior.
+
+Contract is congruent for invalid credentials and lockout handling (FR-007/FR-008/FR-009/FR-010), MFA required/invalid behavior (FR-011/FR-012/FR-012a), concurrent-session policy (FR-013/FR-014/FR-015), and inactivity persistence (FR-018).
+
+Congruence gaps remain:
+- FR-012b is not explicit in contract semantics (retrying MFA with a valid one-time code while challenge remains valid is implied by endpoint reuse, but not stated as a requirement-level guarantee).
+- FR-016a is not explicit in contract semantics (retry login after profile retrieval failure once data is restored is implied, but no explicit retryable behavior/guarantee is stated).
+- FR-017a full-profile-availability criteria are not explicitly represented in contract response semantics (required identity/progress/ELO completeness boundary is not machine-explicit in the profile-unavailable response schema).
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/auth-login-api.md` explicitly encode FR-012b, FR-016a, and FR-017a semantics.
+
+### UC-03 rerun/refinement (2026-03-01)
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-012b is now explicit in contract semantics: invalid MFA response includes retryability + challenge status, and behavioral guarantees explicitly permit retry with valid one-time code while challenge remains pending/unexpired.
+- FR-016a is now explicit in contract semantics: profile-unavailable response explicitly marks login as retryable with retry condition requiring restored full profile availability.
+- FR-017a is now explicit in data model + contract semantics: required profile field groups (`identity`, `progress`, `elo`) are modeled as normative completeness criteria and surfaced in profile-unavailable response payload (`requiredFieldGroups`, `missingRequiredGroups`).
+
+Conclusion: previously reported UC-03 congruence gaps are fixed; plan/design artifacts are now congruent with FR-012b, FR-016a, and FR-017a.
