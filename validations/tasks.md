@@ -41,3 +41,15 @@ Within stories, the documented order (tests first, models before services, servi
 Polish/cross-cutting tasks are placed after story work and function as closure checks (traceability, full suite runs, observability verification), which is acceptable and non-blocking.
 
 So, there are no invalid blocking dependencies in the UC-03 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-04
+
+There are phase-level blocking dependencies in `specs/004-view-player-profile/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared profile domain types, server-authoritative session validation, route/client scaffolding, and test-runner wiring are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story still preserves coherent internal ordering (tests first, then service/domain logic, then route wiring, then frontend integration).
+
+Cross-cutting tasks that were previously identified in analysis (Storybook/component bundle work, explicit no-filter/sort coverage, full-history path coverage, traceability evidence artifact publication, and final quality gates) are now positioned in a consistent order and do not introduce circular or deadlocking dependencies.
+
+So, there are no invalid blocking dependencies in the UC-04 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.

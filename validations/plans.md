@@ -136,3 +136,33 @@ Gap closure check:
 - FR-017a is now explicit in data model + contract semantics: required profile field groups (`identity`, `progress`, `elo`) are modeled as normative completeness criteria and surfaced in profile-unavailable response payload (`requiredFieldGroups`, `missingRequiredGroups`).
 
 Conclusion: previously reported UC-03 congruence gaps are fixed; plan/design artifacts are now congruent with FR-012b, FR-016a, and FR-017a.
+
+## UC-04
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, profile/account ownership in SQLite, and Neo4j ownership unchanged for gameplay graph).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, snapshot integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes profile-summary entities and state transitions aligned with the FR set: registered and guest summary behavior, fixed 5-item recent-games boundary, partial/unavailable retrieval outcomes, invalid-session denial, and full-history separation.
+
+Includes explicit in-view session-expiry transition behavior that keeps snapshot static until explicit refresh/revisit, then enforces invalid-session denial, which aligns with FR-012.
+
+No major data-model congruence gaps found for UC-04 FR details.
+
+### contracts interfaces check
+
+Contract covers profile-summary and full-history operations, with role-specific success responses, partial-data response semantics, invalid/expired-session denial with recovery actions, and retrieval-failure retry guidance.
+
+Contract is congruent for snapshot-only/no-trend behavior (FR-004), no filter/sort behavior (FR-005), static-open + explicit refresh/revisit update semantics (FR-006), role-specific summary rules (FR-002/FR-003/FR-009), invalid-session denial (FR-010), full-history separation (FR-011), and expiry-while-open boundary handling (FR-012).
+
+No major contract congruence gaps found for UC-04 FR details.
+
+Overall validation result: **pass**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/profile-summary-api.md` are congruent with the current UC-04 functional requirements in `spec.md`.

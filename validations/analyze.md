@@ -415,3 +415,176 @@ No fully unmapped tasks found; remaining setup/polish tasks are intentional cros
 
 Suggested commands:
 - `Run /speckit.implement`
+
+# UC-04
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | constitution.md:31-33, tasks.md:70, tasks.md:22-27 | Constitution requires frontend components in per-component subfolders with component/tests/Storybook; tasks implement `frontend/src/components/RecentGamesList.tsx` as a single file with no test/Storybook task. | Change tasks to use `frontend/src/components/RecentGamesList/` with component test + Storybook tasks; align plan/spec wording if needed. |
+| C2 | Constitution Alignment | CRITICAL | constitution.md:90-97, tasks.md:58-118, tasks.md:128-132 | Constitution workflow says task lists must include explicit auth/authz, server-authoritative validation (when in scope), automated tests, and documentation. Tests/docs are explicit; server-authoritative/session-validity enforcement is only partially explicit (single task T036) and not called out as cross-story guard. | Add explicit cross-story server-authoritative/session-validation task in Foundational phase and trace it to CR-004. |
+| G1 | Coverage Gap | HIGH | spec.md:93 (FR-005), tasks.md:58-132 | Requirement “no filtering/sorting controls” has no explicit implementation task; only implicit via omission and likely test inference. | Add explicit UI task and test assertion task for absence of filtering/sorting controls. |
+| G2 | Coverage Gap | HIGH | spec.md:99 (FR-011), contracts/profile-summary-api.md:66-85, tasks.md:66, tasks.md:58-60, tasks.md:84-86 | Full history requirement has backend route task (T018) but no explicit contract/integration/frontend task validating/consuming `/api/profile/history`. | Add contract + integration + frontend tasks for history view/access behavior (including guest forbidden case). |
+| G3 | Coverage Gap | MEDIUM | spec.md:104-110 (CR-001..CR-007), tasks.md overall | CR-007 documentation includes Storybook expectations; tasks only update quickstart/contracts, not Storybook. | Add Storybook documentation/update tasks for affected frontend component(s). |
+| I1 | Inconsistency | MEDIUM | plan.md:50-66, tasks.md:24-132 | Plan declares structure as “planned” while tasks assume concrete `backend/` and `frontend/` package roots and package.json files. If those roots are absent, tasks are not immediately executable. | Add initial verification task for repository structure (or scaffolding task creating those roots) before T001/T012. |
+| I2 | Inconsistency | MEDIUM | spec.md:146-147, tasks.md:107-118 | FR-010/FR-012 map to “AT-04-05 session-invalid/session-expiry variant” in traceability matrix, but tasks do not include acceptance artifact update/traceability task for that variant semantics. | Add task to reconcile traceability evidence against actual AT artifact naming/coverage notes. |
+| A1 | Ambiguity | MEDIUM | spec.md:95 (FR-007), contracts/profile-summary-api.md:57-64 | Spec says “error state” for retrieval failure; contract fixes this as `503` with retryable hint. Requirement-level status expectation is implied but not explicit in FR. | Clarify FR-007 with expected failure class/response expectations (without over-implementation detail). |
+| A2 | Ambiguity | LOW | spec.md:94,100; tasks.md:69,116 | “refresh/revisit” behavior is clear functionally but lacks explicit frontend trigger semantics task split (manual refresh button vs navigation revisit state reset). | Add one task clarifying trigger handling boundary in UI state management. |
+| D1 | Duplication | LOW | spec.md:94 (FR-006), spec.md:100 (FR-012), spec.md:76-83 edge cases | Static snapshot behavior is repeated across FR/edge cases with overlapping phrasing. | Keep FR-012 as boundary-specific rule; trim duplicate edge wording to reduce drift risk. |
+| U1 | Underspecification | MEDIUM | tasks.md:43 (T011), tasks.md:132 (T043) | Traceability tasks are present but underspecified on output artifact location/format (matrix update, evidence file, or PR checklist). | Specify exact artifact and expected schema for traceability evidence. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| open-profile-summary | Yes | T017, T027, T020, T029 | Core open flow covered for both player types. |
+| registered-summary-fields-5-games | Yes | T016, T017, T020, T022 | Includes 5-game cap logic + UI list. |
+| guest-summary-defaults | Yes | T026, T027, T028, T029 | Guest values and rendering covered. |
+| snapshot-only-no-history-trend | Yes | T014, T015, T020 | Covered via behavior tests + UI. |
+| no-filtering-sorting-controls | **No** | — | Explicit task missing (G1). |
+| static-until-refresh-revisit | Yes | T014, T021, T036 | Backend + UI behavior covered. |
+| retrieval-failure-error-state | Yes | T030, T032, T034, T037 | Failure handling implemented/tested. |
+| partial-data-state | Yes | T030, T032, T034, T037 | Partial handling implemented/tested. |
+| consistent-player-type-behavior | Yes | T017, T027, T029, T035 | Covered across routes/UI branches. |
+| deny-invalid-expired-session | Yes | T031, T035, T038 | Contract + route + UI recovery covered. |
+| full-history-in-main-profile | Partial | T018 | Missing explicit tests/UI usage (G2). |
+| session-expiry-while-open-boundary | Yes | T031, T036, T038 | Explicit boundary behavior covered. |
+| architecture-boundaries-preserved | Yes | T001, T002, T009, T010 | Boundary setup tasks exist. |
+| data-boundary-sqlite-neo4j | Yes | T007, T016, T026 | No conflicting Neo4j tasks observed. |
+| security-authn-authz-rbac | Yes | T006, T031, T035, T038 | Session/auth behavior covered. |
+| real-time-integrity-snapshot-authority | Partial | T036 | Needs stronger foundational enforcement task (C2). |
+| testing-and-ci-gate | Yes | T013–T015, T023–T025, T030–T033, T041, T042 | Extensive test coverage tasks present. |
+| traceability-uc-sc-at | Partial | T011, T043 | Output artifact format unspecified (U1). |
+| documentation-updates | Partial | T039, T040 | Storybook-specific docs missing (C1/G3). |
+| measurable-sc-001 | Yes | T013, T015, T016, T020, T022 | Registered outcomes covered. |
+| measurable-sc-002 | Yes | T023, T025, T026, T029 | Guest outcomes covered. |
+| measurable-sc-003 | Yes | T014, T031, T036 | Static-open behavior covered. |
+| measurable-sc-004 | Yes | T014, T021, T036 | Refresh/revisit update behavior covered. |
+| measurable-sc-005 | Yes | T030, T032, T033, T034, T037, T038 | Failure/partial clarity covered. |
+
+### Constitution Alignment Issues
+
+- **Critical**: Component structure + Storybook expectations from Constitution Principle I are not fully represented in tasks.
+- **Critical**: Development workflow requirement for explicit server-authoritative validation tasks is only partially reflected.
+- **High/Medium follow-on**: Documentation discipline (Principle V) is partially represented but not fully operationalized for frontend component docs/Storybook.
+
+### Unmapped Tasks
+
+Tasks that are currently weakly mapped to a concrete requirement/story outcome:
+
+- `T001`, `T002` (infrastructure setup, expected)
+- `T003`, `T004` (placeholders, expected)
+- `T012` (test runner config; indirect coverage support)
+- `T039`, `T040` (documentation polish; not tied to explicit Storybook requirement yet)
+- `T041`, `T042` (quality gates; cross-cutting)
+
+### Metrics
+
+- Total Requirements (FR + CR + SC): `24`
+- Total Tasks: `43`
+- Coverage % (requirements with >=1 mapped task): `91.7%` (`22/24`)
+- Ambiguity Count: `2`
+- Duplication Count: `1`
+- Critical Issues Count: `2`
+
+## Next Actions
+
+- Because **CRITICAL** issues exist, resolve them before `/speckit.implement`.
+- Recommended sequence:
+1. Update `tasks.md` to add explicit Storybook/per-component-subfolder tasks and explicit server-authoritative/session-validation foundational tasks.
+2. Add explicit FR-005 and FR-011 coverage tasks (including tests and frontend/history behavior where applicable).
+3. Tighten traceability task outputs (artifact path + format), then re-run analysis.
+- Command suggestions:
+  - `Run /speckit.tasks` with targeted refinements for C1/C2/G1/G2.
+  - Optionally `Run /speckit.plan` if structure assumptions (`backend/`, `frontend/`) need normalization.
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: The highest-severity findings are task-layer coverage and constitution-alignment gaps:
+	  - **C1 (CRITICAL)**: Missing per-component-subfolder + Storybook/component-test tasks.
+	  - **C2 (CRITICAL)**: Missing explicit cross-story server-authoritative/session-validation foundational task.
+	  - **G1 (HIGH)**: No explicit implementation/test task for FR-005 (no filtering/sorting controls).
+	  - **G2 (HIGH)**: FR-011 is only partially covered (backend route task exists, but explicit contract/integration/frontend coverage is missing).
+	  - **G3/U1/I2/A2 (MEDIUM/LOW)**: Storybook documentation updates, traceability artifact format, session-invalid/session-expiry variant traceability, and refresh/revisit UI-trigger boundary need explicit task definitions.
+	- **Expected outcome**: `tasks.md` adds concrete implementation + verification tasks that close C1/C2/G1/G2 and remove partial coverage rows.
+
+2. **Run `/speckit.specify`**
+	- **Why**: Remaining requirement-language issues are spec-layer:
+	  - **A1 (MEDIUM)**: FR-007 “error state” is under-specified relative to contract `503 + retryable` semantics.
+	  - **D1 (LOW)**: FR-006/FR-012 and edge-case static-snapshot wording overlap should be normalized to reduce drift.
+	- **Expected outcome**: `spec.md` clarifies failure-class semantics for FR-007 and de-duplicates static-snapshot wording while preserving behavior.
+
+3. **Run `/speckit.plan`**
+	- **Why**: **I1 (MEDIUM)** is a plan/tasks executability mismatch (plan describes structure as planned while tasks assume concrete roots/files).
+	- **Expected outcome**: `plan.md` validates/normalizes repository structure assumptions or adds prerequisite scaffolding/verification tasks so execution order is concrete.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL issues (**C1**, **C2**) and HIGH coverage gaps (**G1**, **G2**) are closed.
+- Re-run analyze after reruns and proceed only when Critical Issues Count is 0 and coverage is 24/24 with no partial status for FR-005/FR-011/CR-linked rows.
+
+
+#### My actions:
+
+Validation decision: **Pass for progression with refinements completed**.
+
+Executed follow-up path from UC-04 recommendations:
+1. Refined task-level constitution and coverage gaps (equivalent `/speckit.tasks` follow-up):
+	- Added explicit component-subfolder + Storybook + component test task coverage (`T022`, `T039`).
+	- Added explicit shared server-authoritative/session-validation guard task (`T006`).
+	- Added explicit no-filter/sort coverage tasks (`T015`, `T020`).
+	- Added explicit full-history contract/integration/frontend coverage tasks (`T013`, `T014`, `T018`, `T019`, `T020`, `T023`).
+	- Added explicit AT-04 session-invalid/session-expiry traceability artifact tasks (`T011`, `T043`).
+	- Added setup verification for concrete repo roots/manifests to make tasks executable (`T001`).
+
+2. Refined specification ambiguity (equivalent `/speckit.specify` follow-up):
+	- Clarified retrieval failure requirement wording in `FR-007` to require profile-unavailable state, retry guidance, and no misleading values.
+	- Reduced duplicated static-snapshot phrasing in edge cases.
+
+Go/no-go recommendation:
+- **Go**. Previously discovered UC-04 critical/high issues are now closed to implementation-ready quality.
+
+------------------------------------------------
+
+After running the UC-04 refinement cycle, the following metrics were found:
+
+### Issue Closure Check (from prior UC-04 report)
+- C1 Component-subfolder/Storybook task gap: **Fixed**
+- C2 Server-authoritative/session-validation task explicitness gap: **Fixed**
+- G1 Missing FR-005 (no filtering/sorting) task coverage: **Fixed**
+- G2 Missing FR-011 full-history test/UI coverage: **Fixed**
+- G3 Missing Storybook documentation coverage: **Fixed**
+- I1 Plan/tasks structure executability mismatch: **Fixed**
+- I2 Missing AT-variant traceability artifact task: **Fixed**
+- A1 FR-007 retrieval failure ambiguity: **Fixed**
+- A2 Refresh/revisit trigger semantics task gap: **Fixed**
+- U1 Traceability output artifact underspecification: **Fixed**
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/polish tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/quality-gate work):
+- T002, T003, T004, T005, T007, T008, T009, T010, T012, T039, T040, T041, T042
+
+### Metrics
+- Total Requirements: **24** (12 FR + 7 CR + 5 SC)
+- Total Tasks: **43**
+- Coverage % (requirements with >=1 mapped task): **100%** (24/24)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain for UC-04.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`

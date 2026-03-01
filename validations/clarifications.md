@@ -168,3 +168,27 @@ Options
 
 #### My response: A
 ----------------------------------------
+
+## UC-04
+
+## Question 1: How should profile view handle an invalid or expired session?
+Options
+- A: Deny profile access and show a clear message prompting re-login (registered) or new guest session
+- B: Fall back to guest profile defaults automatically
+- C: Show last known profile snapshot in read-only mode
+- D: Redirect away silently without an explicit error message
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 2: How many recent games should be shown for registered players in the profile snapshot?
+Options
+- A: Show the 3 most recent games
+- B: Show the 5 most recent games
+- C: Show the 10 most recent games
+- D: Show all available recent games
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B; full profile shows all history
+----------------------------------------

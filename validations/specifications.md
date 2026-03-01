@@ -83,3 +83,30 @@ Key entities, assumptions, and dependencies all look plausible with respect to t
 The success criteria are not direct restatements from UC-03/SC-03/AT-03, but they are reasonable measurable outcomes and do not conflict with the use case.
 
 Validation result: pass for UC-03 under the updated criterion (clarification changes allowed).
+
+## UC-04
+
+User story is from the summary of UC-04, and is consistent with SC-04 main scenario narrative.
+Main acceptance scenario is repeated from AT-04-01.
+Main flow outcome (player views current profile snapshot with ELO, win/loss, and recent games if applicable) is repeated from SC-04 main narrative and AT-04-01 expected results.
+Main flow static-view behavior (no automatic refresh while open) is repeated from UC-04 step 5, SC-04 main narrative, and AT-04-03.
+Side flow is repeated from UC-04 extension 2a and SC-04 Alternative Path 2a.
+Side flow is repeated from AT-04-02.
+Side flow is repeated from UC-04 extension 2b and SC-04 Alternative Path 2b.
+Side flow is repeated from AT-04-04.
+Side flow is repeated from UC-04 extension 2c and SC-04 Alternative Path 2c.
+Side flow is repeated from AT-04-05.
+Side flow is repeated from UC-04 extension 3a and SC-04 Alternative Path 3a.
+Side flow is repeated from AT-04-06.
+No-historical-trend behavior is repeated from AT-04-07.
+No-filter/sort behavior is repeated from AT-04-08.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-010 map to UC-04/SC-04/AT-04 flow behavior.
+FR-002 (5-game snapshot), FR-010 (invalid/expired session handling), and FR-011 (full profile can show complete history beyond snapshot) are supported by the clarification outcomes and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies are plausible and largely consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-04/SC-04/AT-04, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-04 under the updated criterion (clarification changes allowed).

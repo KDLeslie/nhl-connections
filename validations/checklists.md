@@ -328,3 +328,117 @@ Suggested rerun:
 Result: **Pass** for standard PR review gate.
 
 Reason: Previously open items were resolved by defining full-profile availability, adding explicit MFA/profile-reload recovery requirements, and explicitly scoping login observability/security logging non-functional requirements.
+
+## UC-04
+
+**Q1. Which focus should be primary?**
+A) Requirements clarity/completeness focus
+B) Scenario coverage focus (primary/alternate/exception/recovery)
+C) NFR/security/dependency focus
+D) Balanced across all three
+
+**Q2. What depth should I target?**
+A) Lightweight author self-check (pre-commit)
+B) Standard PR reviewer gate
+C) Formal sign-off gate
+
+**Q3. Who is the primary audience and document scope?**
+A) Reviewer checklist for current spec only
+B) Reviewer checklist including spec + plan + contracts
+C) Author checklist only (writing quality coaching)
+
+#### My response: A, B, B
+
+### UC-04 Checked Checklist (requirements-writing.md)
+
+- [x] CHK001 Are requirements explicitly documented for both registered and guest profile-summary outcomes with role-specific fields? [Completeness, Spec §FR-002/FR-003, Contract §Get Profile Summary Snapshot]
+- [x] CHK002 Are requirements defined for invalid or expired session denial behavior with distinct recovery actions per player type? [Completeness, Spec §FR-010, Spec §Edge Cases, Contract §Invalid or Expired Session]
+- [x] CHK003 Does the requirement set explicitly bound summary scope to 5 recent games while separately defining full-history availability? [Completeness, Spec §FR-002/FR-011, Spec §Clarifications]
+- [x] CHK004 Are requirements documented for complete, partial, and unavailable retrieval outcomes without leaving any state implicit? [Completeness, Spec §FR-007/FR-008, Data Model §ProfileRetrievalOutcome]
+- [x] CHK005 Are out-of-scope exclusions (no trend history, no filtering/sorting) explicitly defined as requirements rather than assumptions? [Completeness, Spec §FR-004/FR-005]
+- [x] CHK006 Is the term "current snapshot" defined clearly enough to avoid competing interpretations across UI and service contracts? [Clarity, Spec §FR-004/FR-006, Contract §Quantified Policy Rules]
+- [x] CHK007 Is "recent games" unambiguous regarding ordering and maximum count in all artifacts? [Clarity, Spec §FR-002, Data Model §RecentGameSummaryItem, Contract §Registered Player Success]
+- [x] CHK008 Is "clear recovery action" specified with explicit expected message intent and action type rather than vague wording? [Clarity, Spec §FR-010, Contract §Invalid or Expired Session]
+- [x] CHK009 Are partial-data requirements specific about how missing fields are identified (field names/categories) for reviewers to evaluate quality? [Clarity, Spec §FR-008, Contract §Partial Data Response]
+- [x] CHK010 Is "full profile experience" sufficiently defined to prevent ambiguity about where complete history requirements apply? [Ambiguity, Spec §FR-011, Data Model §FullProfileHistoryView]
+- [x] CHK011 Do user stories, functional requirements, and contract outcomes stay aligned for session-invalid handling without conflicting alternatives? [Consistency, Spec §User Story 3, Spec §FR-010, Contract §Invalid or Expired Session]
+- [x] CHK012 Do summary-size requirements remain consistent across spec clarification notes, functional requirements, data model, and contract payload definitions? [Consistency, Spec §Clarifications/FR-002, Data Model §ProfileSummarySnapshot, Contract §Registered Player Success]
+- [x] CHK013 Do static-view requirements align across success scenarios, edge cases, and quantified contract policy statements? [Consistency, Spec §User Story 1 Scenario 2, Spec §FR-006, Contract §Quantified Policy Rules]
+- [x] CHK014 Do error and partial-data narratives align between spec edge cases and contract response semantics without contradiction? [Consistency, Spec §Edge Cases, Contract §Partial Data Response/Profile Retrieval Failure]
+- [ ] CHK015 Are acceptance scenarios specific enough to map each FR item to objective pass/fail review criteria? [Acceptance Criteria, Spec §User Scenarios & Testing, Spec §FR-001..FR-011]
+- [x] CHK016 Are success criteria measurable and reviewer-actionable without implementation-specific metrics? [Measurability, Spec §SC-001..SC-005]
+- [ ] CHK017 Is traceability from UC-04 and AT-04 to requirement statements explicit enough for PR reviewers to detect untested requirement text? [Traceability, Spec §CR-006, Plan §Constitution Traceability Gate]
+- [x] CHK018 Are primary, alternate, exception, and recovery scenario classes all represented by explicit requirement statements? [Coverage, Spec §User Stories 1-3, Spec §Edge Cases]
+- [x] CHK019 Are refresh/revisit requirements documented as a distinct recovery/update scenario rather than inferred behavior? [Coverage, Spec §User Story 1 Scenario 3, Spec §FR-006]
+- [x] CHK020 Are guest-specific constraints documented as requirement-level behavior rather than implied defaults? [Coverage, Spec §FR-003, Contract §Guest Player Success]
+- [x] CHK021 Are failure-state requirements complete for both total retrieval failure and partial availability paths? [Coverage, Spec §FR-007/FR-008, Contract §Partial Data Response/Profile Retrieval Failure]
+- [x] CHK022 Are edge-case requirements defined for zero recent games and repeated profile opening/revisit behavior? [Edge Case, Spec §Edge Cases]
+- [ ] CHK023 Are boundary-condition requirements documented for session expiry timing at profile-open versus during an active view? [Gap, Edge Case, Spec §FR-010, Spec §FR-006]
+- [x] CHK024 Are requirement-level security constraints explicit about session validation and denied-access behavior for protected profile data? [Non-Functional, Spec §CR-003, Contract §Invalid or Expired Session]
+- [x] CHK025 Are requirement-level performance/reliability expectations for snapshot freshness and refresh consistency expressed in measurable terms? [Non-Functional, Spec §SC-003/SC-004, Plan §Performance Goals]
+- [x] CHK026 Are assumptions about default matchmaking ELO and guest-session validity validated as explicit upstream dependencies? [Assumption, Spec §Assumptions, Spec §Dependencies]
+- [x] CHK027 Are dependency requirements for profile data source availability and fallback behavior documented with clear ownership boundaries? [Dependency, Spec §Dependencies, Plan §Technical Context]
+- [x] CHK028 Are any terms with potential interpretation drift (for example, "current," "full profile," "clear") normalized or explicitly defined? [Ambiguity, Spec §Functional Requirements, Spec §Clarifications]
+- [x] CHK029 Are there conflicts between summary-only scope and full-profile history requirements that need precedence language? [Conflict, Spec §FR-004/FR-011, Contract §Operations]
+
+#### Summary: 26/29 items checked complete.
+
+### UC-04 validation outcome (requirements-writing.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 3 checklist items remain incomplete (CHK015, CHK017, CHK023), covering FR-to-acceptance granularity, explicit traceability mapping depth, and an unaddressed boundary condition for session expiry while profile view is already open.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK015** (acceptance scenarios map each FR to objective pass/fail criteria): **Necessary = Yes**. The CMS review process depends on deterministic requirement verification. UC-04 currently has strong scenario coverage, but FR-level objective mapping remains implicit (especially around FR-011 full-history scope versus summary behavior), which can allow untested requirement text to pass review.
+- **CHK017** (explicit UC-04/AT-04 to FR traceability depth): **Necessary = Yes**. Constitution traceability expectations require reviewers to map requirement statements to testable scenarios without inference. Current artifacts reference UC/SC/AT broadly, but there is no explicit FR-to-AT mapping table that makes unmapped FR text immediately visible.
+- **CHK023** (session-expiry boundary at profile-open vs during active view): **Necessary = Yes**. CMS behavior should be predictable for session validity transitions. The spec defines denial at profile-open and static view while open, but does not explicitly state expected behavior when session expires during an already-open profile view; this creates potential UI/backend divergence in edge handling.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK015, CHK017, and CHK023 by adding explicit FR-to-acceptance traceability and a clear session-expiry-during-open-view rule in `specs/004-view-player-profile/spec.md`, then align contract/AT wording if needed.
+
+Suggested rerun:
+- `Run /speckit.specify`
+- `Run /speckit.plan` (if traceability or boundary-condition behavior updates require planning artifact alignment)
+
+### UC-04 Recheck (requirements-writing.md)
+
+- [x] CHK001 Are requirements explicitly documented for both registered and guest profile-summary outcomes with role-specific fields? [Completeness, Spec §FR-002/FR-003, Contract §Get Profile Summary Snapshot]
+- [x] CHK002 Are requirements defined for invalid or expired session denial behavior with distinct recovery actions per player type? [Completeness, Spec §FR-010, Spec §Edge Cases, Contract §Invalid or Expired Session]
+- [x] CHK003 Does the requirement set explicitly bound summary scope to 5 recent games while separately defining full-history availability? [Completeness, Spec §FR-002/FR-011, Spec §Clarifications]
+- [x] CHK004 Are requirements documented for complete, partial, and unavailable retrieval outcomes without leaving any state implicit? [Completeness, Spec §FR-007/FR-008, Data Model §ProfileRetrievalOutcome]
+- [x] CHK005 Are out-of-scope exclusions (no trend history, no filtering/sorting) explicitly defined as requirements rather than assumptions? [Completeness, Spec §FR-004/FR-005]
+- [x] CHK006 Is the term "current snapshot" defined clearly enough to avoid competing interpretations across UI and service contracts? [Clarity, Spec §FR-004/FR-006, Contract §Quantified Policy Rules]
+- [x] CHK007 Is "recent games" unambiguous regarding ordering and maximum count in all artifacts? [Clarity, Spec §FR-002, Data Model §RecentGameSummaryItem, Contract §Registered Player Success]
+- [x] CHK008 Is "clear recovery action" specified with explicit expected message intent and action type rather than vague wording? [Clarity, Spec §FR-010, Contract §Invalid or Expired Session]
+- [x] CHK009 Are partial-data requirements specific about how missing fields are identified (field names/categories) for reviewers to evaluate quality? [Clarity, Spec §FR-008, Contract §Partial Data Response]
+- [x] CHK010 Is "full profile experience" sufficiently defined to prevent ambiguity about where complete history requirements apply? [Ambiguity, Spec §FR-011, Data Model §FullProfileHistoryView]
+- [x] CHK011 Do user stories, functional requirements, and contract outcomes stay aligned for session-invalid handling without conflicting alternatives? [Consistency, Spec §User Story 3, Spec §FR-010, Contract §Invalid or Expired Session]
+- [x] CHK012 Do summary-size requirements remain consistent across spec clarification notes, functional requirements, data model, and contract payload definitions? [Consistency, Spec §Clarifications/FR-002, Data Model §ProfileSummarySnapshot, Contract §Registered Player Success]
+- [x] CHK013 Do static-view requirements align across success scenarios, edge cases, and quantified contract policy statements? [Consistency, Spec §User Story 1 Scenario 2, Spec §FR-006, Contract §Quantified Policy Rules]
+- [x] CHK014 Do error and partial-data narratives align between spec edge cases and contract response semantics without contradiction? [Consistency, Spec §Edge Cases, Contract §Partial Data Response/Profile Retrieval Failure]
+- [x] CHK015 Are acceptance scenarios specific enough to map each FR item to objective pass/fail review criteria? [Acceptance Criteria, Spec §User Scenarios & Testing, Spec §FR-001..FR-012]
+- [x] CHK016 Are success criteria measurable and reviewer-actionable without implementation-specific metrics? [Measurability, Spec §SC-001..SC-005]
+- [x] CHK017 Is traceability from UC-04 and AT-04 to requirement statements explicit enough for PR reviewers to detect untested requirement text? [Traceability, Spec §Traceability Matrix, Spec §CR-006, Plan §Constitution Traceability Gate]
+- [x] CHK018 Are primary, alternate, exception, and recovery scenario classes all represented by explicit requirement statements? [Coverage, Spec §User Stories 1-3, Spec §Edge Cases]
+- [x] CHK019 Are refresh/revisit requirements documented as a distinct recovery/update scenario rather than inferred behavior? [Coverage, Spec §User Story 1 Scenario 3, Spec §FR-006]
+- [x] CHK020 Are guest-specific constraints documented as requirement-level behavior rather than implied defaults? [Coverage, Spec §FR-003, Contract §Guest Player Success]
+- [x] CHK021 Are failure-state requirements complete for both total retrieval failure and partial availability paths? [Coverage, Spec §FR-007/FR-008, Contract §Partial Data Response/Profile Retrieval Failure]
+- [x] CHK022 Are edge-case requirements defined for zero recent games and repeated profile opening/revisit behavior? [Edge Case, Spec §Edge Cases]
+- [x] CHK023 Are boundary-condition requirements documented for session expiry timing at profile-open versus during an active view? [Edge Case, Spec §FR-010, Spec §FR-012, Spec §Edge Cases]
+- [x] CHK024 Are requirement-level security constraints explicit about session validation and denied-access behavior for protected profile data? [Non-Functional, Spec §CR-003, Contract §Invalid or Expired Session]
+- [x] CHK025 Are requirement-level performance/reliability expectations for snapshot freshness and refresh consistency expressed in measurable terms? [Non-Functional, Spec §SC-003/SC-004, Plan §Performance Goals]
+- [x] CHK026 Are assumptions about default matchmaking ELO and guest-session validity validated as explicit upstream dependencies? [Assumption, Spec §Assumptions, Spec §Dependencies]
+- [x] CHK027 Are dependency requirements for profile data source availability and fallback behavior documented with clear ownership boundaries? [Dependency, Spec §Dependencies, Plan §Technical Context]
+- [x] CHK028 Are any terms with potential interpretation drift (for example, "current," "full profile," "clear") normalized or explicitly defined? [Ambiguity, Spec §Functional Requirements, Spec §Clarifications]
+- [x] CHK029 Are there conflicts between summary-only scope and full-profile history requirements that need precedence language? [Conflict, Spec §FR-004/FR-011, Contract §Operations]
+
+#### Summary: 29/29 items checked complete.
+
+### UC-04 recheck validation outcome
+
+Result: **Pass** for standard PR review gate.
+
+Reason: All previously open checklist items were resolved by adding explicit FR-to-acceptance traceability, introducing a requirement and scenarios for in-view session expiry boundary handling, and adding a detailed traceability matrix.

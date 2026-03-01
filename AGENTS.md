@@ -11,6 +11,8 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - Temporary session-domain guest lifecycle data; durable identity/profile ownership remains in account data store scope (002-guest-play)
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, authentication service, session/token management utilities, profile retrieval service (003-secure-login)
 - SQLite for identity/profile/account data; Neo4j ownership unchanged for gameplay graph validation (003-secure-login)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, profile retrieval service, session/token validation utilities, guest-session lifecycle service, React profile UI layer (004-view-player-profile)
+- SQLite-backed account/profile ownership for identity and profile values; Neo4j gameplay graph ownership unchanged for this feature (004-view-player-profile)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -30,9 +32,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 004-view-player-profile: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, profile retrieval service, session/token validation utilities, guest-session lifecycle service, React profile UI layer
+- 004-view-player-profile: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, profile retrieval service, session/token validation utilities, guest-session lifecycle service, React profile UI layer
 - 003-secure-login: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, authentication service, session/token management utilities, profile retrieval service
-- 003-secure-login: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, authentication service, session/token management utilities, profile retrieval service
-- 002-guest-play: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, guest/session lifecycle services, token/session validation utilities
 
 
 <!-- MANUAL ADDITIONS START -->
