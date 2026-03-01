@@ -166,3 +166,47 @@ Contract is congruent for snapshot-only/no-trend behavior (FR-004), no filter/so
 No major contract congruence gaps found for UC-04 FR details.
 
 Overall validation result: **pass**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/profile-summary-api.md` are congruent with the current UC-04 functional requirements in `spec.md`.
+
+## UC-40
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, SQLite ownership for identity/profile unchanged, and Neo4j ownership unchanged for gameplay graph).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes authoritative real-time entities and lifecycle state aligned with the FR set: ordered versioned match state, fixed 100 ms batching behavior, reconnect/resync behavior, conflict resolution outcome, outage rejection disposition, stale-version suppression, timer-driven disconnection loss, and operational signal modeling.
+
+Data model is congruent for FR-001 through FR-016 coverage intent, including FR-014 validity constraints and FR-015 stale/out-of-order rejection behavior.
+
+Congruence gap remains: FR-017 has explicit quantified degraded-network thresholds (5-minute degradation interval, resync within 10 seconds in at least 95% of validated sessions), but those quantified thresholds are not explicitly encoded as normative modeled policy values in `data-model.md`.
+
+### contracts interfaces check
+
+Contract covers subscription updates, action submission, outage rejection semantics with retry condition, rejoin/resync behavior, and client version-guard rule.
+
+Contract is congruent for FR-001 through FR-013 and FR-015 in externally visible behavior (ordered updates, batching policy, outage rejection, conflict outcome broadcast, timer-driven rejoin boundary, stale-version rejection).
+
+Congruence gaps remain:
+- FR-014 validity criteria are not explicitly enumerated in contract behavioral semantics (turn ownership, timer-state eligibility, session validity, gameplay-rule constraints at receive time).
+- FR-016 requires operational signals to be available for post-match review, but contract does not define an explicit retrieval/query interface or explicit externally visible availability semantics for those signals.
+- FR-017 quantified degraded-network reliability target is not represented as a contract-level quantified guarantee or interface-observable policy.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/live-match-sync-api.md` explicitly encode FR-017 quantitative policy values and FR-014/FR-016 contract-level semantics.
+
+### UC-40 rerun/refinement (2026-03-01)
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-014 validity criteria are now explicitly enumerated at contract level in `contracts/live-match-sync-api.md` under **Action Validity Semantics (FR-014)** and represented in modeled data via `ActionValidityEvaluation` in `data-model.md`.
+- FR-016 operational signals are now explicitly externally available through `GET /api/matches/{matchId}/operational-signals` with post-match review semantics, and are represented as queryable modeled records (`MatchOperationalSignal`).
+- FR-017 quantified degraded-network reliability policy values are now explicitly encoded in `data-model.md` (`ReliabilityPolicyProfile`, `MatchReliabilityReview`) and exposed at contract level via `GET /api/matches/{matchId}/reliability-summary` with policy + observed metrics.
+
+Conclusion: previously reported UC-40 congruence gaps are fixed.

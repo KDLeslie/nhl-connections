@@ -588,3 +588,146 @@ Primarily scaffolding/polish tasks not tied to a single requirement key (expecte
 
 Suggested commands:
 - `Run /speckit.implement`
+
+# UC-40
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:31-33`, `specs/040-update-match-realtime/tasks.md:57-61,89,115` | Frontend component changes are planned, but there are no explicit tasks ensuring per-component subfolder + Storybook updates required by constitution. | Add explicit frontend component-structure and Storybook tasks for each changed UI component/page.
+| C2 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:61-63,97-98`, `specs/040-update-match-realtime/tasks.md` | Constitution requires CI build/test gates on push/PR; tasks include local quality run (`T047`) but no CI workflow/update task. | Add CI workflow task(s) to enforce contract + integration + lint/test checks on PR/push.
+| G1 | Coverage Gap | HIGH | `specs/040-update-match-realtime/spec.md:157-160`, `specs/040-update-match-realtime/tasks.md:51-53,75-79` | Quantified latency targets in SC-001 and SC-003 (1s/3s, 5s resync) are not explicitly represented as threshold assertions in task descriptions. | Add explicit latency-threshold integration/measurement tasks for SC-001 and SC-003.
+| D1 | Duplication | MEDIUM | `specs/040-update-match-realtime/spec.md:68-69` | Edge-case bullets on rapid update bursts are near-duplicates with overlapping intent. | Consolidate into one normalized edge-case statement to reduce drift.
+| A1 | Ambiguity | LOW | `specs/040-update-match-realtime/spec.md:26` | US1 independent test uses "promptly," which is less measurable than quantified success criteria. | Replace with explicit timing thresholds or reference SC-001 directly.
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| fr-001-propagate-authoritative-state-change | Yes | T014, T015, T017, T019 | Contract + integration + broadcast implementation |
+| fr-002-ordered-delivery-and-display | Yes | T014, T018, T019 | Ordering contract + ordering service |
+| fr-003-reconnect-or-join-bootstrap-state | Yes | T025, T027 | Reconnect resync tests + service |
+| fr-004-auto-resync-after-interruption | Yes | T025, T027, T033 | Backend resync + frontend reconnect handling |
+| fr-005-outage-reject-with-retry-guidance | Yes | T022, T028, T033 | Contract + backend handler + UI messaging |
+| fr-006-restore-updates-after-recovery | Yes | T025, T027, T033 | Recovery and resubscribe flow |
+| fr-007-ui-update-on-receipt | Yes | T016, T021 | Frontend integration + gameplay state wiring |
+| fr-008-consistent-behavior-under-normal-load | Yes | T015 | Covered implicitly via US1 integration scope (not explicitly quantified in task text) |
+| fr-009-100ms-batching | Yes | T036, T041 | Integration + dispatcher implementation |
+| fr-010-first-valid-server-received-conflict-rule | Yes | T035, T039, T040 | Contract + conflict service + endpoint |
+| fr-011-broadcast-resolved-conflict-and-feedback | Yes | T035, T043 | Contract + UI feedback integration |
+| fr-012-no-separate-disconnect-timeout-removal | Yes | T037, T042 | Timer-loss boundary tests + policy service |
+| fr-013-rejoin-only-before-timer-loss | Yes | T037, T042, T043 | Rejoin boundary coverage |
+| fr-014-receive-time-validity-criteria | Yes | T034, T038, T040 | Explicit validity contract and evaluator |
+| fr-015-ignore-stale-or-out-of-order-versions | Yes | T014, T020 | Contract + frontend version guard |
+| fr-016-operational-signals-available-post-match | Yes | T011, T023, T029, T030 | Model/repo + contract test + emitter + endpoint |
+| fr-017-degraded-network-reliability-thresholds | Yes | T024, T026, T031, T032 | Reliability contract/integration + service + endpoint |
+| sc-001-update-latency-1s-95pct-3s-100pct | No (explicit) | — | Missing explicit threshold-assertion task wording |
+| sc-002-ordered-updates-100pct | Yes | T014, T015, T018 | Ordering checks and implementation |
+| sc-003-resync-5s-95pct | No (explicit) | — | Missing explicit 5-second threshold task wording |
+| sc-004-outage-message-and-recovery | Yes | T022, T025, T028, T033 | Outage semantics and recovery coverage |
+| sc-005-rapid-update-conflict-consistency | Yes | T035, T036, T039, T041 | Conflict + batching consistency |
+| sc-006-degraded-network-10s-95pct-and-100pct-consistency | Yes | T024, T026, T031, T032 | Quantified reliability policy surfaced |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Missing explicit Storybook/component-structure tasks for frontend changes.
+- **C2 (CRITICAL)**: Missing explicit CI pipeline enforcement tasks for required build/test gates.
+
+### Unmapped Tasks
+
+Primarily setup/foundational/polish tasks not tied to a single requirement key (expected but should remain intentional):
+- T001, T002, T003, T004, T005, T006, T007, T008, T009, T010, T012, T013, T044, T045, T046, T047, T048
+
+### Metrics
+
+- Total Requirements: **23** (17 FR + 6 SC)
+- Total Tasks: **48**
+- Coverage % (requirements with >=1 mapped task): **91.3%** (21/23)
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **2**
+
+## Next Actions
+
+- CRITICAL issues exist; resolve before `/speckit.implement`.
+1. Run `/speckit.tasks` to add explicit Storybook/component-structure tasks and CI workflow tasks.
+2. Run `/speckit.tasks` (or manual refinement) to add explicit latency-threshold assertion tasks for SC-001 and SC-003.
+3. Optionally run `/speckit.specify` to de-duplicate edge-case wording and replace "promptly" with measurable criteria.
+
+Suggested commands:
+- `Run /speckit.tasks`
+- `Run /speckit.analyze` again after task refinement
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: The blocking findings are primarily task-layer constitution and coverage gaps:
+	  - **C1 (CRITICAL)**: Missing explicit per-component subfolder + Storybook tasks for frontend changes.
+	  - **C2 (CRITICAL)**: Missing explicit CI workflow/update task coverage for push/PR build-test gates.
+	  - **G1 (HIGH)**: Missing explicit task assertions for SC-001 and SC-003 latency thresholds.
+	- **Expected outcome**: `tasks.md` includes explicit Storybook/component-structure tasks, CI enforcement tasks, and measurable latency-threshold verification tasks.
+
+2. **Run `/speckit.specify`**
+	- **Why**: Remaining non-blocking quality issues are specification-text quality items:
+	  - **D1 (MEDIUM)**: Duplicate rapid-burst edge-case wording.
+	  - **A1 (LOW)**: “promptly” phrasing in US1 independent test is less measurable than SC thresholds.
+	- **Expected outcome**: `spec.md` de-duplicates edge-case wording and replaces ambiguous timing language with measurable references (or explicit SC-001 linkage).
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: The UC-40 table does not identify a plan-architecture mismatch; reported gaps are in tasks/spec quality rather than plan technical-context decisions.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL issues (**C1**, **C2**) and HIGH coverage gap (**G1**) are closed in regenerated tasks.
+- Re-run `/speckit.analyze` after reruns and proceed only when Critical Issues Count is 0 and SC-001/SC-003 have explicit threshold-task coverage.
+#### My actions:
+
+Validation decision after rerun: **Pass for progression to implementation**.
+
+Chosen actions executed:
+
+1. **Run `/speckit.tasks` equivalent refinement for UC-40**
+	- Added explicit Storybook/component-structure tasks for changed frontend components:
+	  - `T049` (`liveMatchView.stories.tsx`)
+	  - `T050` (`conflictAndRejoinFeedback.stories.tsx`)
+	- Added explicit CI workflow gate task:
+	  - `T051` (`.github/workflows/ci.yml`)
+	- Added explicit SC-threshold assertion tasks for previously uncovered latency/resync criteria:
+	  - `T052` (SC-001 thresholds: 95% <=1s, 100% <=3s)
+	  - `T053` (SC-003 threshold: 95% <=5s)
+
+Go/no-go recommendation:
+- **Go** for `/speckit.implement` on UC-40. The previously discovered blocking errors are now closed.
+
+------------------------------------------------
+
+After running spec-kit task refinements to fix UC-40 issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily setup/foundational/polish tasks not tied to a single requirement key (expected and acceptable when tracked as scaffolding/documentation/CI work):
+- T001, T002, T003, T004, T005, T006, T007, T008, T009, T010, T012, T013, T044, T045, T046, T047, T048
+
+### Metrics
+- Total Requirements: **23** (17 FR + 6 SC)
+- Total Tasks: **53**
+- Coverage % (requirements with >=1 mapped task): **100%** (23/23)
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-40 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+- Optional: `Run /speckit.specify` later if you want to clean low-severity wording duplication/ambiguity noted in UC-40 (`promptly` and duplicate rapid-burst edge-case phrasing).

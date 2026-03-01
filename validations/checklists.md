@@ -442,3 +442,117 @@ Suggested rerun:
 Result: **Pass** for standard PR review gate.
 
 Reason: All previously open checklist items were resolved by adding explicit FR-to-acceptance traceability, introducing a requirement and scenarios for in-view session expiry boundary handling, and adding a detailed traceability matrix.
+
+## UC-40
+
+**Q1. Which checklist focus should be mandatory for this UC-40 run?**
+A) Real-time correctness + ordering + conflict rules
+B) Resilience/recovery + outage/disconnect/rejoin
+C) Performance/latency + batching measurability
+D) Balanced mix of A+B+C
+
+**Q2. What rigor level should this checklist target?**
+A) Lightweight author self-check (10–15 items)
+B) Standard PR reviewer gate (16–25 items)
+C) Formal release gate (26–35 items)
+
+**Q3. Who is the primary user of this checklist right now?**
+A) Spec author
+B) PR reviewer/team lead
+C) QA/test designer
+D) Shared (author + reviewer + QA)
+
+#### My response: A, B, B
+
+### UC-40 Checked Checklist (realtime-requirements.md)
+
+- [x] CHK001 Are requirements defined for all real-time scenario classes (primary, alternate, exception, recovery, and non-functional) for UC-40? [Completeness, Spec §User Scenarios & Testing]
+- [x] CHK002 Are ordering requirements specified for both sequential and near-simultaneous updates across all participants? [Completeness, Spec §FR-002, Spec §FR-010]
+- [x] CHK003 Are outage-period action disposition requirements fully specified (including rejection and retry guidance)? [Completeness, Spec §FR-005, Spec §User Story 2 Scenario 2]
+- [x] CHK004 Are reconnect and rejoin requirements specified as distinct behaviors with explicit boundaries? [Completeness, Spec §FR-003, Spec §FR-013, Spec §User Story 3 Scenario 4]
+- [ ] CHK005 Is “normal expected multiplayer load” defined with clear boundaries to prevent interpretation drift? [Clarity, Ambiguity, Spec §FR-008, Spec §Assumptions]
+- [ ] CHK006 Is “first valid action received by the server” defined clearly enough to avoid ambiguity in validity precedence? [Clarity, Spec §FR-010, Spec §Clarifications]
+- [ ] CHK007 Is “retry guidance” specified with sufficient precision so reviewers can judge requirement completeness? [Clarity, Spec §FR-005]
+- [x] CHK008 Is “resume from current authoritative match state” defined with explicit minimum required state fields? [Clarity, Spec §User Story 3 Scenario 4, Spec §Key Entities]
+- [x] CHK009 Do disconnection requirements consistently prohibit separate timeout-removal across scenarios, FRs, and assumptions? [Consistency, Spec §User Story 3 Scenario 3, Spec §FR-012, Spec §Assumptions]
+- [x] CHK010 Do batching requirements align consistently between user scenarios, FR-009, and success criteria references? [Consistency, Spec §User Story 3 Scenario 1, Spec §FR-009, Spec §SC-005]
+- [x] CHK011 Do conflict-resolution rules remain consistent between clarifications, FR-010, and key entity definitions? [Consistency, Spec §Clarifications, Spec §FR-010, Spec §Key Entities]
+- [x] CHK012 Are latency and resynchronization targets objectively measurable and free of implementation-specific wording? [Acceptance Criteria, Measurability, Spec §SC-001, Spec §SC-003]
+- [x] CHK013 Are outage and recovery outcomes measurable enough for pass/fail determination in review? [Acceptance Criteria, Spec §SC-004, Spec §FR-005, Spec §FR-006]
+- [x] CHK014 Are consistency goals under rapid-update/conflict conditions stated in objectively verifiable terms? [Acceptance Criteria, Spec §SC-005]
+- [x] CHK015 Are requirements complete for newly joined clients receiving current state before interaction? [Coverage, Spec §FR-003, Traceability §AT-40-03]
+- [x] CHK016 Are requirements complete for temporary interruption, resync, and prolonged degradation without state corruption? [Coverage, Spec §FR-004, Spec §Edge Cases, Traceability §AT-40-04/AT-40-05]
+- [x] CHK017 Are requirements complete for server unavailability and recovery with explicit behavior in both phases? [Coverage, Spec §FR-005, Spec §FR-006, Traceability §AT-40-06/AT-40-07]
+- [ ] CHK018 Are boundary requirements specified for out-of-order delivery and stale-state prevention at client side? [Edge Case, Gap, Spec §FR-002, Spec §FR-003]
+- [x] CHK019 Are requirements explicit for player-visible feedback when an action is rejected due to conflict outcomes? [Edge Case, Spec §FR-011]
+- [x] CHK020 Are requirements explicit for the boundary where rejoin is allowed versus denied after timer-loss transition? [Edge Case, Spec §FR-013, Spec §User Story 3 Scenario 3-4]
+- [ ] CHK021 Are observability requirements documented for ordering anomalies, resync latency, and outage rejection events, or intentionally excluded? [Gap, Non-Functional, Plan §Quality Gate]
+- [ ] CHK022 Are reliability expectations under degraded network conditions stated without vague qualitative terms? [Non-Functional, Clarity, Spec §Edge Cases, Spec §SC-003]
+- [x] CHK023 Are dependency requirements explicit for participant-state tracking, availability signaling, and authoritative version correlation? [Dependency, Spec §Dependencies]
+- [x] CHK024 Are assumptions about match-rule ownership (timer-driven loss outcomes) documented as validated constraints rather than implicit design choices? [Assumption, Spec §Assumptions, Spec §FR-012]
+- [ ] CHK025 Are any ambiguous terms (for example “quickly,” “stable,” “when possible”) quantified or constrained enough for reviewer interpretation? [Ambiguity, Spec §User Stories, Spec §FR-008, Spec §Edge Cases]
+- [ ] CHK026 Is traceability complete and conflict-free where FR-012 references clarified behavior superseding AT-40-14 expectations? [Conflict, Traceability, Spec §Traceability Matrix]
+
+#### Summary: 18/26 items checked complete.
+
+### UC-40 validation outcome (realtime-requirements.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 8 checklist items remain incomplete (CHK005, CHK006, CHK007, CHK018, CHK021, CHK022, CHK025, CHK026), and they materially affect requirement clarity, edge-case determinism, observability scope, and conflict-free traceability needed for reliable implementation and review.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK005** (define “normal expected multiplayer load” boundaries): **Necessary = Yes**. The CMS needs explicit load boundaries so FR-008 can be reviewed and tested objectively; otherwise “stable under normal load” is interpretation-dependent.
+- **CHK006** (clarify “first valid action received by the server” validity precedence): **Necessary = Yes**. Conflict resolution is core multiplayer integrity logic; validity criteria must be explicit to prevent inconsistent winner determination across services/tests.
+- **CHK007** (precision of outage retry guidance): **Necessary = Yes**. During outages, deterministic player messaging and retry expectations are required to avoid contradictory client behavior and support consistent UX validation.
+- **CHK018** (out-of-order/stale-state boundary requirements): **Necessary = Yes**. Real-time CMS behavior depends on explicit stale-update handling so clients cannot regress state or diverge under delayed delivery.
+- **CHK021** (observability for ordering anomalies/resync latency/outage rejections): **Necessary = Yes**. Operational diagnostics are required to detect and resolve real-time synchronization failures in production and to enforce quality gates.
+- **CHK022** (degraded-network reliability wording without vagueness): **Necessary = Yes**. Reliability expectations must be measurable/reviewable; qualitative wording alone weakens acceptance and test reproducibility.
+- **CHK025** (quantify ambiguous terms like “quickly,” “stable,” “when possible”): **Necessary = Yes**. Ambiguous terms create implementation drift and reduce PR reviewer confidence in requirement completeness.
+- **CHK026** (traceability conflict around FR-012 vs AT-40-14 superseded behavior): **Necessary = Yes**. The CMS requires unambiguous FR-to-AT mapping; unresolved supersession conflicts can cause false failures or outdated tests to be treated as canonical.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK005, CHK006, CHK007, CHK018, CHK021, CHK022, CHK025, and CHK026 in `specs/040-update-match-realtime/spec.md` (and align acceptance-test traceability text for the FR-012 clarification supersession) before proceeding.
+
+Suggested rerun:
+- `Run /speckit.specify`
+- `Run /speckit.plan` (if clarification/traceability and NFR wording updates affect planning artifacts)
+
+### UC-40 Recheck (realtime-requirements.md)
+
+- [x] CHK001 Are requirements defined for all real-time scenario classes (primary, alternate, exception, recovery, and non-functional) for UC-40? [Completeness, Spec §User Scenarios & Testing]
+- [x] CHK002 Are ordering requirements specified for both sequential and near-simultaneous updates across all participants? [Completeness, Spec §FR-002, Spec §FR-010]
+- [x] CHK003 Are outage-period action disposition requirements fully specified (including rejection and retry guidance)? [Completeness, Spec §FR-005, Spec §User Story 2 Scenario 2]
+- [x] CHK004 Are reconnect and rejoin requirements specified as distinct behaviors with explicit boundaries? [Completeness, Spec §FR-003, Spec §FR-013, Spec §User Story 3 Scenario 4]
+- [x] CHK005 Is “normal expected multiplayer load” defined with clear boundaries to prevent interpretation drift? [Clarity, Ambiguity, Spec §FR-008, Spec §Assumptions]
+- [x] CHK006 Is “first valid action received by the server” defined clearly enough to avoid ambiguity in validity precedence? [Clarity, Spec §FR-010, Spec §Clarifications]
+- [x] CHK007 Is “retry guidance” specified with sufficient precision so reviewers can judge requirement completeness? [Clarity, Spec §FR-005]
+- [x] CHK008 Is “resume from current authoritative match state” defined with explicit minimum required state fields? [Clarity, Spec §User Story 3 Scenario 4, Spec §Key Entities]
+- [x] CHK009 Do disconnection requirements consistently prohibit separate timeout-removal across scenarios, FRs, and assumptions? [Consistency, Spec §User Story 3 Scenario 3, Spec §FR-012, Spec §Assumptions]
+- [x] CHK010 Do batching requirements align consistently between user scenarios, FR-009, and success criteria references? [Consistency, Spec §User Story 3 Scenario 1, Spec §FR-009, Spec §SC-005]
+- [x] CHK011 Do conflict-resolution rules remain consistent between clarifications, FR-010, and key entity definitions? [Consistency, Spec §Clarifications, Spec §FR-010, Spec §Key Entities]
+- [x] CHK012 Are latency and resynchronization targets objectively measurable and free of implementation-specific wording? [Acceptance Criteria, Measurability, Spec §SC-001, Spec §SC-003]
+- [x] CHK013 Are outage and recovery outcomes measurable enough for pass/fail determination in review? [Acceptance Criteria, Spec §SC-004, Spec §FR-005, Spec §FR-006]
+- [x] CHK014 Are consistency goals under rapid-update/conflict conditions stated in objectively verifiable terms? [Acceptance Criteria, Spec §SC-005]
+- [x] CHK015 Are requirements complete for newly joined clients receiving current state before interaction? [Coverage, Spec §FR-003, Traceability §AT-40-03]
+- [x] CHK016 Are requirements complete for temporary interruption, resync, and prolonged degradation without state corruption? [Coverage, Spec §FR-004, Spec §Edge Cases, Traceability §AT-40-04/AT-40-05]
+- [x] CHK017 Are requirements complete for server unavailability and recovery with explicit behavior in both phases? [Coverage, Spec §FR-005, Spec §FR-006, Traceability §AT-40-06/AT-40-07]
+- [x] CHK018 Are boundary requirements specified for out-of-order delivery and stale-state prevention at client side? [Edge Case, Gap, Spec §FR-002, Spec §FR-003]
+- [x] CHK019 Are requirements explicit for player-visible feedback when an action is rejected due to conflict outcomes? [Edge Case, Spec §FR-011]
+- [x] CHK020 Are requirements explicit for the boundary where rejoin is allowed versus denied after timer-loss transition? [Edge Case, Spec §FR-013, Spec §User Story 3 Scenario 3-4]
+- [x] CHK021 Are observability requirements documented for ordering anomalies, resync latency, and outage rejection events, or intentionally excluded? [Gap, Non-Functional, Plan §Quality Gate]
+- [x] CHK022 Are reliability expectations under degraded network conditions stated without vague qualitative terms? [Non-Functional, Clarity, Spec §Edge Cases, Spec §SC-003]
+- [x] CHK023 Are dependency requirements explicit for participant-state tracking, availability signaling, and authoritative version correlation? [Dependency, Spec §Dependencies]
+- [x] CHK024 Are assumptions about match-rule ownership (timer-driven loss outcomes) documented as validated constraints rather than implicit design choices? [Assumption, Spec §Assumptions, Spec §FR-012]
+- [x] CHK025 Are any ambiguous terms (for example “quickly,” “stable,” “when possible”) quantified or constrained enough for reviewer interpretation? [Ambiguity, Spec §User Stories, Spec §FR-008, Spec §Edge Cases]
+- [x] CHK026 Is traceability complete and conflict-free where FR-012 references clarified behavior superseding AT-40-14 expectations? [Conflict, Traceability, Spec §Traceability Matrix]
+
+#### Summary: 26/26 items checked complete.
+
+### UC-40 recheck validation outcome
+
+Result: **Pass** for standard PR review gate.
+
+Reason: The spec now defines normal-load bounds, explicit conflict validity precedence, explicit outage retry condition guidance, stale/out-of-order update rejection, observability signal requirements, quantified degraded-network reliability targets, and conflict-free FR-to-AT traceability wording for timer-driven disconnection behavior.

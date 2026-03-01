@@ -192,3 +192,60 @@ Options
 
 #### My response: B; full profile shows all history
 ----------------------------------------
+
+## UC-40
+
+## Question 1: What disconnection timeout should trigger automatic player removal from an active match?
+Options
+- A: 30 seconds
+- B: 60 seconds
+- C: 120 seconds
+- D: 300 seconds
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: No disconnection timeout
+----------------------------------------
+
+## Question 2: Which rule should decide the winner when conflicting actions arrive nearly simultaneously?
+Options
+- A: First valid action received by the server wins
+- B: Current turn owner always wins ties
+- C: Earliest client timestamp wins
+- D: Random tie-breaker between valid actions
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 3: What should happen to a player action submitted while the server is temporarily unavailable?
+Options
+- A: Queue and auto-apply once server recovers
+- B: Reject immediately with clear retry message
+- C: Retry silently in background until success
+- D: Accept locally then reconcile later
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 4: What rapid-update batching window should the system use before sending a consolidated update?
+Options
+- A: No batching window (send each update)
+- B: 100 ms batching window
+- C: 250 ms batching window
+- D: 500 ms batching window
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 5: What rejoin policy should apply to a disconnected player in an active match?
+Options
+- A: Rejoin allowed only before timer-based loss occurs
+- B: Rejoin allowed anytime until match ends, even after timer-based loss
+- C: Rejoin not allowed after any disconnect
+- D: Rejoin allowed only if all opponents approve
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------

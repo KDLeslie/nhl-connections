@@ -53,3 +53,17 @@ After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 ca
 Cross-cutting tasks that were previously identified in analysis (Storybook/component bundle work, explicit no-filter/sort coverage, full-history path coverage, traceability evidence artifact publication, and final quality gates) are now positioned in a consistent order and do not introduce circular or deadlocking dependencies.
 
 So, there are no invalid blocking dependencies in the UC-04 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-40
+
+There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared versioning, connection/action schemas, event/version guard utilities, session-role middleware, and reliability/traceability primitives are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story keeps coherent internal ordering (tests/contracts first, then core services/endpoints, then frontend integration where applicable).
+
+Cross-cutting tasks added from analysis outcomes (Storybook/component-structure tasks, CI workflow gate task, and explicit SC-001/SC-003 latency-threshold assertion tasks) are positioned in Phase 6 and do not introduce circular or deadlocking dependencies with core story implementation.
+
+The dependency declarations in the execution-order section are internally consistent: user stories are independent after foundation, polish depends on desired story completion, and no task requires a later phase artifact to unblock earlier phases.
+
+So, there are no invalid blocking dependencies in the UC-40 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.

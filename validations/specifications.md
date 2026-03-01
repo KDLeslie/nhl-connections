@@ -110,3 +110,30 @@ Key entities, assumptions, and dependencies are plausible and largely consistent
 The success criteria are not direct restatements from UC-04/SC-04/AT-04, but they are reasonable measurable outcomes and do not conflict with the use case.
 
 Validation result: pass for UC-04 under the updated criterion (clarification changes allowed).
+
+## UC-40
+
+User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.
+Main acceptance scenario is repeated from AT-40-01.
+Main flow outcome (authoritative match-state changes are propagated to connected players in real time and reflected without manual refresh) is repeated from SC-40 main narrative and AT-40-01/AT-40-08 expected results.
+Main flow ordering behavior is repeated from AT-40-02.
+Join/reconnect current-state bootstrap behavior is repeated from AT-40-03.
+Side flow is repeated from UC-40 extension 4a and SC-40 Alternative Scenario 4a.
+Side flow is repeated from AT-40-04 and AT-40-05.
+Side flow is repeated from UC-40 extension 2a and SC-40 Alternative Scenario 2a.
+Side flow is repeated from AT-40-06 and recovery behavior is repeated from AT-40-07.
+Side flow is repeated from UC-40 extension 1a and SC-40 Alternative Scenario 1a.
+Side flow is repeated from AT-40-10 and AT-40-11.
+Side flow is repeated from UC-40 extension 3a and SC-40 Alternative Scenario 3a.
+Side flow is repeated from AT-40-12 and AT-40-13.
+UC-40 extension 4b timeout-removal flow is intentionally replaced in spec.md by clarification-derived timer-loss handling (no separate disconnection-timeout policy), which is permitted by the updated validation rule.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-011 map to UC-40/SC-40/AT-40 flow behavior for propagation, ordering, resynchronization, outage handling, rapid updates, and conflict resolution.
+FR-012 through FR-013 come from the clarification session and validly supersede UC-40 extension 4b/AT-40-14/AT-40-15 timeout-removal assumptions with timer-based loss and bounded rejoin behavior.
+
+Key entities, assumptions, and dependencies are plausible and consistent with the scenario/test artifacts, with clarification-based disconnect policy explicitly documented.
+
+The success criteria are not direct restatements from UC-40/SC-40/AT-40, but they are reasonable measurable outcomes and do not conflict with the use case under the clarification rule.
+
+Validation result: pass for UC-40 under the updated criterion (clarification changes allowed).
