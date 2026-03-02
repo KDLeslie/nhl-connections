@@ -556,3 +556,134 @@ Suggested rerun:
 Result: **Pass** for standard PR review gate.
 
 Reason: The spec now defines normal-load bounds, explicit conflict validity precedence, explicit outage retry condition guidance, stale/out-of-order update rejection, observability signal requirements, quantified degraded-network reliability targets, and conflict-free FR-to-AT traceability wording for timer-driven disconnection behavior.
+
+## UC-41
+
+**Q1. Which checklist focus should be primary for UC-41 requirements quality?**
+A) Non-functional rigor (performance/reliability/scalability)
+B) Scenario completeness (primary/alternate/exception/recovery)
+C) Contract and traceability quality
+D) Balanced mix of A+B+C
+
+**Q2. How strict should this checklist be used?**
+A) Lightweight author self-check
+B) PR review gate (recommended default)
+C) Release gate
+
+**Q3. Should the checklist explicitly include constitution-compliance requirement-quality checks (security/RBAC, server-authoritative integrity, docs/testing gates)?**
+A) Yes, include as mandatory section
+B) Include only if already in spec sections
+C) Exclude for this run
+
+#### My response: D, B, A
+
+### UC-41 Checked Checklist (requirements-quality-pr.md)
+
+- [x] CHK001 Are requirements explicitly documented for all UC-41 scenario classes: primary, alternate/capacity, exception/outage, and recovery? [Completeness, Spec §User Scenarios & Testing]
+- [x] CHK002 Are request-lifecycle requirements complete from submission through terminal outcomes (`matched`, `expired`, `failed`) without missing transitions? [Completeness, Spec §Functional Requirements FR-001..FR-010a, Data Model §MatchmakingRequest]
+- [x] CHK003 Are queue-behavior requirements complete for trigger, ordering rule, dequeue behavior, and expiry handling? [Completeness, Spec §FR-005/FR-005a/FR-007/FR-007a/FR-008a]
+- [x] CHK004 Are outage requirements complete for unavailable-state messaging, unaffected active matches, and post-recovery retry requirements? [Completeness, Spec §FR-009/FR-010/FR-010a]
+- [ ] CHK005 Is “predefined utilization threshold” defined with enough precision to avoid interpretation drift across teams? [Clarity, Ambiguity, Spec §FR-005a, Plan §Technical Context]
+- [ ] CHK006 Is “no widespread request failures” clarified with objective boundaries or acceptance interpretation guidance? [Clarity, Ambiguity, Spec §FR-011]
+- [ ] CHK007 Is “clear retry guidance” specified with explicit required message intent/content boundaries for reviewers? [Clarity, Spec §FR-010a, Contract §Retry After Outage Recovery]
+- [x] CHK008 Is FIFO behavior defined clearly for tie conditions and reordering prevention under concurrent arrivals? [Clarity, Spec §FR-007a, Data Model §CapacityQueueEntry]
+- [x] CHK009 Do queue-expiry requirements remain consistent between Clarifications, Functional Requirements, Edge Cases, and Data Model transitions? [Consistency, Spec §Clarifications, Spec §FR-008a, Spec §Edge Cases, Data Model §State Transitions]
+- [x] CHK010 Do duplicate-submission requirements stay consistent between idempotency FRs and contract intake semantics? [Consistency, Spec §FR-001a, Contract §Submit Matchmaking Request]
+- [x] CHK011 Do outage-recovery requirements align between user stories, FR-010a, quickstart flow, and contract retry interface? [Consistency, Spec §User Story 3, Spec §FR-010a, Quickstart §Validation Flow, Contract §Retry After Outage Recovery]
+- [x] CHK012 Do NFR success criteria align with functional constraints (threshold-triggered capacity mode, 5-minute expiry, explicit feedback)? [Consistency, Spec §Measurable Outcomes, Spec §FR-005a/FR-008a]
+- [x] CHK013 Are assignment-latency and creation-success outcomes measurable enough for objective PR review (clear percentages, windows, load bands)? [Acceptance Criteria, Measurability, Spec §SC-001/SC-002]
+- [x] CHK014 Are outage-recovery outcomes measurable without ambiguous interpretation of “recovery completed”? [Acceptance Criteria, Spec §SC-004, Spec §FR-010a]
+- [x] CHK015 Are feedback-timeliness requirements measurable and linked to corresponding functional requirements? [Acceptance Criteria, Spec §SC-003, Spec §FR-006/FR-009]
+- [x] CHK016 Are requirements defined for normal-load and staged-burst scenarios with clear inclusion boundaries? [Coverage, Spec §Assumptions, Spec §SC-001/SC-002]
+- [x] CHK017 Are requirements defined for queue-drain recovery when capacity returns while preserving FIFO guarantees? [Coverage, Spec §User Story 2 Scenario 2, Spec §FR-007/FR-007a]
+- [ ] CHK018 Are requirements defined for user-visible outcomes when retry is not attempted after outage recovery? [Coverage, Gap, Spec §FR-010a]
+- [ ] CHK019 Are boundary-condition requirements explicit for duplicate submissions racing with queue expiry or assignment? [Edge Case, Gap, Spec §Edge Cases, Data Model §State Transitions]
+- [ ] CHK020 Are boundary requirements explicit for requests that reach expiry exactly at assignment decision time? [Edge Case, Gap, Spec §FR-008a]
+- [ ] CHK021 Are requirements explicit for capacity-threshold oscillation to prevent contradictory queue/throttle behavior? [Edge Case, Spec §Edge Cases, Spec §FR-005a]
+- [ ] CHK022 Are scalability requirements sufficiently specified beyond load examples to define the supported operational envelope? [Non-Functional, Gap, Spec §Assumptions, Plan §Technical Context]
+- [ ] CHK023 Are reliability and stability requirements defined with measurable quality indicators rather than qualitative wording only? [Non-Functional, Clarity, Spec §FR-011, Spec §SC-004]
+- [x] CHK024 Are observability requirements for queue depth, wait time, throttle rate, and outage notifications explicitly specified or intentionally excluded? [Non-Functional, Gap, Research §Decision 6, Contract §Admin Operational Summary]
+- [ ] CHK025 Are dependency requirements for matchmaking availability, server capacity, and network reliability stated as verifiable constraints rather than assumptions alone? [Dependency, Spec §Dependencies, Assumption]
+- [x] CHK026 Are assumptions about unchanged authentication/session behavior reconciled with role-specific contract access requirements? [Assumption, Spec §Assumptions, Spec §CR-003, Contract §Roles]
+- [x] CHK027 Are constitutional requirements for architecture boundaries and data ownership expressed as requirement-quality checks with no hidden implementation assumptions? [Traceability, Spec §Constitutional Requirements CR-001/CR-002, Constitution §I]
+- [x] CHK028 Are security/RBAC requirement statements sufficiently explicit for reviewer interpretation across `admin`, `registered_user`, and `guest_user` roles? [Traceability, Clarity, Spec §CR-003, Constitution §II]
+- [x] CHK029 Are server-authoritative integrity requirements for concurrent matchmaking outcomes explicit and conflict-free with recovery and queue policies? [Traceability, Consistency, Spec §CR-004, Constitution §III]
+- [x] CHK030 Are testing/documentation gate requirements stated so reviewers can map each major requirement area to expected integration/contract/documentation artifacts? [Traceability, Spec §CR-005/CR-007, Plan §Constitution Check]
+- [ ] CHK031 Is any ambiguity left around precedence when queue expiry, outage recovery, and explicit retry requirements intersect? [Ambiguity, Conflict, Spec §FR-008a/FR-010a]
+- [ ] CHK032 Are any conflicts present between fast-match goals and fairness controls (FIFO, idempotency, expiry) that require explicit precedence text? [Conflict, Spec §SC-001, Spec §FR-001a/FR-007a/FR-008a]
+- [x] CHK033 Is the term “capacity reached” consistently used with the clarified threshold-trigger definition across all artifacts? [Consistency, Ambiguity, Spec §Clarifications, Spec §FR-005a, Contract §Policy Rules]
+
+#### Summary: 21/33 items checked complete.
+
+### UC-41 validation outcome (requirements-quality-pr.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 12 checklist items remain incomplete (CHK005, CHK006, CHK007, CHK018, CHK019, CHK020, CHK021, CHK022, CHK023, CHK025, CHK031, CHK032). These gaps materially affect clarity, deterministic edge-case behavior, measurable reliability/scalability quality, and conflict-free requirement precedence needed for implementation and review.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK005** (precision of predefined utilization threshold): **Necessary = Yes**. Capacity mode trigger precision is core to UC-41 behavior; without objective threshold semantics, queue/throttle activation is implementation-dependent and inconsistent across teams.
+- **CHK006** (objective meaning of “no widespread request failures”): **Necessary = Yes**. CMS review requires measurable failure boundaries to validate FR-011 and avoid subjective acceptance decisions.
+- **CHK007** (explicit retry-guidance content boundaries): **Necessary = Yes**. Outage recovery UX and backend behavior depend on deterministic retry messaging requirements to prevent client divergence and unclear player actions.
+- **CHK018** (user-visible outcome when retry is not attempted): **Necessary = Yes**. FR-010a requires explicit retry; the CMS needs terminal behavior for non-retry cases to avoid indefinite limbo states.
+- **CHK019** (duplicate-submission race with expiry/assignment): **Necessary = Yes**. Concurrent request races are realistic under UC-41 load and must be specified to preserve idempotency and request integrity.
+- **CHK020** (expiry-at-assignment boundary rule): **Necessary = Yes**. Exact-boundary precedence is required for deterministic assignment/expiry decisions and test reproducibility.
+- **CHK021** (threshold oscillation handling): **Necessary = Yes**. Oscillation can cause contradictory queue/throttle transitions; explicit hysteresis/precedence behavior is needed for stable capacity control.
+- **CHK022** (supported operational scalability envelope): **Necessary = Yes**. UC-41 is concurrency-focused; beyond examples, the CMS needs defined supported limits for meaningful planning, review, and capacity validation.
+- **CHK023** (measurable reliability/stability indicators): **Necessary = Yes**. Qualitative stability wording is insufficient for PR gate validation; concrete indicators are required to evaluate real-time resilience claims.
+- **CHK025** (verifiable dependency constraints): **Necessary = Yes**. Matchmaking availability, capacity, and network assumptions must be expressed as verifiable constraints so requirements are implementable and testable.
+- **CHK031** (precedence across expiry, outage recovery, explicit retry): **Necessary = Yes**. Intersecting policies require explicit precedence to prevent contradictory outcomes for the same request state.
+- **CHK032** (precedence between speed goals and fairness controls): **Necessary = Yes**. Fast-match targets can conflict with FIFO/idempotency/expiry fairness rules; explicit priority prevents policy drift and review ambiguity.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK005, CHK006, CHK007, CHK018, CHK019, CHK020, CHK021, CHK022, CHK023, CHK025, CHK031, and CHK032 in `specs/041-concurrent-match-handling/spec.md` (and align related wording in `contracts/matchmaking-concurrency-api.md`, `data-model.md`, and `quickstart.md` where policy precedence/boundaries are expressed).
+
+Suggested rerun:
+- `Run /speckit.specify`
+- `Run /speckit.plan` (if /specify updates policy boundaries, measurable NFRs, dependencies, or precedence/traceability wording)
+
+### UC-41 Recheck (requirements-quality-pr.md)
+
+- [x] CHK001 Are requirements explicitly documented for all UC-41 scenario classes: primary, alternate/capacity, exception/outage, and recovery? [Completeness, Spec §User Scenarios & Testing]
+- [x] CHK002 Are request-lifecycle requirements complete from submission through terminal outcomes (`matched`, `expired`, `failed`) without missing transitions? [Completeness, Spec §Functional Requirements FR-001..FR-010a, Data Model §MatchmakingRequest]
+- [x] CHK003 Are queue-behavior requirements complete for trigger, ordering rule, dequeue behavior, and expiry handling? [Completeness, Spec §FR-005/FR-005a/FR-007/FR-007a/FR-008a]
+- [x] CHK004 Are outage requirements complete for unavailable-state messaging, unaffected active matches, and post-recovery retry requirements? [Completeness, Spec §FR-009/FR-010/FR-010a]
+- [x] CHK005 Is “predefined utilization threshold” defined with enough precision to avoid interpretation drift across teams? [Clarity, Ambiguity, Spec §FR-005a, Plan §Technical Context]
+- [x] CHK006 Is “no widespread request failures” clarified with objective boundaries or acceptance interpretation guidance? [Clarity, Ambiguity, Spec §FR-011]
+- [x] CHK007 Is “clear retry guidance” specified with explicit required message intent/content boundaries for reviewers? [Clarity, Spec §FR-010a, Contract §Retry After Outage Recovery]
+- [x] CHK008 Is FIFO behavior defined clearly for tie conditions and reordering prevention under concurrent arrivals? [Clarity, Spec §FR-007a, Data Model §CapacityQueueEntry]
+- [x] CHK009 Do queue-expiry requirements remain consistent between Clarifications, Functional Requirements, Edge Cases, and Data Model transitions? [Consistency, Spec §Clarifications, Spec §FR-008a, Spec §Edge Cases, Data Model §State Transitions]
+- [x] CHK010 Do duplicate-submission requirements stay consistent between idempotency FRs and contract intake semantics? [Consistency, Spec §FR-001a, Contract §Submit Matchmaking Request]
+- [x] CHK011 Do outage-recovery requirements align between user stories, FR-010a, quickstart flow, and contract retry interface? [Consistency, Spec §User Story 3, Spec §FR-010a, Quickstart §Validation Flow, Contract §Retry After Outage Recovery]
+- [x] CHK012 Do NFR success criteria align with functional constraints (threshold-triggered capacity mode, 5-minute expiry, explicit feedback)? [Consistency, Spec §Measurable Outcomes, Spec §FR-005a/FR-008a]
+- [x] CHK013 Are assignment-latency and creation-success outcomes measurable enough for objective PR review (clear percentages, windows, load bands)? [Acceptance Criteria, Measurability, Spec §SC-001/SC-002]
+- [x] CHK014 Are outage-recovery outcomes measurable without ambiguous interpretation of “recovery completed”? [Acceptance Criteria, Spec §SC-004, Spec §FR-010a]
+- [x] CHK015 Are feedback-timeliness requirements measurable and linked to corresponding functional requirements? [Acceptance Criteria, Spec §SC-003, Spec §FR-006/FR-009]
+- [x] CHK016 Are requirements defined for normal-load and staged-burst scenarios with clear inclusion boundaries? [Coverage, Spec §Assumptions, Spec §SC-001/SC-002]
+- [x] CHK017 Are requirements defined for queue-drain recovery when capacity returns while preserving FIFO guarantees? [Coverage, Spec §User Story 2 Scenario 2, Spec §FR-007/FR-007a]
+- [x] CHK018 Are requirements defined for user-visible outcomes when retry is not attempted after outage recovery? [Coverage, Gap, Spec §FR-010a]
+- [x] CHK019 Are boundary-condition requirements explicit for duplicate submissions racing with queue expiry or assignment? [Edge Case, Gap, Spec §Edge Cases, Data Model §State Transitions]
+- [x] CHK020 Are boundary requirements explicit for requests that reach expiry exactly at assignment decision time? [Edge Case, Gap, Spec §FR-008a]
+- [x] CHK021 Are requirements explicit for capacity-threshold oscillation to prevent contradictory queue/throttle behavior? [Edge Case, Spec §Edge Cases, Spec §FR-005a]
+- [x] CHK022 Are scalability requirements sufficiently specified beyond load examples to define the supported operational envelope? [Non-Functional, Gap, Spec §Assumptions, Plan §Technical Context]
+- [x] CHK023 Are reliability and stability requirements defined with measurable quality indicators rather than qualitative wording only? [Non-Functional, Clarity, Spec §FR-011, Spec §SC-004]
+- [x] CHK024 Are observability requirements for queue depth, wait time, throttle rate, and outage notifications explicitly specified or intentionally excluded? [Non-Functional, Gap, Research §Decision 6, Contract §Admin Operational Summary]
+- [x] CHK025 Are dependency requirements for matchmaking availability, server capacity, and network reliability stated as verifiable constraints rather than assumptions alone? [Dependency, Spec §Dependencies, Assumption]
+- [x] CHK026 Are assumptions about unchanged authentication/session behavior reconciled with role-specific contract access requirements? [Assumption, Spec §Assumptions, Spec §CR-003, Contract §Roles]
+- [x] CHK027 Are constitutional requirements for architecture boundaries and data ownership expressed as requirement-quality checks with no hidden implementation assumptions? [Traceability, Spec §Constitutional Requirements CR-001/CR-002, Constitution §I]
+- [x] CHK028 Are security/RBAC requirement statements sufficiently explicit for reviewer interpretation across `admin`, `registered_user`, and `guest_user` roles? [Traceability, Clarity, Spec §CR-003, Constitution §II]
+- [x] CHK029 Are server-authoritative integrity requirements for concurrent matchmaking outcomes explicit and conflict-free with recovery and queue policies? [Traceability, Consistency, Spec §CR-004, Constitution §III]
+- [x] CHK030 Are testing/documentation gate requirements stated so reviewers can map each major requirement area to expected integration/contract/documentation artifacts? [Traceability, Spec §CR-005/CR-007, Plan §Constitution Check]
+- [x] CHK031 Is any ambiguity left around precedence when queue expiry, outage recovery, and explicit retry requirements intersect? [Ambiguity, Conflict, Spec §FR-008a/FR-010a]
+- [x] CHK032 Are any conflicts present between fast-match goals and fairness controls (FIFO, idempotency, expiry) that require explicit precedence text? [Conflict, Spec §SC-001, Spec §FR-001a/FR-007a/FR-008a]
+- [x] CHK033 Is the term “capacity reached” consistently used with the clarified threshold-trigger definition across all artifacts? [Consistency, Ambiguity, Spec §Clarifications, Spec §FR-005a, Contract §Policy Rules]
+
+#### Summary: 33/33 items checked complete.
+
+### UC-41 recheck validation outcome
+
+Result: **Pass** for standard PR review gate.
+
+Reason: previously unresolved UC-41 requirement-quality gaps were addressed by adding explicit capacity trigger/exit thresholds, measurable stability/failure constraints, explicit recovery retry and no-retry outcomes, boundary-condition precedence rules (duplicate/expiry/assignment interactions), operational envelope constraints, and verifiable dependency constraints.

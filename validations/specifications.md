@@ -137,3 +137,27 @@ Key entities, assumptions, and dependencies are plausible and consistent with th
 The success criteria are not direct restatements from UC-40/SC-40/AT-40, but they are reasonable measurable outcomes and do not conflict with the use case under the clarification rule.
 
 Validation result: pass for UC-40 under the updated criterion (clarification changes allowed).
+
+## UC-41
+
+User story is from the summary of UC-41, and is consistent with SC-41 main scenario narrative.
+Main acceptance scenario is repeated from AT-41-01.
+Main flow outcome (many concurrent requests are processed, resources are allocated, matches are created in parallel, and players are assigned quickly) is repeated from SC-41 main narrative and AT-41-01/AT-41-03 expected results.
+Scalability behavior under increasing staged demand is repeated from AT-41-02.
+Match-isolation behavior is repeated from AT-41-08.
+Side flow is repeated from UC-41 extension 3a and SC-41 Alternative Scenario 3a.
+Side flow is repeated from AT-41-04.
+Capacity-recovery queue processing behavior is repeated from AT-41-05.
+Side flow is repeated from UC-41 extension 2a and SC-41 Alternative Scenario 2a.
+Side flow is repeated from AT-41-06.
+Recovery flow is repeated from AT-41-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-013 map to UC-41/SC-41/AT-41 flow behavior for concurrent intake, parallel match creation, capacity handling, outage messaging/recovery, stability, and match isolation.
+FR-001a (idempotent one-active request per player/session), FR-005a (utilization-threshold entry to capacity mode), FR-007a (FIFO queue processing), FR-008a (5-minute queue expiry with explicit feedback), and FR-010a (explicit retry required after recovery) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies are plausible and consistent with the scenario/test artifacts, including explicit queueing lifecycle and availability-state handling.
+
+The success criteria are not direct restatements from UC-41/SC-41/AT-41, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-41 under the updated criterion (clarification changes allowed).

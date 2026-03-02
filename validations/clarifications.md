@@ -217,35 +217,59 @@ Options
 #### My response: A
 ----------------------------------------
 
-## Question 3: What should happen to a player action submitted while the server is temporarily unavailable?
+## UC-41
+
+## Question 1: When capacity is exceeded, what queue processing policy should govern delayed matchmaking requests?
 Options
-- A: Queue and auto-apply once server recovers
-- B: Reject immediately with clear retry message
-- C: Retry silently in background until success
-- D: Accept locally then reconcile later
-- Short: Provide a different short answer (<=5 words)
-
-#### My response: B
-----------------------------------------
-
-## Question 4: What rapid-update batching window should the system use before sending a consolidated update?
-Options
-- A: No batching window (send each update)
-- B: 100 ms batching window
-- C: 250 ms batching window
-- D: 500 ms batching window
-- Short: Provide a different short answer (<=5 words)
-
-#### My response: B
-----------------------------------------
-
-## Question 5: What rejoin policy should apply to a disconnected player in an active match?
-Options
-- A: Rejoin allowed only before timer-based loss occurs
-- B: Rejoin allowed anytime until match ends, even after timer-based loss
-- C: Rejoin not allowed after any disconnect
-- D: Rejoin allowed only if all opponents approve
+- A: Process queued matchmaking requests strictly first-in, first-out (FIFO)
+- B: Prioritize smaller matches first to maximize throughput
+- C: Prioritize by player wait-time tiers (aging priority buckets)
+- D: Prioritize by player type (e.g., registered over guest)
 - Short: Provide a different short answer (<=5 words)
 
 #### My response: A
+----------------------------------------
+
+## Question 2: How should duplicate matchmaking submissions from the same player/session be handled?
+Options
+- A: Treat every submission as a new independent matchmaking request
+- B: Reject duplicate submissions only while request is processing
+- C: Enforce idempotency: one active matchmaking request per player/session
+- D: Allow duplicates but merge them later during assignment
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C
+----------------------------------------
+
+## Question 3: What primary rule should trigger queueing/throttling into capacity mode?
+Options
+- A: Trigger capacity mode only when hard match-slot limit is reached
+- B: Trigger capacity mode when server utilization crosses a defined threshold (before hard limit)
+- C: Trigger capacity mode when matchmaking latency exceeds target for a sustained window
+- D: Trigger capacity mode only after assignment failures begin
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 4: After a temporary matchmaking outage, how should previously delayed requests be resumed?
+Options
+- A: Automatically retry queued/throttled requests after outage recovery without user action
+- B: Require explicit player retry after outage recovery, with clear prompt/message
+- C: Automatically retry once, then require manual retry if it fails
+- D: Cancel all pending requests and require a full rematch flow
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 5: What maximum wait time should a queued matchmaking request have before it expires with clear failure feedback?
+Options
+- A: Keep requests queued indefinitely until matched
+- B: Expire queued requests after 2 minutes
+- C: Expire queued requests after 5 minutes
+- D: Expire queued requests after 10 minutes
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C
 ----------------------------------------

@@ -67,3 +67,17 @@ Cross-cutting tasks added from analysis outcomes (Storybook/component-structure 
 The dependency declarations in the execution-order section are internally consistent: user stories are independent after foundation, polish depends on desired story completion, and no task requires a later phase artifact to unblock earlier phases.
 
 So, there are no invalid blocking dependencies in the UC-40 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-41
+
+There are phase-level blocking dependencies in `specs/041-concurrent-match-handling/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared policy constants, availability/precedence evaluators, repositories, and traceability scaffolding are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story still preserves coherent internal ordering (tests/contracts first, then domain/service implementation, then controller wiring, then frontend integration).
+
+Cross-cutting tasks that were identified in UC-41 analysis (explicit RBAC/authz guard and verification, active-match continuity validation, and Storybook/component-structure work) are now placed in Phase 6 and do not introduce circular or deadlocking dependencies with core story implementation.
+
+The dependency declarations in the execution-order section are internally consistent: user stories depend only on the foundational phase, user stories are independent from one another, and polish depends on selected story completion rather than on future-phase artifacts.
+
+So, there are no invalid blocking dependencies in the UC-41 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.

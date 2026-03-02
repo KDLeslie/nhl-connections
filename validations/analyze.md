@@ -731,3 +731,157 @@ Primarily setup/foundational/polish tasks not tied to a single requirement key (
 Suggested commands:
 - `Run /speckit.implement`
 - Optional: `Run /speckit.specify` later if you want to clean low-severity wording duplication/ambiguity noted in UC-40 (`promptly` and duplicate rapid-burst edge-case phrasing).
+
+# UC-41
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `specs/041-concurrent-match-handling/spec.md:137`, `specs/041-concurrent-match-handling/tasks.md:48-124`, `.specify/memory/constitution.md:94-96` | `CR-003` requires auth/authz + RBAC role handling, but tasks do not include explicit implementation/verification tasks for role-based access controls across endpoints/events. | Add explicit backend authz middleware/guard tasks and contract/integration tests for `admin` / `registered_user` / `guest_user` permissions on matchmaking interfaces. |
+| C2 | Constitution Alignment | CRITICAL | `specs/041-concurrent-match-handling/spec.md:141`, `specs/041-concurrent-match-handling/tasks.md:59-60,110-111`, `.specify/memory/constitution.md:31-33,67-73` | Frontend component changes are planned, but no explicit Storybook/component-doc tasks exist despite constitution and `CR-007` documentation expectations. | Add Storybook + component test/documentation tasks for `MatchmakingStatusBanner`, `QueueStatusPanel`, `RecoveryRetryPrompt`, and `RetryWindowClosedNotice`. |
+| U1 | Coverage Gap | HIGH | `specs/041-concurrent-match-handling/spec.md:130`, `specs/041-concurrent-match-handling/tasks.md:100-111` | `FR-013` (existing active matches remain unaffected during outage/capacity disruption) has no dedicated, explicit validation task. | Add an integration task asserting active match continuity while matchmaking is unavailable or capacity-controlled. |
+| A1 | Ambiguity | MEDIUM | `specs/041-concurrent-match-handling/spec.md:127-128` | `FR-011` uses qualitative wording (“no widespread request failures”) while `FR-011a` is quantitative; this creates dual interpretations. | Rewrite `FR-011` to reference `FR-011a` measurable threshold, or narrow `FR-011` to non-metric stability behavior only. |
+| I1 | Inconsistency | MEDIUM | `specs/041-concurrent-match-handling/spec.md:126`, `specs/041-concurrent-match-handling/tasks.md:111`, `specs/041-concurrent-match-handling/contracts/matchmaking-concurrency-api.md` | Lifecycle terminology drifts between “closed/expired”, `closed_no_retry`, and “closed-no-retry”. | Normalize to one canonical status term (e.g., `closed_no_retry`) across spec/contract/tasks and add one alias note if needed. |
+| D1 | Duplication | LOW | `specs/041-concurrent-match-handling/spec.md:112-115` | `FR-005`, `FR-005a`, `FR-005b`, and `FR-005c` overlap in threshold trigger phrasing. | Keep quantified rules (`FR-005b`/`FR-005c`) as canonical and simplify umbrella FR wording to reduce drift. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| accept-concurrent-requests | Yes | T017, T020, T015 | Intake + throughput covered |
+| idempotent-active-request | Yes | T017, T018, T013, T016 | Includes terminal duplicate handling |
+| terminal-duplicate-reflection | Yes | T018, T013, T016 | Explicitly covered |
+| parallel-match-assignment | Yes | T019, T015 | Covered |
+| declared-operational-envelope | Yes | T023, T025, T031 | Policy output + behavior coverage |
+| threshold-entry-hysteresis-exit | Yes | T028, T025, T023 | Quantified policy covered |
+| notify-delay-unavailability | Yes | T032, T039, T035 | Covered |
+| fifo-queue-processing | Yes | T029, T027, T026 | Covered |
+| queue-expiry-and-precedence | Yes | T029, T026, T027 | Covered |
+| outage-retry-guidance-payload | Yes | T037, T039, T033, T034 | Covered |
+| non-retry-timeout-closure | Yes | T037, T038, T036, T041 | Covered |
+| normal-load-failure-rate-limit | Yes | T024, T031 | Covered |
+| match-isolation | Yes | T015 | Covered |
+| keep-active-matches-running | No (explicit) | — | No dedicated task for FR-013 continuity guarantee |
+| precedence-fairness-over-speed | Yes | T008, T026, T034 | Covered |
+| role-based-access-control | No (explicit) | — | Constitution-critical task gap |
+| storybook-and-component-doc-updates | No (explicit) | — | Constitution/spec documentation gap |
+| traceability-uc-sc-at | Yes | T012, T044 | Covered |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Missing explicit RBAC/authz implementation and verification tasks.
+- **C2 (CRITICAL)**: Missing explicit Storybook/component documentation tasks for changed frontend components.
+
+### Unmapped Tasks
+
+No fully unmapped tasks detected; current tasks map to FR/CR/SC or cross-cutting validation activities.
+
+### Metrics
+
+- Total Requirements: **41** (27 FR + 7 CR + 7 SC)
+- Total Tasks: **45**
+- Coverage % (requirements with >=1 mapped task): **92.7%** (38/41)
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **2**
+
+## Next Actions
+
+- Because **CRITICAL** issues exist, resolve these before `/speckit.implement`.
+1. Add explicit RBAC/authz enforcement + verification tasks to `tasks.md`.
+2. Add explicit Storybook/component documentation tasks for all new matchmaking UI components.
+3. Add one explicit integration task for `FR-013` active-match continuity during matchmaking outage/capacity disruption.
+4. Optionally tighten `FR-011` wording and normalize status terminology (`closed_no_retry`) across artifacts.
+
+Suggested commands:
+- `Run /speckit.tasks` to close constitution/task coverage gaps.
+- `Run /speckit.specify` (optional) to normalize FR wording/terminology.
+- `Run /speckit.analyze` again after fixes.
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: The blocking findings are primarily task-layer constitution and coverage gaps:
+	  - **C1 (CRITICAL)**: Missing explicit RBAC/authz implementation + verification tasks for role boundaries (`admin`, `registered_user`, `guest_user`) required by `CR-003`.
+	  - **C2 (CRITICAL)**: Missing explicit Storybook/component documentation tasks required by constitution and `CR-007`.
+	  - **U1 (HIGH)**: Missing explicit integration validation task for `FR-013` (active matches remain unaffected during outage/capacity disruption).
+	- **Expected outcome**: `tasks.md` includes explicit authz guard + role-permission test tasks, Storybook/component-doc tasks for planned matchmaking UI components, and a dedicated FR-013 continuity integration task.
+
+2. **Run `/speckit.specify`**
+	- **Why**: Remaining non-blocking quality issues are specification-text quality items:
+	  - **A1 (MEDIUM)**: `FR-011` qualitative wording overlaps with quantified `FR-011a` and should be normalized to avoid dual interpretation.
+	  - **I1 (MEDIUM)**: Lifecycle status terminology drift (`closed/expired`, `closed_no_retry`, `closed-no-retry`) should be normalized across artifacts.
+	  - **D1 (LOW)**: Threshold-trigger FR wording overlap (`FR-005*`) should be simplified to reduce drift risk.
+	- **Expected outcome**: `spec.md` provides canonical measurable/stability wording, normalized status terminology, and reduced FR duplication risk.
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: The UC-41 table does not report a plan/architecture mismatch; identified issues are concentrated in task coverage and spec wording consistency.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL issues (**C1**, **C2**) and HIGH coverage gap (**U1**) are closed.
+- Re-run `/speckit.analyze` after reruns and proceed only when Critical Issues Count is 0 and explicit coverage exists for RBAC, Storybook/component docs, and FR-013 continuity behavior.
+#### My actions:
+
+Validation decision: **Pass for progression to implementation after UC-41 remediation**.
+
+Chosen actions executed (following prior UC-41 recommendations):
+
+1. **Run `/speckit.tasks` equivalent refinement for UC-41**
+	- Added explicit RBAC/authz implementation task:
+	  - `T046` (`backend/src/modules/matchmaking/middleware/matchmakingAccessControl.js`)
+	- Added explicit RBAC/authz verification task:
+	  - `T047` (`backend/tests/contract/matchmaking/rbac-access.contract.test.js`)
+	- Added explicit FR-013 continuity verification task:
+	  - `T048` (`backend/tests/integration/matchmaking/active-match-continuity.integration.test.js`)
+	- Added explicit frontend component-structure + Storybook tasks:
+	  - `T049` (per-component subfolder + colocated tests)
+	  - `T050` (`frontend/src/features/matchmaking/components/MatchmakingComponents.stories.tsx`)
+
+2. **Run `/speckit.specify` equivalent refinement for UC-41 wording quality**
+	- Tightened FR-011 to measurable alignment with FR-011a.
+	- Normalized lifecycle terminology to `closed_no_retry` in recovery requirements/scenarios.
+	- Reduced FR-005/FR-005a overlap by clarifying canonical threshold semantics.
+
+Go/no-go recommendation:
+- **Go** for `/speckit.implement` on UC-41. Previously reported UC-41 blocking issues are closed.
+
+------------------------------------------------
+
+After running UC-41 task/spec refinements to fix the issues, the following metrics were found:
+
+### Issue Closure Check (from prior UC-41 report)
+- C1 Missing explicit RBAC/authz implementation + verification tasks: **Fixed**
+- C2 Missing explicit Storybook/component documentation tasks: **Fixed**
+- U1 Missing explicit FR-013 active-match continuity verification task: **Fixed**
+- A1 FR-011 qualitative ambiguity relative to FR-011a: **Fixed**
+- I1 Lifecycle status terminology drift (`closed/expired` vs `closed_no_retry`): **Fixed**
+- D1 FR-005-family overlap risk: **Fixed**
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily setup/foundational/polish tasks not tied to a single requirement key (expected and acceptable as scaffolding/quality/documentation work):
+- T001, T002, T003, T004, T005, T006, T007, T008, T009, T010, T011, T042, T043, T044, T045
+
+### Metrics
+- Total Requirements: **41** (27 FR + 7 CR + 7 SC)
+- Total Tasks: **50**
+- Coverage % (requirements with >=1 mapped task): **100%** (41/41)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-41 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`

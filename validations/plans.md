@@ -210,3 +210,62 @@ Gap closure check:
 - FR-017 quantified degraded-network reliability policy values are now explicitly encoded in `data-model.md` (`ReliabilityPolicyProfile`, `MatchReliabilityReview`) and exposed at contract level via `GET /api/matches/{matchId}/reliability-summary` with policy + observed metrics.
 
 Conclusion: previously reported UC-40 congruence gaps are fixed.
+
+## UC-41
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, SQLite ownership unchanged for identity/profile, and Neo4j ownership unchanged for gameplay graph).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core matchmaking lifecycle entities and transitions aligned with much of the FR set: request intake state (`pending/queued/matched/expired/failed`), FIFO queue semantics with deterministic tie-break, outage availability modes, 5-minute queue expiry, explicit notification entities, and match isolation boundaries.
+
+Data model is congruent for FR-001/FR-001a, FR-002, FR-005/FR-007/FR-007a, FR-008/FR-008a, FR-009, FR-012, and FR-013 coverage intent.
+
+Congruence gaps remain against the current `spec.md` FR set:
+- FR-001b terminal-transition duplicate behavior is not explicitly modeled as a normative duplicate-resolution rule.
+- FR-004a declared operational envelope (up to 100 simultaneous requests and 100 active matches) is not encoded as explicit modeled policy limits.
+- FR-005b and FR-005c quantified threshold/hysteresis policy values (85%/70%, two consecutive 1-minute windows) are not modeled as explicit policy state.
+- FR-008b assignment-versus-expiry same-cycle precedence is not represented in state-transition rules.
+- FR-010b/FR-010c post-recovery retry-guidance content + 5-minute non-retry closure semantics are not explicitly modeled.
+- FR-011a quantified failure-rate constraint (<=1% under normal load excluding planned unavailability) is not modeled as normative reliability policy data.
+- FR-014 explicit precedence hierarchy (correctness/fairness over speed; retry rules only for non-terminal requests) is not modeled as policy constraints.
+
+### contracts interfaces check
+
+Contract covers request submission, status polling, explicit retry endpoint after outage recovery, event-stream messaging, and admin operational summary. It is congruent with key baseline behaviors including idempotent active-request handling, FIFO queueing, 5-minute queue expiry feedback intent, explicit outage messaging, and role boundaries.
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-001b terminal-transition duplicate semantics are not explicit at interface/behavioral guarantee level.
+- FR-004a declared operational envelope is not represented as contract-level policy/guarantee.
+- FR-005b/FR-005c quantified entry/exit threshold policy and anti-oscillation hysteresis are not explicit in contract policy rules.
+- FR-008b expiry-versus-assignment boundary precedence is not explicit in contract semantics.
+- FR-010b retry-guidance required content (`service restored`, explicit retry action, prior-request eligibility state) is not explicitly constrained in response/event schema.
+- FR-010c non-retry-after-recovery timeout closure (5-minute close/expire + fresh request required) is not explicit in interface behavior.
+- FR-011a quantified normal-load failure-rate constraint is not represented as contract-level quality guarantee or explicit policy output.
+- FR-014 explicit precedence rules across fairness/correctness, speed goals, and recovery retry eligibility are not represented in contract policy semantics.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/matchmaking-concurrency-api.md` explicitly encode FR-001b, FR-004a, FR-005b, FR-005c, FR-008b, FR-010b, FR-010c, FR-011a, and FR-014 semantics.
+
+### UC-41 rerun/refinement (2026-03-01)
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-001b is now explicit in both `data-model.md` (`DuplicateResolutionRecord`, terminal reflection rule) and `contracts/matchmaking-concurrency-api.md` (terminal-transition duplicate response semantics).
+- FR-004a declared operational envelope (100 simultaneous requests, 100 active matches) is now explicit in data model policy fields and contract policy-profile response.
+- FR-005b/FR-005c quantified threshold and anti-oscillation hysteresis are now explicit in data model policy/state transitions and contract policy rules/profile output.
+- FR-008b expiry-versus-assignment boundary precedence is now explicit in data model queue boundary rule and contract policy semantics.
+- FR-010b retry-guidance required content (`serviceRestored`, required retry action, prior-request eligibility) is now explicit in notification payload schema.
+- FR-010c non-retry-after-recovery timeout closure (5-minute window, close/expire, fresh request required) is now explicit in request state model and contract retry-window-closed behavior.
+- FR-011a quantified normal-load failure-rate constraint (<=1%, planned-unavailability excluded) is now explicit in data-model reliability snapshot and contract operational summary outputs.
+- FR-014 explicit precedence rules (fairness/correctness over speed, retry only for non-terminal requests) are now explicit in data-model precedence policy and contract policy rules.
+
+Conclusion: previously reported UC-41 congruence gaps are fixed; plan/design artifacts are now congruent with FR-001b, FR-004a, FR-005b, FR-005c, FR-008b, FR-010b, FR-010c, FR-011a, and FR-014.
