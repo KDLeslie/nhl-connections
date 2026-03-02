@@ -1035,3 +1035,279 @@ Primarily setup/foundational/polish tasks not tied to a single requirement key (
 
 Suggested commands:
 - `Run /speckit.implement`
+
+# UC-43
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:61`, `specs/043-server-authoritative-state/tasks.md` | Constitution requires CI build/test checks on push/PR, but `tasks.md` has no explicit CI workflow/update task. | Add CI workflow task(s) (e.g., `.github/workflows/*.yml`) to run contract + integration test suites for UC-43. |
+| C2 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:32-33`, `specs/043-server-authoritative-state/tasks.md:37`, `specs/043-server-authoritative-state/tasks.md:44`, `specs/043-server-authoritative-state/tasks.md:126` | Constitution requires frontend components in per-component subfolders with component code/tests/Storybook. Tasks add component files and one Storybook update, but no explicit component-test tasks or explicit per-component subfolder enforcement. | Add explicit frontend component-structure + component-test tasks for `ActionFeedbackPanel` and `GameplayInputGate`. |
+| G1 | Coverage Gap | HIGH | `specs/043-server-authoritative-state/spec.md:143`, `specs/043-server-authoritative-state/tasks.md:39`, `specs/043-server-authoritative-state/tasks.md:106` | SC-004 requires quantified reconnect performance (>=95% within 5s), but tasks only include generic reconnect integration coverage and no explicit timing/percentile assertion task. | Add measurable reconnect-performance validation task(s) with threshold assertions aligned to SC-004. |
+| A1 | Ambiguity | MEDIUM | `specs/043-server-authoritative-state/spec.md:98` | FR-010a uses “processed close together” without an explicit timing boundary in spec text, while plan/data-model encode ordering policy. | Add a bounded condition in spec (or explicit pointer to ordering policy criteria) so acceptance tests remain deterministic. |
+| U1 | Underspecification | MEDIUM | `specs/043-server-authoritative-state/spec.md` | Spec has no explicit Non-Functional Requirements section; performance/security/observability intent is distributed across success criteria/constitutional requirements, reducing direct requirement traceability. | Add a concise NFR section or explicitly mark NFRs as covered by CR + success criteria with IDs for traceability. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| fr-001-server-authoritative-state | Yes | T012, T021, T022 | Server authority enforced via guard + route + broadcast flow |
+| fr-002-submit-actions-to-server | Yes | T021 | Action submission endpoint |
+| fr-003-validate-against-rules-state | Yes | T019 | Validation service |
+| fr-004-apply-only-validated-actions | Yes | T020, T021 | Apply service + endpoint flow |
+| fr-005-broadcast-authoritative-updates | Yes | T022, T023 | Publish + client reconciliation |
+| fr-006-block-client-local-authority | Yes | T012, T017 | Guard + integration behavior coverage |
+| fr-007-reject-invalid-out-of-turn-suspicious | Yes | T024, T027, T029, T034 | Contract + integration + service + route |
+| fr-007a-idempotency-replay-window | Yes | T008, T025, T030 | Policy constant + contract + service |
+| fr-007b-replay-window-100ms | Yes | T008, T030 | Explicit 100ms policy implementation |
+| fr-007c-distinct-rejected-replay-class | Yes | T024, T029, T034 | Contract payload + classification + route |
+| fr-007d-fingerprint-scope | Yes | T007, T030 | Fingerprint utility + replay detection service |
+| fr-007e-inside-window-reject-outside-reevaluate | Partial | T025, T030 | Replay rejection covered; outside-window re-evaluation not explicitly called out in tests |
+| fr-008-no-partial-updates-on-reject | Yes | T027, T034 | Integration + route guarantees |
+| fr-009-explicit-rejection-feedback | Yes | T024, T034, T037 | Contract + route + UI feedback |
+| fr-009a-feedback-status-reason-guidance | Yes | T010, T024, T032, T034, T037 | Schema + contract + guidance mapping |
+| fr-010-stable-state-for-unaffected-clients | Partial | T027, T023 | Covered indirectly; no explicit multi-client rejection-stability test task |
+| fr-010a-deterministic-concurrent-outcomes | Yes | T009, T028, T031 | Ordering policy + integration test + processor |
+| fr-011-preserve-state-through-disconnect | Yes | T039, T040, T042 | Integration + snapshot + reconnect handler |
+| fr-012-resync-before-in-sync | Yes | T038, T041, T043, T044 | Contract + endpoint + frontend gating |
+| fr-013-auditable-suspicious-rejections | Yes | T026, T033, T035, T036 | Audit recording + admin retrieval contracts |
+| fr-013a-high-severity-5-in-10-policy | Yes | T011, T026, T033, T035 | Threshold policy + test + audit surfaces |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Missing explicit CI gate task coverage required by constitution.
+- **C2 (CRITICAL)**: Missing explicit frontend per-component test/structure task coverage required by constitution.
+
+### Unmapped Tasks
+
+Primarily setup/polish tasks not tied to a single FR key (expected and acceptable when intentionally scoped):
+- T001, T002, T003, T004, T005, T006, T014, T045, T046, T047, T048
+
+### Metrics
+
+- Total Requirements: **21** (functional requirements listed in `spec.md`; no explicit NFR section)
+- Total Tasks: **48**
+- Coverage % (requirements with >=1 mapped task): **100%** (21/21) with **2 partial-quality mappings** (`fr-007e`, `fr-010`)
+- Ambiguity Count: **1**
+- Duplication Count: **0**
+- Critical Issues Count: **2**
+
+## Next Actions
+
+- CRITICAL issues exist; resolve before `/speckit.implement`.
+1. Run `/speckit.tasks` to add explicit CI workflow tasks and frontend component structure/test tasks.
+2. Run `/speckit.tasks` to add explicit SC-004 measurable reconnect-performance assertion task(s).
+3. Optionally run `/speckit.specify` to tighten FR-010a wording and add explicit NFR section/traceability strategy.
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+# UC-43
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `spec.md:FR-010a`, `tasks.md:T028,T031`, `data-model.md`, `contracts/server-authoritative-state-api.md` | FR-010a requires deterministic concurrent submission processing semantics, and tasks T028/T031 exist, but data model and contract do not explicitly encode the ordering rule (first-arrival-wins, timestamp-based, etc.) required for deterministic behavior. This aligns with CHK021 gap from checklist validation and the identified plan validation gap. | Add explicit concurrent submission ordering rule to data model entity (e.g., SubmissionOrderingPolicy with serverReceivedAt+ingressSequence semantics) and corresponding behavioral guarantee in contract policy-rules section. |
+| C2 | Constitution Alignment | CRITICAL | Constitution Principle I, `tasks.md:T037,T044,T047` | Constitution requires frontend components in per-component subfolders including code, tests, and Storybook. Tasks create `ActionFeedbackPanel.tsx` and `GameplayInputGate.tsx` components, but no explicit component test or Storybook tasks exist beyond T047 Storybook update (which is polish-phase doc update, not component-specific). | Add explicit tasks for component tests (e.g., T037a ActionFeedbackPanel component test, T044a GameplayInputGate component test) and component-specific Storybook stories before polish phase. |
+| G1 | Coverage Gap | HIGH | `spec.md:FR-009a`, `tasks.md:T024,T032,T034`, `contracts/server-authoritative-state-api.md` | FR-009a requires rejection feedback to include "required next action guidance," and tasks exist for mapping/resolver (T032) and rendering (T037), but contract rejection response schema does not explicitly show `nextActionGuidance` field in documented payload structure. | Update contract rejection response schema to explicitly enumerate `nextActionGuidance` field with example values and required/optional status. |
+| G2 | Coverage Gap | MEDIUM | `spec.md:CR-005`, `tasks.md:T015-T017,T024-T028,T038-T039` | CR-005 requires automated validation aligned with AT-43 acceptance tests, but task coverage does not include explicit mappings to AT-43-02 (local mutation attempt), AT-43-04 (out-of-turn), or AT-43-08 (no-partial-update multi-field). | Add explicit integration test tasks or annotations mapping T027 no-partial-update and T028 concurrent ordering to AT-43-02/AT-43-04/AT-43-08 coverage. |
+| I1 | Inconsistency | MEDIUM | `tasks.md:T009`, `spec.md:FR-010a` | T009 describes ordering policy as "serverReceivedAt then ingressSequence" but FR-010a does not define this policy in requirement text, creating spec-vs-task semantic drift. | Update spec.md FR-010a or add FR-010b to explicitly define the ordering rule canonically, or update T009 annotation to reference clarification source. |
+| A1 | Ambiguity | LOW | `spec.md:FR-009a`, `tasks.md:T032` | "Required next action guidance" is underspecified; T032 implements "nextActionGuidanceResolver" but acceptance criteria for guidance quality/completeness are not enumerated. | Add contract-level or spec-level guidance content minimums (e.g., action type, reason category, suggested recovery step). |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| authoritative-state-ownership | Yes | T012, T018, T020, T021, T022 | Middleware guard + repository + apply service + route + broadcast |
+| client-action-submission | Yes | T007, T021, T029, T031 | Fingerprint + route + classifier + queue processor |
+| server-validation-before-apply | Yes | T019, T021, T029 | Validator + route + rejection classifier |
+| valid-action-apply-and-broadcast | Yes | T020, T021, T022 | Apply service + route + broadcast publisher |
+| client-local-mutation-prevention | Yes | T012, T023 | Guard middleware + frontend reconciliation |
+| invalid-malformed-out-of-turn-suspicious-replay-rejection | Yes | T024, T025, T029, T030, T031, T034 | Contract tests + classifier + replay detector + queue + route |
+| replay-duplicate-rejection-100ms | Yes | T008, T025, T030 | Policy + contract test + detection service |
+| action-fingerprint-scope | Yes | T007 | Fingerprint utility with payload hashing |
+| replay-duplicate-re-evaluation-outside-window | Yes | T030 | Replay detection service logic |
+| no-partial-update-on-rejection | Yes | T027, T034 | Integration test + route no-partial flags |
+| deterministic-concurrent-submission-processing | Partial | T009, T028, T031 | Ordering policy + integration test + queue processor; spec/data-model/contract gap remains (C1) |
+| explicit-rejection-feedback | Yes | T024, T032, T034, T037 | Contract test + guidance resolver + route response + UI rendering |
+| nextActionGuidance-field-required | Partial | T010, T024, T032, T034 | Schema + tests + resolver + route; contract schema gap remains (G1) |
+| stable-state-for-unaffected-clients | Yes | T027 | No-partial-update integration test |
+| disconnect-preserve-authority | Yes | T039, T040, T041, T042 | Integration test + snapshot builder + resync route + reconnect handler |
+| reconnect-resync-before-in-sync | Yes | T038, T040, T041, T043, T044 | Contract test + snapshot + route + frontend request + input gate |
+| suspicious-tampered-audit-records | Yes | T026, T033, T035, T036 | Contract tests + audit service + summary/feed endpoints |
+| high-severity-suspicious-threshold-5-in-10min | Yes | T011, T026, T033 | Policy constants + contract test + threshold evaluator |
+| architecture-boundaries-preserved | Yes | T001, T002, T003, T004 | Backend/frontend/realtime scaffolding separation |
+| data-boundary-sqlite-neo4j-unchanged | Yes | spec.md CR-002, plan.md | No conflicting storage tasks observed |
+| security-session-token-rbac | Yes | T013 | Authz middleware for action/audit endpoints |
+| real-time-integrity-server-authoritative | Yes | T012, T019, T020, T022 | Guard + validator + apply + broadcast authority |
+| testing-and-ci-gate | Yes | T015-T017, T024-T028, T038-T039 | Extensive contract + integration coverage |
+| traceability-uc-sc-at | Yes | T006, T045 | Skeleton + polish update tasks |
+| documentation-updates | Partial | T046, T047 | Gameplay/session docs + Storybook; component-test gap (C2) |
+| measurable-sc-001-100pct-valid-after-validation | Yes | T015, T017 | Contract + integration for valid apply flow |
+| measurable-sc-002-100pct-rejected-no-partial | Yes | T024, T027 | Rejection contract + no-partial integration |
+| measurable-sc-003-100pct-local-mutation-overwritten | Yes | T023 | Frontend reconciliation task |
+| measurable-sc-004-95pct-resync-within-5s | Yes | T038, T039 | Resync contract + integration |
+| measurable-sc-005-100pct-suspicious-auditable | Yes | T026, T033 | Audit contract + service recording |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: FR-010a deterministic concurrent submission processing semantics are not explicitly encoded in data model or contract despite task coverage.
+- **C2 (CRITICAL)**: Constitution Principle I frontend component-subfolder structure requires component tests + Storybook per component; tasks lack explicit per-component test/story tasks beyond polish-phase doc update.
+- No other direct constitution violations detected.
+
+### Unmapped Tasks
+
+Primarily setup/foundational/polish tasks not tied to a single requirement key (expected and acceptable when tracked as scaffolding/quality-gate work):
+- T001, T002, T003, T004, T005, T006, T014, T045, T046, T048
+
+### Metrics
+
+- Total Requirements: **29** (13 FR core + 5 FR replay/ordering + 5 FR reconnect/audit + 1 CR each + 5 SC)
+- Total Tasks: **48**
+- Coverage % (requirements with >=1 mapped task): **93.1%** (27/29)
+- Ambiguity Count: **1**
+- Duplication Count: **0**
+- Critical Issues Count: **2**
+
+## Next Actions
+
+- Because **CRITICAL** issues exist, resolve before `/speckit.implement`.
+1. **Primary blocker**: Resolve CHK021 specification gap first by running `/speckit.specify` to add explicit concurrent submission ordering rule to FR-010a or add new FR-010b.
+2. After spec fix, run `/speckit.plan` to ensure data model and contract encode the ordering rule explicitly.
+3. Run `/speckit.tasks` to add explicit component test tasks for ActionFeedbackPanel and GameplayInputGate.
+4. Run `/speckit.tasks` to add explicit AT-43-02/AT-043-04/AT-43-08 mapping annotations or dedicated test tasks.
+
+Suggested commands:
+- `Run /speckit.specify` with focus on clarifying FR-010a concurrent submission ordering semantics
+- `Run /speckit.plan` after spec clarification to encode ordering rule in data model + contract
+- `Run /speckit.tasks` to add component-test tasks and tighten AT traceability
+
+Would you like me to suggest concrete remediation edits for the top **4** issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.specify`**
+- **Why**: The primary blocking finding is a specification-level gap that cascades into plan/tasks:
+  - **C1 (CRITICAL)**: FR-010a requires deterministic concurrent submission processing, but the spec does not define the ordering rule (first-arrival-wins, timestamp-based, etc.). This was identified in CHK021 checklist validation and confirmed in plan validation as a core congruence gap.
+  - **I1 (MEDIUM)**: Task T009 describes "serverReceivedAt then ingressSequence" policy but spec has no matching requirement text, creating semantic drift.
+- **Expected outcome**: `spec.md` gains explicit FR-010b (or clarified FR-010a) defining the concurrent submission ordering rule canonically (e.g., "first-arrival-wins using serverReceivedAt timestamp with ingressSequence tie-break").
+
+2. **Run `/speckit.plan`**
+- **Why**: After spec clarification, plan artifacts need to encode the ordering rule:
+  - **C1 (CRITICAL)**: Data model and contract must explicitly represent the ordering policy as normative behavioral guarantee.
+  - **G1 (HIGH)**: Contract rejection schema must enumerate `nextActionGuidance` field explicitly.
+- **Expected outcome**: `data-model.md` adds explicit SubmissionOrderingPolicy entity/validation rule; `contracts/server-authoritative-state-api.md` adds ordering guarantee to policy-rules section and explicit `nextActionGuidance` field to rejection schema.
+
+3. **Run `/speckit.tasks`**
+- **Why**: Task-layer constitution and coverage gaps remain after spec/plan fixes:
+  - **C2 (CRITICAL)**: Missing explicit per-component test + Storybook tasks for ActionFeedbackPanel and GameplayInputGate.
+  - **G2 (MEDIUM)**: Missing explicit AT-43 traceability annotations or dedicated test tasks for AT-43-02/AT-43-04/AT-43-08.
+- **Expected outcome**: `tasks.md` adds component-test tasks (e.g., T037a, T044a) and Storybook story tasks before polish phase, plus explicit AT traceability annotations or new integration tasks for uncovered acceptance test scenarios.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL issues (**C1**, **C2**) are closed.
+- **Execution sequence**: `/speckit.specify` → `/speckit.plan` → `/speckit.tasks` → re-run `/speckit.analyze UC-43`.
+- Proceed to `/speckit.implement` only when Critical Issues Count is 0, coverage reaches 100% (29/29), and all constitution-required component tests + ordering semantics are explicit.
+
+
+### UC-43 rerun/refinement (2026-03-02)
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| I1 | Inconsistency | LOW | `specs/043-server-authoritative-state/tasks.md:91`, `specs/043-server-authoritative-state/tasks.md:131` | Existing implementation task `T037` still references a flat component path while `T052` introduces per-component folder refactor. | Keep `T052` before implementation of `T037` or update `T037` path during execution planning to avoid path churn. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| fr-001-server-authoritative-state | Yes | T012, T021, T022 | Server authority guard + route + broadcast |
+| fr-002-submit-actions-to-server | Yes | T021 | Action submission endpoint |
+| fr-003-validate-against-rules-state | Yes | T019 | Validation service |
+| fr-004-apply-only-validated-actions | Yes | T020, T021 | Apply service + route flow |
+| fr-005-broadcast-authoritative-updates | Yes | T022, T023 | Realtime publish + client reconcile |
+| fr-006-block-client-local-authority | Yes | T012, T017 | Guard + integration coverage |
+| fr-007-reject-invalid-out-of-turn-suspicious | Yes | T024, T027, T029, T034 | Contract + integration + service + route |
+| fr-007a-idempotency-replay-window | Yes | T008, T025, T030 | Policy + contract + service |
+| fr-007b-replay-window-100ms | Yes | T008, T030 | Explicit fixed policy |
+| fr-007c-distinct-rejected-replay-class | Yes | T024, T029, T034 | Contract + classification + route |
+| fr-007d-fingerprint-scope | Yes | T007, T030 | Fingerprint utility + replay detection |
+| fr-007e-inside-window-reject-outside-reevaluate | Yes | T025, T030, T055 | Added explicit outside-window re-evaluation coverage |
+| fr-008-no-partial-updates-on-reject | Yes | T027, T034 | Integration + route guarantees |
+| fr-009-explicit-rejection-feedback | Yes | T024, T034, T037 | Contract + route + UI |
+| fr-009a-feedback-status-reason-guidance | Yes | T010, T024, T032, T034, T037 | Schema + contract + guidance resolver + UI |
+| fr-010-stable-state-for-unaffected-clients | Yes | T027, T056 | Added explicit unaffected-client stability test |
+| fr-010a-deterministic-concurrent-outcomes | Yes | T009, T028, T031 | Ordering policy + integration + processor |
+| fr-011-preserve-state-through-disconnect | Yes | T039, T040, T042 | Disconnect continuity coverage |
+| fr-012-resync-before-in-sync | Yes | T038, T041, T043, T044 | Contract + endpoint + frontend gating |
+| fr-013-auditable-suspicious-rejections | Yes | T026, T033, T035, T036 | Audit recording + retrieval endpoints |
+| fr-013a-high-severity-5-in-10-policy | Yes | T011, T026, T033, T035 | Threshold policy + test coverage |
+| nfr-001-reconnect-performance-95-percent-in-5s | Yes | T054 | Explicit measurable threshold assertion task added |
+| nfr-002-security-logging-hygiene | Yes | T033, T053 | Audit service + CI gate coverage |
+| nfr-003-observability-coverage | Yes | T026, T033, T035, T036 | Contract + service + reporting coverage |
+| constitution-ci-gate | Yes | T053 | Explicit CI build/lint/contract/integration gate task added |
+| constitution-frontend-component-structure-tests-stories | Yes | T049, T050, T051, T052 | Explicit per-component tests + stories + foldering task added |
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+Primarily setup/polish orchestration tasks not tied to a single FR key (expected and acceptable):
+- T001, T002, T003, T004, T005, T006, T014, T045, T046, T047, T048
+
+### Metrics
+
+- Total Requirements: **24** (21 FR + 3 NFR)
+- Total Tasks: **56**
+- Coverage % (requirements with >=1 mapped task): **100%** (24/24)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking issues remain from the previous UC-43 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
+### UC-43 rerun/refinement (2026-03-02, final)
+
+## Specification Analysis Report
+
+No high-signal inconsistencies, duplications, ambiguities, or underspecified items remain that block implementation.
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+Primarily setup/polish orchestration tasks not tied to a single FR key (expected and acceptable):
+- T001, T002, T003, T004, T005, T006, T014, T045, T046, T047, T048
+
+### Metrics
+
+- Total Requirements: **24** (21 FR + 3 NFR)
+- Total Tasks: **56**
+- Coverage % (requirements with >=1 mapped task): **100%** (24/24)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking issues remain for UC-43.
+- Proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`

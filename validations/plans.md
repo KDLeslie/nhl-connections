@@ -311,3 +311,60 @@ Gap closure check:
 - Quickstart validation flow now includes explicit checks for the 3000 ms persistent-desync policy behavior.
 
 Conclusion: previously reported UC-42 congruence gap is fixed; plan/design artifacts are now congruent with FR-009b semantics.
+
+## UC-43
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: JavaScript/Node.js backend + React frontend, session-domain runtime data for authoritative match state with SQLite/Neo4j ownership unchanged).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit with real-time broadcast transport. Security/RBAC, real-time integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core authoritative-state entities aligned with the FR set: AuthoritativeMatchState with monotonic stateVersion, ClientActionSubmission with fingerprint for replay detection, ActionValidationOutcome with distinct rejection classes (invalid, out_of_turn, suspicious, replay), ReplayProtectionWindow with fixed 100ms policy, SuspiciousActionAuditRecord with severity classification, SuspiciousThresholdPolicy with quantified high-severity criteria (5 within 10 minutes per player/session), and ReconnectResynchronizationSnapshot.
+
+Data model is congruent for FR-001 through FR-010a server-authoritative mutation and rejection semantics, FR-007a/FR-007b/FR-007c/FR-007d/FR-007e replay-protection handling, FR-013/FR-013a suspicious-audit thresholds, FR-011/FR-012 disconnect/reconnect resync, and FR-008 no-partial-update guarantees.
+
+Congruence gap remains: FR-010a explicitly requires "deterministic per-submission validation outcomes so valid actions can commit while invalid actions are rejected without rollback side effects" when valid and invalid submissions arrive close together. The data model defines rejection classes and state transitions, but does not explicitly model concurrent submission arrival ordering semantics or explicit deterministic processing guarantees (e.g., first-arrival-wins, all-valid-wins, or strict ordering rule) that would prevent rollback side effects under simultaneous submission conditions. This aligns with the CHK021 gap identified in the checklist validation.
+
+### contracts interfaces check
+
+Contract covers action submission, authoritative state broadcast stream, reconnect resynchronization, and suspicious-action audit interfaces. It is congruent with key baseline behaviors including 202 Accepted for valid actions, 409/422 Conflict for rejections with stateChanged=false and partialStateApplied=false, distinct rejected_* status classes, deterministic rejection feedback, and replay window policy.
+
+Congruence gaps remain:
+
+- FR-010a deterministic concurrent submission processing semantics are not explicitly specified in contract behavioral guarantees or endpoint policies. The contract defines rejection semantics for individual submissions but does not explicitly guarantee deterministic ordering when valid and invalid submissions are processed in rapid succession (e.g., "first-arrival wins" or "all-valid commits, all-invalid rejects in isolation").
+
+- FR-009a rejection feedback completeness is partially satisfied. The contract defines validationStatus and reasonCode in rejection responses, but does not explicitly enumerate required "next action guidance" field in the rejection payload (e.g., "retry allowed", "wait for profile refresh", "action now allowed").
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with FR-010a and FR-009a details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/server-authoritative-state-api.md` explicitly:
+
+1. Define deterministic concurrent submission processing semantics for FR-010a (e.g., first-arrival-wins, timestamp-based ordering, or explicit precedence rule).
+2. Include explicit "nextActionGuidance" or "suggestedAction" field in rejection response payload for FR-009a completeness.
+
+### UC-43 rerun/refinement (after checklist fix)
+
+After the simultaneous valid/invalid submission edge case (CHK021) is resolved in the specification, rerun plan generation to ensure:
+
+1. Data model explicitly encodes the deterministic ordering/conflict resolution rule for concurrent submissions.
+2. Contract explicitly guarantees deterministic per-submission processing outcomes in policy-rules section.
+3. Rejection response includes actionable next-action guidance field aligned with FR-009a.
+
+Status: **Not ready to proceed** until specification clarifies CHK021 (concurrent submission ordering) and plan artifacts are refined accordingly.
+
+### UC-43 rerun/refinement (2026-03-02)
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-010a deterministic concurrent-submission semantics are now explicitly encoded in `data-model.md` via `ConcurrentSubmissionResolutionPolicy`, including normative ordering rule `server_receive_time_then_ingress_sequence`, tie-break behavior, and per-submission isolation guarantee with no rollback side effects on committed valid actions.
+- FR-010a contract-level behavior is now explicit in `contracts/server-authoritative-state-api.md` under policy rules and behavioral guarantees, defining deterministic ordering and explicit per-submission outcome guarantees for near-simultaneous valid/invalid submissions.
+- FR-009a rejection feedback completeness is now explicit in `contracts/server-authoritative-state-api.md` by requiring `nextActionGuidance` in rejection response payloads.
+- `ActionValidationOutcome` in `data-model.md` now requires `nextActionGuidance`, ensuring modeled congruence between data design and contract payload semantics.
+
+Conclusion: previously reported UC-43 congruence gaps are fixed; plan/design artifacts are now congruent with FR-010a and FR-009a semantics.

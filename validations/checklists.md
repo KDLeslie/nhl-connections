@@ -808,3 +808,173 @@ Suggested rerun:
 Result: **Pass** for standard PR review gate.
 
 Reason: All previously open UC-42 requirement-quality gaps were closed by adding explicit timing bounds, reconnect-window semantics, persistent-desync definition, stale-update traceability mapping, verifiable dependency statements, and explicit precedence between reconnect-window state and timer-driven turn outcomes.
+
+## UC-43
+
+**Q1. Which requirements-quality focus should be mandatory for the UC-43 checklist?**
+A) Authoritative-state integrity only
+B) Security/abuse controls only
+C) Recovery/resync behavior only
+D) Balanced across A+B+C
+
+**Q2. What rigor level should this checklist target?**
+A) Lightweight author pass
+B) Standard PR reviewer gate
+C) Formal release gate
+
+**Q3. Should this checklist include explicit constitution-alignment requirement checks (RBAC/authz, server-authoritative integrity, Storybook/doc expectations)?**
+A) Yes, mandatory
+B) Only where already explicit in spec
+C) No, exclude
+
+#### My response: A, B, A
+
+### UC-43 Checked Checklist (authoritative-security-pr.md)
+
+- [x] CHK001 Are authoritative-state ownership requirements explicitly defined for every state-changing action path? [Completeness, Spec §FR-001..FR-005]
+- [x] CHK002 Are client-local mutation prevention requirements documented with explicit scope (same client + other clients)? [Completeness, Spec §FR-006]
+- [ ] CHK003 Are invalid, malformed, out-of-turn, suspicious, and replay rejection classes all explicitly defined as distinct requirement outcomes? [Completeness, Spec §FR-007, Spec §FR-007a]
+- [x] CHK004 Are no-partial-update guarantees defined for all rejected-action categories, not only one rejection type? [Completeness, Spec §FR-008]
+- [x] CHK005 Are reconnect continuity and resynchronization requirements complete for disconnect-before-update and post-reconnect synchronization states? [Completeness, Spec §FR-011, Spec §FR-012]
+- [x] CHK006 Is “current authoritative state” defined clearly enough to avoid multiple interpretations of validation baseline? [Clarity, Ambiguity, Spec §FR-003, Spec §Key Entities]
+- [ ] CHK007 Is “explicit feedback” for rejected actions defined with minimum required semantics (status/reason/action)? [Clarity, Ambiguity, Spec §FR-009]
+- [ ] CHK008 Is action fingerprint scope for replay detection clearly defined so duplicate determination is objectively reviewable? [Clarity, Spec §FR-007a, Spec §Clarifications]
+- [x] CHK009 Is the 100ms replay window requirement unambiguous about start point and comparison rule? [Clarity, Spec §FR-007b]
+- [x] CHK010 Is high-severity suspicious threshold wording clear about rolling window scope and identity key (`player/session`)? [Clarity, Spec §FR-013a]
+- [x] CHK011 Do user stories, FR requirements, and success criteria consistently describe server-only authoritative mutation behavior? [Consistency, Spec §User Story 1, Spec §FR-001..FR-005, Spec §SC-001]
+- [x] CHK012 Are rejection semantics consistent between FR-007/FR-008/FR-009 and edge-case descriptions? [Consistency, Spec §FR-007..FR-009, Spec §Edge Cases]
+- [x] CHK013 Do suspicious/replay clarifications remain consistent with functional requirements after clarification updates? [Consistency, Spec §Clarifications, Spec §FR-007a/FR-007b/FR-013a]
+- [x] CHK014 Do reconnect/resync requirements align with disconnect extension mapping and measurable outcomes? [Consistency, Spec §User Story 3, Spec §Traceability Mapping, Spec §SC-004]
+- [x] CHK015 Are all success criteria measurable with explicit rates/time thresholds and objective pass/fail signals? [Acceptance Criteria, Spec §SC-001..SC-005]
+- [x] CHK016 Can reviewers objectively determine acceptance for “no partial updates” from current requirement wording alone? [Measurability, Spec §FR-008, Spec §SC-002]
+- [x] CHK017 Is suspicious-audit completeness (100%) measurable from defined requirement outputs and not inferred behavior? [Measurability, Spec §FR-013, Spec §SC-005]
+- [x] CHK018 Are primary, exception, and recovery scenario classes all represented with explicit requirements and mapped tests? [Coverage, Spec §User Story 1-3, Spec §Traceability Mapping]
+- [x] CHK019 Are out-of-turn and tampered-input scenarios explicitly covered as independent requirement branches? [Coverage, Spec §User Story 2, Spec §FR-007]
+- [x] CHK020 Are disconnect-before-update and reconnect-resync recovery requirements fully specified for state continuity expectations? [Coverage, Recovery Flow, Spec §User Story 3, Spec §FR-011, Spec §FR-012]
+- [ ] CHK021 Are simultaneous valid and invalid submission edge cases addressed by deterministic requirement language? [Edge Case, Gap, Spec §Edge Cases]
+- [x] CHK022 Are malformed identity-spoofing payload edge cases tied to explicit rejection and audit requirements? [Edge Case, Spec §Edge Cases, Spec §FR-007, Spec §FR-013]
+- [x] CHK023 Are security requirements explicit for session/token validation and RBAC role boundaries across action submission and review visibility? [Security, Spec §CR-003]
+- [x] CHK024 Are anti-cheat observability requirements documented for suspicious/tampered submissions with auditable output expectations? [Non-Functional, Spec §FR-013, Spec §FR-013a, Spec §SC-005]
+- [x] CHK025 Are reliability expectations for reconnect resynchronization quantified and consistent with operational goals? [Non-Functional, Spec §SC-004, Spec §Assumptions]
+- [x] CHK026 Are dependency requirements for match-session identity, validation rules, and broadcast channels specified as verifiable inputs rather than implicit assumptions? [Dependency, Spec §Dependencies]
+- [x] CHK027 Are assumptions about existing authentication/session behavior and feedback channels validated against constitutional security constraints? [Assumption, Spec §Assumptions, Spec §CR-003]
+- [ ] CHK028 Are there any conflicts between replay-window strictness (100ms) and normal duplicate-submit tolerance expectations that require explicit precedence wording? [Conflict, Spec §FR-007a, Spec §FR-007b]
+- [x] CHK029 Is terminology (`authoritative`, `in-sync`, `resynchronize`, `suspicious`) used consistently with one canonical meaning across all sections? [Ambiguity, Consistency, Spec §User Stories, Spec §Requirements, Spec §Key Entities]
+- [x] CHK030 Are constitutional architecture boundary requirements expressed as concrete requirement-quality checks (frontend/backend split, unchanged SQLite/Neo4j ownership)? [Traceability, Spec §CR-001, Spec §CR-002]
+- [x] CHK031 Are constitutional quality-gate requirements reflected in requirement wording for integration + contract test expectations before merge? [Traceability, Spec §CR-005]
+- [x] CHK032 Are documentation obligations (including frontend component documentation expectations) explicitly represented in requirements language? [Traceability, Spec §CR-007]
+
+#### Summary: 27/32 items checked complete.
+
+## UC-43
+
+**Q1. Which focus should be primary for UC-43 requirement validation?**
+A) Server-authoritative integrity + action validation clarity
+B) Disconnect/reconnect resilience + state consistency
+C) Anti-cheat detection + suspicious action thresholds
+D) Balanced mix of A+B+C
+
+**Q2. What depth should this checklist target?**
+A) Lightweight author self-check
+B) Standard PR review gate
+C) Formal release gate
+
+**Q3. Who is the primary user of this checklist?**
+A) Spec author
+B) PR reviewers
+C) QA/test designer
+
+#### My response: D, B, B
+
+### UC-43 Checked Checklist (authoritative-integrity.md)
+
+- [x] CHK001 Are authoritative-state ownership requirements explicitly defined for every state-changing action path? [Completeness, Spec §FR-001..FR-005]
+- [x] CHK002 Are client-local mutation prevention requirements documented with explicit scope (same client + other clients)? [Completeness, Spec §FR-006]
+- [x] CHK003 Are invalid, malformed, out-of-turn, suspicious, and replay rejection classes all explicitly defined as distinct requirement outcomes? [Completeness, Spec §FR-007, Spec §FR-007a]
+- [x] CHK004 Are no-partial-update guarantees defined for all rejected-action categories, not only one rejection type? [Completeness, Spec §FR-008]
+- [x] CHK005 Are reconnect continuity and resynchronization requirements complete for disconnect-before-update and post-reconnect synchronization states? [Completeness, Spec §FR-011, Spec §FR-012]
+- [x] CHK006 Is "current authoritative state" defined clearly enough to avoid multiple interpretations of validation baseline? [Clarity, Ambiguity, Spec §FR-003, Spec §Key Entities]
+- [x] CHK007 Is "explicit feedback" for rejected actions defined with minimum required semantics (status/reason/action)? [Clarity, Ambiguity, Spec §FR-009, Spec §User Story 2]
+- [x] CHK008 Is action fingerprint scope for replay detection clearly defined so duplicate determination is objectively reviewable? [Clarity, Spec §FR-007a, Spec §Clarifications]
+- [x] CHK009 Is the 100ms replay window requirement unambiguous about start point and comparison rule? [Clarity, Spec §FR-007b]
+- [x] CHK010 Is high-severity suspicious threshold wording clear about rolling window scope and identity key (player/session)? [Clarity, Spec §FR-013a, Spec §Clarifications]
+- [x] CHK011 Do user stories, FR requirements, and success criteria consistently describe server-only authoritative mutation behavior? [Consistency, Spec §User Story 1, Spec §FR-001..FR-005, Spec §SC-001]
+- [x] CHK012 Are rejection semantics consistent between FR-007/FR-008/FR-009 and edge-case descriptions? [Consistency, Spec §FR-007..FR-009, Spec §Edge Cases]
+- [x] CHK013 Do suspicious/replay clarifications remain consistent with functional requirements after clarification updates? [Consistency, Spec §Clarifications, Spec §FR-007a/FR-007b/FR-013a]
+- [x] CHK014 Do reconnect/resync requirements align with disconnect extension mapping and measurable outcomes? [Consistency, Spec §User Story 3, Spec §Traceability Mapping, Spec §SC-004]
+- [x] CHK015 Are all success criteria measurable with explicit rates/time thresholds and objective pass/fail signals? [Acceptance Criteria, Spec §SC-001..SC-005]
+- [x] CHK016 Can reviewers objectively determine acceptance for "no partial updates" from current requirement wording alone? [Measurability, Spec §FR-008, Spec §SC-002]
+- [x] CHK017 Is suspicious-audit completeness (100%) measurable from defined requirement outputs and not inferred behavior? [Measurability, Spec §FR-013, Spec §SC-005]
+- [x] CHK018 Are primary, exception, and recovery scenario classes all represented with explicit requirements and mapped tests? [Coverage, Spec §User Story 1-3, Spec §Traceability Mapping]
+- [x] CHK019 Are out-of-turn and tampered-input scenarios explicitly covered as independent requirement branches? [Coverage, Spec §User Story 2, Spec §FR-007]
+- [x] CHK020 Are disconnect-before-update and reconnect-resync recovery requirements fully specified for state continuity expectations? [Coverage, Recovery Flow, Spec §User Story 3, Spec §FR-011, Spec §FR-012]
+- [ ] CHK021 Are simultaneous valid and invalid submission edge cases addressed by deterministic requirement language? [Edge Case, Gap, Spec §Edge Cases]
+- [x] CHK022 Are malformed identity-spoofing payload edge cases tied to explicit rejection and audit requirements? [Edge Case, Spec §Edge Cases, Spec §FR-007, Spec §FR-013]
+- [x] CHK023 Are security requirements explicit for session/token validation and RBAC role boundaries across action submission and review visibility? [Security, Spec §CR-003]
+- [x] CHK024 Are anti-cheat observability requirements documented for suspicious/tampered submissions with auditable output expectations? [Non-Functional, Spec §FR-013, Spec §FR-013a, Spec §SC-005]
+- [x] CHK025 Are reliability expectations for reconnect resynchronization quantified and consistent with operational goals? [Non-Functional, Spec §SC-004, Spec §Assumptions]
+- [x] CHK026 Are dependency requirements for match-session identity, validation rules, and broadcast channels specified as verifiable inputs rather than implicit assumptions? [Dependency, Spec §Dependencies]
+- [x] CHK027 Are assumptions about existing authentication/session behavior and feedback channels validated against constitutional security constraints? [Assumption, Spec §Assumptions, Spec §CR-003]
+- [x] CHK028 Are there any conflicts between replay-window strictness (100ms) and normal duplicate-submit tolerance expectations that require explicit precedence wording? [Conflict, Spec §FR-007a, Spec §FR-007b, Spec §Clarifications]
+- [x] CHK029 Is terminology (authoritative, in-sync, resynchronize, suspicious) used consistently with one canonical meaning across all sections? [Ambiguity, Consistency, Spec §User Stories, Spec §Requirements, Spec §Key Entities]
+- [x] CHK030 Are constitutional architecture boundary requirements expressed as concrete requirement-quality checks (frontend/backend split, unchanged SQLite/Neo4j ownership)? [Traceability, Spec §CR-001, Spec §CR-002]
+- [x] CHK031 Are constitutional quality-gate requirements reflected in requirement wording for integration + contract test expectations before merge? [Traceability, Spec §CR-005]
+- [x] CHK032 Are documentation obligations (including frontend component documentation expectations) explicitly represented in requirements language? [Traceability, Spec §CR-007]
+
+#### Summary: 31/32 items checked complete.
+
+### UC-43 validation outcome (authoritative-integrity.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 1 checklist item remains incomplete (CHK021), covering deterministic requirement language for the edge case of simultaneous valid and invalid submissions. While only one item, it is materially necessary for CMS-quality requirements to ensure deterministic action handling under concurrent submission conditions.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK021** (simultaneous valid and invalid submission edge cases addressed by deterministic requirement language): **Necessary = Yes**. In a multiplayer environment with real-time concurrent submissions, the CMS must define which submission "wins" when a valid action and invalid action arrive in rapid succession from multiple clients or same client. Without explicit deterministic ordering or conflict resolution for this edge case, the server validation logic and client behavior can diverge, leading to inconsistent state outcomes and test non-determinism.
+
+### Recommendation
+
+Not ready for the next step yet. Add explicit requirement language to `specs/043-server-authoritative-state/spec.md` defining deterministic conflict resolution for simultaneous valid/invalid submission scenarios (e.g., prioritize first-arrival-wins, first-valid-wins, or explicit ordering rule). Then rerun validation.
+
+Suggested rerun:
+- `Run /speckit.specify` with focus on edge-case resolution order for concurrent submissions
+- `Run /speckit.plan` if edge-case clarification affects authorization/ordering dependencies in planning artifacts
+
+
+### UC-43 Recheck (authoritative-security-pr.md)
+
+- [x] CHK001 Are authoritative-state ownership requirements explicitly defined for every state-changing action path? [Completeness, Spec §FR-001..FR-005]
+- [x] CHK002 Are client-local mutation prevention requirements documented with explicit scope (same client + other clients)? [Completeness, Spec §FR-006]
+- [x] CHK003 Are invalid, malformed, out-of-turn, suspicious, and replay rejection classes all explicitly defined as distinct requirement outcomes? [Completeness, Spec §FR-007, Spec §FR-007a]
+- [x] CHK004 Are no-partial-update guarantees defined for all rejected-action categories, not only one rejection type? [Completeness, Spec §FR-008]
+- [x] CHK005 Are reconnect continuity and resynchronization requirements complete for disconnect-before-update and post-reconnect synchronization states? [Completeness, Spec §FR-011, Spec §FR-012]
+- [x] CHK006 Is “current authoritative state” defined clearly enough to avoid multiple interpretations of validation baseline? [Clarity, Ambiguity, Spec §FR-003, Spec §Key Entities]
+- [x] CHK007 Is “explicit feedback” for rejected actions defined with minimum required semantics (status/reason/action)? [Clarity, Ambiguity, Spec §FR-009]
+- [x] CHK008 Is action fingerprint scope for replay detection clearly defined so duplicate determination is objectively reviewable? [Clarity, Spec §FR-007a, Spec §Clarifications]
+- [x] CHK009 Is the 100ms replay window requirement unambiguous about start point and comparison rule? [Clarity, Spec §FR-007b]
+- [x] CHK010 Is high-severity suspicious threshold wording clear about rolling window scope and identity key (`player/session`)? [Clarity, Spec §FR-013a]
+- [x] CHK011 Do user stories, FR requirements, and success criteria consistently describe server-only authoritative mutation behavior? [Consistency, Spec §User Story 1, Spec §FR-001..FR-005, Spec §SC-001]
+- [x] CHK012 Are rejection semantics consistent between FR-007/FR-008/FR-009 and edge-case descriptions? [Consistency, Spec §FR-007..FR-009, Spec §Edge Cases]
+- [x] CHK013 Do suspicious/replay clarifications remain consistent with functional requirements after clarification updates? [Consistency, Spec §Clarifications, Spec §FR-007a/FR-007b/FR-013a]
+- [x] CHK014 Do reconnect/resync requirements align with disconnect extension mapping and measurable outcomes? [Consistency, Spec §User Story 3, Spec §Traceability Mapping, Spec §SC-004]
+- [x] CHK015 Are all success criteria measurable with explicit rates/time thresholds and objective pass/fail signals? [Acceptance Criteria, Spec §SC-001..SC-005]
+- [x] CHK016 Can reviewers objectively determine acceptance for “no partial updates” from current requirement wording alone? [Measurability, Spec §FR-008, Spec §SC-002]
+- [x] CHK017 Is suspicious-audit completeness (100%) measurable from defined requirement outputs and not inferred behavior? [Measurability, Spec §FR-013, Spec §SC-005]
+- [x] CHK018 Are primary, exception, and recovery scenario classes all represented with explicit requirements and mapped tests? [Coverage, Spec §User Story 1-3, Spec §Traceability Mapping]
+- [x] CHK019 Are out-of-turn and tampered-input scenarios explicitly covered as independent requirement branches? [Coverage, Spec §User Story 2, Spec §FR-007]
+- [x] CHK020 Are disconnect-before-update and reconnect-resync recovery requirements fully specified for state continuity expectations? [Coverage, Recovery Flow, Spec §User Story 3, Spec §FR-011, Spec §FR-012]
+- [x] CHK021 Are simultaneous valid and invalid submission edge cases addressed by deterministic requirement language? [Edge Case, Gap, Spec §Edge Cases]
+- [x] CHK022 Are malformed identity-spoofing payload edge cases tied to explicit rejection and audit requirements? [Edge Case, Spec §Edge Cases, Spec §FR-007, Spec §FR-013]
+- [x] CHK023 Are security requirements explicit for session/token validation and RBAC role boundaries across action submission and review visibility? [Security, Spec §CR-003]
+- [x] CHK024 Are anti-cheat observability requirements documented for suspicious/tampered submissions with auditable output expectations? [Non-Functional, Spec §FR-013, Spec §FR-013a, Spec §SC-005]
+- [x] CHK025 Are reliability expectations for reconnect resynchronization quantified and consistent with operational goals? [Non-Functional, Spec §SC-004, Spec §Assumptions]
+- [x] CHK026 Are dependency requirements for match-session identity, validation rules, and broadcast channels specified as verifiable inputs rather than implicit assumptions? [Dependency, Spec §Dependencies]
+- [x] CHK027 Are assumptions about existing authentication/session behavior and feedback channels validated against constitutional security constraints? [Assumption, Spec §Assumptions, Spec §CR-003]
+- [x] CHK028 Are there any conflicts between replay-window strictness (100ms) and normal duplicate-submit tolerance expectations that require explicit precedence wording? [Conflict, Spec §FR-007a, Spec §FR-007b]
+- [x] CHK029 Is terminology (`authoritative`, `in-sync`, `resynchronize`, `suspicious`) used consistently with one canonical meaning across all sections? [Ambiguity, Consistency, Spec §User Stories, Spec §Requirements, Spec §Key Entities]
+- [x] CHK030 Are constitutional architecture boundary requirements expressed as concrete requirement-quality checks (frontend/backend split, unchanged SQLite/Neo4j ownership)? [Traceability, Spec §CR-001, Spec §CR-002]
+- [x] CHK031 Are constitutional quality-gate requirements reflected in requirement wording for integration + contract test expectations before merge? [Traceability, Spec §CR-005]
+- [x] CHK032 Are documentation obligations (including frontend component documentation expectations) explicitly represented in requirements language? [Traceability, Spec §CR-007]
+
+#### Summary: 32/32 items checked complete.

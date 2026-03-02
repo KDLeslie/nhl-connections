@@ -184,3 +184,29 @@ Key entities (Match Synchronization State, Connection Session, Synchronization U
 The success criteria are not direct restatements from UC-42/SC-42/AT-42, but they are reasonable measurable outcomes and do not conflict with the use case.
 
 Validation result: pass for UC-42 under the updated criterion (clarification changes allowed).
+
+## UC-43
+
+User story 1 (Apply Valid Actions Through Server Authority) is from the summary of UC-43, and is consistent with SC-43 main scenario narrative.
+Main acceptance scenario is repeated from AT-43-01.
+Main flow outcome (server validates, applies, and broadcasts updated authoritative state to all clients) is repeated from SC-43 main narrative and AT-43-01 expected results.
+Client state consistency behavior is repeated from AT-43-06.
+Side flow is repeated from UC-43 extension 3a and SC-43 Alternative Scenario 3a.
+Side flow is repeated from AT-43-03, AT-43-04, and AT-43-05.
+No-partial-update behavior is repeated from AT-43-08.
+User story 2 (Reject Invalid and Suspicious Actions) reinforces the security/anti-cheat aspect of the main flows under the stated rule (clarification-derived changes are valid).
+Side flow is repeated from UC-43 extension 2a and SC-43 Alternative Scenario 2a.
+Side flow is repeated from AT-43-07.
+User story 3 (Preserve Authority Across Disconnect and Resync) maps to disconnect/reconnect resilience behavior.
+Reconnect resynchronization behavior is repeated from AT-43-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-43/SC-43/AT-43 flow behavior for server authority, action validation, state application, broadcast, rejection, and disconnect/resync handling.
+FR-007a (idempotent action-fingerprint duplicate rejection) and FR-007b (100ms replay window) come from the clarification session and are valid additions per the updated validation criterion.
+FR-013 (suspicious action audit records) and FR-013a (5 suspicious submissions within 10 minutes triggers high-severity event) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Authoritative Match State, Client Action Submission, Action Validation Outcome, Resynchronization Snapshot, Suspicious Action Audit Record) and dependencies (active match-session management, server-side validation rules, client update channel, existing session validation) all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-43/SC-43/AT-43, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-43 under the updated criterion (clarification changes allowed).

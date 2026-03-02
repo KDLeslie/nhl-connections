@@ -97,3 +97,29 @@ Phase 7 (Analyze Remediation) tasks are positioned after story implementation an
 The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, polish depends on selected story completion, and remediation tasks close identified gaps without creating deadlock loops.
 
 So, there are no invalid blocking dependencies in the UC-42 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-43
+
+There are phase-level blocking dependencies in `specs/043-server-authoritative-state/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared action fingerprinting, replay policy, concurrent ordering policy, validation schemas, suspicious thresholds, authoritative mutation guards, and session/token authorization are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed with story-level independence, while each story preserves coherent internal ordering (contract/integration tests first, then domain/service implementation, then route/realtime wiring, then frontend integration where applicable).
+
+Within stories, the documented order (tests first, models/services before routes, routes before frontend integration) is coherent and does not create circular dependencies. The dependency graph explicitly notes:
+- US2 depends on US1 action submission route (T021) for rejection flow integration, which is valid sequencing.
+- US3 depends on US1 authoritative state versioning (T018/T020) for resync snapshot construction, which is valid sequencing.
+
+These inter-story dependencies are necessary and do not create deadlock loops because US1 completes its MVP checkpoint before US2/US3 integration points are reached.
+
+Phase 6 (Polish & Cross-Cutting) includes tasks added from analyze/checklist validation outcomes:
+- T049-T051: Component tests and Storybook for ActionFeedbackPanel/GameplayInputGate (addresses C2 CRITICAL constitution gap).
+- T052: Per-component folder refactoring (addresses C2 constitution requirement).
+- T053: CI workflow gate (addresses constitution Principle IV test/CI mandate).
+- T054-T056: Measurable SC assertions and edge-case integration coverage (addresses G2 AT traceability gap).
+
+These polish tasks are positioned after core story implementation and do not introduce circular or deadlocking dependencies with story work. They function as closure gates for identified critical/high-severity issues from the analyze report.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation plus explicit inter-story integration points (US2→US1 route, US3→US1 versioning), and polish depends on target story completion rather than future-phase artifacts.
+
+So, there are no invalid blocking dependencies in the UC-43 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.

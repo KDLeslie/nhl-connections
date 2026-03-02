@@ -88,9 +88,14 @@ As a reconnecting player, I want the server to preserve authoritative state whil
 - **FR-007**: The server MUST reject invalid, malformed, out-of-turn, and suspicious/tampered action submissions.
 - **FR-007a**: The server MUST enforce idempotency for replayed duplicate action submissions by action fingerprint and reject duplicates within a defined replay window.
 - **FR-007b**: The duplicate/replay rejection window for action-fingerprint idempotency MUST be 100ms from first accepted submission receipt.
+- **FR-007c**: Replay duplicate rejections MUST be represented as a distinct validation outcome class (`rejected_replay`) separate from invalid, out-of-turn, and suspicious rejection classes.
+- **FR-007d**: Action fingerprint scope for replay detection MUST be derived from match identity, player identity, session identity, action type, and canonicalized action payload.
+- **FR-007e**: Duplicate submissions inside the 100ms replay window MUST be rejected as `rejected_replay`; duplicates outside that window MUST be re-evaluated as new submissions against current authoritative state.
 - **FR-008**: Rejected actions MUST NOT cause partial authoritative state changes.
 - **FR-009**: The requesting client MUST receive explicit feedback when an action is rejected.
+- **FR-009a**: Rejection feedback MUST include validation status, rejection reason code, and required next action guidance.
 - **FR-010**: The authoritative state MUST remain stable and consistent for unaffected clients when an action is rejected.
+- **FR-010a**: When valid and invalid submissions arrive in the same authoritative processing cycle, the server MUST apply deterministic per-submission validation outcomes using a canonical server ordering rule so valid actions can commit authoritative state while invalid actions are rejected without rollback side effects.
 - **FR-011**: The server MUST preserve authoritative state continuity when a client disconnects before receiving updates.
 - **FR-012**: A reconnecting client MUST resynchronize to current authoritative state before being treated as in-sync.
 - **FR-013**: The server MUST maintain auditable records of rejected suspicious/tampered action attempts for operational review.
@@ -110,7 +115,7 @@ As a reconnecting player, I want the server to preserve authoritative state whil
 
 - **Authoritative Match State**: The canonical server-owned match state (turn, timer, score, and other gameplay fields) used for all state decisions.
 - **Client Action Submission**: A client-requested state-changing action including actor identity, action payload, and submission context.
-- **Action Validation Outcome**: The server decision for a submitted action (`accepted`, `rejected_invalid`, `rejected_out_of_turn`, `rejected_suspicious`) with reason metadata.
+- **Action Validation Outcome**: The server decision for a submitted action (`accepted`, `rejected_invalid`, `rejected_out_of_turn`, `rejected_suspicious`, `rejected_replay`) with reason metadata and required-action guidance.
 - **Resynchronization Snapshot**: The latest authoritative state sent to reconnecting clients to restore consistency.
 - **Suspicious Action Audit Record**: Logged record of tampered/suspicious rejected submissions for monitoring and investigation.
 
@@ -127,6 +132,12 @@ As a reconnecting player, I want the server to preserve authoritative state whil
 - **User Story 2** maps to UC-43 extension 3a and AT-43-03, AT-43-04, AT-43-05, AT-43-08.
 - **User Story 3** maps to UC-43 extension 2a and AT-43-07.
 - **Success Criteria** align with SC-43 outcomes on server authority, anti-cheat rejection integrity, and reconnect consistency.
+
+### Non-Functional Requirements
+
+- **NFR-001 (Reconnect Performance)**: In acceptance validation, reconnect resynchronization MUST restore clients to in-sync state within 5 seconds for at least 95% of reconnect attempts that missed updates.
+- **NFR-002 (Security Logging Hygiene)**: Audit and operational logging for rejected suspicious/tampered actions MUST exclude plaintext secrets and credential material.
+- **NFR-003 (Observability Coverage)**: Operational review outputs MUST expose counts for accepted actions, rejected actions by rejection class, replay rejections, and high-severity suspicious events.
 
 ## Success Criteria *(mandatory)*
 
