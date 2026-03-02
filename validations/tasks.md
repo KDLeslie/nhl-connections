@@ -81,3 +81,19 @@ Cross-cutting tasks that were identified in UC-41 analysis (explicit RBAC/authz 
 The dependency declarations in the execution-order section are internally consistent: user stories depend only on the foundational phase, user stories are independent from one another, and polish depends on selected story completion rather than on future-phase artifacts.
 
 So, there are no invalid blocking dependencies in the UC-41 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-42
+
+There are phase-level blocking dependencies in `specs/042-synchronize-turn-timers/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared synchronization state-version utilities, connection lifecycle policy helpers (30-second reconnect window), desync policy constants (3-second persistent-desync threshold), WebSocket channel middleware, and diagnostics repository abstractions are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then domain models, then services/endpoints, then UI integration). The documented parallelization examples for US1/US2/US3 explicitly show which tasks can run concurrently across stories.
+
+Within each story, the order (tests first, models before services, services before routes/UI) is coherent and does not create circular dependencies. Each user story has an independent test criterion and checkpoint.
+
+Phase 7 (Analyze Remediation) tasks are positioned after story implementation and address constitution/coverage gaps identified in the analyze report (RBAC/session-validation guards, component tests/Storybook, overlap-boundary test, and loss-of-sync feedback assertions). These tasks do not block story implementation but rather formalize closure of critical issues before the global implementation start.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, polish depends on selected story completion, and remediation tasks close identified gaps without creating deadlock loops.
+
+So, there are no invalid blocking dependencies in the UC-42 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.

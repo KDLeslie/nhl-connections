@@ -20,6 +20,9 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation; matchmaking queue/request/match lifecycle data is session-domain runtime data (041-concurrent-match-handling)
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, matchmaking service, session/token validation utilities, real-time notification transport, React UI messaging layer (041-concurrent-match-handling)
 - SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation; matchmaking request/queue/availability/notification state is session-domain runtime data (041-concurrent-match-handling)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport (WebSocket channel), match-state service, session/token validation utilities, React gameplay UI state layer (042-synchronize-turn-timers)
+- SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation; turn/timer synchronization state and connection state are session-domain runtime data (042-synchronize-turn-timers)
+- SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation; turn/timer synchronization and connection lifecycle state remain session-domain runtime data (042-synchronize-turn-timers)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -39,9 +42,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 042-synchronize-turn-timers: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport (WebSocket channel), match-state service, session/token validation utilities, React gameplay UI state layer
+- 042-synchronize-turn-timers: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport (WebSocket channel), match-state service, session/token validation utilities, React gameplay UI state layer
 - 041-concurrent-match-handling: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, matchmaking service, session/token validation utilities, real-time notification transport, React UI messaging layer
-- 041-concurrent-match-handling: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, matchmaking service, session/token validation utilities, real-time event transport, React UI messaging layer
-- 040-update-match-realtime: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, session/token validation utilities, real-time multiplayer transport layer, match-state service, React gameplay UI layer
 
 
 <!-- MANUAL ADDITIONS START -->

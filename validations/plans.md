@@ -269,3 +269,45 @@ Gap closure check:
 - FR-014 explicit precedence rules (fairness/correctness over speed, retry only for non-terminal requests) are now explicit in data-model precedence policy and contract policy rules.
 
 Conclusion: previously reported UC-41 congruence gaps are fixed; plan/design artifacts are now congruent with FR-001b, FR-004a, FR-005b, FR-005c, FR-008b, FR-010b, FR-010c, FR-011a, and FR-014.
+
+## UC-42
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, real-time multiplayer transport (WebSocket channel), match-state service, session/token validation utilities, SQLite ownership unchanged for identity/profile, Neo4j ownership unchanged for gameplay graph, turn/timer sync state as session-domain runtime data).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Real-time integrity, security/RBAC, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core synchronization entities aligned with functional requirements: `MatchSynchronizationState` with monotonic `stateVersion`, `SynchronizationUpdateEvent` with `fromVersion`/`toVersion` and event-type separation (turn_changed, timer_updated, resync_snapshot), `ParticipantConnectionSession` with connection-state transitions and 30-second reconnect-window semantics, `ReconnectAttemptRecord` with exponential-backoff tracking, `DesynchronizationIncident` with resolution outcomes and time-to-resync measurement, and `TurnOutcomeDecision` with timer-expiry-driven turn-loss policy.
+
+Data model is congruent for FR-001 through FR-008a, FR-009/FR-009a stale-update rejection via version ordering, FR-008b timer-driven turn-outcome precedence, and FR-011 observability entity modeling.
+
+Congruence gap remains: FR-009b defines "persistent desynchronization" operationally as ">3 seconds without resolution after receiving newer update," but the data model does not explicitly encode this 3-second threshold as a normative policy value in `DesynchronizationIncident` or its validation rules.
+
+### contracts interfaces check
+
+Contract covers turn/timer update events with version metadata (`fromVersion`, `toVersion`), resync-snapshot behavior, connection-state event stream with reconnect-window countdown, turn-outcome determination policy with timer-expiry precedence, and synchronization diagnostics query endpoints.
+
+Contract is congruent for FR-001 live connection establishment (WebSocket subscription implied), FR-002/FR-003 separate turn/timer update events with authoritative semantics, FR-004 immediate UI update within 1 second (measurable via `publishedAt` timestamp), FR-006/FR-006a exponential-backoff reconnect policy with 30-second window, FR-007 resync-snapshot resynchronization, FR-008/FR-008a/FR-008b timer-driven turn-loss policy during disconnect, FR-009/FR-009a stale-update rejection via version ordering, FR-010 per-match isolation via `matchId` scoping, and FR-011 observability via diagnostics endpoints and incident feed.
+
+No major contract congruence gaps found for UC-42 FR details. Contract explicitly models ordering/version safeguards, reconnect policy, timer-driven outcomes, and diagnostics availability.
+
+Overall validation result: **pass**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/turn-timer-sync-api.md` are congruent with the current UC-42 functional requirements in `spec.md`.
+
+### UC-42 rerun/refinement (2026-03-02)
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-009b persistent-desynchronization threshold is now explicitly encoded in `data-model.md` under `DesynchronizationIncident` as normative policy field `persistentDesyncThresholdMs = 3000`.
+- `DesynchronizationIncident` validation rules now explicitly classify incidents as persistent when unresolved duration exceeds the 3000 ms policy threshold after newer authoritative update receipt.
+- Contract diagnostics now expose policy visibility through `persistentDesyncThresholdMs = 3000` in `GET /api/matches/{matchId}/sync-diagnostics`, with incident-level timestamp support for threshold evaluation.
+- Quickstart validation flow now includes explicit checks for the 3000 ms persistent-desync policy behavior.
+
+Conclusion: previously reported UC-42 congruence gap is fixed; plan/design artifacts are now congruent with FR-009b semantics.

@@ -273,3 +273,49 @@ Options
 
 #### My response: C
 ----------------------------------------
+
+## UC-42
+
+## Question 1: What reconnect policy should apply after a WebSocket disconnect in an active match?
+Options
+- A: Retry every 1 second indefinitely until connection returns
+- B: Retry with exponential backoff for up to 30 seconds, then enter disconnected state
+- C: Retry with exponential backoff for up to 60 seconds, then enter disconnected state
+- D: Do not auto-retry; require manual reconnect action immediately
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 2: How should clients handle out-of-order turn/timer update messages?
+Options
+- A: Apply only updates newer than the last applied authoritative sequence/version; ignore older ones
+- B: Apply updates strictly in arrival order
+- C: Apply all updates, then periodically resync every fixed interval
+- D: Freeze UI until missing intermediate updates arrive
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 3: What synchronization observability baseline should this feature require?
+Options
+- A: No explicit observability requirements in this feature
+- B: Track desync incidents, reconnect attempts/outcomes, and sync-recovery time with match-level diagnostics
+- C: Track only reconnect success/failure counts
+- D: Full distributed tracing for every update event end-to-end
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 4: After the 30-second reconnect window expires, what player interaction policy should apply until resynchronization succeeds?
+Options
+- A: Keep allowing move submissions even while out-of-sync
+- B: Mark player as out-of-sync observer and block move submissions until resync
+- C: Immediately remove player from match and end their participation
+- D: Auto-forfeit the player’s turns until reconnect succeeds
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: Turn timer determines turn outcome.
+----------------------------------------

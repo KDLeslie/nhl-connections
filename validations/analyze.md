@@ -885,3 +885,153 @@ Primarily setup/foundational/polish tasks not tied to a single requirement key (
 
 Suggested commands:
 - `Run /speckit.implement`
+
+# UC-42
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `spec.md` CR-003; `plan.md` Security Gate; `tasks.md` phases US1-US3 | Security requirement mandates session/token validation + RBAC, but no explicit implementation/test task is scoped to enforce authn/authz on WebSocket subscriptions or diagnostics endpoints. | Add explicit tasks for backend auth middleware/guards on sync channels and `/sync-diagnostics`/`/sync-incidents`, plus contract/integration tests for unauthorized access paths. |
+| C2 | Constitution Alignment | CRITICAL | Constitution Principle I; `tasks.md` T017/T025/T033 | Constitution requires frontend component subfolders including code, tests, and Storybook. Tasks create component files but do not include component-test/storybook tasks. | Add tasks for component tests and Storybook stories for each new frontend sync component. |
+| G1 | Coverage Gap | HIGH | `spec.md` FR-008b; `tasks.md` T026 | FR-008b precedence rule (timer-expiry vs reconnect-window overlap) has implementation coverage but no explicit contract/integration test task. | Add a dedicated integration test for overlap boundary behavior and expected precedence outcome. |
+| A1 | Ambiguity | MEDIUM | `spec.md` FR-008 | “clear loss-of-sync feedback” is not specified as structured/observable output (content fields or acceptance wording). | Clarify required feedback content in spec/contract (minimum state/message semantics) and add corresponding test assertion task. |
+| U1 | Underspecification | MEDIUM | `tasks.md` T036 | `npm test && npm run lint` is broad; no explicit UC-42 test command grouping/checkpoint criterion is named. | Add a concrete UC-42 verification command list (contract + integration suites) before global test run. |
+| I1 | Inconsistency | LOW | `tasks.md` T034/T035 vs main implementation phases | Polish tasks update design artifacts (`quickstart.md`, contract examples) but are not tied to explicit acceptance deltas, risking doc-only churn. | Tie polish doc tasks to specific validated outcomes (e.g., FR-009b test evidence IDs). |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| live-connection-established | Yes | T008, T015, T016 | Channel setup + broadcast/client flow. |
+| turn-change-broadcast | Yes | T011, T012, T015 | Contract + integration + service. |
+| timer-update-broadcast | Yes | T011, T012, T015 | Covered with turn/timer event schema/tests. |
+| ui-updates-without-refresh-1s | Yes | T016, T017, T012 | Integration coverage present; no frontend-unit granularity. |
+| synchronized-state-across-turns | Yes | T012, T015 | Multi-turn sync test and service logic. |
+| disconnect-detection-reconnect-start | Yes | T021, T023 | Connection model + orchestrator. |
+| reconnect-backoff-30s | Yes | T006, T020, T023 | Policy helper + integration + service. |
+| post-reconnect-resync-snapshot | Yes | T019, T020, T024 | Contract + integration + implementation. |
+| sync-loss-feedback-on-timeout | Partial | T025 | UX task exists; semantics/tests for feedback quality are underspecified. |
+| timer-expiry-turn-loss | Yes | T026, T028 | Implementation + degraded-network integration path. |
+| precedence-timer-vs-reconnect-overlap | Partial | T026 | No explicit boundary test task. |
+| stale-out-of-order-rejection | Yes | T005, T027, T028, T031 | Utility + contract/integration + service. |
+| persistent-desync-threshold-3s | Yes | T007, T027, T028, T029, T031 | Policy constant + model + tests. |
+| per-match-isolation | Yes | T018, T012 | Guard + integration scenario. |
+| sync-observability-signals | Yes | T009, T027, T032 | Repository + contract + API implementation. |
+| sc-turn-owner-100pct-consistency | Yes | T012, T015 | Story-level integration target. |
+| sc-timer-alignment-95pct-1s | Yes | T012, T016, T017 | Coverage exists; metric enforcement details remain test-design concern. |
+| sc-reconnect-resync-95pct-5s | Yes | T020, T023, T024 | Explicit reconnect integration path. |
+| sc-no-persistent-desync | Yes | T028, T029, T031 | Persistent-desync classification/testing included. |
+| sc-loss-feedback-and-stability | Partial | T025, T028 | Stability tested; feedback semantics not fully specified. |
+| sc-cross-match-zero-leakage | Yes | T018, T012 | Isolation guard + integration scenario. |
+| sc-diagnostics-recorded-100pct | Yes | T027, T032 | Contract + endpoint implementation. |
+| security-rbac-session-validation | **No (explicit)** | — | CRITICAL coverage gap vs constitution/spec CR-003. |
+
+### Constitution Alignment Issues
+
+- **CRITICAL**: Missing explicit authn/authz task coverage for session/token validation + RBAC enforcement (Principle II, spec CR-003).
+- **CRITICAL**: Missing frontend component test/storybook task coverage required by architecture principle (Principle I).
+- No direct violations found for server-authoritative integrity or test-gate presence.
+
+### Unmapped Tasks
+
+- `T001`, `T002`, `T003`, `T004`, `T010`, `T034`, `T035`, `T036`, `T037` (infrastructure/documentation/meta-validation tasks; not directly mapped to a single FR/SC).
+
+### Metrics
+
+- Total Requirements (functional + measurable outcomes analyzed): **23**
+- Total Tasks: **37**
+- Coverage % (requirements with >=1 mapped task): **95.7%** (22/23)
+- Ambiguity Count: **1**
+- Duplication Count: **0**
+- Critical Issues Count: **2**
+
+## Next Actions
+
+- Because **CRITICAL** issues exist, resolve before `/speckit.implement`.
+1. Update `tasks.md` to add explicit security/RBAC/session-validation tasks + tests.
+2. Update `tasks.md` to add frontend component test + Storybook tasks for new sync components.
+3. Add explicit FR-008b overlap-boundary test task and FR-008 feedback-semantics task.
+4. Re-run `/speckit.analyze UC-42` to confirm criticals are cleared.
+
+Would you like me to suggest concrete remediation edits for the top **4** issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: All blocking findings are task-layer constitution and coverage gaps:
+	  - **C1 (CRITICAL)**: Missing explicit authn/authz/session-validation task coverage for WebSocket subscriptions and diagnostics endpoints (violates spec CR-003 and constitutional Principle II).
+	  - **C2 (CRITICAL)**: Missing frontend component test + Storybook tasks for sync UI components (violates constitutional Principle I).
+	  - **G1 (HIGH)**: Missing explicit FR-008b overlap-boundary test task (timer-expiry vs reconnect-window precedence).
+	  - **A1 (MEDIUM)**: FR-008 "clear loss-of-sync feedback" lacks structured content semantics; needs task for feedback requirement clarification and corresponding test assertion.
+	- **Expected outcome**: `tasks.md` includes explicit security/RBAC guard tasks, component test/Storybook tasks, overlap-boundary integration test task, and feedback-semantics assertion task.
+
+2. **Run `/speckit.specify`**
+	- **Why**: Remaining non-critical specification-quality issues:
+	  - **A1 (MEDIUM)**: Clarify FR-008 feedback content requirements (message fields, state semantics) so test assertions have measurable targets.
+	  - **U1 (MEDIUM)**: Define explicit UC-42 verification checkpoint (named test command grouping) to distinguish UC-42 tests from global test suite.
+	- **Expected outcome**: `spec.md` defines loss-of-sync feedback minimum content requirements and includes UC-42 test execution scope.
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: The reported issues are concentrated in task coverage and spec clarity, not in architectural/technical-context decisions. Plan artifacts are already congruent with spec.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL issues (**C1**, **C2**) and HIGH coverage gap (**G1**) are closed.
+- After reruns, re-run `/speckit.analyze UC-42` and proceed only when Critical Issues Count is 0, coverage reaches 100% (23/23), and both frontend/auth tasks are explicitly represented.
+
+
+#### My actions:
+
+Validation decision after rerun: **Pass for progression to implementation**.
+
+Chosen actions executed:
+
+1. **Run `/speckit.tasks` equivalent refinement for UC-42**
+	- Added explicit session/token + RBAC enforcement task for synchronization channels and diagnostics endpoints:
+	  - `T038` (`backend/src/api/middleware/sync-access-control.js`)
+	- Added explicit authz verification task:
+	  - `T039` (`backend/tests/contract/uc42/sync-rbac-access.contract.test.js`)
+	- Added explicit FR-008b overlap-boundary validation task:
+	  - `T040` (`backend/tests/integration/uc42/reconnect-timer-overlap.integration.test.js`)
+	- Added explicit frontend component test + Storybook tasks required by constitution:
+	  - `T041`, `T042`, `T043` (component tests)
+	  - `T044` (Storybook)
+	- Added explicit structured loss-of-sync feedback verification task:
+	  - `T045` (contract + integration assertions)
+
+2. **Run `/speckit.specify` equivalent refinement for UC-42 wording quality**
+	- Added `FR-008c` to define structured loss-of-sync feedback semantics (`sync state`, `reason`, `required action`).
+	- Updated contract connection-state event schema with `syncState`, `syncStateReason`, and `requiredAction` fields to align with `FR-008c`.
+
+Go/no-go recommendation:
+- **Go** for `/speckit.implement` on UC-42. Previously reported UC-42 blocking issues are closed.
+
+------------------------------------------------
+
+After running UC-42 task/spec refinements to fix the issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily setup/foundational/polish tasks not tied to a single requirement key (expected and acceptable as scaffolding/documentation/validation work):
+- T001, T002, T003, T004, T010, T034, T035, T036, T037
+
+### Metrics
+- Total Requirements (functional + measurable outcomes analyzed): **24**
+- Total Tasks: **45**
+- Coverage % (requirements with >=1 mapped task): **100%** (24/24)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-42 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`

@@ -161,3 +161,26 @@ Key entities, assumptions, and dependencies are plausible and consistent with th
 The success criteria are not direct restatements from UC-41/SC-41/AT-41, but they are reasonable measurable outcomes and do not conflict with the use case.
 
 Validation result: pass for UC-41 under the updated criterion (clarification changes allowed).
+
+## UC-42
+
+User story 1 (Broadcast Turn and Timer Updates) is from the summary of UC-42, and is consistent with SC-42 main scenario narrative.
+Main acceptance scenario is repeated from AT-42-01.
+Main flow outcome (turns and timers remain synchronized across all connected clients in real time) is repeated from SC-42 main narrative and AT-42-01 expected results.
+Turn-broadcast behavior is repeated from AT-42-02 and AT-42-08.
+Timer-broadcast behavior is repeated from AT-42-03.
+Consistent multi-turn synchronization is repeated from AT-42-04.
+Side flow is repeated from UC-42 extension 2a and SC-42 Alternative Scenario 2a.
+Side flow is repeated from AT-42-05 and AT-42-06.
+Side flow is repeated from UC-42 extension 3a and SC-42 Alternative Scenario 3a.
+Side flow is repeated from AT-42-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-010 map directly to UC-42/SC-42/AT-42 flow behavior for connection establishment, turn/timer propagation, client update, state consistency, reconnection, and resynchronization.
+FR-006a (exponential backoff retry for 30 seconds), FR-008a (turn outcome determined by timer during disconnect), and FR-009a (sequence/version-based message ordering and stale-update ignoring) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Match Synchronization State, Connection Session, Synchronization Update Event, Resynchronization Snapshot), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-42/SC-42/AT-42, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-42 under the updated criterion (clarification changes allowed).

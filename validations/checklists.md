@@ -687,3 +687,124 @@ Suggested rerun:
 Result: **Pass** for standard PR review gate.
 
 Reason: previously unresolved UC-41 requirement-quality gaps were addressed by adding explicit capacity trigger/exit thresholds, measurable stability/failure constraints, explicit recovery retry and no-retry outcomes, boundary-condition precedence rules (duplicate/expiry/assignment interactions), operational envelope constraints, and verifiable dependency constraints.
+
+## UC-42
+
+**Q1. Which requirements-quality focus should be mandatory for the UC-42 checklist?**
+A) Ordering/version consistency
+B) Disconnect/recovery semantics
+C) Observability/diagnostics requirements
+D) Balanced across A+B+C
+
+**Q2. What rigor level should this checklist target?**
+A) Lightweight author pass
+B) Standard PR reviewer gate
+C) Formal release gate
+
+**Q3. Who is the primary checklist user for this run?**
+A) Spec author
+B) PR reviewers
+C) QA/validation team
+
+#### My response: D, B, B
+
+### UC-42 Checked Checklist (sync-quality-pr.md)
+
+- [x] CHK001 Are live-connection requirements defined for match join, active-play continuity, and state update eligibility? [Completeness, Spec §FR-001]
+- [x] CHK002 Are turn-change and timer-update broadcast requirements defined as separate requirement statements with distinct triggers? [Completeness, Spec §FR-002, Spec §FR-003]
+- [x] CHK003 Are reconnect lifecycle requirements complete across detection, retry window, success resync, and timeout state? [Completeness, Spec §FR-006, Spec §FR-006a, Spec §FR-007, Spec §FR-008]
+- [x] CHK004 Are ordering-guard requirements explicitly documented for stale and out-of-order message handling? [Completeness, Spec §FR-009a]
+- [x] CHK005 Are synchronization observability requirements complete for incident detection, reconnect outcomes, and recovery timing? [Completeness, Spec §FR-011]
+- [ ] CHK006 Is "normal display tolerance" defined with objective timing or granularity boundaries for reviewer interpretation? [Clarity, Ambiguity, Spec §User Story 1 Scenario 2]
+- [ ] CHK007 Is "expected recovery window" stated with explicit value and start/end conditions consistently across requirement text? [Clarity, Spec §FR-006a, Spec §FR-008]
+- [ ] CHK008 Is "immediately after receiving an update" sufficiently bounded for objective review against measurable criteria? [Clarity, Ambiguity, Spec §FR-004, Spec §SC-002]
+- [ ] CHK009 Is "persistent desynchronization" defined in terms that can distinguish transient delay from a requirement failure? [Clarity, Ambiguity, Spec §FR-009, Spec §SC-004]
+- [x] CHK010 Do reconnect and disconnected-state requirements align across User Story 2, User Story 3, and functional requirements without conflicting outcomes? [Consistency, Spec §User Story 2, Spec §User Story 3, Spec §FR-006..FR-008a]
+- [x] CHK011 Do timer-driven disconnect outcomes remain consistent between clarifications and functional requirements language? [Consistency, Spec §Clarifications, Spec §FR-008a]
+- [x] CHK012 Do ordering requirements align between functional requirements and key-entity definitions for update metadata? [Consistency, Spec §FR-009a, Spec §Key Entities]
+- [x] CHK013 Do success criteria for reconnect and observability align with corresponding functional requirements without metric drift? [Consistency, Spec §FR-007, Spec §FR-011, Spec §SC-003, Spec §SC-007]
+- [x] CHK014 Are synchronization success criteria measurable with explicit percentages, time windows, and observable outcomes? [Acceptance Criteria, Spec §SC-001..SC-007]
+- [x] CHK015 Can each reconnect-related requirement be objectively evaluated using existing acceptance scenarios and measurable outcomes? [Measurability, Spec §User Story 2 Acceptance Scenarios, Spec §SC-003]
+- [ ] CHK016 Is there explicit acceptance mapping for stale-update rejection behavior rather than implied validation only? [Gap, Acceptance Criteria, Spec §FR-009a, Spec §Traceability Mapping]
+- [x] CHK017 Are primary synchronization, disconnect/reconnect, and degraded-latency scenario classes all represented in requirement statements? [Coverage, Spec §User Story 1-3, Spec §FR-001..FR-011]
+- [x] CHK018 Are exception-flow requirements defined for unrecoverable reconnect timeout with explicit user-state expectations? [Coverage, Exception Flow, Spec §FR-008, Spec §SC-005]
+- [x] CHK019 Are recovery-flow requirements defined for post-latency convergence and resync completion boundaries? [Coverage, Recovery Flow, Spec §FR-009, Spec §SC-004]
+- [x] CHK020 Are rapid-succession and out-of-order delivery edge cases reflected by explicit requirement safeguards and not only examples? [Edge Case, Spec §Edge Cases, Spec §FR-009a]
+- [x] CHK021 Are turn-boundary disconnect and multi-turn missed-update edge cases tied to explicit requirement-level outcomes? [Edge Case, Spec §Edge Cases, Spec §FR-007, Spec §FR-008a]
+- [x] CHK022 Are reliability requirements for reconnect success and zero persistent desync quantified without qualitative-only wording? [Non-Functional, Spec §SC-003, Spec §SC-004]
+- [x] CHK023 Are diagnostic/observability requirements specified as required outputs rather than optional operational preferences? [Non-Functional, Spec §FR-011, Spec §SC-007]
+- [ ] CHK024 Are dependency requirements for session management, server authority, and client reconciliation explicitly verifiable? [Dependency, Spec §Dependencies]
+- [x] CHK025 Are assumptions about timer granularity and transient network interruptions reconciled with requirement-level guarantees? [Assumption, Spec §Assumptions, Spec §SC-002, Spec §SC-003]
+- [ ] CHK026 Is any conflict present between reconnect-window timeout behavior and timer-driven turn-loss policy that requires precedence wording? [Conflict, Spec §FR-006a, Spec §FR-008a]
+- [x] CHK027 Are terms such as "in-sync", "synchronized", and "authoritative state" used consistently with one canonical meaning across sections? [Ambiguity, Consistency, Spec §User Stories, Spec §Functional Requirements, Spec §Key Entities]
+
+#### Summary: 20/27 items checked complete.
+
+### UC-42 validation outcome (sync-quality-pr.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 7 checklist items remain incomplete (CHK006, CHK007, CHK008, CHK009, CHK016, CHK024, CHK026), primarily around measurable boundaries for timing/tolerance, explicit acceptance mapping for ordering, dependency verification, and conflict resolution between reconnect policy and timer-driven outcomes.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK006** (objective "normal display tolerance" boundaries): **Necessary = Yes**. The CMS needs explicit tolerance thresholds so reviewer/QA can verify FR-004 and SC-002 outcomes are measurably correct without subjective interpretation of what constitutes "synchronized."
+- **CHK007** (precise "expected recovery window" value and conditions): **Necessary = Yes**. Reconnect window timing directly affects user experience and turn timer interactions; ambiguous recovery window prevents deterministic testing and consistent disconnect-state UX.
+- **CHK008** (bounds for "immediately after receiving update"): **Necessary = Yes**. Real-time UI update latency is measurable; without explicit bounds, FR-004 client-update requirements cannot be objectively reviewed or tested.
+- **CHK009** (define "persistent desynchronization" operationally): **Necessary = Yes**. Distinguishing transient delay from requirement failure is critical for acceptance testing; without this definition, SC-004 pass/fail becomes subjective.
+- **CHK016** (explicit acceptance mapping for stale-update rejection): **Necessary = Yes**. FR-009a ordering requirement must have clear AT coverage; implicit validation only risks untested ordering logic in implementation.
+- **CHK024** (explicitly verifiable dependency requirements): **Necessary = Yes**. Session-management and server-authority dependencies are foundational; reviewers need explicit language to verify pre-conditions are satisfied by upstream systems.
+- **CHK026** (conflict resolution between reconnect-window timeout and timer-driven turn-loss): **Necessary = Yes**. These are two separate timeouts affecting player state; unresolved precedence can cause ambiguous behavior when reconnect expires while turn timer is still active.
+
+### Recommendation
+
+Not ready for the next step yet. Close the 7 incomplete checklist items by updating `specs/042-synchronize-turn-timers/spec.md` to add:
+1. Quantified display tolerance (CHK006) — e.g., "timer displays must be within N seconds of server state"
+2. Explicit recovery-window value and boundary conditions (CHK007) — clarify start/end and exact timeout duration
+3. Objective bounds for UI update latency (CHK008) — define what "immediately" means in milliseconds or render frames
+4. Operational definition distinguishing transient delay from persistent sync loss (CHK009) — e.g., ">X seconds without authoritative update"
+5. Explicit AT mapping for stale-update/out-of-order message handling (CHK016) — tie to AT-42 scenario
+6. Explicit dependency requirements for session management and server authority (CHK024) — document what must be provided by upstream
+7. Clear precedence rule for reconnect-timeout vs timer-loss outcome conflict (CHK026) — define which timeout wins and player state at conflict boundary
+
+Suggested rerun:
+- `Run /speckit.specify` with focus on clarifying timing boundaries, recovery-window values, and timeout precedence rules.
+- `Run /speckit.plan` only if dependency verification or design architecture changes arise from clarification.
+
+### UC-42 Recheck (sync-quality-pr.md)
+
+- [x] CHK001 Are live-connection requirements defined for match join, active-play continuity, and state update eligibility? [Completeness, Spec §FR-001]
+- [x] CHK002 Are turn-change and timer-update broadcast requirements defined as separate requirement statements with distinct triggers? [Completeness, Spec §FR-002, Spec §FR-003]
+- [x] CHK003 Are reconnect lifecycle requirements complete across detection, retry window, success resync, and timeout state? [Completeness, Spec §FR-006, Spec §FR-006a, Spec §FR-007, Spec §FR-008]
+- [x] CHK004 Are ordering-guard requirements explicitly documented for stale and out-of-order message handling? [Completeness, Spec §FR-009a]
+- [x] CHK005 Are synchronization observability requirements complete for incident detection, reconnect outcomes, and recovery timing? [Completeness, Spec §FR-011]
+- [x] CHK006 Is "normal display tolerance" defined with objective timing or granularity boundaries for reviewer interpretation? [Clarity, Ambiguity, Spec §User Story 1 Scenario 2]
+- [x] CHK007 Is "expected recovery window" stated with explicit value and start/end conditions consistently across requirement text? [Clarity, Spec §FR-006a, Spec §FR-008]
+- [x] CHK008 Is "immediately after receiving an update" sufficiently bounded for objective review against measurable criteria? [Clarity, Ambiguity, Spec §FR-004, Spec §SC-002]
+- [x] CHK009 Is "persistent desynchronization" defined in terms that can distinguish transient delay from a requirement failure? [Clarity, Ambiguity, Spec §FR-009, Spec §SC-004]
+- [x] CHK010 Do reconnect and disconnected-state requirements align across User Story 2, User Story 3, and functional requirements without conflicting outcomes? [Consistency, Spec §User Story 2, Spec §User Story 3, Spec §FR-006..FR-008a]
+- [x] CHK011 Do timer-driven disconnect outcomes remain consistent between clarifications and functional requirements language? [Consistency, Spec §Clarifications, Spec §FR-008a]
+- [x] CHK012 Do ordering requirements align between functional requirements and key-entity definitions for update metadata? [Consistency, Spec §FR-009a, Spec §Key Entities]
+- [x] CHK013 Do success criteria for reconnect and observability align with corresponding functional requirements without metric drift? [Consistency, Spec §FR-007, Spec §FR-011, Spec §SC-003, Spec §SC-007]
+- [x] CHK014 Are synchronization success criteria measurable with explicit percentages, time windows, and observable outcomes? [Acceptance Criteria, Spec §SC-001..SC-007]
+- [x] CHK015 Can each reconnect-related requirement be objectively evaluated using existing acceptance scenarios and measurable outcomes? [Measurability, Spec §User Story 2 Acceptance Scenarios, Spec §SC-003]
+- [x] CHK016 Is there explicit acceptance mapping for stale-update rejection behavior rather than implied validation only? [Gap, Acceptance Criteria, Spec §FR-009a, Spec §Traceability Mapping]
+- [x] CHK017 Are primary synchronization, disconnect/reconnect, and degraded-latency scenario classes all represented in requirement statements? [Coverage, Spec §User Story 1-3, Spec §FR-001..FR-011]
+- [x] CHK018 Are exception-flow requirements defined for unrecoverable reconnect timeout with explicit user-state expectations? [Coverage, Exception Flow, Spec §FR-008, Spec §SC-005]
+- [x] CHK019 Are recovery-flow requirements defined for post-latency convergence and resync completion boundaries? [Coverage, Recovery Flow, Spec §FR-009, Spec §SC-004]
+- [x] CHK020 Are rapid-succession and out-of-order delivery edge cases reflected by explicit requirement safeguards and not only examples? [Edge Case, Spec §Edge Cases, Spec §FR-009a]
+- [x] CHK021 Are turn-boundary disconnect and multi-turn missed-update edge cases tied to explicit requirement-level outcomes? [Edge Case, Spec §Edge Cases, Spec §FR-007, Spec §FR-008a]
+- [x] CHK022 Are reliability requirements for reconnect success and zero persistent desync quantified without qualitative-only wording? [Non-Functional, Spec §SC-003, Spec §SC-004]
+- [x] CHK023 Are diagnostic/observability requirements specified as required outputs rather than optional operational preferences? [Non-Functional, Spec §FR-011, Spec §SC-007]
+- [x] CHK024 Are dependency requirements for session management, server authority, and client reconciliation explicitly verifiable? [Dependency, Spec §Dependencies]
+- [x] CHK025 Are assumptions about timer granularity and transient network interruptions reconciled with requirement-level guarantees? [Assumption, Spec §Assumptions, Spec §SC-002, Spec §SC-003]
+- [x] CHK026 Is any conflict present between reconnect-window timeout behavior and timer-driven turn-loss policy that requires precedence wording? [Conflict, Spec §FR-006a, Spec §FR-008a]
+- [x] CHK027 Are terms such as "in-sync", "synchronized", and "authoritative state" used consistently with one canonical meaning across sections? [Ambiguity, Consistency, Spec §User Stories, Spec §Functional Requirements, Spec §Key Entities]
+
+#### Summary: 27/27 items checked complete.
+
+### UC-42 recheck validation outcome
+
+Result: **Pass** for standard PR review gate.
+
+Reason: All previously open UC-42 requirement-quality gaps were closed by adding explicit timing bounds, reconnect-window semantics, persistent-desync definition, stale-update traceability mapping, verifiable dependency statements, and explicit precedence between reconnect-window state and timer-driven turn outcomes.
