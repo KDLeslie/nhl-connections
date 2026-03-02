@@ -319,3 +319,38 @@ Options
 
 #### My response: Turn timer determines turn outcome.
 ----------------------------------------
+
+## UC-43
+
+## Question 1: What threshold should classify repeated suspicious/tampered submissions as a high-severity security event for UC-43?
+Options
+- A: Trigger immediately on first suspicious submission
+- B: Trigger after 3 suspicious submissions within 5 minutes per player/session
+- C: Trigger after 5 suspicious submissions within 10 minutes per player/session
+- D: Keep detection event-only with no thresholded high-severity classification
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C
+----------------------------------------
+
+## Question 2: How should the server handle duplicate/replay submissions of the same action from a client within a short window?
+Options
+- A: Treat every submission independently and re-validate each one
+- B: Enforce idempotency by action fingerprint and reject duplicates within a defined replay window
+- C: Accept first two duplicates, reject subsequent duplicates
+- D: Ignore replay detection for this feature
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 3: What replay window should define duplicate action rejection for the idempotency rule?
+Options
+- A: 10 seconds
+- B: 30 seconds
+- C: 60 seconds
+- D: 120 seconds
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: 100ms
+----------------------------------------
