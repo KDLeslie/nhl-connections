@@ -16,7 +16,7 @@ Refine UC-42 planning artifacts for full requirement congruence by explicitly mo
 **Target Platform**: Linux-hosted multiplayer web game environment  
 **Project Type**: Web application (frontend + backend split)  
 **Performance Goals**: 100% turn-owner consistency at observed turn boundaries; >=95% timer alignment within 1 second; >=95% reconnect resync success within 5 seconds after connectivity returns; persistent-desync incidents evaluated against 3-second threshold policy  
-**Constraints**: server-authoritative turn/timer state; reconnect exponential backoff up to 30 seconds; stale/out-of-order updates ignored by monotonic version guard; timer expiry determines disconnect-time turn outcome; persistent desynchronization defined as unresolved mismatch >3 seconds after newer authoritative update receipt  
+**Constraints**: server-authoritative turn/timer state; reconnect exponential backoff up to 30 seconds; stale/out-of-order updates ignored by monotonic version guard; timer expiry determines disconnect-time turn outcome; persistent desynchronization defined as unresolved mismatch >3 seconds after newer authoritative update receipt; frontend components implemented in per-component subfolders that co-locate component, tests, and Storybook artifacts  
 **Scale/Scope**: UC-42 / SC-42 / AT-42 only; includes connection lifecycle, synchronization ordering, reconnect/resync behavior, latency correction, prolonged disconnect handling, and observability policy congruence
 
 ## Constitution Check
@@ -40,6 +40,7 @@ Refine UC-42 planning artifacts for full requirement congruence by explicitly mo
 ├── research.md
 ├── data-model.md
 ├── quickstart.md
+├── traceability-implementation.md
 ├── contracts/
 │   └── turn-timer-sync-api.md
 └── tasks.md
@@ -49,6 +50,8 @@ Refine UC-42 planning artifacts for full requirement congruence by explicitly mo
 
 ```text
 /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/
+├── validations/
+│   └── plans.md
 ├── frontend/
 │   ├── src/
 │   │   ├── components/

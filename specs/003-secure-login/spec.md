@@ -74,6 +74,7 @@ As a registered player, I want login policies such as multi-factor checks, concu
 - Profile retrieval fails after authentication has already succeeded.
 - Profile retrieval returns partial records where critical identity fields are present but secondary history fields are missing.
 - "Remember Me" token is present but no longer valid at next app start.
+- An MFA challenge reaches 5 failed code submissions and must force login restart without adding to password lockout count.
 
 ## Requirements *(mandatory)*
 
@@ -82,6 +83,8 @@ As a registered player, I want login policies such as multi-factor checks, concu
 - **FR-001**: System MUST provide a login entry point for registered players.
 - **FR-002**: System MUST prompt for authentication credentials before account access is granted.
 - **FR-003**: System MUST support optional persistent sign-in when the player selects "Remember Me."
+- **FR-003b**: "Remember Me" persistence tokens MUST expire after 30 days from issuance and MUST be rotated on each successful automatic sign-in.
+- **FR-003c**: System MUST invalidate all active "Remember Me" persistence tokens for the account immediately on explicit logout, security-driven session revocation, or credential reset.
 - **FR-003a**: System MUST deny automatic sign-in when a "Remember Me" token is invalid or expired, and MUST require credential re-authentication before account access.
 - **FR-004**: System MUST validate submitted credentials before creating an authenticated session.
 - **FR-005**: System MUST create an authenticated session only after successful authentication checks are completed.
@@ -94,14 +97,18 @@ As a registered player, I want login policies such as multi-factor checks, concu
 - **FR-012**: System MUST deny login when the secondary authentication factor is invalid.
 - **FR-012a**: MFA-enabled accounts MUST use one-time code verification as the required secondary factor for this feature scope.
 - **FR-012b**: System MUST allow a player to retry MFA verification with a valid one-time code while the MFA challenge remains valid.
+- **FR-012c**: System MUST allow at most 5 failed MFA code submissions per MFA challenge; after the limit is reached, the challenge MUST be invalidated and the player MUST restart login from primary credentials without incrementing password lockout counters.
 - **FR-013**: System MUST detect concurrent active sessions during login attempts from additional devices.
 - **FR-014**: System MUST allow the new login and terminate the previous active session when a concurrent session is detected.
 - **FR-015**: System MUST notify the player of the concurrent-session outcome with an explicit reason and next-step guidance (continue current session or re-authenticate on displaced device).
+- **FR-015a**: Concurrent-session outcome responses MUST include machine-readable fields `reasonCode`, `displacedSessionAt`, `recommendedNextAction`, and `supportReference` for deterministic UI guidance rendering.
 - **FR-016**: System MUST abort login and end the authenticated session if required profile data cannot be retrieved.
 - **FR-016a**: System MUST allow the player to retry login after profile retrieval failure once required profile data is available.
 - **FR-017**: System MUST deny game access when profile retrieval is partial and require full profile availability before granting account gameplay access.
 - **FR-017a**: Full profile availability MUST include required profile identity data, progress data, and ELO rating data with no required fields missing.
 - **FR-018**: System MUST keep authenticated sessions active during inactivity until explicit logout or security-driven session revocation.
+- **FR-018a**: System MUST enforce server-authoritative session validity on protected gameplay routes and MUST deny requests that present expired, revoked, or superseded sessions.
+- **FR-019**: System MUST grant `registered_user` role access only after successful authentication and MUST deny protected account gameplay routes for unauthenticated or non-registered roles.
 
 ### Non-Functional Requirements
 
@@ -125,9 +132,12 @@ As a registered player, I want login policies such as multi-factor checks, concu
 - "Remember Me" keeps players signed in across restarts until token/session validity ends, explicit logout occurs, or security policy revokes access.
 - MFA is optional per account and is only required when enabled for that account.
 - MFA method in scope is one-time code verification only.
+- MFA challenge policy allows up to 5 invalid one-time code submissions per challenge before challenge invalidation and login restart from primary credentials.
 - Concurrent session default is: new login succeeds and previous session is terminated.
+- Concurrent-session response payload includes `reasonCode`, `displacedSessionAt`, `recommendedNextAction`, and `supportReference` fields for UI guidance.
 - Partial profile retrieval is treated as insufficient for account access; gameplay access remains blocked until full profile data is available.
 - Full profile availability means all required identity, progress, and ELO fields are present and valid at login time.
+- "Remember Me" persistence token maximum lifetime is 30 days with rotation on successful automatic sign-in.
 
 ### Terminology
 
@@ -157,14 +167,16 @@ As a registered player, I want login policies such as multi-factor checks, concu
 - **SC-005**: In acceptance testing, 100% of concurrent-session logins terminate the previous active session, allow the new login, and notify the player.
 - **SC-006**: In acceptance testing, 100% of profile retrieval failures after authentication terminate session and prevent full account access.
 - **SC-007**: In acceptance testing, 100% of inactive-session return cases preserve authenticated access unless explicit logout or policy-driven revocation occurred.
+- **SC-008**: In acceptance testing, 100% of protected account gameplay-route requests from unauthenticated, `guest_user`, or `admin` contexts are denied, while authenticated `registered_user` requests are allowed.
+- **SC-009**: In acceptance testing, 100% of protected account gameplay-route requests using expired, revoked, or superseded sessions are denied by server-authoritative validation.
 
 ## Traceability Matrix
 
 | Requirement Group | Source Use Case / Scenario | Acceptance Tests | Design Artifacts |
 |-------------------|----------------------------|------------------|------------------|
-| FR-001 to FR-006 (core login and session establishment) | UC-03 main success scenario, SC-03 main narrative | AT-03-01, AT-03-02 | plan.md, quickstart.md |
+| FR-001 to FR-006 + FR-019 (core login, role-safe session establishment) | UC-03 main success scenario, SC-03 main narrative | AT-03-01, AT-03-02 | plan.md, quickstart.md |
 | FR-007 to FR-010 (invalid credentials and lockout) | UC-03 extension 4a and 4b, SC-03 alternatives 4a and 4b | AT-03-03, AT-03-04, AT-03-05 | plan.md, quickstart.md |
-| FR-011 to FR-012b (MFA handling + retry) | UC-03 extension 4c, SC-03 alternative 4c | AT-03-06, AT-03-07 | plan.md, quickstart.md |
-| FR-013 to FR-015 (concurrent session replacement policy) | UC-03 extension 5a, SC-03 alternative 5a | AT-03-08 | plan.md, quickstart.md |
+| FR-011 to FR-012c (MFA handling + retry + challenge limit) | UC-03 extension 4c, SC-03 alternative 4c | AT-03-06, AT-03-07 | plan.md, quickstart.md |
+| FR-013 to FR-015a (concurrent session replacement policy + guidance payload) | UC-03 extension 5a, SC-03 alternative 5a | AT-03-08 | plan.md, quickstart.md |
 | FR-016 to FR-017a (profile retrieval outcomes + retry/completeness) | UC-03 extension 6a and 6b, SC-03 alternatives 6a and 6b | AT-03-10, AT-03-11 | plan.md, quickstart.md |
-| FR-018 + CR-001 to CR-007 (inactivity persistence + constitutional alignment) | UC-03 session management expectations | AT-03-12 | plan.md, quickstart.md |
+| FR-018 to FR-018a + CR-001 to CR-007 (inactivity persistence + server-authoritative session validity + constitutional alignment) | UC-03 session management expectations | AT-03-12 | plan.md, quickstart.md |

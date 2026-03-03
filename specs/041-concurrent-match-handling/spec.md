@@ -36,11 +36,11 @@ As a player, I want to be assigned to a match quickly even when many players req
 
 **Why this priority**: This is the core value of UC-41 and directly affects whether players can start games during peak demand.
 
-**Independent Test**: Simulate concurrent matchmaking requests from many players and verify that multiple matches are created in parallel and players are assigned within the defined responsiveness target.
+**Independent Test**: Simulate concurrent matchmaking requests from many players and verify that multiple matches are created in parallel and players are assigned within `SC-001` and `SC-002` responsiveness/success targets.
 
 **Acceptance Scenarios**:
 
-1. **Given** the game server and matchmaking services are operational, **When** many players submit matchmaking requests in the same short time window, **Then** the system creates multiple matches concurrently and assigns players without unacceptable delay.
+1. **Given** the game server and matchmaking services are operational, **When** many players submit matchmaking requests in the same short time window, **Then** the system creates multiple matches concurrently and meets assignment responsiveness targets defined in `SC-001`.
 2. **Given** concurrent active matches, **When** players perform state-changing actions in different matches, **Then** each match updates only its own state with no cross-match leakage.
 
 ---
@@ -55,7 +55,7 @@ As a player, I want clear feedback and fair handling when demand exceeds capacit
 
 **Acceptance Scenarios**:
 
-1. **Given** matchmaking demand exceeds available capacity, **When** players submit additional requests, **Then** the system queues or throttles new requests, informs affected players of delay, and remains stable.
+1. **Given** matchmaking demand exceeds available capacity, **When** players submit additional requests, **Then** the system applies explicit queue or throttle policy behavior, informs affected players of delay or throttling status, and remains stable.
 2. **Given** players are queued due to capacity constraints, **When** capacity becomes available, **Then** queued players are processed and either matched or given clear failure feedback.
 
 ---
@@ -73,6 +73,7 @@ As a player, I want transparent messaging during temporary matchmaking outages a
 1. **Given** matchmaking is temporarily unavailable, **When** players request matches, **Then** they receive a temporary delay/unavailability message and existing matches continue unaffected.
 2. **Given** matchmaking service has recovered, **When** waiting or retrying players submit requests, **Then** requests complete successfully and players are matched without persistent stuck states.
 3. **Given** matchmaking has recovered, **When** a player does not retry within the defined retry window, **Then** the delayed request transitions to `closed_no_retry` with explicit fresh-request instruction.
+4. **Given** a queued request experiences player disconnect, **When** the player reconnects within the reconnect window, **Then** the request state is restored deterministically; otherwise the request transitions to an explicit timeout outcome with fresh-request guidance.
 
 ---
 
@@ -87,6 +88,7 @@ As a player, I want transparent messaging during temporary matchmaking outages a
 - A duplicate request arrives while the original request is transitioning to `matched` or `expired`.
 - A request reaches its expiry timestamp at the same moment capacity becomes available for assignment.
 - Capacity oscillates around the trigger threshold and risks repeated mode flapping.
+- A player disconnects while queued and reconnects near the reconnect-timeout boundary.
 
 ## Assumptions
 
@@ -106,13 +108,14 @@ As a player, I want transparent messaging during temporary matchmaking outages a
 - **FR-001a**: The system MUST enforce idempotency so each player/session has at most one active matchmaking request at a time.
 - **FR-001b**: If a duplicate request arrives while the original request is transitioning to a terminal state (`matched`, `expired`, `failed`), the duplicate MUST return the terminal state outcome and MUST NOT reopen or duplicate processing.
 - **FR-002**: The system MUST create and maintain multiple active matches in parallel while preserving independent lifecycle/state per match.
-- **FR-003**: The system MUST assign players to matches within defined responsiveness targets under normal expected load.
+- **FR-003**: Under normal expected load (2-20 simultaneous requests), the system MUST assign at least 95% of players within 10 seconds of request submission.
 - **FR-004**: The system MUST continue to create additional matches as concurrent demand increases, until declared capacity is reached.
 - **FR-004a**: The system MUST support the declared operational envelope (up to 100 simultaneous matchmaking requests and up to 100 concurrent active matches) before overload handling applies.
-- **FR-005**: The system MUST detect when capacity-control mode should be applied and queue or throttle newly arriving matchmaking requests.
+- **FR-005**: The system MUST detect when capacity-control mode should be applied and select one explicit handling mode for each newly arriving request: queue for deferred processing or throttle with immediate retry guidance.
 - **FR-005a**: Capacity-control mode entry/exit thresholds MUST be explicit, measurable, and consistently applied.
 - **FR-005b**: The capacity-control trigger MUST be explicitly defined as entering capacity-control mode when average matchmaking resource utilization is at or above 85% for two consecutive 1-minute windows.
 - **FR-005c**: To prevent oscillation, the system MUST exit capacity-control mode only after utilization remains below 70% for two consecutive 1-minute windows.
+- **FR-005d**: Throttled requests MUST receive an explicit response within 3 seconds that includes throttled status, reason, and a retry-after hint.
 - **FR-006**: The system MUST notify affected players when requests are delayed due to capacity limits.
 - **FR-007**: The system MUST process queued or throttled requests when capacity becomes available.
 - **FR-007a**: The system MUST process queued matchmaking requests in strict first-in, first-out (FIFO) order once capacity becomes available.
@@ -129,6 +132,7 @@ As a player, I want transparent messaging during temporary matchmaking outages a
 - **FR-012**: The system MUST ensure actions in one active match never affect state in another active match.
 - **FR-013**: The system MUST preserve operation of existing active matches when new matchmaking is delayed or unavailable.
 - **FR-014**: Requirement precedence MUST be explicit: (1) correctness and fairness rules (idempotency, FIFO, expiry/terminal-state integrity) take priority over speed goals, and (2) outage-recovery retry rules apply only to requests that have not already reached terminal expiry/failure.
+- **FR-015**: Disconnect/reconnect handling for queued or delayed requests MUST be deterministic: reconnect within a 60-second window restores prior request state, and reconnect after the window returns an explicit timeout outcome requiring a fresh request.
 
 ### Constitutional Requirements *(mandatory)*
 
@@ -146,6 +150,7 @@ As a player, I want transparent messaging during temporary matchmaking outages a
 - **Match Session**: An active multiplayer game instance with isolated participant set, lifecycle state, and gameplay state boundaries.
 - **Capacity Queue Entry**: A deferred matchmaking request recorded when capacity is constrained, including queue position context and player notification status.
 - **Matchmaking Availability State**: Service condition indicator describing whether matchmaking is available, degraded (throttled), or temporarily unavailable.
+- **Duplicate Resolution Record**: An auditable record of duplicate-request resolution decisions, including source request id, effective terminal/active state returned, and applied precedence rule.
 
 ### Dependencies
 
@@ -169,5 +174,6 @@ As a player, I want transparent messaging during temporary matchmaking outages a
 - **SC-003**: When demand exceeds capacity, 100% of affected players receive explicit delay/throttle messaging within 3 seconds of request submission.
 - **SC-004**: During temporary matchmaking outage simulations, 100% of new requests receive temporary unavailability feedback, and at least 95% of retried requests are successfully assigned within 60 seconds after recovery.
 - **SC-005**: In high-concurrency isolation testing, 0 cross-match state leakage incidents are observed across all sampled parallel matches.
-- **SC-006**: Under normal expected load, matchmaking request failure rate (excluding temporary service-unavailable periods) remains at or below 1%.
+- **SC-006**: Operational-summary outputs report `FR-011a` compliance fields for 100% of sampled normal-load windows.
 - **SC-007**: During threshold-oscillation tests, capacity mode transitions do not flap more than once per 2-minute window while queue order and assignment fairness remain intact.
+- **SC-008**: In disconnect/reconnect validation, 100% of queued-request reconnect attempts receive deterministic outcomes (state restoration within 60 seconds or explicit timeout after 60 seconds).

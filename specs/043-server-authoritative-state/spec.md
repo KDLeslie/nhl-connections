@@ -43,6 +43,8 @@ As a multiplayer player, I want invalid, out-of-turn, or suspicious actions to b
 1. **Given** an invalid or malformed action, **When** it is submitted, **Then** the server rejects it and authoritative state remains unchanged.
 2. **Given** an out-of-turn action, **When** it is submitted, **Then** the server rejects it and the current turn ownership remains unchanged.
 3. **Given** a tampered or suspicious action payload, **When** it is submitted, **Then** the server rejects it, does not apply partial state changes, and provides rejection feedback.
+4. **Given** an action payload that fails canonical NHL relationship validation, **When** it is submitted, **Then** the server rejects it as invalid and authoritative state remains unchanged.
+5. **Given** a requester role without permission for the target endpoint, **When** the request is submitted, **Then** the server rejects access with explicit authorization feedback and records the attempt.
 
 ---
 
@@ -58,6 +60,7 @@ As a reconnecting player, I want the server to preserve authoritative state whil
 
 1. **Given** a client disconnects before receiving a server update, **When** the update is applied on the server, **Then** remaining clients continue with consistent authoritative state.
 2. **Given** a disconnected client reconnects, **When** resynchronization occurs, **Then** the client receives the latest authoritative state and aligns with other clients.
+3. **Given** a disconnected player exceeds timeout limits, **When** the timeout threshold is reached, **Then** the server applies deterministic timeout outcomes and broadcasts resulting authoritative state progression.
 
 ### Edge Cases
 
@@ -82,6 +85,7 @@ As a reconnecting player, I want the server to preserve authoritative state whil
 - **FR-001**: The system MUST treat server state as the only authoritative multiplayer game state.
 - **FR-002**: The system MUST require every client state-changing action to be submitted to the server for validation before any authoritative state update.
 - **FR-003**: The server MUST validate each submitted action against current game rules and current authoritative state.
+- **FR-003a**: The server MUST validate submitted gameplay relationships against canonical NHL relationship data (Neo4j-owned graph) before state transitions are applied.
 - **FR-004**: The server MUST apply state changes only for actions that pass validation.
 - **FR-005**: The server MUST broadcast updated authoritative state to all connected match participants after valid state changes.
 - **FR-006**: The system MUST prevent client-only local state mutations from becoming authoritative or affecting other players.
@@ -95,16 +99,18 @@ As a reconnecting player, I want the server to preserve authoritative state whil
 - **FR-009**: The requesting client MUST receive explicit feedback when an action is rejected.
 - **FR-009a**: Rejection feedback MUST include validation status, rejection reason code, and required next action guidance.
 - **FR-010**: The authoritative state MUST remain stable and consistent for unaffected clients when an action is rejected.
-- **FR-010a**: When valid and invalid submissions arrive in the same authoritative processing cycle, the server MUST apply deterministic per-submission validation outcomes using a canonical server ordering rule so valid actions can commit authoritative state while invalid actions are rejected without rollback side effects.
+- **FR-010a**: When valid and invalid submissions arrive in the same authoritative processing cycle, the server MUST apply deterministic per-submission validation outcomes using canonical server ordering by `serverReceivedAt` timestamp then `ingressSequence` tie-breaker so valid actions can commit authoritative state while invalid actions are rejected without rollback side effects.
 - **FR-011**: The server MUST preserve authoritative state continuity when a client disconnects before receiving updates.
+- **FR-011a**: Disconnect handling MUST define deterministic timeout outcomes (including player timeout resolution and state progression behavior) that are applied server-side and surfaced to clients.
 - **FR-012**: A reconnecting client MUST resynchronize to current authoritative state before being treated as in-sync.
 - **FR-013**: The server MUST maintain auditable records of rejected suspicious/tampered action attempts for operational review.
 - **FR-013a**: The system MUST classify suspicious/tampered submissions as a high-severity security event when 5 such submissions occur within 10 minutes for the same player/session.
+- **FR-014**: Authorization for action submission and audit visibility MUST enforce explicit RBAC role behavior (`admin`, `registered_user`, `guest_user`) with unauthorized access rejected and auditable.
 
 ### Constitutional Requirements *(mandatory)*
 
 - **CR-001 (Architecture)**: The feature MUST preserve frontend/backend boundaries and identify impacted paths for action submission, authoritative validation, and state broadcast.
-- **CR-002 (Data Boundaries)**: The feature MUST keep SQLite ownership for identity/profile data and Neo4j ownership for gameplay graph validation unchanged, while authoritative match state remains session-domain runtime data.
+- **CR-002 (Data Boundaries)**: The feature MUST keep SQLite ownership for identity/profile data and Neo4j ownership for gameplay graph validation unchanged, while authoritative match state remains session-domain runtime data, and MUST include automated verification that this ownership boundary has not drifted.
 - **CR-003 (Security)**: The feature MUST enforce existing session/token validation and RBAC behavior (`admin`, `registered_user`, `guest_user`) for action submission and review visibility.
 - **CR-004 (Real-Time Integrity)**: Multiplayer behavior MUST remain server-authoritative for action validation, state transition, and disconnect/resynchronization handling.
 - **CR-005 (Testing and CI)**: The feature MUST include automated validation aligned with `ATs/AT-43.md` for valid action acceptance, invalid/suspicious rejection, no-partial-update guarantees, and reconnect resynchronization before merge.
@@ -137,7 +143,7 @@ As a reconnecting player, I want the server to preserve authoritative state whil
 
 - **NFR-001 (Reconnect Performance)**: In acceptance validation, reconnect resynchronization MUST restore clients to in-sync state within 5 seconds for at least 95% of reconnect attempts that missed updates.
 - **NFR-002 (Security Logging Hygiene)**: Audit and operational logging for rejected suspicious/tampered actions MUST exclude plaintext secrets and credential material.
-- **NFR-003 (Observability Coverage)**: Operational review outputs MUST expose counts for accepted actions, rejected actions by rejection class, replay rejections, and high-severity suspicious events.
+- **NFR-003 (Observability Coverage)**: Operational review outputs MUST expose counts for accepted actions, rejected actions by rejection class, replay rejections, and high-severity suspicious events through admin audit summary/feed APIs, with counters verifiable in automated contract tests.
 
 ## Success Criteria *(mandatory)*
 
@@ -146,5 +152,5 @@ As a reconnecting player, I want the server to preserve authoritative state whil
 - **SC-001**: In UC-43 acceptance validation runs, 100% of valid state-changing actions are applied only after server validation and broadcast.
 - **SC-002**: In invalid/out-of-turn/tampered action tests, 100% of rejected actions produce no authoritative state change and no partial updates.
 - **SC-003**: In local-only mutation attempts, 100% of unauthorized client-side changes are overwritten by server-authoritative state and do not propagate to other clients.
-- **SC-004**: In reconnect scenarios where a client misses updates, at least 95% of reconnections restore the client to current authoritative state within 5 seconds of reconnect completion.
+- **SC-004**: In reconnect scenarios where a client misses updates, measured outcomes MUST satisfy `NFR-001` reconnect performance targets.
 - **SC-005**: In suspicious-action validation runs, 100% of suspicious/tampered rejections include auditable rejection records with action and reason context.

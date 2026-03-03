@@ -11,7 +11,7 @@
 
 **Purpose**: Initialize auth feature structure and shared scaffolding.
 
-- [ ] T001 Create auth module directories in backend/src/api/auth/, backend/src/services/auth/, backend/src/models/auth/, backend/tests/contract/auth/, backend/tests/integration/auth/, frontend/src/pages/auth/, and frontend/src/services/
+- [ ] T001 Create auth module directories in backend/src/api/auth/, backend/src/services/auth/, backend/src/models/auth/, backend/tests/contract/auth/, backend/tests/integration/auth/, frontend/src/pages/auth/, frontend/src/components/auth/LoginForm/, frontend/src/components/auth/MfaChallengeForm/, frontend/src/components/auth/ConcurrentSessionNotice/, frontend/src/components/auth/ProfileRetryNotice/, and frontend/src/services/
 - [ ] T002 Create auth policy environment template entries in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/.env.example
 - [ ] T003 [P] Create auth feature README stub with UC/AT traceability references in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/auth/README.md
 - [ ] T004 [P] Create traceability working file for FR-to-test mapping in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/003-secure-login/traceability.md
@@ -24,12 +24,18 @@
 
 **⚠️ CRITICAL**: No user story implementation starts before this phase is complete.
 
-- [ ] T005 Implement auth policy constants (lockout, MFA, profile completeness groups) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/config/authPolicy.js
+- [ ] T005 Implement auth policy constants (lockout, MFA challenge failure limit = 5, remember-me lifetime/rotation rules, profile completeness groups) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/config/authPolicy.js
 - [ ] T006 [P] Implement auth API schema validators for login, MFA verify, and profile-unavailable payload in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/auth/schemas.js
 - [ ] T007 [P] Implement standardized auth error code mapping in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/auth/errorCodes.js
 - [ ] T008 [P] Implement auth operational event logger interface and secret-safe metadata filter in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/AuthOperationalEventLogger.js
 - [ ] T009 Implement auth route registration and middleware wiring in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/auth/routes.js
 - [ ] T010 [P] Implement frontend auth API client skeleton for login/MFA/logout in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/authClient.ts
+- [ ] T050 [P] Add contract test for protected gameplay route role gating (`registered_user` required) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/role-gating.contract.test.js
+- [ ] T051 [P] Add integration test for unauthenticated/guest denial on protected gameplay routes in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/role-gating.integration.test.js
+- [ ] T052 Implement role-gating middleware and login-time role assignment (`registered_user` on successful auth only) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/RoleAccessService.js
+- [ ] T065 [P] Add contract test for protected gameplay-route denial with expired/revoked/superseded sessions in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/session-validity.contract.test.js
+- [ ] T066 [P] Add integration test for server-authoritative gameplay-route session validation after concurrent-session replacement and revocation in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/session-validity.integration.test.js
+- [ ] T067 Implement protected gameplay-route session-validity guard for expired/revoked/superseded sessions in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/SessionValidityGuard.js
 
 **Checkpoint**: Shared infrastructure complete; user stories can proceed.
 
@@ -43,11 +49,11 @@
 
 ### Tests for User Story 1 (REQUIRED)
 
-- [ ] T011 [P] [US1] Add contract test for POST /api/auth/login success and remember-me handling in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/login-success.contract.test.js
+- [ ] T011 [P] [US1] Add contract test for POST /api/auth/login success and remember-me handling (30-day lifetime + rotation on auto-sign-in) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/login-success.contract.test.js
 - [ ] T012 [P] [US1] Add contract test for POST /api/auth/logout explicit termination in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/logout.contract.test.js
 - [ ] T013 [P] [US1] Add integration test for standard login and profile load success in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/login-success.integration.test.js
-- [ ] T014 [P] [US1] Add integration test for remember-me continuation and inactivity persistence in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/rememberme-inactivity.integration.test.js
-- [ ] T044 [P] [US1] Add contract test for invalid/expired remember-me token re-authentication requirement in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/rememberme-invalid.contract.test.js
+- [ ] T014 [P] [US1] Add integration test for remember-me continuation, inactivity persistence, and token rotation behavior in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/rememberme-inactivity.integration.test.js
+- [ ] T044 [P] [US1] Add contract test for invalid/expired remember-me token re-authentication requirement and logout/revocation invalidation semantics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/rememberme-invalid.contract.test.js
 - [ ] T045 [P] [US1] Add integration test for invalid/expired remember-me token fallback to credential login in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/rememberme-invalid.integration.test.js
 
 ### Implementation for User Story 1
@@ -59,6 +65,9 @@
 - [ ] T019 [US1] Implement login and logout controllers in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/auth/controller.js
 - [ ] T020 [US1] Implement frontend login page submission and remember-me request binding in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/auth/LoginPage.tsx
 - [ ] T046 [US1] Implement invalid/expired remember-me token handling and forced credential re-authentication in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/LoginService.js
+- [ ] T053 [P] [US1] Implement LoginForm component in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/LoginForm/LoginForm.tsx
+- [ ] T054 [P] [US1] Add LoginForm component tests in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/LoginForm/LoginForm.test.tsx
+- [ ] T055 [P] [US1] Add LoginForm Storybook story in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/LoginForm/LoginForm.stories.tsx
 
 **Checkpoint**: US1 independently functional and testable.
 
@@ -96,22 +105,31 @@
 
 ### Tests for User Story 3 (REQUIRED)
 
-- [ ] T029 [P] [US3] Add contract test for MFA required + verify success/failure/retryability in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/mfa-verify.contract.test.js
+- [ ] T029 [P] [US3] Add contract test for MFA required + verify success/failure/retryability including 5-attempt challenge limit and restart-login semantics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/mfa-verify.contract.test.js
 - [ ] T030 [P] [US3] Add contract test for profile-unavailable response payload completeness groups in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/profile-unavailable.contract.test.js
-- [ ] T031 [P] [US3] Add integration test for concurrent-session replacement behavior in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/concurrent-session.integration.test.js
-- [ ] T032 [P] [US3] Add integration test for MFA retry with valid code while challenge is pending in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/mfa-retry.integration.test.js
+- [ ] T031 [P] [US3] Add integration test for concurrent-session replacement behavior including guidance payload fields (`reasonCode`, `displacedSessionAt`, `recommendedNextAction`, `supportReference`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/concurrent-session.integration.test.js
+- [ ] T032 [P] [US3] Add integration test for MFA retry with valid code while challenge is pending and challenge invalidation after 5 failed MFA submissions (without password lockout increment) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/mfa-retry.integration.test.js
 - [ ] T033 [P] [US3] Add integration test for retry login after profile data restoration in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/profile-retry.integration.test.js
 
 ### Implementation for User Story 3
 
-- [ ] T034 [P] [US3] Implement MfaChallenge model with retry-capable state transitions in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/models/auth/MfaChallenge.js
-- [ ] T035 [US3] Implement MFA verify service with pending/expired challenge handling in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/MfaVerificationService.js
+- [ ] T034 [P] [US3] Implement MfaChallenge model with retry-capable state transitions and max-failure counter in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/models/auth/MfaChallenge.js
+- [ ] T035 [US3] Implement MFA verify service with pending/expired challenge handling, 5-attempt invalidation, and login-restart signaling in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/MfaVerificationService.js
 - [ ] T036 [US3] Implement concurrent-session replacement service in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/SessionReplacementService.js
 - [ ] T037 [US3] Implement profile completeness evaluator (`identity`, `progress`, `elo`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/ProfileCompletenessService.js
-- [ ] T038 [US3] Update auth controller contract payloads for MFA retry and profile-unavailable semantics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/auth/controller.js
-- [ ] T039 [US3] Implement frontend MFA challenge/retry and profile-retry messaging flows in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/auth/LoginPage.tsx
+- [ ] T038 [US3] Update auth controller contract payloads for MFA retry, concurrent-session guidance fields, and profile-unavailable semantics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/auth/controller.js
+- [ ] T039 [US3] Implement frontend MFA challenge/retry, concurrent-session guidance rendering, and profile-retry messaging flows in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/auth/LoginPage.tsx
 - [ ] T047 [P] [US3] Add contract test assertions for auth observability event fields and secret-redaction guarantees in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/auth/observability-redaction.contract.test.js
-- [ ] T048 [P] [US3] Add integration test for lockout/MFA/profile-denial event emission with redacted sensitive fields in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/observability-redaction.integration.test.js
+- [ ] T048 [P] [US3] Add integration test for lockout/MFA/concurrent-session-replacement/profile-denial event emission with redacted sensitive fields in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/auth/observability-redaction.integration.test.js
+- [ ] T056 [P] [US3] Implement MfaChallengeForm component in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/MfaChallengeForm/MfaChallengeForm.tsx
+- [ ] T057 [P] [US3] Add MfaChallengeForm component tests in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/MfaChallengeForm/MfaChallengeForm.test.tsx
+- [ ] T058 [P] [US3] Add MfaChallengeForm Storybook story in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/MfaChallengeForm/MfaChallengeForm.stories.tsx
+- [ ] T059 [P] [US3] Implement ConcurrentSessionNotice component in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/ConcurrentSessionNotice/ConcurrentSessionNotice.tsx
+- [ ] T060 [P] [US3] Add ConcurrentSessionNotice component tests in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/ConcurrentSessionNotice/ConcurrentSessionNotice.test.tsx
+- [ ] T061 [P] [US3] Add ConcurrentSessionNotice Storybook story in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/ConcurrentSessionNotice/ConcurrentSessionNotice.stories.tsx
+- [ ] T062 [P] [US3] Implement ProfileRetryNotice component in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/ProfileRetryNotice/ProfileRetryNotice.tsx
+- [ ] T063 [P] [US3] Add ProfileRetryNotice component tests in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/ProfileRetryNotice/ProfileRetryNotice.test.tsx
+- [ ] T064 [P] [US3] Add ProfileRetryNotice Storybook story in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/auth/ProfileRetryNotice/ProfileRetryNotice.stories.tsx
 
 **Checkpoint**: US3 independently functional and testable.
 
@@ -125,7 +143,7 @@
 - [ ] T041 [P] Update implementation notes and runbook alignment in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/003-secure-login/quickstart.md
 - [ ] T042 Execute full auth contract and integration suite via project command in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/
 - [ ] T043 Run repository lint/test gate and record completion in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/plans.md
-- [ ] T049 Verify auth observability contract/integration assertions pass in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/
+- [ ] T049 Record observability-specific pass evidence from T042 execution (lockout, MFA, concurrent-session-replacement, profile-denial + redaction assertions) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/plans.md
 
 ---
 
@@ -172,10 +190,15 @@ Execution order options:
   - T012 (contract logout)
   - T013 (integration login success)
   - T014 (integration remember-me/inactivity)
+  - T044 (contract remember-me invalid/expired + invalidation semantics)
+  - T045 (integration remember-me invalid fallback)
 - Run in parallel:
   - T015 (RegisteredPlayerAccount model)
   - T016 (AuthenticatedSession model)
   - T017 (ProfileLoadResult model)
+  - T053 (LoginForm component)
+  - T054 (LoginForm tests)
+  - T055 (LoginForm story)
 
 ### User Story 2
 
@@ -193,6 +216,17 @@ Execution order options:
   - T031 (integration concurrent replacement)
   - T032 (integration MFA retry)
   - T033 (integration profile retry)
+  - T047 (contract observability redaction)
+  - T048 (integration observability events)
+  - T056 (MfaChallengeForm component)
+  - T057 (MfaChallengeForm tests)
+  - T058 (MfaChallengeForm story)
+  - T059 (ConcurrentSessionNotice component)
+  - T060 (ConcurrentSessionNotice tests)
+  - T061 (ConcurrentSessionNotice story)
+  - T062 (ProfileRetryNotice component)
+  - T063 (ProfileRetryNotice tests)
+  - T064 (ProfileRetryNotice story)
 
 ---
 
@@ -214,7 +248,7 @@ Execution order options:
 
 ### Team Parallel Strategy
 
-1. Team aligns on foundation tasks (T005-T010).
+1. Team aligns on foundation tasks (T005-T010, T050-T052, T065-T067).
 2. After foundation, split by stories:
    - Dev A: US1
    - Dev B: US2

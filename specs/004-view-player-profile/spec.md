@@ -40,6 +40,7 @@ A registered player opens their profile to see their current rating status and r
 1. **Given** a logged-in registered player with profile data, **When** they select "View Profile", **Then** the system shows current ELO, current win/loss record, and recent games (or an empty recent-games state).
 2. **Given** the profile is open, **When** underlying profile data changes and the player does not refresh or revisit, **Then** the displayed values remain unchanged.
 3. **Given** the player refreshes the page or revisits profile later, **When** profile data is loaded again, **Then** the displayed snapshot reflects the latest current values.
+4. **Given** a logged-in registered player is viewing profile summary, **When** they select "View Full History", **Then** the system shows complete historical game records for that registered player.
 
 ---
 
@@ -90,13 +91,20 @@ Any player can still understand profile state when full data cannot be retrieved
 - **FR-003**: For a guest player, the system MUST display default matchmaking ELO, win/loss record set to 0-0, and no recent games.
 - **FR-004**: The system MUST display only current snapshot values in profile view and MUST NOT display historical trend data.
 - **FR-005**: The system MUST NOT provide filtering or sorting controls within the profile view.
-- **FR-006**: The profile view MUST remain static while open and MUST update only when the player explicitly refreshes or revisits profile view.
+- **FR-006**: The profile summary view MUST remain static while open and MUST retrieve a new snapshot only when the player explicitly refreshes or revisits profile view.
 - **FR-007**: If profile data retrieval fails, the system MUST show a profile-unavailable state with clear retry guidance and MUST NOT show misleading profile values.
 - **FR-008**: If partial profile data is retrieved for a registered player, the system MUST display available data and clearly indicate missing data.
-- **FR-009**: The system MUST apply this behavior consistently for both registered and guest players, based on active player type.
+- **FR-009**: The system MUST enforce actor-consistent behavior by applying FR-003 and FR-010 to guest players, and FR-002, FR-008, FR-010, and FR-011 to registered players.
 - **FR-010**: If a registered or guest session is invalid or expired, the system MUST deny profile access and present a clear recovery action (re-login for registered players, new guest session for guests).
-- **FR-011**: The main full profile experience MUST allow viewing complete historical game records beyond the 5-game snapshot shown in profile summary.
-- **FR-012**: If a session expires while a profile snapshot is already open, the current snapshot MUST remain unchanged until explicit refresh/revisit; the next refresh/revisit request MUST enforce session validity and deny access with recovery guidance when invalid/expired.
+- **FR-011**: For registered players only, the full profile history experience (triggered from profile summary via "View Full History" and served by `GET /api/profile/history`) MUST allow viewing complete historical game records beyond the 5-game snapshot shown in profile summary.
+- **FR-012**: If a session expires while a profile snapshot is already open, the system MUST NOT force-change the already-visible snapshot; on the next explicit refresh/revisit request, session validity MUST be re-evaluated and invalid/expired sessions MUST be denied with recovery guidance.
+
+### Non-Functional Requirements
+
+- **NFR-001 (Performance)**: Profile summary requests for registered and guest players SHOULD return within 500 ms p95 in development test runs with local services available.
+- **NFR-002 (Reliability)**: For deterministic UC-04 test fixtures, profile summary responses MUST be deterministic for identical request/session inputs.
+- **NFR-003 (Security)**: Profile summary and history endpoints MUST reject invalid/expired sessions with 401 responses and no profile payload leakage.
+- **NFR-004 (Usability)**: Error and partial-data states MUST include user-facing recovery or next-step guidance in clear plain language.
 
 ### Constitutional Requirements *(mandatory)*
 
@@ -112,6 +120,7 @@ Any player can still understand profile state when full data cannot be retrieved
 
 - A valid guest session is sufficient authorization to view guest profile summary.
 - Default matchmaking ELO is pre-defined by product policy and available to the profile view.
+- Full profile history retrieval is exposed through `GET /api/profile/history` and is available only to registered players.
 - "Recent games" in profile summary is fixed to the 5 most recent games for registered players.
 - Error states provide a path for retry via explicit refresh or revisit.
 
@@ -140,9 +149,9 @@ Any player can still understand profile state when full data cannot be retrieved
 | FR-006 | User Story 1 - Scenario 2 and 3 | AT-04-03, AT-04-04 |
 | FR-007 | User Story 3 - Scenario 1 | AT-04-05 |
 | FR-008 | User Story 3 - Scenario 2 | AT-04-06 |
-| FR-009 | User Story 1 - Scenario 1; User Story 2 - Scenario 1; User Story 3 - Scenario 1 and 2 | AT-04-01, AT-04-02, AT-04-05, AT-04-06 |
+| FR-009 | User Story 1 - Scenario 1 and 4; User Story 2 - Scenario 1; User Story 3 - Scenario 2 and 3 | AT-04-01, AT-04-02, AT-04-05, AT-04-06 |
 | FR-010 | User Story 3 - Scenario 3 | AT-04-05 (session-invalid variant) |
-| FR-011 | User Story 1 - Scenario 1; User Story 2 - Scenario 1 | AT-04-01, AT-04-02 |
+| FR-011 | User Story 1 - Scenario 4 | AT-04-01 |
 | FR-012 | User Story 3 - Scenario 4 | AT-04-03, AT-04-04, AT-04-05 (session-expiry variant) |
 
 ## Success Criteria *(mandatory)*
