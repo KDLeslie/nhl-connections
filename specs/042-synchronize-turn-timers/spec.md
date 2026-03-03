@@ -49,7 +49,7 @@ As a player who temporarily disconnects, I want automatic reconnection and state
 
 ### User Story 3 - Handle Latency and Extended Connection Loss (Priority: P3)
 
-As a player on unstable network conditions, I want delayed or interrupted synchronization to be clearly handled so I am not misled by stale game state.
+As a player on unstable network conditions, I want delayed or interrupted synchronization to be handled with explicit status indicators so I am not misled by stale game state.
 
 **Why this priority**: Latency and prolonged disconnects are secondary to baseline sync, but clear handling is needed to preserve trust and avoid gameplay confusion.
 
@@ -58,7 +58,7 @@ As a player on unstable network conditions, I want delayed or interrupted synchr
 **Acceptance Scenarios**:
 
 1. **Given** one client has elevated message delay, **When** turn/timer updates arrive late, **Then** the client corrects to current authoritative state and does not remain permanently desynchronized.
-2. **Given** a client cannot reconnect for a sustained period, **When** live updates are unavailable, **Then** the client shows clear connection-loss feedback, avoids presenting stale state as live, and remains stable.
+2. **Given** a client cannot reconnect for a sustained period, **When** live updates are unavailable, **Then** the client displays explicit loss-of-sync metadata (`disconnected_sync_lost`, `reconnect_window_expired`, `wait_for_reconnect_or_rejoin`), avoids presenting stale state as live, and remains stable.
 
 ### Edge Cases
 
@@ -83,15 +83,15 @@ As a player on unstable network conditions, I want delayed or interrupted synchr
 - **FR-001**: The system MUST establish and maintain a live real-time connection for each client that joins an active multiplayer match.
 - **FR-002**: The system MUST broadcast authoritative turn-change updates to all currently connected match participants whenever turn ownership changes.
 - **FR-003**: The system MUST broadcast authoritative timer updates to all currently connected match participants whenever timer state changes at or during turn boundaries.
-- **FR-004**: The client experience MUST update displayed turn owner and timer state without manual refresh and within 1 second after receiving an authoritative update.
+- **FR-004**: The client experience MUST update displayed turn owner and timer state without manual refresh and within 1 second of the server-authoritative update publication timestamp (`publishedAt`); validation MUST compare server event `publishedAt` to client render timestamp (`renderedAt`) captured in integration telemetry.
 - **FR-005**: The system MUST preserve synchronized turn owner and timer state across connected clients throughout consecutive turns in one active match.
 - **FR-006**: The system MUST detect lost client connection and initiate reconnect attempts according to defined retry behavior.
 - **FR-006a**: Reconnect attempts MUST use exponential backoff and continue for up to 30 seconds before transitioning the client to disconnected state.
 - **FR-007**: After successful reconnect, the system MUST resynchronize the client to the current authoritative match state before treating it as fully in-sync.
-- **FR-008**: If reconnect cannot be completed within the 30-second recovery window measured from disconnect detection, the client MUST present clear loss-of-sync feedback and MUST NOT imply live synchronization is active.
+- **FR-008**: If reconnect cannot be completed within the 30-second recovery window measured from disconnect detection, the client MUST transition to an explicit loss-of-sync state and MUST NOT imply live synchronization is active.
 - **FR-008a**: Turn outcome during disconnect MUST be determined solely by the active turn timer; if the timer expires before reconnection, the disconnected player loses that turn.
 - **FR-008b**: When reconnect-window timing and timer-expiry timing overlap, timer-expiry turn outcome (`turn_lost_on_timeout`) takes precedence for turn resolution, while reconnect-window expiry governs only connection-state status.
-- **FR-008c**: Loss-of-sync feedback MUST include an explicit synchronization state (`disconnected_sync_lost`), reason (`reconnect_window_expired`), and required user action (`wait_for_reconnect_or_rejoin`).
+- **FR-008c**: To satisfy FR-008, loss-of-sync feedback payloads and UI state MUST include synchronization state (`disconnected_sync_lost`), reason (`reconnect_window_expired`), and required user action (`wait_for_reconnect_or_rejoin`).
 - **FR-009**: Under delayed message delivery conditions, the client MUST reconcile to the most recent authoritative state and avoid persistent desynchronization.
 - **FR-009a**: The client MUST apply only update messages that are newer than the last applied authoritative sequence/version and MUST ignore stale out-of-order updates.
 - **FR-009b**: Persistent desynchronization is defined as a client state mismatch that remains unresolved for more than 3 seconds after the client receives a newer authoritative update.
