@@ -5,7 +5,7 @@
 
 ## Summary
 
-Update UC-02 to enforce quantified guest lifecycle rules and contract congruence, including explicit initial-start failure behavior after guest session creation with safe-retry-state semantics, one retry attempt within 3 minutes, cooldown trigger at 3 failures in 5 minutes, and 2-minute cooldown blocking.
+Update UC-02 to enforce quantified guest lifecycle rules and contract congruence, including explicit game-start failure behavior after guest session creation with safe retry state semantics, one retry attempt within 3 minutes, cooldown trigger at 3 failures in 5 minutes, and 2-minute cooldown blocking.
 
 ## Technical Context
 
@@ -17,7 +17,7 @@ Update UC-02 to enforce quantified guest lifecycle rules and contract congruence
 **Project Type**: Web application (frontend + backend split)  
 **Performance Goals**: Meet SC-001 through SC-006 outcomes from spec, including retry-state transition timing requirement (NFR-001)  
 **Constraints**: No inactivity timeout in active state; one retry within 3 minutes post-failure; cooldown threshold 3 failures/5 minutes with 2-minute block; no role escalation; no secret/plaintext credential logging  
-**Scale/Scope**: UC-02 / SC-02 / AT-02 only, including initial-start-failure-safe-retry-state, creation-failure, retry, cooldown, exit-termination, and non-reuse paths
+**Scale/Scope**: UC-02 / SC-02 / AT-02 only, including game-start-failure safe retry state, creation-failure, retry, cooldown, exit-termination, and non-reuse paths
 
 ## Constitution Check
 
@@ -69,7 +69,7 @@ Update UC-02 to enforce quantified guest lifecycle rules and contract congruence
 
 ## Phase 0: Research Plan
 
-- Resolve quantified retry-window behavior and safe-retry-state semantics for initial-start failures.
+- Resolve quantified retry-window behavior and safe-retry-state semantics for game-start failures.
 - Resolve quantified cooldown policy and retry-after response requirements.
 - Resolve non-sensitive observability event requirements.
 - Resolve requirement-level dependency declarations and cross-artifact traceability.
