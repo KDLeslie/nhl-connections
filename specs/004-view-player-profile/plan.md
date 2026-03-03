@@ -5,7 +5,7 @@
 
 ## Summary
 
-Define and validate profile-summary behavior for registered and guest players in UC-04, including snapshot-only rendering, explicit refresh/revisit updates, invalid-session denial handling, session-expiry-while-open boundary behavior (FR-012), error/partial-data states, and fixed 5-game summary scope with full history available in the main full profile experience.
+Define and validate profile-summary behavior for registered and guest players in UC-04, including snapshot-only rendering, explicit refresh/revisit updates, invalid-session denial handling, session-expiry-while-open boundary behavior (FR-012), error/partial-data states, and fixed 5-game summary scope with full history available only to registered players via the full profile history experience.
 
 ## Technical Context
 
@@ -17,7 +17,7 @@ Define and validate profile-summary behavior for registered and guest players in
 **Project Type**: Web application (frontend + backend split)  
 **Performance Goals**: 100% pass of AT-04-01..AT-04-08 acceptance behaviors; 100% of open profile views remain static for at least 60 seconds without explicit refresh/revisit; refreshed/revisited profile view shows current snapshot values in 100% of validated scenarios  
 **Constraints**: Snapshot-only profile view (no trend/history charting in summary), no filtering/sorting controls, registered summary limited to 5 most recent games, guests always show default ELO + 0-0 with no recent games, invalid/expired sessions must deny access with recovery guidance  
-**Scale/Scope**: UC-04 / SC-04 / AT-04 only; includes registered and guest profile summary behavior, refresh semantics, retrieval failure and partial data handling, explicit FR-to-scenario/test traceability, and full-history availability through the main full profile experience
+**Scale/Scope**: UC-04 / SC-04 / AT-04 only; includes registered and guest profile summary behavior, refresh semantics, retrieval failure and partial data handling, explicit FR-to-scenario/test traceability, and full-history availability for registered users through the full profile history experience
 
 ## Constitution Check
 
@@ -65,7 +65,7 @@ Define and validate profile-summary behavior for registered and guest players in
         └── contract/
 ```
 
-**Structure Decision**: Keep the canonical web-app split architecture from the constitution; this planning artifact defines contracts/models independent of current repository code layout so implementation can land without violating frontend/backend boundaries.
+**Structure Decision**: Keep the canonical web-app split architecture from the constitution; implement frontend components in per-component subfolders that include component code, tests, and Storybook files so feature delivery stays constitution-compliant.
 
 ## Phase 0: Research Plan
 
