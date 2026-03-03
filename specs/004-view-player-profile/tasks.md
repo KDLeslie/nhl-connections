@@ -22,9 +22,10 @@
 **Purpose**: Create baseline project structure for backend/frontend profile feature work.
 
 - [ ] T001 Verify/create repository roots and manifests for `backend/` and `frontend/`, then create backend profile feature folders in `backend/src/api`, `backend/src/services`, `backend/src/models`, `backend/tests/contract`, and `backend/tests/integration`
-- [ ] T002 Create frontend profile feature folders in `frontend/src/pages`, `frontend/src/components`, `frontend/src/services`, `frontend/tests/integration`, and `frontend/src/components/RecentGamesList/`
+- [ ] T002 Create frontend profile feature folders in `frontend/src/pages`, `frontend/src/components`, `frontend/src/services`, `frontend/tests/integration`, `frontend/src/components/ProfilePage/`, and `frontend/src/components/RecentGamesList/`
 - [ ] T003 [P] Add profile feature test placeholders in `backend/tests/contract/profile-summary.contract.test.js` and `backend/tests/integration/profile-summary.integration.test.js`
 - [ ] T004 [P] Add frontend profile integration test placeholder in `frontend/tests/integration/profile-page.integration.test.tsx`
+- [ ] T044 [P] Add ProfilePage component placeholders in `frontend/src/components/ProfilePage/ProfilePage.tsx`, `frontend/src/components/ProfilePage/ProfilePage.test.tsx`, and `frontend/src/components/ProfilePage/ProfilePage.stories.tsx`
 
 ---
 
@@ -40,7 +41,7 @@
 - [ ] T008 Create shared profile error response builder in `backend/src/services/profileErrorStateService.js`
 - [ ] T009 [P] Create API route scaffold for summary/history in `backend/src/api/profileRoutes.js`
 - [ ] T010 [P] Create frontend profile API client scaffold in `frontend/src/services/profileApiClient.ts`
-- [ ] T011 Add explicit traceability mapping comments for UC-04/SC-04/AT-04 (including AT-04-05 session-invalid and session-expiry variants) in `backend/src/api/profileRoutes.js` and `frontend/src/pages/ProfilePage.tsx`
+- [ ] T011 Add explicit traceability mapping comments for UC-04/SC-04/AT-04 (including AT-04-05 session-invalid and session-expiry variants) in `backend/src/api/profileRoutes.js` and `frontend/src/components/ProfilePage/ProfilePage.tsx`
 - [ ] T012 Configure test runner entries for new backend/frontend profile suites in `backend/package.json` and `frontend/package.json`
 
 **Checkpoint**: Foundation ready - user story implementation can now begin.
@@ -65,8 +66,8 @@
 - [ ] T017 [US1] Implement registered summary route handler in `backend/src/api/profileRoutes.js`
 - [ ] T018 [P] [US1] Implement full history route handler for registered users and guest-forbidden history response in `backend/src/api/profileRoutes.js`
 - [ ] T019 [P] [US1] Implement frontend registered profile fetch flow for summary and full history retrieval in `frontend/src/services/profileApiClient.ts`
-- [ ] T020 [US1] Implement registered snapshot UI section and full-history view entry without filter/sort controls in `frontend/src/pages/ProfilePage.tsx`
-- [ ] T021 [US1] Implement explicit refresh trigger (manual action) and revisit trigger (navigation return) handling in `frontend/src/pages/ProfilePage.tsx`
+- [ ] T020 [US1] Implement registered snapshot UI section and full-history view entry without filter/sort controls in `frontend/src/components/ProfilePage/ProfilePage.tsx`, with route wiring in `frontend/src/pages/ProfilePage.tsx`
+- [ ] T021 [US1] Implement explicit refresh trigger (manual action) and revisit trigger (navigation return) handling in `frontend/src/components/ProfilePage/ProfilePage.tsx`
 - [ ] T022 [US1] Add RecentGamesList component bundle in `frontend/src/components/RecentGamesList/RecentGamesList.tsx`, `frontend/src/components/RecentGamesList/RecentGamesList.test.tsx`, and `frontend/src/components/RecentGamesList/RecentGamesList.stories.tsx`
 
 **Checkpoint**: User Story 1 is independently functional and testable (MVP).
@@ -90,7 +91,7 @@
 - [ ] T026 [P] [US2] Implement guest summary mapping logic (default ELO, 0-0, no recent games) in `backend/src/services/profileSummaryService.js`
 - [ ] T027 [US2] Implement guest-aware summary route branching in `backend/src/api/profileRoutes.js`
 - [ ] T028 [P] [US2] Implement frontend guest profile formatting logic in `frontend/src/services/profileApiClient.ts`
-- [ ] T029 [US2] Implement guest snapshot UI state in `frontend/src/pages/ProfilePage.tsx`
+- [ ] T029 [US2] Implement guest snapshot UI state in `frontend/src/components/ProfilePage/ProfilePage.tsx`
 
 **Checkpoint**: User Story 2 is independently functional and testable.
 
@@ -114,8 +115,8 @@
 - [ ] T034 [P] [US3] Implement partial and unavailable outcome mapping in `backend/src/services/profileErrorStateService.js`
 - [ ] T035 [US3] Implement invalid/expired session denial and recovery-action payloads in `backend/src/api/profileRoutes.js`
 - [ ] T036 [US3] Implement session-expiry-while-open enforcement on next refresh/revisit in `backend/src/services/profileSummaryService.js`
-- [ ] T037 [P] [US3] Implement frontend error and partial-data rendering states in `frontend/src/pages/ProfilePage.tsx`
-- [ ] T038 [US3] Implement frontend invalid-session and session-expiry recovery prompts in `frontend/src/pages/ProfilePage.tsx`
+- [ ] T037 [P] [US3] Implement frontend error and partial-data rendering states in `frontend/src/components/ProfilePage/ProfilePage.tsx`
+- [ ] T038 [US3] Implement frontend invalid-session and session-expiry recovery prompts in `frontend/src/components/ProfilePage/ProfilePage.tsx`
 
 **Checkpoint**: User Story 3 is independently functional and testable.
 

@@ -5,7 +5,7 @@
 
 ## Summary
 
-Refine UC-03 planning/design artifacts to ensure contract and data-model congruence with clarified functional requirements, specifically FR-012b (MFA retry during valid challenge), FR-016a (retry login after profile retrieval failure once data is restored), and FR-017a (explicit full-profile-availability criteria: identity + progress + ELO completeness).
+Refine UC-03 planning/design artifacts to ensure contract and data-model congruence with clarified functional requirements, including remember-me lifecycle constraints (FR-003b/FR-003c), MFA retry and challenge-limit behavior (FR-012b/FR-012c), concurrent-session guidance payload requirements (FR-015a), profile-retry/completeness gating (FR-016a/FR-017a), and explicit `registered_user` route authorization boundaries (FR-019).
 
 ## Technical Context
 
@@ -15,8 +15,8 @@ Refine UC-03 planning/design artifacts to ensure contract and data-model congrue
 **Testing**: `npm test` for automated suites + contract tests for login/session API behavior + lint via `npm run lint`  
 **Target Platform**: Linux-hosted web game platform  
 **Project Type**: Web application (frontend + backend split)  
-**Performance Goals**: 100% pass of AT-03 acceptance flows and SC-001..SC-007 outcomes; for standard non-MFA successful login flows, 95% of attempts should complete account access decision within 3 seconds under expected classroom load  
-**Constraints**: 15-minute lockout after 10 failed attempts; one-time-code MFA only; concurrent login replaces prior session; no inactivity timeout; full-profile-availability gate requires required identity + progress + ELO; no secret/plaintext credential logging  
+**Performance Goals**: 100% pass of AT-03 acceptance flows and SC-001..SC-009 outcomes  
+**Constraints**: 15-minute lockout after 10 failed attempts; one-time-code MFA only; max 5 failed MFA code submissions per challenge before challenge invalidation; concurrent login replaces prior session with deterministic guidance payload fields; no inactivity timeout; remember-me token lifetime capped at 30 days with rotation on automatic sign-in and immediate invalidation on logout/revocation/credential reset; full-profile-availability gate requires required identity + progress + ELO; no secret/plaintext credential logging; protected gameplay routes require successful auth and `registered_user` role; gameplay-route access for expired/revoked/superseded sessions must be denied by server-authoritative validation
 **Scale/Scope**: UC-03 / SC-03 / AT-03 only; includes success and failure login branches, lockout and recovery, MFA retry behavior while challenge is valid, profile-retrieval retry behavior after restoration, and explicit profile completeness boundary
 
 ## Constitution Check
@@ -79,8 +79,13 @@ Refine UC-03 planning/design artifacts to ensure contract and data-model congrue
 - Update `data-model.md` to encode required profile completeness fields as normative validation criteria.
 - Update `contracts/auth-login-api.md` to encode:
   - explicit MFA retry guarantee while challenge remains valid,
+  - explicit MFA failed-attempt challenge limit behavior and login-restart semantics,
   - explicit retryable login behavior after profile retrieval failure when data is restored,
-  - explicit machine-readable profile completeness boundary fields in profile-unavailable responses.
+  - explicit machine-readable profile completeness boundary fields in profile-unavailable responses,
+  - explicit concurrent-session guidance payload fields (`reasonCode`, `displacedSessionAt`, `recommendedNextAction`, `supportReference`).
+- Update frontend auth UI design to use per-component folders with colocated tests and Storybook stories for login and MFA guidance components.
+- Update backend authorization design to enforce `registered_user` role gating for protected account gameplay routes and contract-test that behavior.
+- Update backend session-validity guard design to enforce server-authoritative denial of expired, revoked, and superseded sessions on protected gameplay routes.
 - Update `quickstart.md` test guidance for FR-012b/FR-016a/FR-017a congruence checks.
 - Run `.specify/scripts/bash/update-agent-context.sh codex`.
 

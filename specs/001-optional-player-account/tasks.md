@@ -29,6 +29,7 @@
 - [ ] T009 [P] Implement RBAC role utilities (`guest_user`, `registered_user`, `admin`) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/security/roles.js`
 - [ ] T010 [P] Implement security-safe event logger (no plaintext credentials) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/observability/security-events.js`
 - [ ] T011 [P] Create registration request validation utilities in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/validation/registration-validator.js`
+- [ ] T057 [P] Implement Argon2id password hashing utility and parameter configuration in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/security/password-hasher.js`
 - [ ] T012 Create API routing bootstrap and mount point for registration routes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/server.js`
 - [ ] T013 [P] Create shared frontend API client wrapper for auth/profile endpoints in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/apiClient.ts`
 - [ ] T014 Define traceability mapping file for FR-to-UC/SC/AT coverage in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/001-optional-player-account/traceability.md`
@@ -49,6 +50,7 @@
 - [ ] T016 [P] [US1] Add contract test for idempotent replay semantics (FR-015) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/registration.idempotency.contract.test.js`
 - [ ] T017 [P] [US1] Add integration test for first-time successful registration flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/registration.success.integration.test.js`
 - [ ] T018 [P] [US1] Add integration test for concurrent duplicate-submission at-most-once guarantee (FR-017) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/registration.concurrent.integration.test.js`
+- [ ] T058 [P] [US1] Add integration test for password hashing persistence (no plaintext credential storage) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/registration.password-hashing.integration.test.js`
 
 ### Implementation for User Story 1
 
@@ -57,7 +59,7 @@
 - [ ] T021 [P] [US1] Implement idempotency fingerprint store model in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/models/registration-idempotency.js`
 - [ ] T022 [US1] Implement registration creation service with FR-015/FR-017 semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/registration-create-service.js`
 - [ ] T023 [US1] Implement registration endpoint handler for success/idempotent replay in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/routes/registration.routes.js`
-- [ ] T024 [US1] Implement frontend registration form submit flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/RegisterPage.tsx`
+- [ ] T024 [US1] Implement frontend registration page component submit flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/RegisterPage/RegisterPage.tsx`
 - [ ] T025 [US1] Implement frontend success confirmation and active-account state transition handling in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/registrationService.ts`
 
 **Checkpoint**: US1 is independently functional and testable as MVP.
@@ -68,14 +70,16 @@
 
 **Goal**: Reject incomplete/invalid/duplicate input with actionable feedback and enforce anti-abuse throttling behavior.
 
-**Independent Test**: Submit incomplete/invalid/duplicate requests repeatedly until throttle trigger; verify clear errors, no account creation, and `retryAfterSeconds` on throttling.
+**Independent Test**: Submit incomplete/invalid/duplicate requests repeatedly until throttle trigger; verify field-specific error mapping with stable codes, no account creation, and both `retryAfterSeconds` and `retryAfterHuman` on throttling.
 
 ### Tests for User Story 2 (REQUIRED)
 
 - [ ] T026 [P] [US2] Add contract test for 400/409 validation failure payload shape in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/registration.validation.contract.test.js`
-- [ ] T027 [P] [US2] Add contract test for throttling trigger and required `retryAfterSeconds` (FR-011/FR-021) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/registration.throttle.contract.test.js`
+- [ ] T027 [P] [US2] Add contract test for throttling trigger and required `retryAfterSeconds` + `retryAfterHuman` response fields (FR-011/FR-021, NFR-003) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/registration.throttle.contract.test.js`
 - [ ] T028 [P] [US2] Add integration test for missing/invalid fields and correction-resubmit path in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/registration.validation.integration.test.js`
 - [ ] T029 [P] [US2] Add integration test for 5-failures-in-10-minutes throttle trigger and cooldown behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/registration.throttle.integration.test.js`
+- [ ] T059 [P] [US2] Add contract test for validation error payload taxonomy and stable error codes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/registration.validation-codes.contract.test.js`
+- [ ] T060 [P] [US2] Add integration test for password-policy rejection cases (min length, letter requirement, number requirement) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/registration.password-policy.integration.test.js`
 
 ### Implementation for User Story 2
 
@@ -127,10 +131,15 @@
 - [ ] T050 [P] Add Storybook story for registration form component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/RegistrationForm/RegistrationForm.stories.tsx`
 - [ ] T051 [P] Add Storybook story for throttling notice component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/RegistrationForm/ThrottleNotice.stories.tsx`
 - [ ] T052 [P] Add Storybook story for creation failure notice component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/RegistrationForm/CreationFailureNotice.stories.tsx`
-- [ ] T053 Add CI workflow to run backend contract and integration tests on push and pull requests in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/.github/workflows/backend-tests.yml`
+- [ ] T053 Add CI workflow to run frontend/backend lint, build, contract tests, and integration tests on every push and pull request in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/.github/workflows/ci-checks.yml`
 - [ ] T054 [P] Add frontend component test for registration form component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/RegistrationForm/RegistrationForm.test.tsx`
 - [ ] T055 [P] Add frontend component test for throttling notice component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/RegistrationForm/ThrottleNotice.test.tsx`
 - [ ] T056 [P] Add frontend component test for creation failure notice component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/RegistrationForm/CreationFailureNotice.test.tsx`
+- [ ] T061 [P] Add integration test to verify security event payloads redact credentials across validation/throttle/failure paths in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/registration.security-redaction.integration.test.js`
+- [ ] T062 [P] Add integration test for 1-minute observability counter aggregation correctness in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/registration.metrics-aggregation.integration.test.js`
+- [ ] T063 [P] Add frontend component test for RegisterPage component folder structure compliance in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/RegisterPage/RegisterPage.test.tsx`
+- [ ] T064 [P] Add RegisterPage Storybook story in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/RegisterPage/RegisterPage.stories.tsx`
+- [ ] T065 Add load test for 200 concurrent registration attempts with duplicate/retry mix in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/registration.concurrent-load.integration.test.js`
 
 ---
 
@@ -151,8 +160,8 @@
 
 ### Dependency Graph
 
-- `US1 -> US2 -> US3` (recommended priority delivery path)
-- `US1 || US2 || US3` (parallel after foundational completion if team capacity allows)
+- Priority path: `US1 -> US2 -> US3` (recommended delivery order for milestone planning)
+- Dependency path: `US1 || US2 || US3` (all three may proceed in parallel after Phase 2 if team capacity allows)
 
 ---
 
