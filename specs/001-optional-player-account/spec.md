@@ -81,7 +81,7 @@ As a player registering an account, I want to be notified when account creation 
 - **FR-002**: The platform MUST prompt for all required registration information before submission.
 - **FR-003**: The platform MUST validate registration data for completeness, format, and uniqueness before creating an account.
 - **FR-004**: The platform MUST prevent account creation when any required field is missing, invalid, or non-unique.
-- **FR-005**: When validation fails, the platform MUST present clear field-level or submission-level error feedback and allow resubmission.
+- **FR-005**: When validation fails, the platform MUST return actionable error feedback by (a) identifying each invalid field by name, (b) providing a stable error code per failure category, and (c) preserving user-entered non-secret values so corrected resubmission can occur without re-entering unchanged fields.
 - **FR-006**: When validation succeeds, the platform MUST create exactly one new player account per successful submission.
 - **FR-007**: The platform MUST initialize each newly created account with ELO rating tracking and match history tracking enabled.
 - **FR-008**: If account creation fails due to a system error, the platform MUST notify the player and MUST NOT leave a usable partial account.
@@ -95,8 +95,8 @@ As a player registering an account, I want to be notified when account creation 
 - **FR-016**: The platform MUST transition role state from `guest_user` to `registered_user` only after successful account creation and MUST preserve `guest_user` role on all failed submissions.
 - **FR-017**: The platform MUST guarantee at-most-once account creation for concurrent submissions that use the same username/email identity pair across sessions or devices.
 - **FR-018**: The platform MUST prioritize security controls over speed targets; submissions blocked by throttling or invalid input are excluded from account-creation completion-time measurements.
-- **FR-019**: The platform MUST satisfy NFR-001 by recording security events for validation failures, throttling events, duplicate-submission suppression, and account-creation failures without plaintext credentials.
-- **FR-020**: The platform MUST satisfy NFR-002 by exposing measurable counts for throttling triggers, idempotent suppression events, validation failures by category, and creation-failure rates.
+- **FR-019**: The platform MUST store password credentials using salted Argon2id one-way hashing and MUST NOT persist plaintext or reversibly encrypted passwords.
+- **FR-020**: The platform MUST classify each validation failure into one of the defined categories: `missing_required_field`, `invalid_format`, `duplicate_username`, `duplicate_email`, `password_policy_violation`, or `throttled`.
 - **FR-021**: When throttling is applied, the platform MUST provide players a retry eligibility time in seconds.
 
 ### Constitutional Requirements *(mandatory)*
@@ -118,8 +118,9 @@ As a player registering an account, I want to be notified when account creation 
 ### Non-Functional Requirements
 
 - **NFR-001**: Security event records for registration MUST never include plaintext password values or equivalent secrets.
-- **NFR-002**: Registration observability MUST expose measurable counts for throttling activations, idempotent duplicate suppression, validation-failure categories, and system-creation failures per reporting interval.
-- **NFR-003**: Retry guidance MUST include machine- and human-readable cooldown duration so users know exactly when eligibility resumes.
+- **NFR-002**: Registration observability MUST expose measurable counts for throttling activations, idempotent duplicate suppression, validation-failure categories, and system-creation failures aggregated in fixed 1-minute reporting intervals.
+- **NFR-003**: Retry guidance MUST include both `retryAfterSeconds` (machine-readable integer) and `retryAfterHuman` (human-readable text, e.g., "Try again in 14 minutes 32 seconds").
+- **NFR-004**: The registration path MUST sustain at least 200 concurrent registration attempts while maintaining FR-006, FR-015, and FR-017 guarantees.
 
 ### Requirement Traceability
 
@@ -143,17 +144,19 @@ As a player registering an account, I want to be notified when account creation 
 | FR-016 | User Story 1, User Story 3 | AT-01-01, AT-01-06 | SC-004 |
 | FR-017 | User Story 1 | AT-01-01 | SC-005 |
 | FR-018 | User Story 2 | AT-01-02, AT-01-05 | SC-001, SC-006 |
-| FR-019 | User Story 2, User Story 3 | AT-01-06 | SC-003, SC-004 |
-| FR-020 | User Story 2, User Story 3 | AT-01-02, AT-01-06 | SC-006 |
+| FR-019 | User Story 1 | AT-01-01 | SC-008 |
+| FR-020 | User Story 2 | AT-01-02, AT-01-03, AT-01-05 | SC-003 |
 | FR-021 | User Story 2 | AT-01-02, AT-01-05 | SC-006 |
-| NFR-001 | User Story 2, User Story 3 | AT-01-06 | SC-004 |
+| NFR-001 | User Story 2, User Story 3 | AT-01-02, AT-01-06 | SC-004, SC-008 |
 | NFR-002 | User Story 2, User Story 3 | AT-01-02, AT-01-06 | SC-006 |
 | NFR-003 | User Story 2 | AT-01-02, AT-01-05 | SC-006 |
+| NFR-004 | User Story 1 | AT-01-08 | SC-007 |
 
 ### Assumptions
 
 - Required registration information includes username, email, and password-equivalent credentials.
 - Password policy follows a standard baseline: minimum 8 characters including letters and at least one number.
+- Password storage uses salted Argon2id hashing with parameters tuned for Node.js 20 runtime performance targets.
 - Username and email are unique identifiers at registration time.
 - Email uniqueness checks are case-insensitive.
 - Throttling threshold is 5 failed attempts in 10 minutes with a 15-minute cooldown.
@@ -173,3 +176,5 @@ As a player registering an account, I want to be notified when account creation 
 - **SC-004**: In acceptance testing, 100% of simulated system-failure submissions result in no usable partial account and a clear failure notification.
 - **SC-005**: In acceptance testing, 100% of repeated identical or concurrent duplicate submissions produce at most one account creation outcome.
 - **SC-006**: In acceptance testing, 100% of throttled submissions include explicit retry eligibility time and generate observability records for abuse monitoring.
+- **SC-007**: In load testing, at least 200 concurrent registration attempts preserve at-most-once semantics, uniqueness validation, and no partial-account writes.
+- **SC-008**: In acceptance testing, 100% of newly created accounts persist salted Argon2id password hashes only, with no plaintext credential persistence in data store or event logs.
