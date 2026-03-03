@@ -11,21 +11,22 @@ Enforce server-authoritative gameplay state so only server-validated actions can
 
 **Language/Version**: JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend)  
 **Primary Dependencies**: Node.js backend web framework, real-time multiplayer transport (WebSocket channel), match-state service, session/token validation utilities, React gameplay UI state layer  
-**Storage**: Session-domain runtime data for authoritative match state and action outcomes; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for gameplay graph validation  
+**Storage**: Session-domain runtime data for authoritative match state and action outcomes; SQLite ownership unchanged for identity/profile data; Neo4j ownership unchanged for gameplay graph validation  
 **Testing**: Automated integration tests per user story plus contract tests for action submission, rejection semantics, replay policy, reconnect resync, and suspicious audit interfaces  
 **Target Platform**: Web multiplayer application (backend services + browser clients)  
 **Project Type**: Web application (React frontend + Node.js backend)  
 **Performance Goals**: Reconnect resynchronization for missing-update scenarios within 5 seconds for at least 95% of validated sessions; deterministic action processing behavior under near-simultaneous submissions  
-**Constraints**: Server-authoritative state only; replay duplicate rejection window fixed at 100ms; suspicious high-severity threshold fixed at 5 events in 10 minutes per player/session; deterministic concurrent-submission ordering required  
+**Constraints**: Server-authoritative state only; gameplay relationship validation against canonical NHL graph required before transitions; replay duplicate rejection window fixed at 100ms; suspicious high-severity threshold fixed at 5 events in 10 minutes per player/session; deterministic concurrent-submission ordering (`serverReceivedAt` then `ingressSequence`) required; disconnect timeout outcomes must be deterministic and specified  
 **Scale/Scope**: Active multiplayer match sessions with connected participants and operational audit visibility for suspicious rejections
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-- [x] **Architecture Gate**: Plan preserves React frontend + Node.js backend boundaries and data ownership (SQLite for identity/social/leaderboards, Neo4j for player-graph gameplay validation).
+- [x] **Architecture Gate**: Plan preserves React frontend + Node.js backend boundaries and data ownership (SQLite for identity/profile data, Neo4j for gameplay graph validation).
 - [x] **Security Gate**: AuthN/AuthZ impacts are defined, RBAC roles (`admin`, `registered_user`, `guest_user`) are identified, and secrets handling via `.env` or secret store is documented.
 - [x] **Real-Time Integrity Gate**: Turn state, timers, and move validation are server-authoritative; disconnect and resynchronization behavior is defined.
+- [x] **Real-Time Integrity Gate Detail**: Canonical NHL graph validation and deterministic disconnect timeout outcomes are explicitly defined for this feature.
 - [x] **Quality Gate**: Required automated tests are specified (integration per user story and contract tests for API/WebSocket contract changes).
 - [x] **Traceability Gate**: Requirements traceability is mapped across user stories, `UCs/`, `SCs/`, and acceptance tests in `ATs/`.
 - [x] **Documentation Gate**: Applicable style-guide, file/function documentation, and Storybook update tasks are included.

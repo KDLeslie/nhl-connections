@@ -77,6 +77,8 @@
 - [ ] T026 [P] [US2] Add contract test for suspicious audit summary/feed endpoints in tests/contract/uc43/test-suspicious-audit.contract.test.js
 - [ ] T027 [P] [US2] Add integration test for no-partial-update guarantees on invalid submissions in tests/integration/uc43/test-rejection-no-partial-update.integration.test.js
 - [ ] T028 [P] [US2] Add integration test for deterministic concurrent valid/invalid processing in tests/integration/uc43/test-concurrent-submission-ordering.integration.test.js
+- [ ] T057 [P] [US2] Add contract test for RBAC role matrix on action and audit endpoints in tests/contract/uc43/test-rbac-role-matrix.contract.test.js
+- [ ] T058 [P] [US2] Add integration test for unauthorized role attempts and explicit rejection behavior in tests/integration/uc43/test-rbac-unauthorized-rejection.integration.test.js
 
 ### Implementation for User Story 2
 
@@ -89,6 +91,8 @@
 - [ ] T035 [US2] Implement admin suspicious audit summary endpoint in src/backend/api/routes/suspiciousAuditSummary.js
 - [ ] T036 [US2] Implement admin suspicious audit feed endpoint in src/backend/api/routes/suspiciousAuditFeed.js
 - [ ] T037 [US2] Implement frontend rejection feedback rendering for nextActionGuidance in src/frontend/components/gameplay/ActionFeedbackPanel/ActionFeedbackPanel.tsx
+- [ ] T059 [US2] Implement canonical NHL relationship validation adapter in src/backend/validation/authoritative-state/validateCanonicalRelationship.js
+- [ ] T060 [US2] Integrate canonical NHL relationship validation into action validation pipeline in src/backend/validation/authoritative-state/validateAction.js
 
 **Checkpoint**: US2 is independently functional and testable.
 
@@ -104,6 +108,7 @@
 
 - [ ] T038 [P] [US3] Add contract test for resync endpoint response semantics in tests/contract/uc43/test-resync.contract.test.js
 - [ ] T039 [P] [US3] Add integration test for disconnect continuity and reconnect resync in tests/integration/uc43/test-disconnect-resync.integration.test.js
+- [ ] T061 [P] [US3] Add integration test for deterministic disconnect-timeout outcomes in tests/integration/uc43/test-disconnect-timeout-outcomes.integration.test.js
 
 ### Implementation for User Story 3
 
@@ -112,6 +117,8 @@
 - [ ] T042 [US3] Implement realtime reconnect handler to request snapshot before active sync in src/backend/realtime/authoritativeReconnectHandler.js
 - [ ] T043 [US3] Implement frontend reconnect flow to request/apply snapshot before gameplay input re-enable in src/frontend/services/authoritativeStateApi.ts
 - [ ] T044 [US3] Implement frontend in-sync guard for gameplay controls in src/frontend/components/gameplay/GameplayInputGate/GameplayInputGate.tsx
+- [ ] T062 [US3] Implement disconnect-timeout policy and deterministic outcome resolver in src/backend/services/authoritative-state/disconnectTimeoutPolicy.js
+- [ ] T063 [US3] Integrate disconnect-timeout outcomes into realtime/session flow in src/backend/realtime/authoritativeReconnectHandler.js
 
 **Checkpoint**: US3 is independently functional and testable.
 
@@ -133,6 +140,9 @@
 - [ ] T054 Add measurable reconnect performance integration assertion (>=95% within 5s) in tests/integration/uc43/test-resync-performance.integration.test.js
 - [ ] T055 Add integration coverage for replay submissions outside 100ms window re-evaluation in tests/integration/uc43/test-replay-outside-window-revalidation.integration.test.js
 - [ ] T056 Add multi-client rejection stability integration test for unaffected clients in tests/integration/uc43/test-unaffected-client-stability.integration.test.js
+- [ ] T064 Add automated data-boundary ownership verification (SQLite identity/profile, Neo4j gameplay graph, session runtime state) in tests/integration/uc43/test-data-boundary-ownership.integration.test.js
+- [ ] T065 Add suspicious-audit log redaction sanitizer for secrets/credentials in src/backend/services/authoritative-state/sanitizeAuditLogFields.js
+- [ ] T066 Add integration coverage for security log hygiene redaction in tests/integration/uc43/test-suspicious-log-redaction.integration.test.js
 
 ---
 
