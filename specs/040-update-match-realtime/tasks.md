@@ -32,7 +32,7 @@
 - [ ] T008 [P] Implement shared action validity evaluation schema in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/models/realtime/actionValidityEvaluation.js`
 - [ ] T009 Implement real-time event envelope and version guard utility in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/eventVersionGuard.js`
 - [ ] T010 Implement session and role guard middleware for match actions in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/middleware/matchSessionGuard.js`
-- [ ] T011 [P] Implement operational signal model and repository in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/models/realtime/matchOperationalSignal.js` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/operationalSignalRepository.js`
+- [ ] T011 [P] Implement operational signal model and repository with retention metadata support in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/models/realtime/matchOperationalSignal.js` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/operationalSignalRepository.js`
 - [ ] T012 Implement reliability policy profile and review model in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/models/realtime/reliabilityPolicyProfile.js` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/models/realtime/matchReliabilityReview.js`
 - [ ] T013 Define FR-to-UC/SC/AT traceability helper map for UC-40 in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/traceabilityMap.js`
 
@@ -51,6 +51,7 @@
 - [ ] T014 [P] [US1] Add contract test for `match_state_update` ordering/version payload in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/realtime/test_match_state_update_contract.js`
 - [ ] T015 [P] [US1] Add integration test for propagation to all connected players in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_update_propagation.js`
 - [ ] T016 [P] [US1] Add frontend integration test for UI auto-update-on-receipt in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/tests/realtime/test_ui_receives_live_updates.ts`
+- [ ] T061 [P] [US1] Add component unit test for live match view component behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/liveMatchView/liveMatchView.test.tsx`
 
 ### Implementation for User Story 1
 
@@ -58,7 +59,7 @@
 - [ ] T018 [US1] Implement ordered version progression handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/matchStateOrderingService.js`
 - [ ] T019 [US1] Implement live updates subscription endpoint/channel wiring in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/matches/subscribeMatchUpdates.js`
 - [ ] T020 [P] [US1] Implement client-side version guard and stale-update rejection in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/realtime/versionGuard.ts`
-- [ ] T021 [US1] Integrate live update stream into gameplay view state store in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/gameplay/liveMatchView.tsx`
+- [ ] T021 [US1] Implement live match view component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/liveMatchView/liveMatchView.tsx` and integrate it into gameplay page container `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/gameplay/liveMatchView.tsx`
 
 **Checkpoint**: US1 independently functional and testable.
 
@@ -75,18 +76,19 @@
 - [ ] T022 [P] [US2] Add contract test for outage action rejection semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/realtime/test_outage_action_rejection_contract.js`
 - [ ] T023 [P] [US2] Add contract test for operational signals query interface in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/realtime/test_operational_signals_contract.js`
 - [ ] T024 [P] [US2] Add contract test for reliability summary policy payload in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/realtime/test_reliability_summary_contract.js`
-- [ ] T025 [P] [US2] Add integration test for reconnect bootstrap to current authoritative state in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_reconnect_resync.js`
+- [ ] T025 [P] [US2] Add integration test for first-time join and reconnect bootstrap to current authoritative state in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_reconnect_resync.js`
 - [ ] T026 [P] [US2] Add integration test for degraded-network reliability thresholds in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_degraded_network_reliability.js`
+- [ ] T062 [P] [US2] Add integration test for outage recovery synchronization timing thresholds (95% <=3s, 100% <=5s) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_outage_recovery_timing.js`
 
 ### Implementation for User Story 2
 
-- [ ] T027 [US2] Implement rejoin/resync service returning current authoritative snapshot in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/rejoinResyncService.js`
+- [ ] T027 [US2] Implement join/rejoin/resync service returning current authoritative snapshot in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/rejoinResyncService.js`
 - [ ] T028 [US2] Implement outage rejection handler with explicit reason and retry condition in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/outageActionRejectionService.js`
 - [ ] T029 [P] [US2] Implement operational signal emission for ordering/resync/outage events in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/operationalSignalEmitter.js`
-- [ ] T030 [US2] Implement `GET /api/matches/{matchId}/operational-signals` handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/matches/getOperationalSignals.js`
+- [ ] T030 [US2] Implement `GET /api/matches/{matchId}/operational-signals` handler with `participantId`, `signalType`, and time-range query filters in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/matches/getOperationalSignals.js`
 - [ ] T031 [US2] Implement reliability aggregation service for FR-017 policy compliance in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/reliabilitySummaryService.js`
 - [ ] T032 [US2] Implement `GET /api/matches/{matchId}/reliability-summary` handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/matches/getReliabilitySummary.js`
-- [ ] T033 [US2] Integrate frontend reconnect flow and outage retry messaging in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/realtime/reconnectAndOutageClient.ts`
+- [ ] T033 [US2] Integrate frontend reconnect flow, bounded retry policy, terminal unsynchronized state, and outage retry messaging in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/realtime/reconnectAndOutageClient.ts`
 
 **Checkpoint**: US2 independently functional and testable.
 
@@ -100,19 +102,20 @@
 
 ### Tests for User Story 3 (REQUIRED)
 
-- [ ] T034 [P] [US3] Add contract test for action validity criteria rejection payload in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/realtime/test_action_validity_contract.js`
+- [ ] T034 [P] [US3] Add contract test for action validity criteria rejection payload (turn/timer/session/gameplay/canonical NHL relationship checks) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/realtime/test_action_validity_contract.js`
 - [ ] T035 [P] [US3] Add contract test for conflict resolution result payload in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/realtime/test_conflict_resolution_contract.js`
 - [ ] T036 [P] [US3] Add integration test for 100ms batching consolidation behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_rapid_batching.js`
 - [ ] T037 [P] [US3] Add integration test for timer-driven loss and rejoin boundary in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_timer_loss_rejoin_boundary.js`
 
 ### Implementation for User Story 3
 
-- [ ] T038 [US3] Implement receive-time action validity evaluator (turn/timer/session/gameplay) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/actionValidityEvaluator.js`
+- [ ] T038 [US3] Implement receive-time action validity evaluator (turn/timer/session/gameplay/canonical NHL relationship checks) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/actionValidityEvaluator.js`
 - [ ] T039 [US3] Implement conflict resolution service using first valid server-received action in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/conflictResolutionService.js`
 - [ ] T040 [US3] Implement action submission endpoint with `accepted/conflict/invalid/outage` dispositions in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/matches/postMatchAction.js`
 - [ ] T041 [P] [US3] Implement rapid-update batching dispatcher (100ms window) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/rapidUpdateBatchDispatcher.js`
 - [ ] T042 [US3] Implement timer-driven disconnection-loss and rejoin eligibility policy service in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/disconnectionTimerPolicyService.js`
-- [ ] T043 [US3] Integrate conflict outcome and rejoin boundary feedback in gameplay UI in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/gameplay/conflictAndRejoinFeedback.tsx`
+- [ ] T043 [US3] Implement conflict/rejoin feedback component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/conflictAndRejoinFeedback/conflictAndRejoinFeedback.tsx` and integrate it into gameplay page container `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/gameplay/conflictAndRejoinFeedback.tsx`
+- [ ] T063 [P] [US3] Add component unit test for conflict/rejoin feedback behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/conflictAndRejoinFeedback/conflictAndRejoinFeedback.test.tsx`
 
 **Checkpoint**: US3 independently functional and testable.
 
@@ -126,12 +129,19 @@
 - [ ] T045 Update FR-to-test traceability evidence for UC-40 in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/specifications.md`
 - [ ] T046 [P] Update plan congruence validation record for completed implementation mapping in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/plans.md`
 - [ ] T047 Run full quality gate commands and capture output notes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/040-update-match-realtime/quickstart.md`
-- [ ] T048 [P] Final cleanup for duplicated wording/terminology consistency in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/040-update-match-realtime/spec.md`
+- [ ] T048 [P] Record terminology and wording consistency verification notes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/specifications.md`
 - [ ] T049 [P] Add Storybook story and per-component folder structure for live match view component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/liveMatchView/liveMatchView.stories.tsx`
 - [ ] T050 [P] Add Storybook story and per-component folder structure for conflict/rejoin feedback component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/conflictAndRejoinFeedback/conflictAndRejoinFeedback.stories.tsx`
 - [ ] T051 Add CI workflow gates for lint, unit/integration, and contract tests on push/PR in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/.github/workflows/ci.yml`
 - [ ] T052 Add explicit SC-001 latency-threshold integration assertion task (95% <=1s, 100% <=3s) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_update_latency_thresholds.js`
 - [ ] T053 Add explicit SC-003 reconnect-resync threshold integration assertion task (95% <=5s) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_resync_latency_thresholds.js`
+- [ ] T054 Add explicit FR-008 concurrent-match consistency/skew integration assertion task (2-8 participants, up to 100 concurrent matches, skew <=1 version for <=1s) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_concurrent_match_consistency.js`
+- [ ] T055 Add explicit role-access contract matrix test for `admin`, `registered_user`, and `guest_user` on realtime subscribe/action/signal endpoints in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/realtime/test_role_access_matrix_contract.js`
+- [ ] T056 Add explicit role-access integration matrix test for realtime participation flows in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_role_access_matrix.js`
+- [ ] T057 Add explicit canonical NHL relationship-data validation contract test for action submission in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/realtime/test_nhl_relationship_validation_contract.js`
+- [ ] T058 Enforce operational-signal retention window (>=30 days) and filtered query behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/realtime/operationalSignalRepository.js` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/matches/getOperationalSignals.js`
+- [ ] T059 Implement explicit first-time join bootstrap endpoint/channel wiring in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/matches/joinMatchSession.js`
+- [ ] T060 Add integration test for first-time join bootstrap endpoint behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/realtime/test_join_bootstrap.js`
 
 ---
 
@@ -178,7 +188,7 @@ Task: "T020 Implement frontend version guard in frontend/src/services/realtime/v
 Task: "T022 Contract outage-rejection test in backend/tests/contract/realtime/test_outage_action_rejection_contract.js"
 Task: "T023 Contract operational-signals test in backend/tests/contract/realtime/test_operational_signals_contract.js"
 Task: "T024 Contract reliability-summary test in backend/tests/contract/realtime/test_reliability_summary_contract.js"
-Task: "T025 Integration reconnect-resync test in backend/tests/integration/realtime/test_reconnect_resync.js"
+Task: "T025 Integration first-time join + reconnect bootstrap test in backend/tests/integration/realtime/test_reconnect_resync.js"
 Task: "T029 Implement operational signal emitter in backend/src/services/realtime/operationalSignalEmitter.js"
 ```
 
@@ -214,7 +224,7 @@ Task: "T041 Implement rapid-update batch dispatcher in backend/src/services/real
 
 All tasks use required checklist format:
 - Markdown checkbox prefix `- [ ]`
-- Sequential task IDs `T001` to `T053`
+- Sequential task IDs `T001` to `T063`
 - `[P]` marker only on parallelizable tasks
 - `[US#]` label on user story tasks only
 - Each task includes an exact file path

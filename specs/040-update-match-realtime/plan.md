@@ -5,7 +5,7 @@
 
 ## Summary
 
-Refine UC-40 design artifacts so they are fully congruent with current FR semantics, especially FR-014 action-validity criteria, FR-016 operational-signal availability for post-match review, and FR-017 quantified degraded-network reliability guarantees, while preserving existing server-authoritative real-time behavior.
+Implement UC-40 end-to-end so runtime behavior, API contracts, and tests are congruent with the latest FR semantics, including canonical NHL validation at action-receive time (FR-014), operational-signal retention/queryability (FR-016), quantified degraded-network reliability guarantees (FR-017), and measurable load-consistency behavior (FR-008), while preserving existing server-authoritative real-time behavior.
 
 ## Technical Context
 
@@ -16,16 +16,16 @@ Refine UC-40 design artifacts so they are fully congruent with current FR semant
 **Target Platform**: Linux-hosted web game platform  
 **Project Type**: Web application (frontend + backend split)  
 **Performance Goals**: At least 95% of normal-play updates reflected to all connected players within 1 second and 100% within 3 seconds; at least 95% reconnect resync within 5 seconds; for a 5-minute degraded-network interval affecting one participant, resync within 10 seconds after recovery in at least 95% of validated sessions with 100% authoritative-state consistency  
-**Constraints**: Normal expected load is 2-8 active participants per match and up to 100 concurrent active matches; conflict validity must be evaluated at receive time using turn ownership + timer-state eligibility + session validity + gameplay-rule constraints; outage action retries require explicit reason and retry condition semantics; operational signals must be queryable post-match  
-**Scale/Scope**: UC-40 / SC-40 / AT-40 only; includes real-time propagation, ordering, reconnect/resync, temporary outage behavior, rapid-update batching, conflict resolution, stale-version prevention, operational signal availability, and quantified degraded-network reliability behavior
+**Constraints**: Normal expected load is 2-8 active participants per match and up to 100 concurrent active matches; conflict validity must be evaluated at receive time using turn ownership + timer-state eligibility + session validity + gameplay-rule constraints + canonical NHL relationship-data checks; outage action retries require explicit reason and retry condition semantics; operational signals must be retained >=30 days and queryable post-match by match/participant/type/time filters; role-based access behavior must be explicitly verified for `admin`, `registered_user`, and `guest_user` endpoints/actions  
+**Scale/Scope**: UC-40 / SC-40 / AT-40 only; includes real-time propagation, ordering, join/rejoin bootstrap, reconnect/resync, temporary outage behavior, rapid-update batching, conflict resolution, stale-version prevention, operational signal availability/retention, and quantified degraded-network/load-consistency behavior
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
 - [x] **Architecture Gate**: Plan preserves React frontend and Node.js backend boundaries and keeps SQLite/Neo4j ownership unchanged while modeling live match synchronization and review signals as session-domain runtime behavior.
-- [x] **Security Gate**: AuthN/AuthZ impact is defined through valid session participation and role alignment (`registered_user`, `guest_user`); secret handling remains `.env`/secret-store based.
-- [x] **Real-Time Integrity Gate**: Server-authoritative ordering, deterministic conflict validity checks, reconnect resync, outage handling, stale-version rejection, and timer-driven disconnection behavior are explicitly defined.
+- [x] **Security Gate**: AuthN/AuthZ impact is defined through valid session participation and explicit role alignment (`admin`, `registered_user`, `guest_user`); secret handling remains `.env`/secret-store based.
+- [x] **Real-Time Integrity Gate**: Server-authoritative ordering, deterministic conflict validity checks (including canonical NHL validation), reconnect resync, outage handling, stale-version rejection, and timer-driven disconnection behavior are explicitly defined.
 - [x] **Quality Gate**: Required automated integration and contract tests are specified for main/extension AT-40 flows plus operational-signal and quantified reliability policy coverage.
 - [x] **Traceability Gate**: Requirements and acceptance behavior are mapped to UC-40, SC-40, and AT-40, including clarified timer-driven interpretation of AT-40-14.
 - [x] **Documentation Gate**: Plan, research, data model, contracts, quickstart, and agent-context update are included.
@@ -80,6 +80,14 @@ Refine UC-40 design artifacts so they are fully congruent with current FR semant
 - Produce `contracts/live-match-sync-api.md` with explicit FR-014 action-validity semantics, operational-signal retrieval/query interface for FR-016, and quantified FR-017 guarantee visibility.
 - Produce `quickstart.md` with implementation/testing flow that includes operational-signal and quantified reliability checks.
 - Run `.specify/scripts/bash/update-agent-context.sh codex`.
+
+## Phase 2: Implementation Execution Plan
+
+- Implement backend services/endpoints for propagation, ordering, join/rejoin bootstrap, outage handling, conflict resolution, and timer-driven policies.
+- Enforce receive-time validity through session/role guards and canonical NHL relationship-data validation integration in action handling.
+- Implement frontend realtime consumers for version-guarded state application, reconnect retry policy, and user-visible conflict/outage feedback.
+- Deliver integration and contract tests per user story, including role-access matrix checks, load-consistency checks, and operational-signal retention/query filters.
+- Complete documentation and CI gate updates with traceability evidence to UC-40 / SC-40 / AT-40.
 
 ## Post-Design Constitution Re-Check
 
