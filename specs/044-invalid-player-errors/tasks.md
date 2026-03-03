@@ -32,6 +32,7 @@
 - [ ] T010 Implement UC-44 validation orchestration service in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/playerSubmissionValidationService.js
 - [ ] T011 Implement UC-44 submission/retry/signal request validators in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/schemas/uc44-submission-schemas.js
 - [ ] T012 Implement submission-signal access guard (participant own submission or admin) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/middleware/uc44SignalAccessGuard.js
+- [ ] T050 Implement authenticated-session and RBAC middleware for UC-44 submission/retry/cancel endpoints in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/middleware/uc44SubmissionAuthGuard.js
 
 **Checkpoint**: Foundation is complete and story work can begin.
 
@@ -49,6 +50,7 @@
 - [ ] T014 [P] [US1] Add integration test for unknown-player immediate feedback and corrected resubmit flow in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc44/unknown-player-feedback.integration.test.js
 - [ ] T045 [P] [US1] Add explicit SC-001 latency-threshold integration assertions (`<=2s` invalid feedback) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc44/invalid-feedback-latency.integration.test.js
 - [ ] T015 [P] [US1] Add component test for SubmissionErrorGroup in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/uc44/components/SubmissionErrorGroup/SubmissionErrorGroup.test.tsx
+- [ ] T052 [P] [US1] Add integration test for FR-016 idle auto-dismiss behavior (`3s` timeout with no user action) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc44/error-auto-dismiss.integration.test.js
 
 ### Implementation for User Story 1
 
@@ -72,6 +74,7 @@
 
 - [ ] T021 [P] [US2] Add contract test for reason-category coverage including blocked-opponent requirement in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc44/reason-categories.contract.test.js
 - [ ] T022 [P] [US2] Add integration test for multi-reason separate-message response behavior in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc44/multi-reason-rejection.integration.test.js
+- [ ] T053 [P] [US2] Add contract test for ELQ-001 message-quality rubric compliance (what-failed + next-step + banned-jargon checks) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc44/error-language-quality.contract.test.js
 
 ### Implementation for User Story 2
 
@@ -80,6 +83,7 @@
 - [ ] T025 [US2] Integrate reason-to-guidance-class mapping in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/playerSubmissionValidationService.js
 - [ ] T026 [US2] Update SubmissionErrorGroup rendering for deterministic multi-message display in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/uc44/components/SubmissionErrorGroup/SubmissionErrorGroup.tsx
 - [ ] T027 [US2] Add Storybook multi-reason scenario for SubmissionErrorGroup in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/uc44/components/SubmissionErrorGroup/SubmissionErrorGroup.stories.tsx
+- [ ] T054 [US2] Implement ELQ-001 message-quality validator and enforce it in rejection payload composition in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/validation/uc44/error-language-quality.js and /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/playerSubmissionValidationService.js
 
 **Checkpoint**: US2 is independently functional and testable.
 
@@ -96,9 +100,13 @@
 - [ ] T028 [P] [US3] Add contract test for retry-boundary response semantics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc44/retry-boundary.contract.test.js
 - [ ] T029 [P] [US3] Add contract test for operational-signal response schema in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc44/operational-signals.contract.test.js
 - [ ] T030 [P] [US3] Add contract test for operational-signal access control in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc44/operational-signals-access.contract.test.js
+- [ ] T057 [P] [US3] Add contract test for submission/retry/cancel auth and RBAC enforcement (`registered_user`/`guest_user` allowed, unauthenticated denied) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc44/submission-authz.contract.test.js
 - [ ] T031 [P] [US3] Add integration test for message-group replacement and timer restart in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc44/message-group-replacement.integration.test.js
 - [ ] T032 [P] [US3] Add integration test for cancellation-during-validation state integrity in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc44/cancel-and-state-integrity.integration.test.js
 - [ ] T046 [P] [US3] Add integration test for disconnect/reconnect during invalid-flow state (authoritative timer/retry/context resync) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc44/disconnect-reconnect-invalid-flow.integration.test.js
+- [ ] T055 [P] [US3] Add contract test for reconnect invalid-flow resync payload and ordering guarantees (state/context delivered before further submission acceptance) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc44/reconnect-resync.contract.test.js
+- [ ] T056 [P] [US3] Add integration test that reconnecting clients cannot submit until invalid-flow context hydration is complete in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc44/reconnect-submission-gating.integration.test.js
+- [ ] T059 [P] [US3] Add reconnect recovery timing integration benchmark for NFR-002 with explicit p95 assertion (`>=20` controlled reconnect trials, `p95 <= 5s`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc44/reconnect-recovery-timing.integration.test.js
 - [ ] T033 [P] [US3] Add component test for ValidationRetryStatus in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/uc44/components/ValidationRetryStatus/ValidationRetryStatus.test.tsx
 
 ### Implementation for User Story 3
@@ -112,6 +120,7 @@
 - [ ] T040 [US3] Implement frontend retry-state and message-group replacement logic in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/uc44/state/submissionFeedbackSlice.ts
 - [ ] T047 [US3] Implement backend reconnect resync publisher for active invalid-flow context in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/uc44InvalidFlowResyncPublisher.js
 - [ ] T048 [US3] Integrate frontend reconnect hydration for restored invalid-flow context in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/uc44/state/submissionFeedbackSlice.ts
+- [ ] T058 [US3] Apply uc44SubmissionAuthGuard to submission/retry/cancel handlers in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissionsController.js, /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissionRetryController.js, and /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissionCancelController.js
 
 **Checkpoint**: US3 is independently functional and testable.
 
@@ -121,7 +130,7 @@
 
 **Purpose**: Close constitution, traceability, documentation, and non-functional validation gaps.
 
-- [ ] T041 [P] Add source-file purpose headers and non-trivial function docs in backend UC-44 files (`backend/src/validation/uc44/*.js`, `backend/src/services/playerSubmissionValidationService.js`, `backend/src/realtime/submissionFeedbackPublisher.js`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src
+- [ ] T041 [P] Add source-file purpose headers and non-trivial function docs across all new UC-44 backend and frontend source files (including `backend/src/validation/uc44/*.js`, `backend/src/services/playerSubmissionValidationService.js`, `backend/src/realtime/*.js`, `frontend/src/features/uc44/**/*.ts`, and `frontend/src/features/uc44/**/*.tsx`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09
 - [ ] T042 [P] Add explicit CR-002 data-boundary verification notes to plan/spec traceability in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/044-invalid-player-errors/spec.md
 - [ ] T043 Add SC-004 usability/readability evidence task execution notes (sample size + method + result) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/044-invalid-player-errors/quickstart.md
 - [ ] T044 Add constitutional compliance evidence summary for PR readiness in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/analyze.md
@@ -163,6 +172,7 @@
 Task: "T013 [US1] tests/contract/uc44/submission-rejected.contract.test.js"
 Task: "T014 [US1] tests/integration/uc44/unknown-player-feedback.integration.test.js"
 Task: "T045 [US1] tests/integration/uc44/invalid-feedback-latency.integration.test.js"
+Task: "T052 [US1] tests/integration/uc44/error-auto-dismiss.integration.test.js"
 Task: "T015 [US1] frontend/src/features/uc44/components/SubmissionErrorGroup/SubmissionErrorGroup.test.tsx"
 ```
 
@@ -171,6 +181,7 @@ Task: "T015 [US1] frontend/src/features/uc44/components/SubmissionErrorGroup/Sub
 ```bash
 Task: "T021 [US2] tests/contract/uc44/reason-categories.contract.test.js"
 Task: "T022 [US2] tests/integration/uc44/multi-reason-rejection.integration.test.js"
+Task: "T053 [US2] tests/contract/uc44/error-language-quality.contract.test.js"
 ```
 
 ### User Story 3
@@ -179,9 +190,13 @@ Task: "T022 [US2] tests/integration/uc44/multi-reason-rejection.integration.test
 Task: "T028 [US3] tests/contract/uc44/retry-boundary.contract.test.js"
 Task: "T029 [US3] tests/contract/uc44/operational-signals.contract.test.js"
 Task: "T030 [US3] tests/contract/uc44/operational-signals-access.contract.test.js"
+Task: "T057 [US3] tests/contract/uc44/submission-authz.contract.test.js"
+Task: "T055 [US3] tests/contract/uc44/reconnect-resync.contract.test.js"
 Task: "T031 [US3] tests/integration/uc44/message-group-replacement.integration.test.js"
 Task: "T032 [US3] tests/integration/uc44/cancel-and-state-integrity.integration.test.js"
 Task: "T046 [US3] tests/integration/uc44/disconnect-reconnect-invalid-flow.integration.test.js"
+Task: "T056 [US3] tests/integration/uc44/reconnect-submission-gating.integration.test.js"
+Task: "T059 [US3] tests/integration/uc44/reconnect-recovery-timing.integration.test.js"
 Task: "T033 [US3] frontend/src/features/uc44/components/ValidationRetryStatus/ValidationRetryStatus.test.tsx"
 ```
 
@@ -192,7 +207,7 @@ Task: "T033 [US3] frontend/src/features/uc44/components/ValidationRetryStatus/Va
 ### MVP First (User Story 1 Only)
 
 1. Complete Phase 1 and Phase 2.
-2. Complete US1 tasks (T013-T020, T045).
+2. Complete US1 tasks (T013-T020, T045, T052) and required security controls (T057, T058) before release.
 3. Validate US1 independently.
 
 ### Incremental Delivery

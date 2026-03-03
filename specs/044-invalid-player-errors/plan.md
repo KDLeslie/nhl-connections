@@ -12,11 +12,11 @@ Add deterministic, player-readable invalid-submission feedback for NHL player va
 **Language/Version**: JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend)  
 **Primary Dependencies**: Node.js backend web framework, gameplay validation services, match-state service, session/token validation utilities, real-time match transport, React gameplay UI messaging layer  
 **Storage**: Session-domain runtime validation/turn state; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation  
-**Testing**: Automated integration tests per user story and contract tests for invalid-submission response payload semantics, lifecycle replacement rules, retry-boundary rules, disconnect/reconnect invalid-flow recovery semantics, and operational signal outputs  
+**Testing**: Automated integration tests per user story and contract tests for invalid-submission response payload semantics, lifecycle replacement rules, retry-boundary rules, disconnect/reconnect invalid-flow recovery payload/order semantics (including pre-acceptance submission gating), ELQ-001 message-quality rubric compliance, and operational signal outputs  
 **Target Platform**: Web multiplayer application (backend services + browser clients)  
 **Project Type**: Web application (React frontend + Node.js backend)  
 **Performance Goals**: Invalid feedback visible within 2 seconds for 100% of invalid cases; unavailable-validation flow moves to manual retry at the defined 30.000-second boundary if unresolved; disconnect/reconnect invalid-flow recovery restores authoritative state and active error/retry context within 5 seconds for at least 95% of controlled verification runs  
-**Constraints**: Multiple applicable reasons emitted as separate messages; message-group replacement resets dismissal timer; spaces/case normalized before validation; retry boundary semantics explicit; disconnect/reconnect invalid-flow handling is deterministic and server-authoritative; required operational signals exposed for review  
+**Constraints**: Multiple applicable reasons emitted as separate messages; message-group replacement resets dismissal timer; spaces/case normalized before validation; retry boundary semantics explicit; disconnect/reconnect invalid-flow handling is deterministic and server-authoritative; reconnecting clients cannot submit until authoritative invalid-flow context is restored; required operational signals exposed for review  
 **Scale/Scope**: Active single-player and multiplayer match sessions for UC-44/AT-44 invalid-submission and recovery paths
 
 ## Constitution Check

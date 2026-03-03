@@ -28,7 +28,7 @@ As a player taking a turn, I want immediate and clear feedback when my submitted
 **Acceptance Scenarios**:
 
 1. **Given** an active game session and available validation sources, **When** the player submits an unrecognized player, **Then** the system rejects the submission and displays a clear message that the player is not recognized and how to correct it.
-2. **Given** an active game session, **When** the player submits any invalid player, **Then** the system shows the error message immediately without requiring page refresh or extra user actions.
+2. **Given** an active game session, **When** the player submits any invalid player, **Then** the system emits rejection feedback in the same submission cycle without requiring page refresh or extra user actions.
 3. **Given** a rejected invalid submission, **When** the player submits a valid correction, **Then** the system accepts the corrected submission and gameplay continues normally.
 
 ---
@@ -90,7 +90,7 @@ As a player, I want rejected submissions and canceled attempts to leave game pro
 - **FR-009**: Rejected submissions MUST NOT advance turn state, progress chain, or visible match counters.
 - **FR-010**: After an error message, the player MUST be able to submit a corrected player within the same turn context.
 - **FR-011**: Canceling a submission before completion MUST end the attempt without validation, without error display, and without match-state changes.
-- **FR-012**: Error text MUST avoid ambiguous technical jargon and clearly state what happened and what the player should do next.
+- **FR-012**: Error text MUST satisfy ELQ-001 (what failed + what to do next + no disallowed jargon) for every rejected reason message.
 - **FR-013**: If multiple validation failures apply to a single submission, the system MUST present each applicable failure as a separate error message in that same rejection event.
 - **FR-014**: Invalid submission handling MUST NOT pause or reset the active turn timer; timer countdown continues normally while errors are displayed.
 - **FR-015**: When validation services are temporarily unavailable, the system MUST automatically retry validation attempts for up to 30 seconds before requiring explicit manual retry by the player.
@@ -105,7 +105,7 @@ As a player, I want rejected submissions and canceled attempts to leave game pro
 
 - **NFR-001 (Feedback Latency)**: For invalid submissions, player-visible rejection feedback MUST be rendered within 2 seconds of submission in acceptance/integration verification runs.
 - **NFR-002 (Reconnect Recovery Timing)**: For disconnect/reconnect during active invalid-submission handling, 95% of reconnect recoveries MUST restore authoritative state plus active error/retry context within 5 seconds in controlled integration verification runs.
-- **NFR-003 (Error Language Quality)**: Player-facing invalid-submission messages MUST satisfy the "what failed + what to do next" quality definition and avoid disallowed technical-jargon examples in validation artifacts.
+- **NFR-003 (Error Language Quality)**: In automated contract validation runs, 100% of invalid-submission reason messages MUST satisfy ELQ-001 and zero messages may include disallowed technical-jargon phrases.
 
 ### Constitutional Requirements *(mandatory)*
 
@@ -120,7 +120,7 @@ As a player, I want rejected submissions and canceled attempts to leave game pro
 ### Acceptance Scenario to Requirement Mapping
 
 - **AS-001 (Unknown player rejection)**: FR-001, FR-002, FR-004, FR-012, FR-018
-- **AS-002 (Immediate error visibility)**: FR-002, FR-003, FR-012, SC-001
+- **AS-002 (Immediate error visibility)**: FR-002, FR-003, FR-012
 - **AS-003 (Corrected resubmission)**: FR-010, FR-014
 - **AS-004 (Invalid connection reason)**: FR-005, FR-013
 - **AS-005 (Duplicate reason)**: FR-006, FR-013
@@ -139,6 +139,14 @@ As a player, I want rejected submissions and canceled attempts to leave game pro
 - **Error message group**: all messages returned for a single rejected submission, displayed and dismissed as one bundle.
 - **Allowed player-facing wording examples**: "Player not found: check spelling", "Duplicate submission: choose a different player".
 - **Disallowed technical-jargon examples**: "Graph traversal failed", "validation pipeline exception".
+
+### Error Language Quality Rubric
+
+- **ELQ-001 (Deterministic message-quality rule)**:
+  - Each rejected reason message MUST include a **what-failed clause** naming the failure category and affected player/value.
+  - Each rejected reason message MUST include a **next-step clause** containing an explicit player action (for example: check spelling, choose a different player, retry now).
+  - Messages MUST NOT contain disallowed jargon terms listed above (or close variants such as "pipeline error", "traversal exception").
+  - ELQ-001 compliance is verified by automated contract assertions over serialized response payload text.
 
 ### Key Entities *(include if feature involves data)*
 
