@@ -45,11 +45,10 @@ As a player, I want to start and play a game without creating an account so I ca
 
 ### Functional Requirements
 
-- **FR-001**: System MUST provide a clearly accessible "Play as Guest" option to players who are not authenticated.
+- **FR-001**: System MUST provide a "Play as Guest" option to non-authenticated players that is visible on the main menu without scrolling and reachable in one interaction (single click/tap) from the main menu.
 - **FR-002**: System MUST create a temporary guest session when a player chooses guest play.
 - **FR-003**: System MUST start a playable game session only after guest session creation succeeds.
-- **FR-004**: System MUST allow guest users to access gameplay without account registration; allowed mode scope is defined by FR-004a.
-- **FR-004a**: System MUST allow guest users to enter all gameplay modes, including ranked competitive play, without creating an account.
+- **FR-004**: System MUST allow guest users to access gameplay without account registration and MUST allow guest users to enter all gameplay modes, including ranked competitive play.
 - **FR-005**: System MUST terminate the guest session when the player exits the game session.
 - **FR-006**: System MUST prevent reuse of a terminated guest session for gameplay access.
 - **FR-006a**: System MUST delete guest player state and temporary guest credentials immediately when the guest session ends.
@@ -59,6 +58,7 @@ As a player, I want to start and play a game without creating an account so I ca
 - **FR-009a**: Safe retry state MUST mean: player is not in playable gameplay, guest session remains valid during retry window, player is returned to the guest entry point/main menu, and a retry action is available.
 - **FR-010**: System MUST clean up partially initialized game-session state when game session start fails.
 - **FR-011**: System MUST allow a retry flow after a guest session creation failure without forcing account creation.
+- **FR-011a**: If cooldown is active, retry attempts after guest-session creation failure MUST be blocked until cooldown expires; once cooldown expires, retry MUST be allowed without requiring account creation.
 - **FR-012**: System MUST keep an active guest session valid until the player explicitly exits; no automatic inactivity timeout is applied.
 - **FR-013**: System MUST keep the guest session active for exactly one retry window after game session start failure, where the retry window is one retry attempt within 3 minutes of failure detection.
 - **FR-013a**: If the retry attempt fails, or if no retry is attempted within 3 minutes, system MUST auto-terminate the guest session and require a new guest start.
@@ -126,8 +126,8 @@ As a player, I want to start and play a game without creating an account so I ca
 
 | Requirement Group | Source Use Case / Scenario | Acceptance Tests | Design Artifacts |
 |-------------------|----------------------------|------------------|------------------|
-| FR-001 to FR-004a (guest entry and access scope) | UC-02 main flow, SC-02 main narrative | AT-02-01 | plan.md, contracts/guest-session-api.md |
+| FR-001 to FR-004 (guest entry and access scope) | UC-02 main flow, SC-02 main narrative | AT-02-01 | plan.md, contracts/guest-session-api.md |
 | FR-005 to FR-006a (session termination and non-reuse) | UC-02 step 5, SC-02 exit narrative | AT-02-05 | data-model.md, contracts/guest-session-api.md |
-| FR-007 to FR-011 (failure, recovery, retry) | UC-02 extensions 2a and 3a, SC-02 alternative paths | AT-02-02, AT-02-03, AT-02-04 | plan.md, data-model.md, contracts/guest-session-api.md |
+| FR-007 to FR-011a (failure, recovery, retry) | UC-02 extensions 2a and 3a, SC-02 alternative paths | AT-02-02, AT-02-03, AT-02-04 | plan.md, data-model.md, contracts/guest-session-api.md |
 | FR-012 to FR-014a (inactivity/cooldown/retry-window boundaries) | UC-02 extensions and clarifications | AT-02-02, AT-02-03, AT-02-04 | data-model.md, contracts/guest-session-api.md |
 | CR-001 to CR-007 + NFR-001 to NFR-004 | Constitutional alignment for UC-02 | AT-02 suite coverage expectation | plan.md, quickstart.md |
