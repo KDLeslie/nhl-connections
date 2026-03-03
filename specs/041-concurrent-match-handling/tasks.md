@@ -14,7 +14,7 @@
 - [ ] T001 Create matchmaking feature folders in backend/frontend/test structure in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/ and /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/
 - [ ] T002 Create base route registration for matchmaking module in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/routes/matchmaking.routes.js
 - [ ] T003 [P] Create backend test directories for UC-41 integration/contract tests in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/ and /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/matchmaking/
-- [ ] T004 [P] Create frontend notification UI scaffolding for matchmaking status events in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/MatchmakingStatusBanner.tsx
+- [ ] T004 [P] Create frontend matchmaking component scaffolding in per-component subfolders with colocated test + Storybook files (start with MatchmakingStatusBanner) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/MatchmakingStatusBanner/
 
 ---
 
@@ -49,6 +49,7 @@
 - [ ] T014 [P] [US1] Add contract test for `GET /api/matchmaking/requests/{requestId}` lifecycle states in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/matchmaking/get-request-status.contract.test.js
 - [ ] T015 [P] [US1] Add integration test for staged concurrent assignment throughput and isolation in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/concurrent-assignment.integration.test.js
 - [ ] T016 [P] [US1] Add integration test for terminal-transition duplicate reflection behavior (FR-001b) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/terminal-duplicate.integration.test.js
+- [ ] T051 [P] [US1] Add high-concurrency soak/stability integration test asserting zero crash incidents and bounded error behavior (FR-011) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/concurrency-stability.integration.test.js
 
 ### Implementation for User Story 1
 
@@ -57,7 +58,7 @@
 - [ ] T019 [P] [US1] Implement parallel match assignment orchestrator for normal/burst demand in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/services/assignmentOrchestrator.js
 - [ ] T020 [US1] Implement API handlers for request submission/status endpoints in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/controllers/requestController.js
 - [ ] T021 [US1] Implement frontend request submission + status polling flow in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/services/requestClient.ts
-- [ ] T022 [US1] Implement frontend assignment status UI states for pending/queued/matched in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/MatchmakingStatusBanner.tsx
+- [ ] T022 [US1] Implement frontend assignment status UI states for pending/queued/matched in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/MatchmakingStatusBanner/MatchmakingStatusBanner.tsx (with colocated test + story updates)
 
 **Checkpoint**: US1 is independently functional and testable (MVP).
 
@@ -76,14 +77,16 @@
 - [ ] T025 [P] [US2] Add integration test for capacity-mode entry/exit hysteresis (FR-005b/FR-005c) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/capacity-hysteresis.integration.test.js
 - [ ] T026 [P] [US2] Add integration test for same-cycle expiry-vs-assignment precedence (FR-008b) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/expiry-assignment-precedence.integration.test.js
 - [ ] T027 [P] [US2] Add integration test for FIFO queue drain and expiry behavior under constrained mode in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/fifo-queue-drain.integration.test.js
+- [ ] T052 [P] [US2] Add contract test for throttled-request response schema (`throttled` status, reason, retry-after hint) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/matchmaking/throttle-response.contract.test.js
 
 ### Implementation for User Story 2
 
 - [ ] T028 [US2] Implement capacity mode transition service with 85/70 hysteresis window logic in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/services/capacityModeService.js
 - [ ] T029 [US2] Implement FIFO queue manager with expiry timer and precedence-aware dequeue in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/services/queueManagerService.js
+- [ ] T053 [US2] Implement throttle decision + retry-after hint generation aligned with policy profile in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/services/throttlePolicyService.js
 - [ ] T030 [US2] Implement policy profile endpoint and serializer in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/controllers/policyController.js
 - [ ] T031 [US2] Implement operational summary endpoint with normal-load failure-rate compliance output in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/controllers/operationalSummaryController.js
-- [ ] T032 [US2] Implement frontend queue-delay and expiry feedback rendering in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/QueueStatusPanel.tsx
+- [ ] T032 [US2] Implement frontend queue-delay, throttle, and expiry feedback rendering in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/QueueStatusPanel/QueueStatusPanel.tsx (with colocated test + story updates)
 
 **Checkpoint**: US2 is independently functional and testable with US1 intact.
 
@@ -101,14 +104,16 @@
 - [ ] T034 [P] [US3] Add contract test for `POST /api/matchmaking/requests/{requestId}/retry` eligibility and `410` closure behavior in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/matchmaking/post-retry.contract.test.js
 - [ ] T035 [P] [US3] Add integration test for outage recovery with explicit retry required in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/outage-recovery-retry.integration.test.js
 - [ ] T036 [P] [US3] Add integration test for non-retry timeout closure and fresh-request requirement (FR-010c) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/non-retry-closure.integration.test.js
+- [ ] T054 [P] [US3] Add integration test for deterministic disconnect/reconnect handling and timeout boundary outcomes (FR-015) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/disconnect-reconnect.integration.test.js
 
 ### Implementation for User Story 3
 
 - [ ] T037 [US3] Implement outage recovery coordinator with retry window scheduling in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/services/recoveryCoordinatorService.js
+- [ ] T055 [US3] Implement disconnect/reconnect lifecycle service with 60-second reconnect window and explicit timeout closure semantics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/services/disconnectLifecycleService.js
 - [ ] T038 [US3] Implement retry endpoint controller enforcing non-terminal-only eligibility in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/controllers/retryController.js
 - [ ] T039 [US3] Implement notification event publisher for retry prompt and retry-window-closed events in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/services/notificationPublisherService.js
-- [ ] T040 [US3] Implement frontend recovery prompt UI with explicit required action and eligibility state in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/RecoveryRetryPrompt.tsx
-- [ ] T041 [US3] Implement frontend handling for closed-no-retry state and fresh-request instruction in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/RetryWindowClosedNotice.tsx
+- [ ] T040 [US3] Implement frontend recovery prompt UI with explicit required action and eligibility state in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/RecoveryRetryPrompt/RecoveryRetryPrompt.tsx (with colocated test + story updates)
+- [ ] T041 [US3] Implement frontend handling for closed-no-retry state and fresh-request instruction in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/RetryWindowClosedNotice/RetryWindowClosedNotice.tsx (with colocated test + story updates)
 
 **Checkpoint**: US3 is independently functional and testable with US1/US2 unaffected.
 
@@ -125,8 +130,8 @@
 - [ ] T046 [P] Implement RBAC authorization guard for matchmaking endpoints/events in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/modules/matchmaking/middleware/matchmakingAccessControl.js
 - [ ] T047 [P] Add contract test for role-based access control on matchmaking APIs in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/matchmaking/rbac-access.contract.test.js
 - [ ] T048 [P] Add integration test ensuring existing active matches remain unaffected during matchmaking outage/capacity disruption in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/matchmaking/active-match-continuity.integration.test.js
-- [ ] T049 [P] Refactor matchmaking UI components into per-component subfolders with colocated tests in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/
-- [ ] T050 [P] Add Storybook stories for MatchmakingStatusBanner, QueueStatusPanel, RecoveryRetryPrompt, and RetryWindowClosedNotice in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/MatchmakingComponents.stories.tsx
+- [ ] T049 [P] Audit and enforce constitution compliance for all matchmaking frontend component folders (component + test + Storybook colocated) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/
+- [ ] T050 [P] Add/update per-component Storybook stories for MatchmakingStatusBanner, QueueStatusPanel, RecoveryRetryPrompt, and RetryWindowClosedNotice in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/features/matchmaking/components/
 
 ---
 
@@ -165,6 +170,7 @@ Task: "T013 [US1] Contract test for POST /api/matchmaking/requests"
 Task: "T014 [US1] Contract test for GET /api/matchmaking/requests/{requestId}"
 Task: "T015 [US1] Integration test for staged concurrent assignment"
 Task: "T016 [US1] Integration test for terminal duplicate reflection"
+Task: "T051 [US1] Integration test for high-concurrency crash-free stability"
 ```
 
 ### User Story 2 Parallel Block
@@ -175,6 +181,7 @@ Task: "T024 [US2] Contract test for GET /api/matchmaking/operational-summary"
 Task: "T025 [US2] Integration test for capacity hysteresis"
 Task: "T026 [US2] Integration test for expiry-vs-assignment precedence"
 Task: "T027 [US2] Integration test for FIFO queue drain"
+Task: "T052 [US2] Contract test for throttled-request response schema"
 ```
 
 ### User Story 3 Parallel Block
@@ -184,6 +191,7 @@ Task: "T033 [US3] Contract test for retry-prompt event payload"
 Task: "T034 [US3] Contract test for retry endpoint eligibility/closure"
 Task: "T035 [US3] Integration test for outage recovery with explicit retry"
 Task: "T036 [US3] Integration test for non-retry timeout closure"
+Task: "T054 [US3] Integration test for disconnect/reconnect deterministic outcomes"
 ```
 
 ---
@@ -194,15 +202,15 @@ Task: "T036 [US3] Integration test for non-retry timeout closure"
 
 1. Complete Phase 1 and Phase 2.
 2. Deliver Phase 3 (US1) fully.
-3. Validate US1 independently using T013-T016 + checkpoint.
+3. Validate US1 independently using T013-T016 and T051 + checkpoint.
 4. Demo/deploy MVP behavior.
 
 ### Incremental Delivery
 
 1. Add US2 for capacity-control and policy visibility.
-2. Validate US2 independently using T023-T027.
-3. Add US3 for outage recovery and retry/closure semantics.
-4. Validate US3 independently using T033-T036.
+2. Validate US2 independently using T023-T027 and T052.
+3. Add US3 for outage recovery, retry/closure semantics, and deterministic disconnect/reconnect handling.
+4. Validate US3 independently using T033-T036 and T054.
 5. Execute Phase 6 cross-cutting validation.
 
 ### Suggested MVP Scope
