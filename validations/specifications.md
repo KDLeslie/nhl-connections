@@ -210,3 +210,34 @@ Key entities (Authoritative Match State, Client Action Submission, Action Valida
 The success criteria are not direct restatements from UC-43/SC-43/AT-43, but they are reasonable measurable outcomes and do not conflict with the use case.
 
 Validation result: pass for UC-43 under the updated criterion (clarification changes allowed).
+
+## UC-44
+
+User story 1 (Show Immediate Invalid Submission Feedback) is from the summary of UC-44, and is consistent with SC-44 main scenario narrative.
+Main acceptance scenario is repeated from AT-44-01.
+Main flow outcome (invalid submission is rejected with clear reason and player can correct and continue) is repeated from SC-44 main narrative and AT-44-01/AT-44-04 expected results.
+Immediate-feedback behavior is repeated from AT-44-02.
+State-integrity-on-rejection behavior is repeated from AT-44-03.
+Side flow is repeated from UC-44 extension 3a and SC-44 Alternative Scenario 3a.
+Side flow is repeated from AT-44-08.
+Side flow is repeated from UC-44 extension 3b and SC-44 Alternative Scenario 3b.
+Side flow is repeated from AT-44-09.
+Side flow is repeated from UC-44 extension 3c and SC-44 Alternative Scenario 3c.
+Side flow is repeated from AT-44-10.
+Side flow is repeated from UC-44 extension 3d and SC-44 Alternative Scenario 3d.
+Side flow is repeated from AT-44-01.
+Side flow is repeated from UC-44 extension 2a and SC-44 Alternative Scenario 2a.
+Side flow is repeated from AT-44-05.
+Side flow is repeated from UC-44 extension 1a and SC-44 Alternative Scenario 1a.
+Side flow is repeated from AT-44-06.
+Message-clarity behavior is repeated from AT-44-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-44/SC-44/AT-44 flow behavior for validation, immediate rejection feedback, reason-specific messaging, unavailability handling, state integrity, correction flow, cancellation handling, and understandable wording.
+FR-013 (separate messages when multiple invalid reasons apply), FR-014 (turn timer continues during error handling), FR-015 (auto-retry up to 30 seconds before manual retry), and FR-016 (auto-dismiss messages after 3 seconds) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Player Submission Attempt, Validation Outcome, Match State Snapshot, Blocking Effect Context), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-44/SC-44/AT-44, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-44 under the updated criterion (clarification changes allowed).

@@ -38,7 +38,7 @@ Congruence gaps remain: contract does not fully reflect FR-011 quantified thrott
 
 Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/registration-api.md` explicitly encode FR-011, FR-015, FR-017, FR-018, and FR-021 semantics.
 
-### UC-01 rerun/refinement (2026-03-01)
+### UC-01 rerun/refinement
 
 Status: **pass after refinement**
 
@@ -126,7 +126,7 @@ Congruence gaps remain:
 
 Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/auth-login-api.md` explicitly encode FR-012b, FR-016a, and FR-017a semantics.
 
-### UC-03 rerun/refinement (2026-03-01)
+### UC-03 rerun/refinement
 
 Status: **pass after refinement**
 
@@ -200,7 +200,7 @@ Congruence gaps remain:
 
 Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/live-match-sync-api.md` explicitly encode FR-017 quantitative policy values and FR-014/FR-016 contract-level semantics.
 
-### UC-40 rerun/refinement (2026-03-01)
+### UC-40 rerun/refinement
 
 Status: **pass after refinement**
 
@@ -254,7 +254,7 @@ Congruence gaps remain against current `spec.md` FR details:
 
 Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/matchmaking-concurrency-api.md` explicitly encode FR-001b, FR-004a, FR-005b, FR-005c, FR-008b, FR-010b, FR-010c, FR-011a, and FR-014 semantics.
 
-### UC-41 rerun/refinement (2026-03-01)
+### UC-41 rerun/refinement
 
 Status: **pass after refinement**
 
@@ -300,7 +300,7 @@ No major contract congruence gaps found for UC-42 FR details. Contract explicitl
 
 Overall validation result: **pass**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/turn-timer-sync-api.md` are congruent with the current UC-42 functional requirements in `spec.md`.
 
-### UC-42 rerun/refinement (2026-03-02)
+### UC-42 rerun/refinement
 
 Status: **pass after refinement**
 
@@ -357,7 +357,7 @@ After the simultaneous valid/invalid submission edge case (CHK021) is resolved i
 
 Status: **Not ready to proceed** until specification clarifies CHK021 (concurrent submission ordering) and plan artifacts are refined accordingly.
 
-### UC-43 rerun/refinement (2026-03-02)
+### UC-43 rerun/refinement
 
 Status: **pass after refinement**
 
@@ -368,3 +368,71 @@ Gap closure check:
 - `ActionValidationOutcome` in `data-model.md` now requires `nextActionGuidance`, ensuring modeled congruence between data design and contract payload semantics.
 
 Conclusion: previously reported UC-43 congruence gaps are fixed; plan/design artifacts are now congruent with FR-010a and FR-009a semantics.
+
+## UC-44
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, session-domain runtime validation/turn state, and keeps SQLite/Neo4j ownership boundaries unchanged).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core UC-44 entities aligned with much of the FR set: submission attempt lifecycle, validation outcome with multi-message failures, timer-state integrity, retry-window tracking, and error-display lifecycle.
+
+Data model is congruent for FR-001 through FR-016 baseline behavior (validation-before-acceptance, reason-specific rejection messaging, no state advance on rejection/cancel, timer-continuation, and temporary-unavailable retry-window modeling).
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-017 replacement semantics for overlapping rejection-message groups are not explicitly modeled as normative lifecycle behavior (group-level replacement + dismissal timer restart).
+- FR-018 explicit normalization policy (spaces/case normalization before validation) and guidance-selection rule are not encoded as modeled validation policy state.
+- FR-019 exact retry-boundary semantics (auto-retry allowed through 30.000 seconds, manual retry required immediately after) are not represented as explicit inclusive/exclusive policy rule fields.
+- FR-020 required operational signals (`rejected reason category`, `timer-integrity outcome`, `retry terminal outcome`) are not explicitly modeled as a dedicated observability entity/output contract.
+
+### contracts interfaces check
+
+Contract covers submission validation outcomes, multi-error rejected responses, timer behavior invariants, validation-unavailable handling, retry-status query, cancellation endpoint, and realtime rejection feedback events.
+
+Contract is congruent for FR-001 through FR-016 baseline externally visible behavior (separate `errors[]` entries, timer unchanged on rejection, auto-retry window, cancellation without validation, corrected resubmission support).
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-017 message-group replacement semantics are not explicit at interface/behavioral guarantee level when a new rejection occurs before previous auto-dismiss.
+- FR-018 normalization behavior and guidance-selection expectations are not explicit in request-policy rules or response semantics.
+- FR-019 exact 30.000-second retry boundary semantics are not explicit (contract gives 30-second window, but not precise boundary interpretation).
+- FR-020 observability outputs are not exposed as explicit interface/query/event guarantees for required operational signals.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/invalid-player-errors-api.md` explicitly encode FR-017, FR-018, FR-019, and FR-020 semantics.
+
+## UC-44 rerun/refinement
+
+### plan.md check
+
+Technical context aligns with constitutional architecture intent and includes explicit constraints for FR-017..FR-020 semantics (message-group replacement, normalization/guidance policy, exact retry-boundary semantics, and operational observability outputs).
+
+Constitution gates are filled and pass pre-research and post-design.
+
+### data_model.md check
+
+Gap closure is explicit:
+- FR-017 is now modeled through group-level lifecycle fields/rules in `ErrorDisplayLifecycle` (`messageGroupId`, replacement behavior, dismissal timer restart).
+- FR-018 is now modeled through `InputNormalizationPolicy` and `GuidanceSelectionPolicy` entities plus validation rules tying guidance class to rejection reason.
+- FR-019 is now modeled through explicit inclusive/exclusive boundary fields in `ValidationRetryWindow` (`boundaryInclusiveMs=30000`, manual retry when elapsed ms `>30000`).
+- FR-020 is now modeled through dedicated `ObservabilitySignalRecord` entity and required signal emission rules.
+
+No remaining data-model congruence gaps found for FR-017..FR-020.
+
+### contracts interfaces check
+
+Gap closure is explicit:
+- FR-017 now appears in rejected-response semantics (`messageGroupId`, replacement flags, timer restart semantics) and policy rules.
+- FR-018 now appears in request policy and response semantics (`nextStepClass` guidance classification plus normalization rules).
+- FR-019 now appears with exact boundary semantics (`<=30000` auto-retry, `>30000` manual retry required) and boundary fields in unavailable + retry-status responses.
+- FR-020 now appears as explicit interface availability via `GET /api/matches/{matchId}/submissions/{submissionId}/operational-signals` and signal payload guarantees.
+
+No remaining contract congruence gaps found for FR-017..FR-020.
+
+Overall validation result: **pass after refinement**.

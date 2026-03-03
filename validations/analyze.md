@@ -1311,3 +1311,172 @@ Primarily setup/polish orchestration tasks not tied to a single FR key (expected
 
 Suggested commands:
 - `Run /speckit.implement`
+
+# UC-44
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | constitution.md:31-33, tasks.md:53, tasks.md:77, tasks.md:103 | Constitution requires frontend components to live in per-component folders including component code, tests, and Storybook; tasks create component files but no Storybook/component-test tasks. | Add explicit US1/US2/US3 tasks for component-level test files and Storybook stories in per-component directories. |
+| C2 | Constitution Alignment | CRITICAL | constitution.md:71-73, tasks.md:14-115 | Constitution requires source-file purpose comments and function-level docs for non-trivial logic; tasks do not include documentation tasks for new source files/functions. | Add cross-cutting tasks to apply and verify file headers + function docs across newly created backend/frontend files. |
+| G1 | Coverage Gap | HIGH | spec.md:166, tasks.md:1-199 | SC-004 (usability-readability outcome) has no mapped implementation/validation task. | Add a task to define and run scenario-based readability/usability check and record evidence for SC-004. |
+| G2 | Coverage Gap | HIGH | spec.md:105, tasks.md:98-100 | CR-003 security/role constraints are stated, but no explicit task enforces role checks on the new operational-signal endpoint. | Add task for authorization enforcement + contract/integration test verifying participant/admin access boundaries. |
+| I1 | Inconsistency | MEDIUM | contracts/invalid-player-errors-api.md:130-133 | Operational signal endpoint path is submission-scoped, but role description mentions “admin for match-wide review context,” which is broader than the path shape implies. | Clarify scope: either keep endpoint submission-scoped (and remove match-wide wording) or add a match-scoped admin endpoint. |
+| A1 | Ambiguity | MEDIUM | spec.md:166 | SC-004 says “at least 90% of participants” but doesn’t define participant sample size or evaluation protocol baseline. | Add minimum sample size and one consistent evaluation method to make SC-004 objectively repeatable. |
+| A2 | Ambiguity | LOW | spec.md:91, spec.md:126-129 | “Ambiguous technical jargon” and “player-facing language” are partly defined but still subjective without examples/boundary cases. | Add 2-3 explicit allowed/disallowed wording examples in the spec glossary/definitions. |
+| D1 | Duplication | LOW | spec.md:73, spec.md:96 | Message-group replacement semantics appear in both Edge Cases and FR-017 with similar wording. | Keep FR-017 normative statement; shorten edge-case bullet to reference FR-017. |
+| U1 | Underspecification | LOW | tasks.md:113-115 | Polish tasks update docs and run quickstart but do not explicitly include constitutional compliance evidence collection for PR. | Add task to capture constitutional compliance evidence (tests + docs + traceability) in PR notes/checklist. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| validate-submission-before-accept (FR-001) | Yes | T010, T014, T020 | Covered via orchestration + endpoint logic |
+| reject-invalid-with-error (FR-002) | Yes | T012, T013, T014 | Contract + integration + controller |
+| identify-specific-failure-reasons (FR-003) | Yes | T018, T020, T023 | Reason aggregation and rendering |
+| unknown-player-guidance (FR-004) | Yes | T013, T020 | Covered |
+| invalid-connection-message (FR-005) | Yes | T018, T020 | Covered |
+| duplicate-submission-message (FR-006) | Yes | T018, T020 | Covered |
+| blocked-message-with-opponent (FR-007) | Yes | T018, T021 | Covered |
+| validation-unavailable-guidance (FR-008) | Yes | T024, T028, T033 | Covered |
+| rejected-no-state-advance (FR-009) | Yes | T027, T029 | Covered |
+| corrected-resubmission-same-turn (FR-010) | Yes | T013, T016, T017 | Covered |
+| cancel-no-validation-no-state-change (FR-011) | Yes | T027, T029 | Covered |
+| clear-non-jargon-error-text (FR-012) | Yes | T015, T023 | Partially subjective |
+| multi-failure-separate-messages (FR-013) | Yes | T019, T020, T023 | Covered |
+| timer-not-paused-or-reset (FR-014) | Yes | T026, T031, T032 | Covered |
+| unavailable-auto-retry-then-manual (FR-015) | Yes | T024, T028, T033 | Covered |
+| auto-dismiss-3-seconds (FR-016) | Yes | T003, T032 | Covered |
+| overlapping-group-replace-restart (FR-017) | Yes | T009, T026, T031, T032 | Covered |
+| normalize-input-and-guidance-class (FR-018) | Yes | T005, T006, T014, T022 | Covered |
+| retry-boundary-inclusive-exclusive (FR-019) | Yes | T007, T024, T028 | Covered |
+| emit-operational-signals (FR-020) | Yes | T008, T025, T030 | Covered |
+| architecture-boundaries (CR-001) | Yes | T001, T010 | Covered |
+| data-ownership-boundaries (CR-002) | No | — | No explicit verification task |
+| auth-role-constraints (CR-003) | Partial | T030 | Missing explicit authz enforcement/testing task |
+| realtime-integrity (CR-004) | Yes | T026, T027, T031, T032 | Covered |
+| testing-and-ci (CR-005) | Yes | T012-T013, T018-T019, T024-T027 | Covered |
+| traceability-uc-sc-at (CR-006) | Yes | T034 | Covered |
+| documentation-updates (CR-007) | Partial | T034, T035, T036 | Missing Storybook/file-doc constitutional specifics |
+| invalid-feedback-2s (SC-001) | Yes | T013 | Covered |
+| reason-category-guidance-complete (SC-002) | Yes | T018, T019, T020 | Covered |
+| rejected-cancelled-no-state-change (SC-003) | Yes | T027, T029 | Covered |
+| first-read-understanding-90pct (SC-004) | No | — | No explicit usability evidence task |
+| corrected-submission-continues (SC-005) | Yes | T013, T016, T017 | Covered |
+| unavailable-manual-retry-within-boundary (SC-006) | Yes | T024, T028, T033 | Covered |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Missing explicit Storybook/component-test tasks for new frontend components (Principle I + V).
+- **C2 (CRITICAL)**: Missing explicit file header/function documentation tasks for new source files (Principle V).
+- **G2 (HIGH)**: Role-based access control enforcement/testing for operational signal endpoint is underspecified in tasks (Principle II).
+
+### Unmapped Tasks
+
+- None strictly unmapped; all tasks are infrastructural, story-specific, or polish-linked.
+- Some constitution obligations remain insufficiently represented in task granularity (see C1/C2/G2).
+
+### Metrics
+
+- Total Requirements: **33** (FR 20 + CR 7 + SC 6)
+- Total Tasks: **36**
+- Coverage % (requirements with >=1 mapped task): **93.9%** (31/33)
+- Ambiguity Count: **2**
+- Duplication Count: **1**
+- Critical Issues Count: **2**
+
+## Next Actions
+
+- **Do not proceed to `/speckit.implement` yet** because CRITICAL constitution issues remain.
+- Recommended sequence:
+  1. Refine `tasks.md` to add Storybook/component-test and file/function documentation tasks.
+  2. Add explicit authz enforcement + tests for operational signal endpoint.
+  3. Add task(s) for SC-004 usability evidence and CR-002 data-boundary verification.
+  4. Re-run `/speckit.analyze`.
+
+Suggested commands:
+- `Run /speckit.tasks` to refine task coverage.
+- `Run /speckit.analyze` again after updates.
+
+Would you like me to suggest concrete remediation edits for the top **6** issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: The blockers in UC-44 are primarily task-layer constitution and coverage gaps:
+	  - **C1 (CRITICAL)**: Missing explicit component-test + Storybook tasks for new frontend components (constitution Principle I + V).
+	  - **C2 (CRITICAL)**: Missing explicit file-purpose/function-level documentation tasks required by constitution.
+	  - **G2 (HIGH)**: Missing explicit authz enforcement/testing tasks for the operational-signal endpoint (`CR-003`).
+	  - **G1 (HIGH)**: Missing explicit SC-004 usability/readability validation task.
+	  - Coverage table also shows **CR-002 = No** and partial **CR-003/CR-007**, which are best closed by explicit task additions.
+	- **Expected outcome**: `tasks.md` gains concrete tasks for component test/story coverage, source-doc compliance, RBAC guard + tests, SC-004 evidence collection, and CR-002 boundary verification.
+
+2. **Run `/speckit.specify`**
+	- **Why**: Remaining non-task issues are requirement/contract wording quality issues:
+	  - **I1 (MEDIUM)**: Submission-scoped operational-signal endpoint conflicts with broader “admin match-wide review” wording.
+	  - **A1 (MEDIUM)**: SC-004 lacks sample-size/evaluation-protocol definition.
+	  - **A2 (LOW)** and **D1 (LOW)**: glossary/wording clarity and duplicate phrasing should be normalized to reduce drift.
+	- **Expected outcome**: `spec.md` (and linked contract semantics) clarifies scope, defines SC-004 measurability, and reduces ambiguity/duplication.
+
+3. **Run `/speckit.plan` (conditional, after `/speckit.specify`)**
+	- **Why**: If `/speckit.specify` changes operational-signal scope (submission-scoped vs match-scoped admin review), design artifacts should be regenerated for congruence across `data-model.md` and `contracts/`.
+	- **Expected outcome**: `plan.md`, `data-model.md`, and contract interfaces are re-aligned with clarified scope and constitutional constraints.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL issues (**C1**, **C2**) are closed and explicit task coverage exists for **G1** and **G2**.
+- Recommended sequence: `/speckit.tasks` → `/speckit.specify` → (if scope changed) `/speckit.plan` → re-run `/speckit.analyze`.
+- Proceed to `/speckit.implement` only when Critical Issues Count is 0 and coverage is complete for CR-002/CR-003/CR-007 and SC-004.
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`-equivalent refinement for UC-44 task coverage**
+	- **Why**: Closed all prior task-layer constitution and coverage gaps:
+	  - Added Storybook + component-test tasks for changed frontend components.
+	  - Added source-file header/function-doc task coverage.
+	  - Added explicit operational-signal authz enforcement and contract access test tasks.
+	  - Added SC-004 usability evidence task and CR-002 data-boundary verification task.
+
+2. **Run `/speckit.specify`-equivalent refinement for UC-44 spec clarity**
+	- **Why**: Closed prior ambiguity/duplication findings:
+	  - SC-004 now defines minimum participant count and evaluation method.
+	  - Terminology section now includes explicit allowed/disallowed wording examples.
+	  - Overlapping FR-017 edge-case duplication reduced to FR-referential wording.
+
+3. **Run `/speckit.plan`/contract congruence refinement for UC-44**
+	- **Why**: Closed contract inconsistency for operational-signal endpoint caller scope wording.
+
+Go/no-go recommendation:
+- **Go**. No critical blockers remain for UC-44 progression.
+
+------------------------------------------------
+
+After running spec-kit command refinements to close the above issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily setup/polish tasks not tied to a single FR key (expected and acceptable as cross-cutting quality/compliance work):
+- T001, T002, T003, T004, T041, T044
+
+### Metrics
+- Total Requirements: **33** (20 FR + 7 CR + 6 SC)
+- Total Tasks: **44**
+- Coverage % (requirements with >=1 mapped task): **100%** (33/33)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-44 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`

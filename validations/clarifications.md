@@ -354,3 +354,60 @@ Options
 
 #### My response: 100ms
 ----------------------------------------
+
+## UC-44
+
+## Question 1: What rule should determine which single error message is shown when multiple invalid conditions are true for the same submission?
+Options
+- A: Use fixed precedence: database unavailable > player not found > blocked by powerup > duplicate submission > invalid teammate connection
+- B: Show all applicable errors in one combined message
+- C: Show the first validation failure encountered by processing order (implementation-dependent)
+- D: Prioritize strategic/gameplay errors first: blocked > duplicate > invalid teammate > player not found > unavailable
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: Show each message, separately
+----------------------------------------
+
+## Question 2: How should turn timing behave when a submission is rejected as invalid?
+Options
+- A: Pause turn timer while error is shown, then resume
+- B: Keep turn timer running normally during error handling
+- C: Reset turn timer to full duration after each invalid rejection
+- D: Apply a fixed time penalty on top of normal timer behavior
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 3: In powerup-blocked errors, how much opponent detail should be shown?
+Options
+- A: Show opponent display name and that their active powerup caused the block
+- B: Show that “an opponent powerup” caused the block, without naming the opponent
+- C: Show only that the player is blocked, with no opponent or powerup context
+- D: Show full opponent and specific powerup name/effect details
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 4: If validation services are temporarily unavailable, how long should automatic retry attempts continue before requiring manual retry?
+Options
+- A: No automatic retry; immediate manual retry only
+- B: Auto-retry for up to 30 seconds, then require manual retry
+- C: Auto-retry for up to 60 seconds, then require manual retry
+- D: Auto-retry indefinitely until service returns
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 5: How should invalid submission messages be dismissed?
+Options
+- A: Keep messages visible until the player edits/resubmits or manually closes them
+- B: Auto-dismiss all messages after 3 seconds
+- C: Auto-dismiss all messages after 10 seconds
+- D: Keep only the latest message; replace previous ones immediately
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------

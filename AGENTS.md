@@ -26,6 +26,8 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match-state service, real-time broadcast transport, action-validation service, session/token validation utilities, React gameplay state layer (043-server-authoritative-state)
 - SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation; authoritative match/action validation outcomes and suspicious-action audit records are session-domain runtime data with operational audit retention per existing policy (043-server-authoritative-state)
 - Session-domain runtime data for authoritative match state and action outcomes; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for gameplay graph validation (043-server-authoritative-state)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation services, match-state service, session/token validation utilities, real-time match transport, React gameplay UI messaging layer (044-invalid-player-errors)
+- Session-domain runtime validation/turn state; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation (044-invalid-player-errors)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -45,9 +47,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 044-invalid-player-errors: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation services, match-state service, session/token validation utilities, real-time match transport, React gameplay UI messaging layer
+- 044-invalid-player-errors: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation services, match-state service, session/token validation utilities, real-time match transport, React gameplay UI messaging layer
 - 043-server-authoritative-state: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport (WebSocket channel), match-state service, session/token validation utilities, React gameplay UI state layer
-- 043-server-authoritative-state: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match-state service, real-time broadcast transport, action-validation service, session/token validation utilities, React gameplay state layer
-- 042-synchronize-turn-timers: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport (WebSocket channel), match-state service, session/token validation utilities, React gameplay UI state layer
 
 
 <!-- MANUAL ADDITIONS START -->

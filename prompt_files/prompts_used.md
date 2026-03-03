@@ -89,7 +89,7 @@ After fixing this, please add whether the gaps are fixed in `validations/plans.m
 
 /prompts:speckit.analyze UC-XX. Please output all the results of this analysis into the correct spot in `validations/analyze.md`.
 
-Please put the result of this analyze method into `validations/analyze.md` for the correct use case.
+Please put the result of this analyze method into `validations/analyze.md` for the correct use case UC-XX.
 
 ### The following were sent to my own GitHub Copilot agent to help me with validation. I began using it for UC-03.
 
@@ -101,7 +101,7 @@ For UC-XX, please check the following. You can find all the relevent files withi
 
 ### If analyze validation did not pass:
 
-Follow the recommended prompt actions in `validations/analyze.md` for UC-XX. Keep running the spec-kit commands defined as needed until the analyze report correctly fixes the discovered errors.
+Follow the recommended prompt actions in `validations/analyze.md` for UC-XX. Keep running the spec-kit commands defined as needed until the analyze report correctly fixes the discovered errors. Ensure you actually run /prompts:speckit.analyze to ensure all issues are resolved.
 
 
 ```
