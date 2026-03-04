@@ -436,3 +436,54 @@ Gap closure is explicit:
 No remaining contract congruence gaps found for FR-017..FR-020.
 
 Overall validation result: **pass after refinement**.
+
+## UC-45
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, session-domain runtime data for duplicate/submission state, and keeps SQLite/Neo4j ownership boundaries unchanged).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core UC-45 entities aligned with most functional requirements: session-scoped submission lifecycle (`pending/accepted/rejected_duplicate/rejected_unavailable/canceled`), match-wide canonical used-player set, conflict-resolution record, and progress snapshot preservation semantics.
+
+Data model is congruent for FR-001..FR-014 baseline behavior (duplicate detection, fail-closed unavailable handling, cancellation behavior, state-preservation guarantees, canonical identity matching, and shared multiplayer duplicate pool).
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-015 deterministic tie-break semantics are not explicitly modeled (earliest server acceptance timestamp, then lexicographic `submissionId` tie-break at equal timestamp granularity).
+- FR-016 temporary-unavailable guidance content requirements are not fully modeled as structured requirement outputs (reason + immediate next step + unchanged-state expectation).
+- D-001/D-002/D-003 dependency semantics are only implicit in model transitions and not represented as explicit verifiable dependency-policy entities/constraints.
+
+### contracts interfaces check
+
+Contract covers submit/cancel interfaces and realtime feedback semantics, and is congruent with key baseline behaviors: canonical identity checks, match-wide duplicate scope, duplicate and unavailable rejection outcomes, cancellation without state mutation, and conflict handling at a high level.
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-015 deterministic conflict semantics are underspecified in contract policy rules (it states `first accepted wins` but does not encode explicit timestamp precedence and `submissionId` tie-break behavior).
+- FR-016 temporary-unavailable messaging requirements are only partially explicit (`message` + `manual_retry_allowed`) and do not guarantee all required guidance components in one response contract (reason, immediate retry step, unchanged-state expectation).
+- D-001/D-002/D-003 dependency guarantees and fallback trigger conditions are not explicit at contract policy level.
+- FR-to-validation traceability added in spec is stronger than contract-level traceability annotations; major FR policy guarantees are not explicitly mapped in contract sections.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR/dependency details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/duplicate-player-submission-api.md` explicitly encode FR-015, FR-016, and D-001..D-003 semantics.
+
+Suggested rerun/refinement focus:
+- Encode FR-015 deterministic conflict precedence as normative model + contract policy (timestamp precedence and lexicographic `submissionId` tie-break).
+- Encode FR-016 temporary-unavailable guidance payload guarantees as structured required semantics.
+- Promote D-001..D-003 dependency/fallback rules from implicit assumptions to explicit modeled/contractual constraints.
+### UC-45 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-015 deterministic precedence is now explicitly encoded in `data-model.md` via `ConflictPrecedencePolicy` validation rules (primary `serverAcceptedAt`, secondary lexicographic `submissionId`) and in `contracts/duplicate-player-submission-api.md` request policy + duplicate-rejection metadata.
+- FR-016 temporary-unavailable guidance is now explicitly encoded as structured required semantics in `data-model.md` (`UnavailableGuidancePayload`) and in contract `503` response (`guidance.reason*`, `guidance.nextStep*`, `guidance.stateExpectation*`).
+- D-001/D-002/D-003 are now promoted from implicit assumptions to explicit modeled and contractual policy constraints via `DependencyPolicy` and `DependencyEvaluationRecord` entities plus contract-level dependency policy guarantees and dependency-evaluation query endpoint.
+- Contract-level traceability is now explicit via `## FR Traceability Annotations`, aligning major FR policy guarantees with contract sections.
+
+Conclusion: previously reported UC-45 congruence gaps are fixed; `plan.md`, `data-model.md`, and `contracts/duplicate-player-submission-api.md` are now congruent with FR-015, FR-016, and D-001..D-003 semantics in `spec.md`.

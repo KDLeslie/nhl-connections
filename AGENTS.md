@@ -28,6 +28,10 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - Session-domain runtime data for authoritative match state and action outcomes; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for gameplay graph validation (043-server-authoritative-state)
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation services, match-state service, session/token validation utilities, real-time match transport, React gameplay UI messaging layer (044-invalid-player-errors)
 - Session-domain runtime validation/turn state; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation (044-invalid-player-errors)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, match-state service, gameplay validation service, session/token validation utilities, real-time multiplayer transport, React gameplay submission UI layer (045-prevent-duplicate-submissions)
+- Session-domain runtime data for submission/duplicate state; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL player-graph validation (045-prevent-duplicate-submissions)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation service, match-state service, session/token validation utilities, real-time update transport, React gameplay submission UI layer (045-prevent-duplicate-submissions)
+- Session-domain runtime state for submissions/conflict resolution/dependency policy outcomes; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation (045-prevent-duplicate-submissions)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -47,9 +51,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 045-prevent-duplicate-submissions: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation service, match-state service, session/token validation utilities, real-time update transport, React gameplay submission UI layer
+- 045-prevent-duplicate-submissions: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, match-state service, gameplay validation service, session/token validation utilities, real-time multiplayer transport, React gameplay submission UI layer
 - 044-invalid-player-errors: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation services, match-state service, session/token validation utilities, real-time match transport, React gameplay UI messaging layer
-- 044-invalid-player-errors: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation services, match-state service, session/token validation utilities, real-time match transport, React gameplay UI messaging layer
-- 043-server-authoritative-state: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport (WebSocket channel), match-state service, session/token validation utilities, React gameplay UI state layer
 
 
 <!-- MANUAL ADDITIONS START -->

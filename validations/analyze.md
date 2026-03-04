@@ -1480,3 +1480,148 @@ Primarily setup/polish tasks not tied to a single FR key (expected and acceptabl
 
 Suggested commands:
 - `Run /speckit.implement`
+
+# UC-45
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:31-33`, `tasks.md:15`, `tasks.md:105` | Constitution requires frontend components in per-component subfolders including tests and Storybook files, but tasks only create component files and do not include Storybook/component-test tasks. | Add explicit tasks for per-component foldering, Storybook story files, and component-level tests for each changed frontend component. |
+| C2 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:61-63`, `.specify/memory/constitution.md:97-98`, `tasks.md` | Constitution mandates CI test/build gates on push/PR; tasks do not include explicit CI workflow updates or validation tasks for this feature. | Add CI workflow task(s) to enforce UC-45 contract and integration suites on push/PR. |
+| G1 | Coverage Gap | HIGH | `spec.md:99`, `spec.md:157`, `tasks.md:115-118` | NFR/SC latency requirement (<100ms, 95%, 200 events) has no explicit implementation or test task that captures measurement and pass/fail assertion; only runbook/polish execution tasks exist. | Add dedicated performance verification task(s) that define measurement harness and assert SC-006 thresholds. |
+| D1 | Duplication | MEDIUM | `spec.md:80`, `spec.md:87` | FR-007 and FR-014 overlap on unavailable duplicate-check rejection behavior, risking drift. | Keep FR-014 as policy/fallback rule and reduce FR-007 to dependency detection trigger wording (or cross-reference). |
+| U1 | Ambiguity | MEDIUM | `spec.md:76`, `spec.md:153` | "clear message" remains somewhat subjective even with SC-002 wording; objective guidance quality criteria are not fully quantified in requirement text. | Add explicit message-quality checklist criteria (required clauses/terms) to make acceptance objective. |
+| I1 | Inconsistency | MEDIUM | `plan.md:31`, `tasks.md:115-118` | Plan constitution check says documentation obligations are included, but tasks only update contract/quickstart/traceability and omit explicit frontend documentation artifact updates tied to changed components. | Add explicit frontend documentation task(s) (including Storybook/doc updates) for changed UI elements. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| evaluate-finalized-submission | Yes | T016, T017, T023 | Core validation flow covered |
+| reject-duplicate-submission | Yes | T013, T014, T016, T017 | Contract + integration + service |
+| duplicate-rejection-guidance | Yes | T013, T020, T031 | Backend + frontend messaging tasks |
+| no-state-advance-on-reject | Yes | T014, T026, T029, T030 | Rejection/cancel/fallback state integrity |
+| accept-valid-non-duplicate | Yes | T021, T022, T023, T024 | Acceptance path coverage |
+| persist-used-player-on-accept | Yes | T008, T023 | Reservation store + commit logic |
+| reject-when-used-record-unavailable | Yes | T009, T027, T030, T034 | Dependency fallback path covered |
+| unavailable-path-stability | Yes | T030, T034 | Fail-closed with unchanged progression |
+| cancel-without-validation | Yes | T029, T033 | Cancel path test + endpoint |
+| duplicate-check-across-session | Yes | T008, T023, T026 | Session reservation persistence |
+| canonical-identity-duplicate-check | Yes | T007, T016, T030 | Identity resolver + validation |
+| multiplayer-shared-used-pool | Yes | T008, T016, T022 | Shared reservation behavior |
+| near-simultaneous-duplicate-rejection | Yes | T015, T010, T016, T018 | Conflict policy + tests |
+| fail-closed-unavailable-manual-retry | Yes | T009, T027, T031, T034 | Fallback + guidance pipeline |
+| deterministic-tiebreak-server-ts-then-id | Yes | T015, T010, T016, T018 | FR-015 explicit coverage |
+| unavailable-guidance-reason-step-state | Yes | T027, T031, T035 | FR-016 explicit coverage |
+| duplicate-feedback-latency-under-100ms | No (explicit) | T037, T039 | No dedicated measurable performance assertion task |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Missing explicit Storybook/component-test tasks for changed frontend components.
+- **C2 (CRITICAL)**: Missing explicit CI gate task coverage for required build/test enforcement.
+
+### Unmapped Tasks
+
+These are primarily scaffolding/cross-cutting or dependency-observability tasks that are not mapped to a single FR/NFR key:
+- T001, T002, T003, T004, T006, T011, T012, T019, T025, T028, T032, T036, T038, T039
+
+### Metrics
+
+- Total Requirements: **17** (16 FR + 1 NFR)
+- Total Tasks: **39**
+- Coverage % (requirements with >=1 task): **94.1%** (16/17)
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **2**
+
+## Next Actions
+
+- CRITICAL issues are present; resolve them before `/speckit.implement`.
+1. Run `/speckit.tasks` to add explicit Storybook/component-test tasks and CI gate tasks.
+2. Add a dedicated SC-006 performance verification task (measurement + threshold assertion).
+3. Optionally run `/speckit.specify` to reduce FR-007/FR-014 overlap and tighten message-quality criteria.
+
+Suggested commands:
+- `Run /speckit.tasks`
+- `Run /speckit.specify` (optional wording refinement)
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: The blocking findings are primarily task-layer constitution and coverage gaps:
+	  - **C1 (CRITICAL)**: Missing explicit frontend component subfolder + component-test + Storybook tasks.
+	  - **C2 (CRITICAL)**: Missing explicit CI workflow/build-test gate tasks for push/PR.
+	  - **G1 (HIGH)**: Missing explicit measurable SC-006 latency verification task (95% under 100 ms across 200 events).
+	  - **I1 (MEDIUM)**: Plan claims documentation obligations are included, but task list lacks explicit frontend documentation artifacts; this is best fixed by task refinement.
+	- **Expected outcome**: `tasks.md` explicitly covers constitution-required frontend documentation/testing structure, CI enforcement, and SC-006 performance assertions.
+
+2. **Run `/speckit.specify`**
+	- **Why**: Remaining non-blocking quality issues are specification wording quality:
+	  - **D1 (MEDIUM)**: FR-007 and FR-014 overlap and risk drift.
+	  - **U1 (MEDIUM)**: "clear message" remains partially subjective and should be made objectively testable.
+	- **Expected outcome**: `spec.md` has normalized unavailable-check semantics and explicit message-quality criteria that support deterministic acceptance checks.
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: Reported issues are concentrated in task coverage and FR wording quality. There is no direct plan architecture/tech-stack mismatch requiring immediate regeneration.
+	- **When to run it**: Only if `/speckit.specify` changes policy scope enough to require redesign updates in `data-model.md` or `contracts/`.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL issues (**C1**, **C2**) and the HIGH coverage gap (**G1**) are closed.
+- Recommended sequence: `/speckit.tasks` → `/speckit.specify` → (conditional) `/speckit.plan` → re-run `/speckit.analyze`.
+- Proceed to `/speckit.implement` only when Critical Issues Count is 0 and requirement coverage reaches 17/17 with explicit SC-006 measurement coverage.
+
+#### My actions:
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`-equivalent refinement for UC-45 task coverage**
+	- **Why**: Closed all prior task-layer constitution and coverage gaps:
+	  - Added explicit frontend component test + Storybook tasks for changed UI component paths (constitution frontend component packaging requirement).
+	  - Added explicit CI workflow gate task to enforce contract + integration suites on push/PR.
+	  - Added explicit SC-006 latency verification task with measurable threshold assertion and supporting metrics utility task.
+	  - Added explicit frontend documentation update task to align with documented documentation obligations.
+	- **Expected/achieved outcome**: `tasks.md` now includes concrete tasks for Storybook, component tests, CI gates, latency validation, and frontend docs.
+
+2. **Run `/speckit.specify`-equivalent refinement for UC-45 spec quality**
+	- **Why**: Closed remaining specification-quality issues:
+	  - Reduced FR-007/FR-014 overlap by making FR-007 a routing/classification rule and FR-014 the fail-closed policy rule.
+	  - Added FR-003a to make duplicate-message quality objective (reason + next step + unchanged-state expectation).
+	- **Expected/achieved outcome**: duplication and ambiguity findings are resolved in `spec.md`.
+
+Go/no-go recommendation:
+- **Go**. No critical blockers remain for UC-45 progression.
+
+------------------------------------------------
+
+After running spec-kit refinements to close the above issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/cross-cutting tasks not tied to a single FR key (expected and acceptable when tracked as setup/documentation/CI work):
+- T001, T002, T003, T004, T006, T011, T012, T019, T025, T028, T032, T041, T042, T043, T044, T045
+
+### Metrics
+- Total Requirements: **18** (17 FR including FR-003a + 1 NFR)
+- Total Tasks: **45**
+- Coverage % (requirements with >=1 mapped task): **100%** (18/18)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-45 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`

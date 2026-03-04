@@ -411,3 +411,60 @@ Options
 
 #### My response: B
 ----------------------------------------
+
+## UC-45
+
+## Question 1: What identity rule defines a duplicate player submission?
+Options
+- A: Duplicate check is based on exact submitted text only (case-sensitive string match).
+- B: Duplicate check is based on canonical player identity from validation results (name formatting differences treated as same player).
+- C: Duplicate check is based on normalized display name only (trim + case-insensitive), without requiring canonical identity mapping.
+- D: Duplicate check is mode-dependent (different rule per mode).
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+
+## Question 2: In multiplayer matches, should duplicate checks be shared across participants or tracked per participant?
+Options
+- A: In multiplayer, duplicate checks apply to all submissions in the match (shared used-player pool across participants).
+- B: In multiplayer, duplicate checks apply per participant only (each player has their own used-player pool).
+- C: Apply shared pool in ranked modes, per-participant pool in casual modes.
+- D: Keep this behavior unspecified for now.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
+## Question 3: How should near-simultaneous same-player submissions from different participants be resolved?
+Options
+- A: If two players submit the same unused player nearly simultaneously, the first accepted submission reserves it; later one is rejected as duplicate.
+- B: Allow both submissions if they arrive within a short grace window.
+- C: Reject both submissions and require both players to retry.
+- D: Resolve ties randomly when submissions are near-simultaneous.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
+## Question 4: What should happen when duplicate-check data is unavailable during submission?
+Options
+- A: Fail open: accept submission when duplicate-check record is unavailable.
+- B: Pause turn and keep retrying automatically until duplicate-check record is available.
+- C: Fail closed: reject submission immediately with temporary-unavailable message; player can retry manually.
+- D: End the match immediately on duplicate-check unavailability.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: C
+----------------------------------------
+
+## Question 5: What latency target should apply to duplicate-rejection feedback?
+Options
+- A: No explicit response-time target for duplicate rejection feedback.
+- B: Duplicate rejection message must be shown within 2 seconds of finalized submission in normal operation.
+- C: Duplicate rejection message must be shown within 1 second of finalized submission in normal operation.
+- D: Duplicate rejection message must be shown within 5 seconds of finalized submission in normal operation.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: <100ms after submission
+----------------------------------------

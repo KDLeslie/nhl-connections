@@ -241,3 +241,26 @@ Key entities (Player Submission Attempt, Validation Outcome, Match State Snapsho
 The success criteria are not direct restatements from UC-44/SC-44/AT-44, but they are reasonable measurable outcomes and do not conflict with the use case.
 
 Validation result: pass for UC-44 under the updated criterion (clarification changes allowed).
+
+## UC-45
+
+User story 1 (Reject Duplicate Submissions) is from the summary of UC-45, and is consistent with SC-45 main scenario narrative.
+Main acceptance scenario is repeated from AT-45-01.
+Main flow outcome (duplicate submission is rejected, clear duplicate-not-allowed feedback is shown, and player can continue by submitting a different player) is repeated from SC-45 main narrative and AT-45-01/AT-45-04 expected results.
+Non-duplicate acceptance behavior is repeated from AT-45-02.
+State-integrity-on-duplicate-rejection behavior is repeated from AT-45-03.
+Cross-move duplicate prevention behavior is repeated from AT-45-07.
+Side flow is repeated from UC-45 extension 2a and SC-45 Alternative Scenario 2a.
+Side flow is repeated from AT-45-05.
+Side flow is repeated from UC-45 extension 1a and SC-45 Alternative Scenario 1a.
+Side flow is repeated from AT-45-06.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-010 map directly to UC-45/SC-45/AT-45 flow behavior for duplicate evaluation/rejection, clear feedback, unchanged game state on reject/cancel, normal non-duplicate acceptance, used-player record updates, temporary-unavailable handling, and session-scope continuity.
+FR-011 through FR-014 (canonical identity rule, match-wide multiplayer pool, near-simultaneous reservation/duplicate outcome, and fail-closed unavailable-check handling with manual retry guidance) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Game Session Used-Player Record, Submission Attempt, Duplicate Validation Outcome, Game Progress Snapshot), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-45/SC-45/AT-45, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-45 under the updated criterion (clarification changes allowed).

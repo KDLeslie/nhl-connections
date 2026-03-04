@@ -139,3 +139,19 @@ Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (source-file/function d
 The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories can proceed in parallel after foundation, and polish depends on selected story completion.
 
 So, there are no invalid blocking dependencies in the UC-44 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-45
+
+There are phase-level blocking dependencies in `specs/045-prevent-duplicate-submissions/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared schema/middleware, canonical identity dependency handling, used-player reservation store, fail-closed dependency policy, deterministic conflict precedence policy, and realtime publisher contracts are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/routes, then frontend state/components/storybook integration where applicable).
+
+Within stories, dependencies are consistent and non-circular. US2 and US3 reuse shared submission flow files after foundation, but there is no reverse dependency chain that would create deadlock loops. Story checkpoints and the declared completion order (US1 → US2 → US3) are valid for incremental delivery and do not conflict with the parallel execution model.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (SC-006 latency assertion + measurement utility, CI workflow gate, frontend documentation update, contract/quickstart/traceability updates, and final suite execution). Their placement after core story implementation is appropriate and does not block earlier phases.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation, and polish depends on completed story scope.
+
+So, there are no invalid blocking dependencies in the UC-45 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.

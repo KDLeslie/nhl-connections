@@ -1098,3 +1098,109 @@ Suggested rerun:
 - [x] CHK032 Is a stable requirement-to-UC/SC/AT traceability map explicit enough for PR reviewers to audit coverage end-to-end? [Traceability, Spec §CR-006, Quickstart §Traceability, Plan §Traceability Gate]
 
 #### Summary: 32/32 items checked complete.
+
+## UC-45
+
+**Q1. Which checklist depth should I target for UC-45 requirements review?**
+A) Lightweight (10-15 items)
+B) Standard (16-25 items)
+C) Formal gate (26-40 items)
+
+**Q2. Who is the primary checklist user for this run?**
+A) Spec author
+B) PR reviewer
+C) QA/release reviewer
+
+**Q3. Which risk focus should be mandatory for UC-45?**
+A) Ambiguity and measurability only
+B) Ambiguity + conflict/recovery coverage
+C) Full spread (incl. non-functional and dependencies)
+
+#### My response: B, B, C
+
+### UC-45 Checked Checklist (requirements-pr.md)
+
+- [x] CHK001 Are duplicate-prevention requirements defined for primary, cancel, and temporary-unavailable flows without missing decision points? [Completeness, Spec §User Story 1-3, Spec §FR-001..FR-014]
+- [x] CHK002 Are canonical identity rules documented clearly enough to prevent alternate interpretation of duplicate matching basis? [Completeness, Spec §FR-011, Spec §Clarifications]
+- [x] CHK003 Are multiplayer duplicate-scope requirements fully specified (shared pool vs participant-local) for all match contexts in scope? [Completeness, Spec §FR-012, Spec §Assumptions]
+- [ ] CHK004 Is the phrase "first accepted" in conflict resolution defined with enough precision to avoid timing-order ambiguity? [Clarity, Ambiguity, Spec §FR-013]
+- [x] CHK005 Is "finalized submission" defined consistently so reviewers can distinguish validated submit from canceled input unambiguously? [Clarity, Spec §FR-001, Spec §FR-009, Spec §Assumptions]
+- [ ] CHK006 Are temporary-unavailable guidance requirements explicit about expected user next-step wording quality, not just rejection outcome? [Clarity, Spec §FR-007, Spec §FR-014]
+- [x] CHK007 Are duplicate-check-unavailable requirements consistent between FR-007 and FR-014 (same fail-closed policy, same retry expectation)? [Consistency, Conflict, Spec §FR-007, Spec §FR-014]
+- [x] CHK008 Do edge-case statements about input formatting align with canonical identity rules and avoid contradictory matching logic? [Consistency, Spec §Edge Cases, Spec §FR-011]
+- [x] CHK009 Do success criteria and functional requirements use consistent terms for unchanged gameplay state (turn/progress/chain/counters)? [Consistency, Spec §FR-004, Spec §SC-001, Spec §SC-005]
+- [x] CHK010 Are all acceptance scenarios written so each has objective pass/fail outcomes without subjective wording? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [ ] CHK011 Can SC-006 be objectively assessed from requirement text alone, including sample size basis and measurement context? [Measurability, Ambiguity, Spec §SC-006]
+- [x] CHK012 Are messaging-quality expectations for duplicate rejection measurable beyond "clear" language? [Measurability, Ambiguity, Spec §FR-003, Spec §SC-002]
+- [x] CHK013 Are alternate and exception scenario classes explicitly covered in requirements, not only in narrative scenarios? [Coverage, Spec §User Story 3, Spec §FR-007..FR-009, Spec §FR-014]
+- [x] CHK014 Are recovery-path requirements defined after temporary unavailability so expected retry lifecycle is reviewable? [Coverage, Gap, Spec §FR-014]
+- [x] CHK015 Are multiplayer race/conflict scenarios covered with explicit requirement-level outcomes and terminology? [Coverage, Spec §FR-013, Spec §Clarifications]
+- [x] CHK016 Are repeated duplicate-attempt requirements explicit about persistence of rejection behavior across long match sessions? [Edge Case, Spec §FR-010, Spec §Edge Cases]
+- [ ] CHK017 Are boundary-condition requirements specified for near-simultaneous submissions where ordering evidence is indistinct? [Edge Case, Gap, Spec §FR-013]
+- [x] CHK018 Are requirements defined for transitions when duplicate-check availability recovers between consecutive submissions? [Edge Case, Spec §Edge Cases, Spec §FR-014]
+- [x] CHK019 Is the duplicate-feedback latency target internally consistent across NFR and success criteria (threshold, percentile, and context)? [Non-Functional, Consistency, Spec §NFR-001, Spec §SC-006]
+- [x] CHK020 Are non-functional reliability expectations for fail-closed behavior specified with measurable stability language instead of qualitative phrasing? [Non-Functional, Measurability, Spec §FR-008, Spec §SC-004]
+- [ ] CHK021 Are assumptions about canonical identity availability and validation-source reliability explicitly documented as requirement dependencies? [Dependency, Assumption, Spec §Assumptions, Plan §Technical Context]
+- [x] CHK022 Are data-ownership boundaries and session-domain scope requirements explicit enough to avoid cross-store ambiguity during implementation planning? [Dependency, Spec §CR-002, Plan §Technical Context]
+- [x] CHK023 Is there any unresolved ambiguity between "manual retry" wording in clarifications and broader recovery expectations in requirements? [Ambiguity, Conflict, Spec §Clarifications, Spec §FR-014]
+- [ ] CHK024 Does traceability remain explicit from each major duplicate-policy requirement to UC/SC/AT artifacts for reviewer verification? [Traceability, Spec §CR-006, Spec §Traceability Mapping, Plan §Constitution Check]
+
+#### Summary: 18/24 items checked complete.
+
+### UC-45 validation outcome (requirements-pr.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 6 checklist items remain incomplete (CHK004, CHK006, CHK011, CHK017, CHK021, CHK024). These gaps materially affect conflict-resolution determinism, user-guidance quality requirements, objective performance verification boundaries, dependency verifiability, and end-to-end traceability.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK004** (precision of "first accepted" conflict wording): **Necessary = Yes**. Near-simultaneous multiplayer submissions need deterministic ordering semantics (including tie/boundary interpretation) to avoid inconsistent authoritative outcomes.
+- **CHK006** (explicit quality expectations for temporary-unavailable guidance): **Necessary = Yes**. Rejection outcome alone is insufficient; CMS behavior needs requirement-level guidance quality so user recovery actions are consistent and reviewable.
+- **CHK011** (SC-006 objective assessment basis/sample context): **Necessary = Yes**. Performance acceptance requires explicit measurement basis to avoid subjective or non-reproducible latency pass/fail decisions.
+- **CHK017** (boundary handling when near-simultaneous ordering evidence is indistinct): **Necessary = Yes**. Real-time conflict edges are production-relevant; without explicit boundary rules, implementations may diverge under race conditions.
+- **CHK021** (assumption-to-dependency promotion for canonical identity/reliability inputs): **Necessary = Yes**. Upstream validation/identity availability must be specified as verifiable dependencies so requirements remain implementable and testable.
+- **CHK024** (explicit traceability from major duplicate-policy requirements to UC/SC/AT): **Necessary = Yes**. Constitution-aligned review requires stable mapping from each major policy requirement to validation artifacts to detect untested requirement text.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK004, CHK006, CHK011, CHK017, CHK021, and CHK024 in `specs/045-prevent-duplicate-submissions/spec.md` and align traceability/verification wording in `contracts/duplicate-player-submission-api.md`, `quickstart.md`, and `ATs/AT-45.md`.
+
+Suggested rerun:
+- `Run /speckit.specify` (focus on deterministic race-boundary semantics, temporary-unavailable guidance quality requirements, SC-006 measurement basis, and explicit dependency language)
+- `Run /speckit.plan` (if `/speckit.specify` updates dependencies, traceability structure, or measurable verification policy)
+
+### UC-45 Recheck (requirements-pr.md)
+
+- [x] CHK001 Are duplicate-prevention requirements defined for primary, cancel, and temporary-unavailable flows without missing decision points? [Completeness, Spec §User Story 1-3, Spec §FR-001..FR-016]
+- [x] CHK002 Are canonical identity rules documented clearly enough to prevent alternate interpretation of duplicate matching basis? [Completeness, Spec §FR-011, Spec §Clarifications]
+- [x] CHK003 Are multiplayer duplicate-scope requirements fully specified (shared pool vs participant-local) for all match contexts in scope? [Completeness, Spec §FR-012, Spec §Assumptions]
+- [x] CHK004 Is the phrase "first accepted" in conflict resolution defined with enough precision to avoid timing-order ambiguity? [Clarity, Ambiguity, Spec §FR-013, Spec §FR-015]
+- [x] CHK005 Is "finalized submission" defined consistently so reviewers can distinguish validated submit from canceled input unambiguously? [Clarity, Spec §FR-001, Spec §FR-009, Spec §Assumptions]
+- [x] CHK006 Are temporary-unavailable guidance requirements explicit about expected user next-step wording quality, not just rejection outcome? [Clarity, Spec §FR-007, Spec §FR-014, Spec §FR-016]
+- [x] CHK007 Are duplicate-check-unavailable requirements consistent between FR-007 and FR-014 (same fail-closed policy, same retry expectation)? [Consistency, Conflict, Spec §FR-007, Spec §FR-014]
+- [x] CHK008 Do edge-case statements about input formatting align with canonical identity rules and avoid contradictory matching logic? [Consistency, Spec §Edge Cases, Spec §FR-011]
+- [x] CHK009 Do success criteria and functional requirements use consistent terms for unchanged gameplay state (turn/progress/chain/counters)? [Consistency, Spec §FR-004, Spec §SC-001, Spec §SC-005]
+- [x] CHK010 Are all acceptance scenarios written so each has objective pass/fail outcomes without subjective wording? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK011 Can SC-006 be objectively assessed from requirement text alone, including sample size basis and measurement context? [Measurability, Spec §SC-006]
+- [x] CHK012 Are messaging-quality expectations for duplicate rejection measurable beyond "clear" language? [Measurability, Spec §FR-003, Spec §SC-002]
+- [x] CHK013 Are alternate and exception scenario classes explicitly covered in requirements, not only in narrative scenarios? [Coverage, Spec §User Story 3, Spec §FR-007..FR-009, Spec §FR-014]
+- [x] CHK014 Are recovery-path requirements defined after temporary unavailability so expected retry lifecycle is reviewable? [Coverage, Gap, Spec §FR-014, Spec §FR-016]
+- [x] CHK015 Are multiplayer race/conflict scenarios covered with explicit requirement-level outcomes and terminology? [Coverage, Spec §FR-013, Spec §FR-015, Spec §Clarifications]
+- [x] CHK016 Are repeated duplicate-attempt requirements explicit about persistence of rejection behavior across long match sessions? [Edge Case, Spec §FR-010, Spec §Edge Cases]
+- [x] CHK017 Are boundary-condition requirements specified for near-simultaneous submissions where ordering evidence is indistinct? [Edge Case, Spec §FR-015]
+- [x] CHK018 Are requirements defined for transitions when duplicate-check availability recovers between consecutive submissions? [Edge Case, Spec §Edge Cases, Spec §FR-014]
+- [x] CHK019 Is the duplicate-feedback latency target internally consistent across NFR and success criteria (threshold, percentile, and context)? [Non-Functional, Consistency, Spec §NFR-001, Spec §SC-006]
+- [x] CHK020 Are non-functional reliability expectations for fail-closed behavior specified with measurable stability language instead of qualitative phrasing? [Non-Functional, Measurability, Spec §FR-008, Spec §SC-004]
+- [x] CHK021 Are assumptions about canonical identity availability and validation-source reliability explicitly documented as requirement dependencies? [Dependency, Assumption, Spec §Requirement Dependencies, Spec §Assumptions]
+- [x] CHK022 Are data-ownership boundaries and session-domain scope requirements explicit enough to avoid cross-store ambiguity during implementation planning? [Dependency, Spec §CR-002, Plan §Technical Context]
+- [x] CHK023 Is there any unresolved ambiguity between "manual retry" wording in clarifications and broader recovery expectations in requirements? [Ambiguity, Conflict, Spec §Clarifications, Spec §FR-014, Spec §FR-016]
+- [x] CHK024 Does traceability remain explicit from each major duplicate-policy requirement to UC/SC/AT artifacts for reviewer verification? [Traceability, Spec §CR-006, Spec §Requirement-to-Validation Traceability]
+
+#### Summary: 24/24 items checked complete.
+
+### UC-45 recheck validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All previously open items (CHK004, CHK006, CHK011, CHK017, CHK021, CHK024) are now resolved in the specification through deterministic conflict-boundary rules, explicit temporary-unavailable guidance quality, measurable SC-006 evaluation basis, requirement dependency declarations, and explicit requirement-level traceability mapping.
