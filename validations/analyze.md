@@ -755,6 +755,108 @@ Primarily scaffolding/polish tasks not tied to a single requirement key (expecte
 Suggested commands:
 - `Run /speckit.implement`
 
+## UC-31
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:32`, `tasks.md:27`, `tasks.md:67`, `tasks.md:90`, `tasks.md:114` | Constitution requires frontend components to include component code, tests, and Storybook files; tasks add component code but no explicit Storybook/task coverage for the new component. | Add explicit tasks for `SolutionDetailsPanel` Storybook and component-level tests in frontend component folder workflow. |
+| I1 | Inconsistency | HIGH | `spec.md:97`, `spec.md:87-88`, `plan.md:30`, `contracts/solution-step-details-api.md:73-74` | Spec traceability (`CR-006`) maps FR-010..FR-013 only; plan/contract explicitly include FR-014/FR-015. Cross-artifact traceability is inconsistent. | Update `spec.md` CR-006 mapping to include FR-014 and FR-015 scenario links. |
+| A1 | Ambiguity | HIGH | `spec.md:82`, `spec.md:88` | FR-009 and FR-015 overlap on repeated-request consistency; FR-009 implies step-count stability while FR-015 adds unavailable-reason stability. Potential interpretation conflict. | Clarify precedence/scope: FR-009 for available outcomes, FR-015 for both available and unavailable semantics under unchanged conditions. |
+| G1 | Coverage Gap | HIGH | `spec.md:127` | SC-003 (95% user understanding of displayed number) has no directly mapped implementation/validation task. | Add usability validation task(s) and evidence-capture task tied to SC-003. |
+| U1 | Underspecification | MEDIUM | `tasks.md:126` | T037 says “run full test suite … and record results” but does not define success threshold/artifact structure. | Specify pass criteria and expected report format/location. |
+| D1 | Duplication | LOW | `tasks.md:90-91` | T026 and T027 both modify the same file for unavailable rendering/no-count behavior; likely overlap. | Merge into one clearer task or split by distinct acceptance criteria to avoid duplication. |
+| G2 | Coverage Gap | MEDIUM | `spec.md:94`, `tasks.md:38`, `tasks.md:126` | Security ownership requirement exists, but no explicit negative-path test task for cross-session/unauthorized access to solution-details endpoint. | Add contract/integration test task for unauthorized/cross-session access rejection. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| `fr-request-solution-details` | Yes | T016 | Endpoint implementation |
+| `fr-retrieve-stored-solution-path` | Yes | T014, T016 | Service + route |
+| `fr-calculate-step-count-from-path` | Yes | T014 | Computation task |
+| `fr-display-labeled-step-count` | Yes | T019 | UI label/rendering |
+| `fr-match-stored-step-count` | Yes | T012, T014 | Test + implementation |
+| `fr-immediate-availability-same-session` | Yes | T013, T015 | Retry/immediacy logic |
+| `fr-unavailable-invalid-incomplete-missing-no-count` | Yes | T020, T022, T023, T024, T025, T026, T027 | Covered strongly |
+| `fr-read-only-view-operation` | Partial | T016, T032 | No explicit dedicated immutability assertion task |
+| `fr-repeat-reads-stable-step-count` | Yes | T028, T030, T032 | Available-path consistency |
+| `fr-500ms-normal-conditions` | Yes | T013, T015 | Timing-focused |
+| `fr-auto-bounded-retry` | Yes | T013, T015 | Covered |
+| `fr-unavailable-after-retry-expiry` | Yes | T021, T024 | Covered |
+| `fr-retry-window-max-1s` | Yes | T013, T015, T021 | Covered |
+| `fr-positive-whole-step-count` | Yes | T011, T014 | Contract + implementation |
+| `fr-repeat-consistency-available-unavailable` | Yes | T029, T030, T032, T033 | Covered |
+| `sc-valid-attempts-show-labeled-count` | Yes | T012, T019 | Covered |
+| `sc-displayed-count-equals-known-n` | Yes | T012, T014 | Covered |
+| `sc-user-understanding-95pct` | No | — | Missing task coverage |
+| `sc-invalid-incomplete-unavailable-no-count` | Yes | T022, T027 | Covered |
+| `sc-repeated-views-identical-count` | Yes | T028, T030 | Covered |
+| `sc-95pct-under-500ms` | Partial | T013 | Metric enforcement/evidence definition could be stronger |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Missing explicit Storybook/testing tasks for frontend component work conflicts with constitution frontend component packaging requirement.
+
+### Unmapped Tasks
+
+Tasks not clearly mapped to a specific FR/SC (mostly infrastructure/process):
+- `T001`, `T002`, `T003`, `T004`, `T005`, `T009`, `T010`, `T035`, `T036`, `T037`, `T038`
+
+These are acceptable as cross-cutting/setup tasks, but some should be tightened with explicit acceptance output (`T037`) or linked to SC/CR goals.
+
+### Metrics
+
+- Total Requirements (FR + SC): **21**
+- Total Tasks: **38**
+- Coverage % (requirements with >=1 task): **95.2%** (20/21)
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **1**
+
+## Next Actions
+
+- Because a **CRITICAL** issue exists, resolve before `/speckit.implement`.
+- Suggested actions:
+  1. Update `tasks.md` to add Storybook + component test tasks for `SolutionDetailsPanel`.
+  2. Update `spec.md` CR-006 traceability to explicitly include FR-014 and FR-015.
+  3. Add a task for SC-003 usability-evidence collection/validation.
+  4. Add explicit unauthorized/cross-session access test task.
+  5. Re-run `/speckit.analyze` after edits.
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: The blocking and most high-impact findings for UC-31 are task-layer coverage gaps:
+	  - **C1 (CRITICAL)**: Missing explicit Storybook/component-test tasks for `SolutionDetailsPanel`.
+	  - **G1 (HIGH)**: Missing explicit SC-003 usability validation/evidence task.
+	  - **G2 (MEDIUM)**: Missing explicit unauthorized/cross-session negative-path security test task.
+	  - **U1 (MEDIUM)**: T037 lacks concrete pass criteria and output artifact expectations.
+	  - **D1 (LOW)**: Overlapping T026/T027 scope should be de-duplicated for cleaner execution.
+	- **Expected outcome**: `tasks.md` explicitly includes component Storybook/tests, SC-003 evidence capture, security negative-path testing, concrete execution/reporting criteria, and non-overlapping task scope.
+
+2. **Run `/speckit.specify`**
+	- **Why**: The remaining high issues are specification-quality mismatches:
+	  - **I1 (HIGH)**: `CR-006` traceability in `spec.md` does not include FR-014/FR-015 while plan/contract do.
+	  - **A1 (HIGH)**: FR-009 and FR-015 repeated-request semantics overlap and can be interpreted inconsistently.
+	- **Expected outcome**: `spec.md` explicitly aligns CR-006 mapping with FR-014/FR-015 and clarifies FR-009 vs FR-015 scope/precedence to remove interpretation conflict.
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: UC-31 findings do not show an architecture/tech-stack mismatch in `plan.md`; reported issues are concentrated in task completeness and specification clarity.
+	- **When to run it**: Only if `/speckit.specify` changes feature scope or policies enough to require regenerated design artifacts.
+
+Go/no-go recommendation:
+- **No-go** until **C1 (CRITICAL)** and the **HIGH** issues (**I1**, **A1**, **G1**) are closed.
+- Recommended sequence: `/speckit.tasks` → `/speckit.specify` → re-run `/speckit.analyze` for UC-31.
+- Proceed to `/speckit.implement` only when Critical Issues Count is 0 and UC-31 coverage includes explicit Storybook/component tests, SC-003 evidence tasks, and negative-path security validation.
+
 # UC-40
 
 ## Specification Analysis Report
@@ -1792,7 +1894,7 @@ Primarily scaffolding/cross-cutting tasks not tied to a single FR key (expected 
 Suggested commands:
 - `Run /speckit.implement`
 
-## UC-46
+# UC-46
 
 ## Specification Analysis Report
 
@@ -1938,6 +2040,58 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 
 ## Next Actions
 - No blocking issues remain from the previous UC-46 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
+## UC-31 remediation
+
+#### My actions:
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Refined `tasks.md` to close constitution and coverage gaps**
+	- **Why**: Closed all task-layer findings from the UC-31 analyze table:
+	  - **C1 (CRITICAL)**: Added explicit frontend component test + Storybook tasks for `SolutionDetailsPanel` (`T021`, `T022`, `T032`, `T033`) and setup Storybook scaffold (`T005`) to satisfy constitution frontend component packaging expectations.
+	  - **G1 (HIGH)**: Added explicit SC-003 usability evidence tasks (`T041`, `T042`) so user-understanding metric is now directly covered.
+	  - **G2 (MEDIUM)**: Added explicit unauthorized/cross-session rejection integration test (`T026`).
+	  - **U1 (MEDIUM)**: Replaced vague full-suite task with concrete command + required recorded outputs (`T045`).
+	  - **D1 (LOW)**: Removed same-file duplication ambiguity by splitting unavailable-state mapping/rendering into distinct files/tasks (`T030`, `T031`).
+	- **Expected/achieved outcome**: `tasks.md` now has explicit, executable coverage for constitution-critical frontend artifacts, SC-003 measurement, security negative-path testing, and reproducible validation output.
+
+2. **Refined `spec.md` to close cross-artifact inconsistency and ambiguity**
+	- **Why**:
+	  - **I1 (HIGH)**: Updated CR-006 traceability mapping to explicitly include FR-014 and FR-015.
+	  - **A1 (HIGH)**: Clarified FR-009 scope to available outcomes, removing overlap ambiguity with FR-015 unavailable-reason consistency semantics.
+	- **Expected/achieved outcome**: Spec/plan/contract traceability and repeated-request semantics are now aligned.
+
+Go/no-go recommendation:
+- **Go**. No critical blockers remain for UC-31 progression.
+
+------------------------------------------------
+
+After running spec/task refinements to close the above issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/validation work):
+- T001, T002, T003, T004, T005, T006, T008, T010, T011, T043, T044, T045, T046
+
+### Metrics
+- Total Requirements (FR + SC): **21**
+- Total Tasks: **46**
+- Coverage % (requirements with >=1 mapped task): **100%** (21/21)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-31 analyze report.
 - You can proceed to implementation.
 
 Suggested commands:

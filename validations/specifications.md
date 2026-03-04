@@ -141,6 +141,29 @@ The success criteria are not direct restatements from UC-30/SC-30/AT-30, but the
 
 Validation result: pass for UC-30 under the updated criterion (clarification changes allowed).
 
+## UC-31
+
+User story 1 (View Step Count After Completion) is from the summary of UC-31, and is consistent with SC-31 main scenario narrative.
+Main acceptance scenario is repeated from AT-31-01.
+Main flow outcome (solo player completes a valid solution and sees total labeled step count) is repeated from SC-31 main narrative and AT-31-01 expected results.
+Step-count correctness behavior is repeated from AT-31-02.
+Immediate post-completion availability behavior is repeated from AT-31-03.
+Read-only repeated-view consistency behavior is repeated from AT-31-04.
+User story 2 (Get Clear Feedback When Step Count Is Unavailable) is from the summary of UC-31, and is consistent with SC-31 Alternative Scenario 1a.
+Side flow is repeated from UC-31 extension 1a and SC-31 Alternative Scenario 1a.
+Side flow is repeated from AT-31-05.
+Step-count display clarity behavior is repeated from AT-31-06.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-009 map directly to UC-31/SC-31/AT-31 flow behavior for request handling, stored-solution retrieval, step calculation/display, correctness, immediate same-session availability, unavailable handling, and read-only repeated-view consistency.
+FR-010 through FR-013 (500ms normal-condition display target, automatic bounded retry when data is briefly unavailable, unavailable result after retry exhaustion, and 1-second maximum retry window) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Completed Solution Attempt, Solution Step Count, Step Availability State), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-31/SC-31/AT-31, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-31 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.

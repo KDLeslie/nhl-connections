@@ -68,6 +68,22 @@ The dependency declarations in the execution-order section are coherent: setup e
 
 So, there are no invalid blocking dependencies in the UC-30 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-31
+
+There are phase-level blocking dependencies in `specs/031-view-solution-steps/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared availability constants, ownership/authz guard middleware, read-condition signature logic, response schema validation, and telemetry hooks are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed with story-level independence after foundation, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/routes, then frontend client/component integration and test/story updates).
+
+Within stories, dependencies are consistent and non-circular. US3 depends on stable endpoint semantics introduced by US1/US2 (explicitly declared), which is valid sequencing and does not create deadlock loops.
+
+Cross-cutting tasks added from UC-31 analyze outcomes (component Storybook + component test coverage, unauthorized/cross-session access test coverage, SC-003 usability evidence tasks, strengthened traceability checks, and explicit targeted test-run recording) are placed in consistent late phases and function as closure gates without introducing circular dependencies.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend on foundation and can proceed in parallel afterward, and polish depends on selected story completion.
+
+So, there are no invalid blocking dependencies in the UC-31 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).

@@ -212,6 +212,51 @@ Gap closure check:
 
 Conclusion: previously reported UC-30 congruence gaps are fixed; plan/design artifacts are now congruent with the current FR set.
 
+## UC-31
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance tests, uses correct languages/framework split: React frontend + Node.js backend, session-domain runtime data for completed-attempt reads, and keeps SQLite/Neo4j ownership boundaries unchanged).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core UC-31 entities and transitions aligned with most functional requirements: authoritative completed attempt, derived step count (`>=1`), unavailable-state modeling (`invalid/incomplete/missing/timeout`), bounded retry lifecycle (`<=1000 ms`), and read-only repeated-view behavior.
+
+Data model is congruent for FR-001 through FR-014 coverage intent (request/read flow, correctness, immediate availability target, bounded retry timeout behavior, and positive-only step-count constraints).
+
+Congruence gap remains against current `spec.md` FR details:
+- FR-015 requires rapid repeated requests to preserve internal consistency for both available and unavailable paths under the same conditions; `data-model.md` encodes repeated stable `stepCount` for available outcomes but does not explicitly model same-reason stability/non-degradation guarantees for repeated unavailable outcomes.
+
+### contracts interfaces check
+
+Contract covers the solution-details read interface, ownership scope, bounded retry behavior, unavailable-state response classes, and read-only guarantees.
+
+Contract is congruent for FR-001 through FR-014 in externally visible behavior (request, labeled available response, invalid/incomplete/missing/timeout unavailable responses, 500 ms target wording, 1-second retry cap, and positive integer step count for available responses).
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-015 rapid repeated-request consistency semantics are only partially explicit: contract guarantees identical repeated counts for unchanged available outcomes, but does not explicitly guarantee consistent unavailable-reason semantics/non-degradation behavior for repeated requests under identical conditions.
+- FR traceability annotations currently stop at FR-013 and do not explicitly map FR-014 and FR-015, creating a traceability congruence gap relative to the current FR set.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/solution-step-details-api.md` explicitly encode FR-015 repeated-unavailable consistency semantics and close FR-014/FR-015 traceability coverage.
+
+### UC-31 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-015 repeated-request consistency semantics are now explicit in `data-model.md` for both available and unavailable outcomes under identical unchanged conditions.
+- `data-model.md` now models unavailable-path stability/non-degradation explicitly via `unavailableReasonCode`, `guidanceClass`, and repeated-read validation constraints.
+- `contracts/solution-step-details-api.md` now explicitly guarantees repeated unavailable-reason consistency/non-degradation for identical unchanged conditions.
+- Contract FR traceability annotations now explicitly include FR-014 and FR-015.
+
+Conclusion: previously reported UC-31 congruence gaps are fixed; plan/design artifacts are now congruent with the current FR set.
+
 ## UC-40
 
 ### plan.md check

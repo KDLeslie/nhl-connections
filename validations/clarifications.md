@@ -243,6 +243,40 @@ Options
 #### My response: D
 ----------------------------------------
 
+## UC-31
+
+## Question 1: What is the maximum acceptable wait time to show step count after the player requests solution details?
+Options
+- A: Show within 500 ms in normal conditions
+- B: Show within 1 second in normal conditions
+- C: Show within 2 seconds in normal conditions
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 2: If step data is not immediately readable right after completion, how should the system handle the request?
+Options
+- A: Immediately show "step info unavailable" with no retry
+- B: Automatically retry briefly, then show result or unavailable message
+- C: Keep loading until data appears (no timeout)
+- D: Force player to manually retry later
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 3: What should the maximum automatic retry window be before showing "step info unavailable"?
+Options
+- A: Retry up to 1 second total
+- B: Retry up to 2 seconds total
+- C: Retry up to 5 seconds total
+- D: Retry only once immediately
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?
