@@ -1625,3 +1625,154 @@ Primarily scaffolding/cross-cutting tasks not tied to a single FR key (expected 
 
 Suggested commands:
 - `Run /speckit.implement`
+
+## UC-46
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:31-33`, `tasks.md:62`, `tasks.md:87` | Constitution requires frontend components to include component code, tests, and Storybook files. Tasks add/implement frontend components but no matching component test/storybook tasks are present. | Add explicit tasks for component tests and Storybook stories for `ConnectionStatusBanner` and `ReconnectStatusNotice`. |
+| U1 | Underspecification | HIGH | `spec.md:95` (CR-002), `tasks.md` (no explicit boundary guard task) | Data-boundary requirement (SQLite/Neo4j ownership unchanged) has no explicit enforcement/verification task. | Add a task to document/verify no cross-store ownership drift (e.g., boundary validation checklist or contract/data-model verification task). |
+| G1 | Coverage Gap | HIGH | `spec.md:135-136`, `tasks.md:76-87`, `tasks.md:101-113` | SC-005 and SC-006 are percentage-based quality targets, but tasks do not include explicit metric collection/threshold evaluation task (only correctness tests). | Add measurement tasks for reconnect success rate and status-message quality rate with pass/fail thresholds. |
+| D1 | Duplication | MEDIUM | `tasks.md:20`, `tasks.md:38`, `tasks.md:124` | Traceability work appears in three tasks (T001, T010, T039) with overlapping intent. | Consolidate into one setup traceability task + one polish verification task. |
+| I1 | Inconsistency | MEDIUM | `tasks.md:38` | T010 asks to add traceability map in `tasks.md` itself, while task content already contains dependencies/labels; this is self-referential and unclear in deliverable scope. | Reword T010 to a concrete output file (e.g., `validations/tasks.md`) or remove if redundant. |
+| A1 | Ambiguity | MEDIUM | `tasks.md:128` | “Validate constitution gate evidence” is vague; no concrete validation criteria or artifact list. | Specify required evidence (which gates, which files, and what checks). |
+| U2 | Underspecification | LOW | `tasks.md:125-126` | “Run full suite and record outcomes” lacks exact commands and expected output format/location schema. | Add exact commands and required result fields for reproducibility. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| detect-disconnect-or-unresponsive | Yes | T013, T015 | Covered by US1 tests + service. |
+| keep-match-stable-after-disconnect | Yes | T013, T015, T016 | Covered. |
+| continue-game-timer-during-disconnect | Yes | T014, T016 | Covered. |
+| allow-rejoin-before-expiry | Yes | T019, T021, T023, T024 | Covered. |
+| restore-authoritative-state-on-rejoin | Yes | T022, T025 | Covered. |
+| timeout-loss-if-no-rejoin | Yes | T030, T034 | Covered. |
+| deliver-final-result-within-2s | Yes | T028, T029, T033, T035, T036 | Covered strongly. |
+| keep-state-consistent-across-paths | Yes | T034, T035 | Implicit; add explicit consistency assertion if desired. |
+| fallback-when-disconnect-not-detected | Yes | T031, T034 | Covered. |
+| block-actions-until-resync | Yes | T019, T024, T025 | Covered. |
+| keep-turn-timing-unchanged | Yes | T012, T014, T016 | Covered. |
+| both-disconnected-first-expiry-loses | Yes | T032, T034 | Covered. |
+| show-opponent-connection-status | Yes | T011, T017, T018 | Covered. |
+| reject-identity-mismatch-reconnect | Yes | T006, T020, T024, T027 | Covered. |
+| status-message-includes-opponent-and-state | Yes | T011, T017, T018 | Covered. |
+| architecture-boundaries-preserved | Yes | T004-T009 | Covered. |
+| data-ownership-boundaries-preserved | No (explicit) | — | Gap (U1). |
+| auth-security-impacts-defined | Yes | T006, T020, T024, T027 | Covered. |
+| server-authoritative-realtime-integrity | Yes | T016, T034, T036 | Covered. |
+| automated-integration-contract-tests | Yes | T011-T014, T019-T022, T028-T033, T040, T041 | Covered. |
+| traceability-uc-sc-at | Yes | T001, T010, T039 | Covered (with duplication ambiguity). |
+| documentation-updates | Yes | T038, T042, T043 | Covered. |
+| sc001-stability-forced-disconnect | Yes | T013, T014 | Covered. |
+| sc002-reconnect-state-correctness | Yes | T021, T022 | Covered. |
+| sc003-timeout-loss-visible-results | Yes | T030, T034, T036 | Covered. |
+| sc004-unresponsive-fallback-no-corruption | Yes | T031, T034 | Covered. |
+| sc005-95pct-reconnect-success | Partial | T021, T022 | Functional correctness covered; explicit rate measurement task missing. |
+| sc006-95pct-status-message-quality | Partial | T011, T018 | Field correctness covered; explicit percentage measurement task missing. |
+| sc007-100pct-mismatch-rejected | Yes | T020, T024, T027 | Covered. |
+
+### Constitution Alignment Issues
+
+- **CRITICAL**: Missing Storybook/test tasks for new frontend components conflicts with constitution frontend component discipline (`.specify/memory/constitution.md:31-33`).
+
+### Unmapped Tasks
+
+- T002 (directory bootstrap) – infrastructure-only (acceptable).
+- T003 (test file bootstrap) – infrastructure-only (acceptable).
+- T010 (self-referential traceability task) – weak mapping/ambiguous scope.
+- T043 (constitution evidence validation) – mapped broadly but lacks concrete acceptance definition.
+
+### Metrics
+
+- Total Requirements (FR + CR + SC): **29**
+- Total Tasks: **43**
+- Coverage % (requirements with >=1 mapped task): **89.7%** (26/29 explicit)
+- Ambiguity Count: **2**
+- Duplication Count: **1**
+- Critical Issues Count: **1**
+
+## Next Actions
+
+- Since a **CRITICAL** issue exists, resolve before `/speckit.implement`.
+- Recommended commands/workflow:
+  1. Update task list to add frontend component test + Storybook tasks and explicit SC-005/SC-006 metric-evaluation tasks.
+  2. Re-run `/speckit.tasks` (or manually refine `tasks.md`).
+  3. Re-run `/speckit.analyze`.
+
+Would you like me to suggest concrete remediation edits for the top **5** issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: All blocking and most non-blocking findings in the UC-46 table are task-layer gaps or task-definition quality issues:
+	  - **C1 (CRITICAL)**: Missing explicit frontend component test + Storybook tasks for `ConnectionStatusBanner` and `ReconnectStatusNotice`.
+	  - **U1 (HIGH)**: No explicit task to verify/preserve CR-002 data-boundary ownership constraints (SQLite/Neo4j unchanged).
+	  - **G1 (HIGH)**: No explicit metric-collection/threshold-evaluation tasks for SC-005 and SC-006 percentage targets.
+	  - **D1 (MEDIUM)** / **I1 (MEDIUM)**: Traceability-task duplication and self-referential task wording need task-structure cleanup.
+	  - **A1 (MEDIUM)** / **U2 (LOW)**: Vague validation language and missing command/output schema should be concretized in task definitions.
+	- **Expected outcome**: `tasks.md` explicitly includes constitution-required frontend component test/storybook work, SC-005/SC-006 measurement tasks, CR-002 boundary verification task(s), and cleaned traceability/validation task wording.
+
+2. **Do not run `/speckit.specify` at this time**
+	- **Why**: The current UC-46 findings do not indicate a primary spec wording/requirement-definition defect; they point to missing or ambiguous task coverage and execution criteria.
+	- **When to run it**: Only if task refinement exposes a true requirement ambiguity not already resolvable at task level.
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: The UC-46 analyze table does not identify an architecture/tech-stack mismatch in `plan.md`; issues are concentrated in task completeness and task clarity.
+	- **When to run it**: If `/speckit.tasks` introduces scope requiring plan/design artifact changes.
+
+Go/no-go recommendation:
+- **No-go** until **C1** is resolved and explicit SC-005/SC-006 measurement + CR-002 boundary-verification task coverage is added.
+- Recommended sequence: `/speckit.tasks` → re-run `/speckit.analyze` for UC-46.
+- Proceed to `/speckit.implement` only when Critical Issues Count is 0 and coverage is explicit for all UC-46 FR/CR/SC rows currently marked missing/partial.
+
+#### My actions:
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`-equivalent refinement for UC-46 task coverage**
+	- **Why**: Closed all previously reported task-layer gaps from the UC-46 analyze table:
+	  - Added explicit frontend component test + Storybook tasks for both changed UI components (`ConnectionStatusBanner`, `ReconnectStatusNotice`) to satisfy constitution frontend component packaging expectations.
+	  - Added explicit data-ownership boundary verification task for SQLite/Neo4j unchanged ownership requirement (CR-002).
+	  - Added explicit SC-005 and SC-006 measurable threshold-evaluation tasks (`>=95%`) with recorded sample-size/threshold outcomes.
+	  - Removed/reworked self-referential traceability task semantics and normalized traceability tasks to concrete validation artifacts.
+	  - Replaced vague/full-suite tasks with command-explicit execution + structured result recording fields.
+	  - Replaced vague constitution-evidence task wording with explicit checklist content.
+	- **Expected/achieved outcome**: `tasks.md` now contains concrete, executable tasks covering constitution-critical frontend documentation/testing, explicit NFR metric evaluation, and objective validation outputs.
+
+Go/no-go recommendation:
+- **Go**. No critical blockers remain for UC-46 progression.
+
+------------------------------------------------
+
+After running task refinements to close the above issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/validation work):
+- T001, T002, T003, T005, T007, T008, T009, T044, T045, T046, T047, T050, T051
+
+### Metrics
+- Total Requirements (FR + CR + SC): **29**
+- Total Tasks: **51**
+- Coverage % (requirements with >=1 mapped task): **100%** (29/29)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-46 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`

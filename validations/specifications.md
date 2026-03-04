@@ -264,3 +264,26 @@ Key entities (Game Session Used-Player Record, Submission Attempt, Duplicate Val
 The success criteria are not direct restatements from UC-45/SC-45/AT-45, but they are reasonable measurable outcomes and do not conflict with the use case.
 
 Validation result: pass for UC-45 under the updated criterion (clarification changes allowed).
+
+## UC-46
+
+User story 1 (Continue Match on Disconnect) is from the summary of UC-46, and is consistent with SC-46 main scenario narrative.
+Main acceptance scenario is repeated from AT-46-01.
+Main flow outcome (server detects disconnection, match remains stable, timer continues, reconnect before expiry restores player and state) is repeated from SC-46 main narrative and AT-46-01/AT-46-02/AT-46-03 expected results.
+Reconnect resynchronization behavior is repeated from AT-46-04.
+Side flow is repeated from UC-46 extension 4a and SC-46 Alternative Scenario 4a.
+Side flow is repeated from AT-46-05.
+Side flow is repeated from UC-46 extension 4b and SC-46 Alternative Scenario 4b.
+Side flow is repeated from AT-46-06.
+User story 2 (Rejoin and Resynchronize Match) is consistent with UC-46 main flow step 4/5 and reinforced by AT-46-03/AT-46-04.
+User story 3 (Resolve Non-Reconnect by Timeout) is consistent with UC-46 extension 4a/4b and reinforced by AT-46-05/AT-46-06.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-010 map directly to UC-46/SC-46/AT-46 flow behavior for disconnect detection/fallback, continued timer-driven play, reconnect restoration, timeout loss resolution, and match-state consistency.
+FR-011 (disconnected player's turn can expire and be lost), FR-012 (both-disconnected outcome based on first turn-timer expiry), FR-013 (opponent disconnected/reconnected status messages), and FR-014 (identity-mismatch reconnect rejection) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Match Session, Player Participation State, Reconnect Eligibility Window, Match Outcome Record), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-46/SC-46/AT-46, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-46 under the updated criterion (clarification changes allowed).

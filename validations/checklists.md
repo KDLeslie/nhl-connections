@@ -1204,3 +1204,101 @@ Suggested rerun:
 Result: **Pass** for a standard PR review gate.
 
 Reason: All previously open items (CHK004, CHK006, CHK011, CHK017, CHK021, CHK024) are now resolved in the specification through deterministic conflict-boundary rules, explicit temporary-unavailable guidance quality, measurable SC-006 evaluation basis, requirement dependency declarations, and explicit requirement-level traceability mapping.
+
+## UC-46
+
+**Q1. What source scope should this requirements-quality checklist evaluate?**
+A) `spec.md` only
+B) `spec.md` + `plan.md`
+C) `spec.md` + `plan.md` + `research.md` + `data-model.md` + `contracts/` + `quickstart.md`
+
+**Q2. What depth should this checklist target?**
+A) Lightweight (10-15 items)
+B) Standard (16-25 items)
+C) Formal gate (26-40 items)
+
+**Q3. Which risk focus is mandatory for UC-46?**
+A) Real-time integrity + timeout fairness
+B) Reconnect security + identity validation
+C) Measurability + traceability
+D) Balanced A+B+C
+
+#### My response: C, B, D
+
+### UC-46 Checked Checklist (balanced.md)
+
+- [x] CHK001 Are requirements defined for all primary disconnect handling outcomes (detected disconnect, reconnect restore, timeout finalization)? [Completeness, Spec §User Story 1-3, Spec §FR-001..FR-007]
+- [x] CHK002 Are requirements explicit for fallback handling when explicit disconnect detection is unavailable? [Completeness, Spec §FR-009, Spec §User Story 3]
+- [x] CHK003 Are participant action-eligibility requirements fully documented for disconnected and rejoining states? [Completeness, Spec §FR-010, Data Model §PlayerParticipationState]
+- [x] CHK004 Is “match stays active and stable” defined with objective requirement language rather than qualitative interpretation? [Clarity, Ambiguity, Spec §FR-002, Spec §SC-001]
+- [x] CHK005 Is “current authoritative match state” described with sufficiently explicit fields for unambiguous reviewer interpretation? [Clarity, Spec §FR-005, Contract §Resynchronization Snapshot Event]
+- [ ] CHK006 Is “immediately after timeout resolution” bounded clearly enough to avoid conflicting interpretations across teams? [Clarity, Ambiguity, Spec §FR-007]
+- [x] CHK007 Do turn-timer disconnect rules remain consistent between clarified session notes and functional requirements? [Consistency, Spec §Clarifications, Spec §FR-011]
+- [x] CHK008 Do both-disconnected timeout rules align across spec edge cases, requirements, and contract outcome reason semantics? [Consistency, Spec §Edge Cases, Spec §FR-012, Contract §Timeout Outcome Event]
+- [x] CHK009 Do reconnect identity mismatch requirements align between constitutional security statements and contract error semantics? [Consistency, Spec §CR-003, Spec §FR-014, Contract §Identity Mismatch Response]
+- [x] CHK010 Are acceptance scenarios written with objective pass/fail outcomes and no subjective wording? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK011 Can SC-005 reconnect reliability be evaluated objectively from requirement text (population, success definition, and threshold)? [Measurability, Spec §SC-005, Research §Decision 7]
+- [x] CHK012 Are success criteria internally consistent with clarified reconnect and timeout policies, including both-disconnected precedence? [Consistency, Spec §SC-001..SC-005, Spec §Clarifications]
+- [x] CHK013 Are primary, alternate, and exception scenario classes all represented in requirement statements, not only user-story prose? [Coverage, Spec §User Story 1-3, Spec §FR-001..FR-014]
+- [x] CHK014 Are recovery-path requirements explicit for reconnect attempts before timeout, including required resync-before-action behavior? [Coverage, Spec §FR-004..FR-005, Contract §Request Policy Rules]
+- [x] CHK015 Are requirements explicit for rejection outcomes when reconnect occurs after timer expiry or after match completion? [Coverage, Spec §FR-006, Contract §Timer Expired / Match Inactive Response]
+- [x] CHK016 Are repeated disconnect/reconnect cycle requirements fully specified for state continuity and non-contradictory outcome handling? [Edge Case, Spec §Edge Cases, Data Model §Participant lifecycle]
+- [x] CHK017 Are boundary-condition requirements explicit for reconnect attempts arriving exactly at timeout expiry? [Edge Case, Ambiguity, Spec §Edge Cases, Gap]
+- [x] CHK018 Are requirements explicit for silent unresponsive participants when no disconnect signal is emitted? [Edge Case, Spec §FR-009, Spec §User Story 3]
+- [x] CHK019 Are reliability requirements for reconnect restoration and timeout determinism specified with measurable, reviewer-checkable criteria? [Non-Functional, Spec §SC-003..SC-005, Plan §Performance Goals]
+- [x] CHK020 Are observability requirements for disconnect/reconnect/identity-mismatch outcomes explicitly specified or intentionally excluded? [Gap, Non-Functional, Contract §Disconnect Handling Diagnostics Summary, Plan §Quality Gate]
+- [ ] CHK021 Are user-feedback quality requirements for disconnect/reconnect status messages measurable enough for objective review? [Clarity, Measurability, Spec §FR-013, Spec §Acceptance Scenario 1.4]
+- [x] CHK022 Are assumptions about session identity validation strength documented as enforceable requirements rather than implicit trust statements? [Assumption, Spec §Assumptions, Spec §FR-014, Research §Decision 5]
+- [x] CHK023 Are dependency boundaries for SQLite/Neo4j ownership and session-domain runtime state consistently documented across artifacts? [Dependency, Spec §CR-002, Plan §Technical Context, Data Model §Data Lifecycle Rules]
+- [ ] CHK024 Is requirement traceability explicit enough for reviewers to map major disconnect policies to UC/SC/AT artifacts end-to-end? [Traceability, Spec §CR-006, Quickstart §Traceability]
+
+#### Summary: 21/24 items checked complete.
+
+### UC-46 validation outcome (balanced.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 3 checklist items remain incomplete (CHK006, CHK021, CHK024). These gaps materially affect requirement clarity, objective reviewability of player-facing feedback, and end-to-end traceability needed for consistent implementation and validation.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK006** (bound “immediately after timeout resolution”): **Necessary = Yes**. The CMS needs explicit timing/ordering boundaries for result publication so timeout-end behavior is deterministic and testable across backend, realtime transport, and client display layers.
+- **CHK021** (measurable quality for disconnect/reconnect status messages): **Necessary = Yes**. User-feedback requirements are core to UC-46 fairness/awareness; without measurable quality criteria, implementations can diverge and reviewers cannot objectively verify whether FR-013 is satisfied.
+- **CHK024** (explicit requirement traceability to UC/SC/AT): **Necessary = Yes**. Constitution-aligned review requires stable mapping from major disconnect policies to validation artifacts; without this, untested or weakly tested requirements may pass unnoticed.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK006, CHK021, and CHK024 in `specs/046-graceful-disconnect-handling/spec.md` (and align corresponding traceability/messaging wording in `quickstart.md` and `contracts/disconnect-handling-api.md` if needed).
+
+Suggested rerun:
+- `Run /speckit.specify` (focus on timeout-result timing boundary wording, measurable status-message quality criteria, and explicit requirement-to-UC/SC/AT traceability mapping)
+- `Run /speckit.plan` (if `/speckit.specify` changes traceability structure or review-gate dependency wording)
+
+### UC-46 Recheck (balanced.md)
+
+- [x] CHK001 Are requirements defined for all primary disconnect handling outcomes (detected disconnect, reconnect restore, timeout finalization)? [Completeness, Spec §User Story 1-3, Spec §FR-001..FR-007]
+- [x] CHK002 Are requirements explicit for fallback handling when explicit disconnect detection is unavailable? [Completeness, Spec §FR-009, Spec §User Story 3]
+- [x] CHK003 Are participant action-eligibility requirements fully documented for disconnected and rejoining states? [Completeness, Spec §FR-010, Data Model §PlayerParticipationState]
+- [x] CHK004 Is “match stays active and stable” defined with objective requirement language rather than qualitative interpretation? [Clarity, Ambiguity, Spec §FR-002, Spec §SC-001]
+- [x] CHK005 Is “current authoritative match state” described with sufficiently explicit fields for unambiguous reviewer interpretation? [Clarity, Spec §FR-005, Contract §Resynchronization Snapshot Event]
+- [x] CHK006 Is “immediately after timeout resolution” bounded clearly enough to avoid conflicting interpretations across teams? [Clarity, Ambiguity, Spec §FR-007]
+- [x] CHK007 Do turn-timer disconnect rules remain consistent between clarified session notes and functional requirements? [Consistency, Spec §Clarifications, Spec §FR-011]
+- [x] CHK008 Do both-disconnected timeout rules align across spec edge cases, requirements, and contract outcome reason semantics? [Consistency, Spec §Edge Cases, Spec §FR-012, Contract §Timeout Outcome Event]
+- [x] CHK009 Do reconnect identity mismatch requirements align between constitutional security statements and contract error semantics? [Consistency, Spec §CR-003, Spec §FR-014, Contract §Identity Mismatch Response]
+- [x] CHK010 Are acceptance scenarios written with objective pass/fail outcomes and no subjective wording? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK011 Can SC-005 reconnect reliability be evaluated objectively from requirement text (population, success definition, and threshold)? [Measurability, Spec §SC-005, Research §Decision 7]
+- [x] CHK012 Are success criteria internally consistent with clarified reconnect and timeout policies, including both-disconnected precedence? [Consistency, Spec §SC-001..SC-005, Spec §Clarifications]
+- [x] CHK013 Are primary, alternate, and exception scenario classes all represented in requirement statements, not only user-story prose? [Coverage, Spec §User Story 1-3, Spec §FR-001..FR-014]
+- [x] CHK014 Are recovery-path requirements explicit for reconnect attempts before timeout, including required resync-before-action behavior? [Coverage, Spec §FR-004..FR-005, Contract §Request Policy Rules]
+- [x] CHK015 Are requirements explicit for rejection outcomes when reconnect occurs after timer expiry or after match completion? [Coverage, Spec §FR-006, Contract §Timer Expired / Match Inactive Response]
+- [x] CHK016 Are repeated disconnect/reconnect cycle requirements fully specified for state continuity and non-contradictory outcome handling? [Edge Case, Spec §Edge Cases, Data Model §Participant lifecycle]
+- [x] CHK017 Are boundary-condition requirements explicit for reconnect attempts arriving exactly at timeout expiry? [Edge Case, Ambiguity, Spec §Edge Cases, Gap]
+- [x] CHK018 Are requirements explicit for silent unresponsive participants when no disconnect signal is emitted? [Edge Case, Spec §FR-009, Spec §User Story 3]
+- [x] CHK019 Are reliability requirements for reconnect restoration and timeout determinism specified with measurable, reviewer-checkable criteria? [Non-Functional, Spec §SC-003..SC-005, Plan §Performance Goals]
+- [x] CHK020 Are observability requirements for disconnect/reconnect/identity-mismatch outcomes explicitly specified or intentionally excluded? [Gap, Non-Functional, Contract §Disconnect Handling Diagnostics Summary, Plan §Quality Gate]
+- [x] CHK021 Are user-feedback quality requirements for disconnect/reconnect status messages measurable enough for objective review? [Clarity, Measurability, Spec §FR-013, Spec §Acceptance Scenario 1.4]
+- [x] CHK022 Are assumptions about session identity validation strength documented as enforceable requirements rather than implicit trust statements? [Assumption, Spec §Assumptions, Spec §FR-014, Research §Decision 5]
+- [x] CHK023 Are dependency boundaries for SQLite/Neo4j ownership and session-domain runtime state consistently documented across artifacts? [Dependency, Spec §CR-002, Plan §Technical Context, Data Model §Data Lifecycle Rules]
+- [x] CHK024 Is requirement traceability explicit enough for reviewers to map major disconnect policies to UC/SC/AT artifacts end-to-end? [Traceability, Spec §CR-006, Quickstart §Traceability]
+
+#### Summary: 24/24 items checked complete.

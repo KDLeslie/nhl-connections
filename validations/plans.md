@@ -487,3 +487,52 @@ Gap closure check:
 - Contract-level traceability is now explicit via `## FR Traceability Annotations`, aligning major FR policy guarantees with contract sections.
 
 Conclusion: previously reported UC-45 congruence gaps are fixed; `plan.md`, `data-model.md`, and `contracts/duplicate-player-submission-api.md` are now congruent with FR-015, FR-016, and D-001..D-003 semantics in `spec.md`.
+
+## UC-46
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, session-domain runtime lifecycle state for disconnect/reconnect/timeout handling, and keeps SQLite/Neo4j ownership boundaries unchanged).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core UC-46 lifecycle entities aligned with most functional requirements: `MatchSession`, `PlayerParticipationState`, `ReconnectAttempt`, `ResyncSnapshot`, `TimeoutOutcomeRecord`, and `ConnectionStatusNotification`.
+
+Data model is congruent for FR-001 through FR-006 and FR-008 through FR-015 baseline behavior (disconnect/unresponsive handling, reconnect identity validation, resync-before-action-eligibility, timer-driven timeout outcomes including both-disconnected precedence, and opponent status identity/state signaling).
+
+Congruence gap remains against current `spec.md` FR details:
+- FR-007 requires final match result delivery to remaining players within 2 seconds after timeout resolution finalization, but `data-model.md` does not explicitly encode this 2-second delivery policy as normative modeled timing constraints/validation semantics.
+
+### contracts interfaces check
+
+Contract covers connection status events, reconnect endpoint semantics (including identity mismatch rejection), resync snapshot event, timeout outcome event, and diagnostics summary.
+
+Contract is congruent for FR-001 through FR-006 and FR-008 through FR-015 externally visible behavior (disconnect/reconnect status messaging with subject identity, reconnect gating, resync publication, timeout outcome reasoning, fallback compatibility, and identity-safe reconnect rejection).
+
+Congruence gap remains against current `spec.md` FR details:
+- FR-007 quantified timing is not explicit in contract behavioral guarantees. The timeout outcome event is defined, but there is no explicit contract-level guarantee that final result delivery reaches remaining players within 2 seconds after timeout resolution finalization.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/disconnect-handling-api.md` explicitly encode FR-007’s 2-second final-result delivery semantics.
+
+Suggested rerun/refinement focus:
+- Add normative modeled timing policy for timeout-result dissemination (FR-007) in `data-model.md`.
+- Add explicit contract behavioral guarantee and observable timing semantics for timeout-result delivery within 2 seconds in `contracts/disconnect-handling-api.md`.
+
+### UC-46 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-007 2-second timeout-result dissemination policy is now explicitly modeled in `data-model.md` via `TimeoutResultDeliveryRecord` with normative validation rule `deliveryLatencyMs <= 2000` per remaining participant.
+- `TimeoutOutcomeRecord` now includes `resolutionFinalizedAt`, enabling explicit timing anchor semantics for dissemination validation.
+- Contract-level FR-007 timing guarantee is now explicit in `contracts/disconnect-handling-api.md` behavioral guarantees: final result delivery to each remaining player MUST occur within 2000 ms of `resolutionFinalizedAt`.
+- Timeout outcome event payload now includes observable timing fields (`resolutionFinalizedAt`, `deliveryDeadlineMs`, `deliveryLatencyMs`) for contract-level timing conformance checks.
+- Quickstart now includes explicit FR-007 verification flow for <=2000 ms timeout-result delivery latency.
+
+Conclusion: previously reported UC-46 congruence gaps are fixed; `plan.md`, `data-model.md`, and `contracts/disconnect-handling-api.md` are now congruent with FR-007 timing semantics in `spec.md`.

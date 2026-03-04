@@ -468,3 +468,60 @@ Options
 
 #### My response: <100ms after submission
 ----------------------------------------
+
+## UC-46
+
+## Question 1: How should turns behave while a player is disconnected (before the match timer expires)?
+Options
+- A: Keep turn timing normal; if the disconnected player’s turn time expires, that turn is lost and play continues.
+- B: Pause turn progression until the player reconnects or the match timer expires.
+- C: Automatically skip all disconnected player turns immediately until they reconnect.
+- D: Immediately forfeit the disconnected player as soon as disconnect is detected.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
+## Question 2: What should the match outcome be if both players remain disconnected until the game timer expires?
+Options
+- A: End the match as no-contest/draw because neither player remained active.
+- B: Award win to the player who disconnected last.
+- C: Award win to the player with better score at expiry.
+- D: Mark both players as timeout losers and record no winner.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: Whoever's turn timer expired first loses
+----------------------------------------
+
+## Question 3: What user-visible feedback should be shown to the connected player when an opponent disconnects and reconnects?
+Options
+- A: No explicit message; only gameplay state changes are visible.
+- B: Show status messages for both events: “opponent disconnected” and “opponent reconnected.”
+- C: Show only disconnect message; no reconnect confirmation.
+- D: Pause gameplay with a modal until reconnect or timeout.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+
+## Question 4: What reconnect success target should define acceptable reliability for this feature?
+Options
+- A: At least 99% of reconnect attempts within the timer window successfully restore the player.
+- B: At least 95% of reconnect attempts within the timer window successfully restore the player.
+- C: At least 90% of reconnect attempts within the timer window successfully restore the player.
+- D: No explicit reconnect reliability target.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+
+## Question 5: How should reconnect identity validation failures be handled?
+Options
+- A: Allow limited spectator rejoin when identity mismatch is detected.
+- B: Reject reconnect attempt and keep player out of match when identity does not match original participant.
+- C: Prompt connected opponent to approve reconnect attempt manually.
+- D: End the entire match immediately on any reconnect identity mismatch.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------

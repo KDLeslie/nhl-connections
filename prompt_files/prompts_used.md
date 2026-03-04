@@ -94,7 +94,7 @@ Please put the result of this analyze method into `validations/analyze.md` for t
 ### The following were sent to my own GitHub Copilot agent to help me with validation. I began using it for UC-03.
 
 ```
-For UC-XX, please check the following. You can find all the relevent files within a subfolder named `XXX-description-of-branch`, where XXX is the use case number. Then, following the pattern seen in `analyze.md`, please write your own validations into the file for UC-XX. Once that is done, please respond to me here with your opinion of whether we are good to go onto the next step, or if the validation did not pass. If the validation did not pass, please tell me why, so I can rerun the correct prompts in speckit.
+For UC-XX, please check the following. You can find all the relevent files within a subfolder named `XXX-description-of-branch`, where XXX is the use case number. Then, following the pattern seen in `validations/analyze.md`, please write your own validations into the file for UC-XX. Once that is done, please respond to me here with your opinion of whether we are good to go onto the next step, or if the validation did not pass. If the validation did not pass, please tell me why, so I can rerun the correct prompts in speckit.
 
 "Analyze the analysis table as shown in `validations/analyze.md`, and determine whether any actions should be taken to resolve any issues identified for the given use case in `validations/analyze.md`. These actions can be rerunning /specify, /plan, and/or /tasks. Please justify your action choices using valid reasons deriving from the table. Please do not edit the table in the file. Please look at how other use cases were handled in the file as a guiding template for your analysis."
 ```
@@ -102,6 +102,8 @@ For UC-XX, please check the following. You can find all the relevent files withi
 ### If analyze validation did not pass:
 
 Follow the recommended prompt actions in `validations/analyze.md` for UC-XX. Keep running the spec-kit commands defined as needed until the analyze report correctly fixes the discovered errors. Ensure you actually run /prompts:speckit.analyze to ensure all issues are resolved.
+
+Please fix all the issues in the table, and put the resulting metrics in the correct spot for UC-46 in `validations/analyze.md`, following the template of the other use cases.
 
 
 ```
