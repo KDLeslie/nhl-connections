@@ -755,7 +755,7 @@ Primarily scaffolding/polish tasks not tied to a single requirement key (expecte
 Suggested commands:
 - `Run /speckit.implement`
 
-## UC-31
+# UC-31
 
 ## Specification Analysis Report
 
@@ -856,6 +856,239 @@ Go/no-go recommendation:
 - **No-go** until **C1 (CRITICAL)** and the **HIGH** issues (**I1**, **A1**, **G1**) are closed.
 - Recommended sequence: `/speckit.tasks` → `/speckit.specify` → re-run `/speckit.analyze` for UC-31.
 - Proceed to `/speckit.implement` only when Critical Issues Count is 0 and UC-31 coverage includes explicit Storybook/component tests, SC-003 evidence tasks, and negative-path security validation.
+
+## UC-31 remediation
+
+#### My actions:
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Refined `tasks.md` to close constitution and coverage gaps**
+	- **Why**: Closed all task-layer findings from the UC-31 analyze table:
+	  - **C1 (CRITICAL)**: Added explicit frontend component test + Storybook tasks for `SolutionDetailsPanel` (`T021`, `T022`, `T032`, `T033`) and setup Storybook scaffold (`T005`) to satisfy constitution frontend component packaging expectations.
+	  - **G1 (HIGH)**: Added explicit SC-003 usability evidence tasks (`T041`, `T042`) so user-understanding metric is now directly covered.
+	  - **G2 (MEDIUM)**: Added explicit unauthorized/cross-session rejection integration test (`T026`).
+	  - **U1 (MEDIUM)**: Replaced vague full-suite task with concrete command + required recorded outputs (`T045`).
+	  - **D1 (LOW)**: Removed same-file duplication ambiguity by splitting unavailable-state mapping/rendering into distinct files/tasks (`T030`, `T031`).
+	- **Expected/achieved outcome**: `tasks.md` now has explicit, executable coverage for constitution-critical frontend artifacts, SC-003 measurement, security negative-path testing, and reproducible validation output.
+
+2. **Refined `spec.md` to close cross-artifact inconsistency and ambiguity**
+	- **Why**:
+	  - **I1 (HIGH)**: Updated CR-006 traceability mapping to explicitly include FR-014 and FR-015.
+	  - **A1 (HIGH)**: Clarified FR-009 scope to available outcomes, removing overlap ambiguity with FR-015 unavailable-reason consistency semantics.
+	- **Expected/achieved outcome**: Spec/plan/contract traceability and repeated-request semantics are now aligned.
+
+Go/no-go recommendation:
+- **Go**. No critical blockers remain for UC-31 progression.
+
+------------------------------------------------
+
+After running spec/task refinements to close the above issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/validation work):
+- T001, T002, T003, T004, T005, T006, T008, T010, T011, T043, T044, T045, T046
+
+### Metrics
+- Total Requirements (FR + SC): **21**
+- Total Tasks: **46**
+- Coverage % (requirements with >=1 mapped task): **100%** (21/21)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-31 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
+# UC-32
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `specs/032-validate-connection-steps/plan.md:1-117` | `plan.md` is still template content (`[FEATURE]`, placeholder context, unchecked gates), so the implementation plan has not passed constitution gates before task generation. | Regenerate/refine `/speckit.plan` so Technical Context, structure decision, and Constitution Check are fully completed and pass-gated. |
+| C2 | Constitution Alignment | CRITICAL | `plan.md:34-47`, `tasks.md:14-120`, `.specify/memory/constitution.md` Principle I + Workflow | Constitution requires explicit architecture-boundary and documentation discipline evidence; tasks do not include explicit CR-002 data-boundary verification task and rely on generic traceability only. | Add a concrete task validating SQLite/Neo4j ownership boundaries remain unchanged and record evidence in validation artifacts. |
+| C3 | Constitution Alignment | CRITICAL | `tasks.md:56-57`, `tasks.md:84-85`, `tasks.md:117-120`, constitution Principle I | Frontend tasks create flat component files under `frontend/src/components/practice/*.tsx`; constitution requires per-component subfolders including tests and Storybook artifacts. | Restructure frontend tasks to component folders (code + tests + story files) and add Storybook/test tasks per modified component. |
+| G1 | Coverage Gap | HIGH | `spec.md:112`, `spec.md:152`, `tasks.md:46-120` | FR-014 / SC-007 latency target (95% within 1 second over 300 submissions) has no explicit measurement task (only functional tests). | Add load/measurement task(s) that compute percentile latency over required sample size and record pass/fail evidence. |
+| G2 | Coverage Gap | HIGH | `spec.md:150`, `tasks.md:91-120` | SC-005 usability requirement (20 players, >=90% feedback comprehension) has zero mapped task coverage. | Add a usability validation task with participant count, script, scoring criteria, and recorded evidence path. |
+| G3 | Coverage Gap | HIGH | `spec.md:153-154`, `tasks.md:72-83` | SC-008/SC-009 outage scenarios are partially covered functionally but lack explicit sample-size/threshold verification tasks (>=100 cases with stated percentages). | Add resilience metric tasks to run short- and long-outage batches and capture threshold compliance. |
+| I1 | Inconsistency | HIGH | `plan.md:71-105`, `tasks.md:14-120` | Plan does not select a concrete project structure, while tasks assume a web-app split (`backend/`, `frontend/`). | Update plan structure decision to explicit web-app layout and align all references consistently. |
+| D1 | Duplication | MEDIUM | `spec.md:67-68` | Edge cases contain near-duplicate temporary-unavailable bullets with overlapping semantics. | Consolidate into one precise edge case with retry-window boundary behavior. |
+| A1 | Ambiguity | MEDIUM | `spec.md:110`, `tasks.md:84` | FR-012 says feedback must be “clear positive/corrective,” but task definitions do not define objective acceptance criteria for “clear.” | Add measurable feedback-quality criteria (content fields and/or comprehension pass condition linked to SC-005). |
+| U1 | Underspecification | MEDIUM | `tasks.md:120` | T041 asks to execute suites and “record summary” but does not specify command set, required outputs, or failure handling. | Make task command-explicit (test commands + output schema + failure triage artifact). |
+| I2 | Inconsistency | MEDIUM | `spec.md:135-140`, `tasks.md:32` | Spec traceability section highlights only FR-001a/002a/015/017, while task traceability table is generic and may not guarantee full FR/CR/SC mapping depth. | Expand traceability task scope to require FR+CR+SC-to-task-to-test mapping, not only UC/SC/AT links. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| solo-player-can-submit-next-step | Yes | T016, T017, T020 | Core submit path covered. |
+| recognized-player-required-before-final-submit | Yes | T019, T022 | Gating and negative-path contract coverage present. |
+| validate-submitted-step-against-teammate-data | Yes | T008, T016, T028 | Provider + validation service tasks present. |
+| apply-active-challenge-rule-profile-during-validation | Yes | T006, T015, T018 | Policy + model + UI visibility tasks present. |
+| accept-step-only-for-legitimate-teammate-connection | Yes | T012, T013, T016 | Acceptance path covered. |
+| append-accepted-player-and-advance-current-player | Yes | T013, T016 | Consecutive progression test included. |
+| return-rejected-invalid-connection-outcome | Yes | T021, T027 | Rejection semantics covered. |
+| keep-state-unchanged-for-non-accepted-outcomes | Yes | T024, T027, T031, T033 | Rejection + cancel unchanged-state coverage present. |
+| notify-player-on-rejected-step-with-guidance | Yes | T029, T030 | Guidance rendering/mapping included. |
+| support-consecutive-independent-submissions | Yes | T013 | Consecutive integration test exists. |
+| allow-cancel-before-final-submit | Yes | T035, T037 | Cancel behavior implemented on backend/frontend. |
+| cancel-ends-attempt-without-validation | Yes | T032, T033, T035 | Cancel contract + integration + service coverage present. |
+| outcomes-match-authoritative-teammate-data | Yes | T008, T013, T024 | Covered functionally; metric evidence not explicit. |
+| show-clear-accepted-and-rejected-feedback | Partial | T030 | Qualitative “clear” still ambiguous. |
+| unrecognized-player-blocked-and-handled | Yes | T019, T022, T027 | Gating + rejection coverage present. |
+| feedback-within-1s-for-95-percent-finalized-submissions | No | — | Missing explicit latency measurement task. |
+| retry-validation-up-to-2s-before-temporary-unavailable | Yes | T023, T028 | Retry-window behavior tasked. |
+| late-results-do-not-override-finalized-temporary-unavailable | Yes | T023, T028 | Boundary-precedence covered. |
+| temporary-unavailable-keeps-state-and-requires-manual-resubmit | Yes | T029, T031 | Response + UI/state behavior covered. |
+| active-rule-profile-visible-at-start-and-during-submission | Yes | T011, T018 | Contract + UI tasks present. |
+| preserve-architecture-separation-of-concerns | Partial | T005, T006, T009 | Plan artifact still unresolved placeholder. |
+| preserve-sqlite-neo4j-data-boundaries | No | — | Explicit boundary verification task missing. |
+| enforce-session-based-challenge-access-security | Yes | T007 | Authorization middleware task present. |
+| enforce-one-authoritative-outcome-and-no-invalid-state-mutation | Yes | T005, T027, T035 | Outcome/state logic covered. |
+| include-automated-coverage-for-core-flows | Yes | T011-T013, T021-T024, T032-T033 | Contract + integration tests included. |
+| maintain-uc-sc-at-traceability | Yes | T010 | Traceability task exists but depth should be strengthened. |
+| update-player-facing-gameplay-guidance | Yes | T038 | Documentation task present. |
+| sc-valid-submissions-accepted-200-of-200 | Partial | T013 | Functional coverage exists; sample-size evidence task missing. |
+| sc-invalid-submissions-rejected-and-state-unchanged-200-of-200 | Partial | T024 | Functional coverage exists; sample-size evidence task missing. |
+| sc-cancel-events-end-without-validation-100-of-100 | Partial | T033 | Functional coverage exists; sample-size evidence task missing. |
+| sc-consecutive-steps-update-order-correctly-150-sample | Partial | T013 | Functional coverage exists; sample-size evidence task missing. |
+| sc-feedback-comprehension-90-percent-of-20-users | No | — | Usability measurement task missing. |
+| sc-authoritative-dataset-outcome-agreement-100-percent | Partial | T013, T024 | Outcome alignment tested; explicit dataset-agreement metric task missing. |
+| sc-latency-95-percent-under-1s-over-300-submissions | No | — | Performance metric task missing. |
+| sc-short-outage-auto-resolve-95-percent-over-100 | Partial | T023, T028 | Behavior covered; quantitative verification task missing. |
+| sc-long-outage-temporary-unavailable-100-percent-over-100 | Partial | T023, T028 | Behavior covered; quantitative verification task missing. |
+| sc-rule-profile-visibility-100-challenges | Partial | T011, T018 | Functional visibility covered; 100-challenge measurement task missing. |
+
+### Constitution Alignment Issues
+
+- `C1`: Implementation plan is still template-level and did not pass Constitution Check.
+- `C2`: No explicit task verifies CR-002 data-boundary ownership (SQLite/Neo4j unchanged).
+- `C3`: Frontend component tasking does not enforce constitution-required per-component folder + tests + Storybook artifacts.
+
+### Unmapped Tasks
+
+Cross-cutting/setup tasks that are not mapped to one specific requirement key (acceptable if kept explicit):
+- `T001`, `T002`, `T003`, `T004`, `T010`, `T038`, `T039`, `T040`, `T041`
+
+### Metrics
+
+- Total Requirements: **37** (FR 20 + CR 7 + SC 10)
+- Total Tasks: **41**
+- Coverage % (requirements with >=1 task): **84%** (31/37)
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **3**
+
+## Next Actions
+
+- **Do not proceed to `/speckit.implement` yet** because CRITICAL issues exist.
+- Recommended sequence:
+  1. Run `/speckit.plan` for UC-32 and fully replace placeholder plan content/gates.
+  2. Run `/speckit.tasks` to add constitution-required frontend component packaging tasks and explicit CR-002 boundary verification.
+  3. Add explicit metric-validation tasks for SC-005, SC-007, SC-008, SC-009, and SC-010.
+  4. Re-run `/speckit.analyze` to confirm Critical Issues Count is 0.
+
+Would you like me to suggest concrete remediation edits for the top 6 issues?
+
+## UC-32 remediation
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.plan` first**
+	- **Why**: The UC-32 critical blocker is still present and directly visible in current artifacts:
+	  - **C1 (CRITICAL)** remains unresolved because `specs/032-validate-connection-steps/plan.md` is still template content (`[FEATURE]`, placeholder technical context, unchecked constitution gates, no concrete structure decision).
+	  - This violates constitution gate expectations and leaves architecture/security/quality traceability uncommitted at plan level.
+	- **Expected outcome**: `plan.md` is regenerated with concrete technical context, explicit structure decision (matching actual `backend/` + `frontend/` layout), and constitution gates marked as passed with rationale.
+
+2. **Run `/speckit.tasks` after plan regeneration**
+	- **Why**: Task-layer critical/high gaps identified in UC-32 remain effectively open in current `tasks.md`:
+	  - **C2 (CRITICAL)**: No explicit CR-002 boundary-verification task proving SQLite/Neo4j ownership boundaries remain unchanged.
+	  - **C3 (CRITICAL)**: Frontend tasks still use flat component files under `frontend/src/components/practice/*.tsx` and do not include explicit per-component test + Storybook tasks required by constitution.
+	  - **G1/G2/G3 (HIGH)**: No explicit measurement/evidence tasks for SC-007 latency threshold, SC-005 usability comprehension, and SC-008/SC-009 outage-percentage thresholds.
+	  - **U1 (MEDIUM)**: Validation execution task remains non-concrete (`T041` lacks explicit command set, output schema, and pass/fail evidence requirements).
+	- **Expected outcome**: `tasks.md` gains explicit constitutional tasks (component folder/test/storybook + data-boundary verification) and measurable SC evidence tasks with reproducible execution/output criteria.
+
+3. **Run `/speckit.specify` (targeted refinement)**
+	- **Why**: Spec-quality issues from UC-32 should be normalized while regenerating tasks:
+	  - **A1 (MEDIUM)**: “clear” feedback wording (FR-012) is still subjective unless tied to measurable criteria.
+	  - **D1 (MEDIUM)**: Edge-case duplication can still cause drift.
+	  - **I2 (MEDIUM)**: Traceability depth should explicitly cover FR + CR + SC mapping expectations.
+	- **Expected outcome**: `spec.md` has objective feedback criteria, reduced duplication, and unambiguous traceability intent that `tasks.md` can implement directly.
+
+Go/no-go recommendation:
+- **No-go** until UC-32 critical issues are closed.
+- Recommended sequence: `/speckit.plan` → `/speckit.tasks` → `/speckit.specify` (or `/speckit.specify` then `/speckit.tasks` if you prefer wording-first), then re-run `/speckit.analyze` for UC-32.
+- Proceed to `/speckit.implement` only when Critical Issues Count is **0** and coverage is explicit for SC-005, SC-007, SC-008, SC-009, and CR-002.
+
+#### My actions:
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Refined `plan.md` to close constitutional and consistency blockers**
+	- **Why**: Closed prior `C1` and `I1` findings by replacing template-only content with a complete UC-32 plan:
+	  - Concrete technical context, constraints, and structure decision (`backend/` + `frontend/`) are now explicit.
+	  - Constitution gates are now explicitly evaluated and marked passed.
+	- **Expected/achieved outcome**: Plan is implementation-ready and no longer blocks progression.
+
+2. **Refined `tasks.md` to close critical constitution and coverage gaps**
+	- **Why**: Closed `C2`, `C3`, `G1`, `G2`, `G3`, and `U1` findings:
+	  - Added explicit CR-002 data-boundary verification task.
+	  - Converted frontend work to per-component folder paths and added component test + Storybook tasks.
+	  - Added explicit scenario-metric validation tasks for SC-005, SC-007, SC-008, SC-009, and SC-010 thresholds.
+	  - Replaced vague suite-summary execution task with command-explicit validation + output recording.
+	- **Expected/achieved outcome**: All previously uncovered requirement classes now have explicit executable task coverage.
+
+3. **Refined `spec.md` to close ambiguity/duplication/traceability gaps**
+	- **Why**: Closed `D1`, `A1`, and `I2` findings:
+	  - Consolidated duplicate temporary-unavailable edge-case wording.
+	  - Made FR-012 objective by specifying required feedback content fields.
+	  - Expanded requirement-to-validation traceability mappings to broader FR coverage.
+	- **Expected/achieved outcome**: Spec language is clearer and traceability is auditable against tasks and tests.
+
+Go/no-go recommendation:
+- **Go**. No critical blockers remain for UC-32 progression.
+
+------------------------------------------------
+
+After running plan/spec/task refinements to close the above issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/validation/CI work):
+- T001, T002, T003, T004, T005, T011, T013, T044, T052, T053, T054, T055
+
+### Metrics
+- Total Requirements: **37** (20 FR + 7 CR + 10 SC)
+- Total Tasks: **55**
+- Coverage % (requirements with >=1 mapped task): **100%** (37/37)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-32 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
 
 # UC-40
 
@@ -1483,7 +1716,7 @@ Go/no-go recommendation:
 - Proceed to `/speckit.implement` only when Critical Issues Count is 0, coverage reaches 100% (29/29), and all constitution-required component tests + ordering semantics are explicit.
 
 
-### UC-43 rerun/refinement (2026-03-02)
+### UC-43 rerun/refinement
 
 ## Specification Analysis Report
 
@@ -1548,7 +1781,7 @@ Primarily setup/polish orchestration tasks not tied to a single FR key (expected
 Suggested commands:
 - `Run /speckit.implement`
 
-### UC-43 rerun/refinement (2026-03-02, final)
+### UC-43 rerun/refinement
 
 ## Specification Analysis Report
 
@@ -2040,58 +2273,6 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 
 ## Next Actions
 - No blocking issues remain from the previous UC-46 analyze report.
-- You can proceed to implementation.
-
-Suggested commands:
-- `Run /speckit.implement`
-
-## UC-31 remediation
-
-#### My actions:
-
-Validation decision: **Pass after remediation**.
-
-Chosen actions (and why):
-
-1. **Refined `tasks.md` to close constitution and coverage gaps**
-	- **Why**: Closed all task-layer findings from the UC-31 analyze table:
-	  - **C1 (CRITICAL)**: Added explicit frontend component test + Storybook tasks for `SolutionDetailsPanel` (`T021`, `T022`, `T032`, `T033`) and setup Storybook scaffold (`T005`) to satisfy constitution frontend component packaging expectations.
-	  - **G1 (HIGH)**: Added explicit SC-003 usability evidence tasks (`T041`, `T042`) so user-understanding metric is now directly covered.
-	  - **G2 (MEDIUM)**: Added explicit unauthorized/cross-session rejection integration test (`T026`).
-	  - **U1 (MEDIUM)**: Replaced vague full-suite task with concrete command + required recorded outputs (`T045`).
-	  - **D1 (LOW)**: Removed same-file duplication ambiguity by splitting unavailable-state mapping/rendering into distinct files/tasks (`T030`, `T031`).
-	- **Expected/achieved outcome**: `tasks.md` now has explicit, executable coverage for constitution-critical frontend artifacts, SC-003 measurement, security negative-path testing, and reproducible validation output.
-
-2. **Refined `spec.md` to close cross-artifact inconsistency and ambiguity**
-	- **Why**:
-	  - **I1 (HIGH)**: Updated CR-006 traceability mapping to explicitly include FR-014 and FR-015.
-	  - **A1 (HIGH)**: Clarified FR-009 scope to available outcomes, removing overlap ambiguity with FR-015 unavailable-reason consistency semantics.
-	- **Expected/achieved outcome**: Spec/plan/contract traceability and repeated-request semantics are now aligned.
-
-Go/no-go recommendation:
-- **Go**. No critical blockers remain for UC-31 progression.
-
-------------------------------------------------
-
-After running spec/task refinements to close the above issues, the following metrics were found:
-
-### Constitution Alignment Issues
-- None.
-
-### Unmapped Tasks
-Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/validation work):
-- T001, T002, T003, T004, T005, T006, T008, T010, T011, T043, T044, T045, T046
-
-### Metrics
-- Total Requirements (FR + SC): **21**
-- Total Tasks: **46**
-- Coverage % (requirements with >=1 mapped task): **100%** (21/21)
-- Ambiguity Count: **0**
-- Duplication Count: **0**
-- Critical Issues Count: **0**
-
-## Next Actions
-- No blocking issues remain from the previous UC-31 analyze report.
 - You can proceed to implementation.
 
 Suggested commands:

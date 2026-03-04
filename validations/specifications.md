@@ -164,6 +164,32 @@ The success criteria are not direct restatements from UC-31/SC-31/AT-31, but the
 
 Validation result: pass for UC-31 under the updated criterion (clarification changes allowed).
 
+## UC-32
+
+User story 1 (Validate Correct Step) is from the summary of UC-32, and is consistent with SC-32 main scenario narrative.
+Main acceptance scenario is repeated from AT-32-01.
+Main flow outcome (step validated as legitimate teammate connection and continuation allowed) is repeated from SC-32 main narrative and AT-32-01 expected results.
+Multiple-step validation behavior is repeated from AT-32-02.
+User story 2 (Reject Incorrect Step Without Progress Loss) is from the summary of UC-32, and is consistent with SC-32 Alternative Scenario 3a.
+Side flow is repeated from UC-32 extension 3a and SC-32 Alternative Scenario 3a.
+Side flow is repeated from AT-32-03.
+Invalid step non-advancement behavior is repeated from AT-32-04.
+User story 3 (Cancel Submission Cleanly) is from the summary of UC-32, and is consistent with SC-32 Alternative Scenario 1a.
+Side flow is repeated from UC-32 extension 1a and SC-32 Alternative Scenario 1a.
+Side flow is repeated from AT-32-05.
+Clear feedback behavior is repeated from AT-32-06.
+Database-backed validation behavior is repeated from AT-32-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-32/SC-32/AT-32 flow behavior for submission, validation against teammate data, accept/reject outcomes, chain progression, unchanged-state on rejection/cancel, clear feedback, and database-backed validation.
+FR-001a (block unrecognized player submission), FR-002a (apply match-specific teammate-rule profile), FR-011 (profile-qualified validation outcome matching), FR-013 (unrecognized-player guidance), FR-014 (1-second 95th-percentile feedback target), FR-015/FR-016 (2-second auto-retry for temporary unavailability with manual resubmit guidance), and FR-017 (visible teammate-rule profile display) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Active Challenge, Connection Step Submission, Step Validation Outcome, Teammate Relationship Record), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-32/SC-32/AT-32, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-32 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.

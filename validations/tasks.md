@@ -84,6 +84,27 @@ The dependency declarations in the execution-order section are internally consis
 
 So, there are no invalid blocking dependencies in the UC-31 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-32
+
+There are phase-level blocking dependencies in `specs/032-validate-connection-steps/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared submission-outcome constants, active-rule-profile policy helpers, challenge-owner authorization middleware, authoritative teammate-data provider interfaces, response mapping utilities, traceability scaffolding, CR-002 boundary-verification documentation, and CI workflow setup are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed with story-level independence after foundation completion, while each story preserves coherent internal ordering (contract/integration tests first, then backend models/services/routes/controllers, then frontend components/tests/Storybook, then API service wiring).
+
+Within stories, dependencies are consistent and non-circular:
+- US1 establishes the core challenge-state retrieval and valid-step acceptance flow.
+- US2 extends submission handling with rejection paths (invalid/unrecognized/temporary-unavailable), retry-window boundary precedence (FR-015a), and unchanged-state guarantees, building on the submission pipeline created in US1. This is valid sequencing because US2 rejection logic depends on the shared submission service infrastructure initialized in US1.
+- US3 handles cancel-before-submit lifecycle without validation execution, depending only on foundational draft-submission primitives and the shared submission service interface established in Phase 2 and extended by US1. US3 is independent of US2 rejection logic and can proceed in parallel with US2 after US1 completion.
+
+Phase 6 (Polish & Cross-Cutting) tasks include constitution-compliant evidence collection (SC-001 through SC-010 sample-threshold validations with recorded results, quickstart execution notes, plan-validation updates, explicit contract/integration suite command execution with output capture, and constitution-gate evidence checklist validation). These tasks are positioned after core story implementation and function as closure gates without introducing circular or deadlocking dependencies.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, US1 enables US2/US3 (with US2 depending explicitly on US1 submission pipeline while US3 can proceed independently after foundational readiness), and polish depends on selected story completion.
+
+The documented parallel execution examples explicitly show which tasks can run concurrently within and across stories (e.g., US1 tests T014/T015/T016 can run in parallel, US1 models/components T017/T018/T021/T022 can run in parallel; US2/US3 follow similar patterns after US1 pipeline readiness).
+
+So, there are no invalid blocking dependencies in the UC-32 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).

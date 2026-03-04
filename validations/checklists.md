@@ -610,6 +610,114 @@ Suggested rerun:
 - `Run /speckit.specify`
 - `Run /speckit.plan` (if the requirement updates change dependency wording, performance boundaries, or traceability mappings)
 
+## UC-32
+
+**Q1. Which source scope should this requirements-quality checklist evaluate for UC-32?**
+
+A) `spec.md` only
+B) `spec.md` + `plan.md`
+C) `spec.md` + `plan.md` + `research.md` + `data-model.md` + `contracts/` + `quickstart.md`
+
+**Q2. What depth should I target?**
+
+A) Lightweight (10-15 items)
+B) Standard (16-25 items)
+C) Formal (26-40 items)
+
+**Q3. Which risk focus should be mandatory in this checklist?**
+
+A) Rule-profile consistency + terminology clarity
+B) Non-functional measurability (1s feedback, 2s retry)
+C) Scenario/edge coverage (invalid, cancel, dependency outage)
+D) Balanced A+B+C
+
+#### My response: C, B, A
+
+### UC-32 Checked Checklist (rule-profile.md)
+
+- [x] CHK001 Are requirement statements explicit about where the active teammate-rule profile is shown at challenge start and during submission flow? [Completeness, Spec §FR-017, Spec §Clarifications]
+- [x] CHK002 Are requirement statements complete for recognized-player gating across both draft-entry and final-submit contexts? [Completeness, Spec §FR-001a/FR-013, Data Model §StepDraftSubmission]
+- [x] CHK003 Are temporary-unavailable requirements complete for both retry-window behavior and post-window manual resubmission expectations? [Completeness, Spec §FR-015/FR-016, Contract §Dependency Unavailable Response]
+- [x] CHK004 Are non-mutating state requirements present for every non-accepted outcome class (invalid, canceled, temporary unavailable)? [Completeness, Spec §FR-006/FR-010/FR-016]
+- [ ] CHK005 Is the term “active match rule profile” defined clearly enough to avoid confusion with challenge/session terminology? [Clarity, Ambiguity, Spec §FR-002a/FR-017, Data Model §ValidationRuleProfile]
+- [ ] CHK006 Is “recognized NHL player identity” specified with unambiguous identity source language rather than implied lookup behavior? [Clarity, Spec §FR-001a/FR-013, Research §Decision 1]
+- [x] CHK007 Is “clear feedback” translated into measurable or objective wording beyond qualitative descriptors? [Clarity, Measurability, Spec §FR-012, Spec §SC-005]
+- [ ] CHK008 Is the 2-second retry window requirement clear on start/end boundaries and outcome precedence when recovery occurs near the boundary? [Clarity, Ambiguity, Spec §FR-015/FR-016, Data Model §TeammateValidationRecord]
+- [x] CHK009 Do rule-profile requirements remain consistent across spec, contract, and data model artifacts? [Consistency, Spec §FR-002a/FR-017, Contract §Get Active Solo Challenge State, Data Model §ValidationRuleProfile]
+- [x] CHK010 Do recognized-player gating requirements align between spec wording and contract rejection semantics? [Consistency, Spec §FR-001a/FR-013, Contract §Player Selection Invalid Response]
+- [x] CHK011 Do temporary-unavailable semantics align across FR statements, contract payload fields, and quickstart expectations? [Consistency, Spec §FR-015/FR-016, Contract §Dependency Unavailable Response, Quickstart §10]
+- [ ] CHK012 Does submission-outcome terminology stay canonical across artifacts (`accepted`, `rejected_invalid_connection`, `temporary_unavailable`, `canceled`)? [Consistency, Terminology, Data Model §StepSubmissionAttempt, Contract §Submit Connection Step]
+- [x] CHK013 Are success criteria for feedback latency and retry recovery objectively measurable with explicit sample size and threshold definitions? [Acceptance Criteria, Measurability, Spec §SC-007/SC-008/SC-009]
+- [ ] CHK014 Is requirement-to-acceptance linkage explicit enough for reviewers to map each high-risk FR (FR-001a, FR-002a, FR-015, FR-017) to measurable outcomes? [Traceability, Spec §CR-006, Contract §FR Traceability Annotations]
+- [x] CHK015 Are primary, alternate, and exception requirement classes all represented with explicit requirement language rather than only scenario prose? [Coverage, Spec §User Scenarios & Testing, Spec §FR-001..FR-017]
+- [x] CHK016 Are recovery-path requirements defined for transient dependency failures that recover within and beyond the retry window? [Coverage, Recovery, Spec §FR-015/FR-016, Quickstart §10]
+- [x] CHK017 Are requirement statements explicit for rapid-repeat submission conflict handling and one-outcome-per-submission determinism? [Coverage, Edge Case, Research §Decision 7, Data Model §StepSubmissionAttempt]
+- [x] CHK018 Are assumption statements about authoritative teammate data availability converted into enforceable dependency requirements where needed? [Assumption, Dependency, Spec §Assumptions/Dependencies]
+- [x] CHK019 Are rule-profile dependencies documented with ownership boundaries that stay consistent with constitutional data-boundary requirements? [Dependency, Spec §CR-002, Plan §Constitution Check]
+- [ ] CHK020 Does any conflict remain between UC/AT baseline teammate rules and the clarified “rules differ per match” policy, and is precedence explicitly specified? [Conflict, Spec §Clarifications, UCs/UC-32.md, ATs/AT-32.md]
+
+#### Summary: 14/20 items checked complete.
+
+### UC-32 validation outcome (rule-profile.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 6 checklist items remain incomplete (CHK005, CHK006, CHK008, CHK012, CHK014, CHK020). These gaps affect terminology clarity, identity-source specification, retry-window boundary precision, canonical terminology consistency, high-risk FR traceability, and rule-precedence resolution needed for consistent implementation and review.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK005** (clear definition of "active match rule profile" vs challenge/session terminology): **Necessary = Yes**. The CMS needs unambiguous terminology to avoid confusion between rule-profile binding (which is per-match/challenge-specific) and session management concepts, ensuring consistent implementation across validation and UI components.
+- **CHK006** (unambiguous "recognized NHL player identity" source specification): **Necessary = Yes**. Without explicit identity-source wording, different components might interpret player recognition differently (e.g., name matching vs. ID lookup vs. fuzzy search), leading to inconsistent gating behavior.
+- **CHK008** (clear 2-second retry-window start/end boundaries and near-boundary recovery precedence): **Necessary = Yes**. Edge-case behavior when dependency recovers at ~1.9 seconds must be deterministic to prevent flaky test results and unpredictable user experience.
+- **CHK012** (canonical submission-outcome terminology across all artifacts): **Necessary = Yes**. Inconsistent outcome naming (e.g., "rejected_invalid" vs "invalid_connection" vs "not_teammates") creates contract/implementation mismatches and makes traceability validation unreliable.
+- **CHK014** (explicit requirement-to-acceptance linkage for high-risk FRs): **Necessary = Yes**. FR-001a (recognized-only gating), FR-002a (rule-profile binding), FR-015 (retry window), and FR-017 (profile visibility) are critical behaviors that need explicit SC mapping so PR reviewers can verify test coverage without inference.
+- **CHK020** (explicit precedence for UC/AT baseline teammate rules vs clarified "per-match rules"): **Necessary = Yes**. UC-32/AT-32 baseline narratives may assume uniform teammate validation, but clarifications introduced per-match rule variability; without explicit precedence documentation, implementations might follow contradictory assumptions.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK005, CHK006, CHK008, CHK012, CHK014, and CHK020 by:
+1. Adding explicit terminology definitions (match-rule-profile, recognized-player-identity, canonical outcome names)
+2. Clarifying 2-second retry window boundary semantics
+3. Adding explicit FR-to-SC traceability for high-risk requirements
+4. Documenting rule-precedence between UC/AT baseline and clarified per-match behavior
+
+in `specs/032-validate-connection-steps/spec.md` and aligning contract/data-model/research wording accordingly.
+
+Suggested rerun:
+- `Run /speckit.specify` (to resolve terminology, boundary, and traceability gaps)
+- `Run /speckit.plan` (if spec updates affect planning context or constitutional alignment)
+
+### UC-32 Recheck (rule-profile.md)
+
+- [x] CHK001 Are requirement statements explicit about where the active teammate-rule profile is shown at challenge start and during submission flow? [Completeness, Spec §FR-017, Spec §Clarifications]
+- [x] CHK002 Are requirement statements complete for recognized-player gating across both draft-entry and final-submit contexts? [Completeness, Spec §FR-001a/FR-013, Data Model §StepDraftSubmission]
+- [x] CHK003 Are temporary-unavailable requirements complete for both retry-window behavior and post-window manual resubmission expectations? [Completeness, Spec §FR-015/FR-016, Contract §Dependency Unavailable Response]
+- [x] CHK004 Are non-mutating state requirements present for every non-accepted outcome class (invalid, canceled, temporary unavailable)? [Completeness, Spec §FR-006/FR-010/FR-016]
+- [x] CHK005 Is the term “active match rule profile” defined clearly enough to avoid confusion with challenge/session terminology? [Clarity, Ambiguity, Spec §Terminology and Rule Precedence, Data Model §ValidationRuleProfile]
+- [x] CHK006 Is “recognized NHL player identity” specified with unambiguous identity source language rather than implied lookup behavior? [Clarity, Spec §FR-001a/FR-013, Research §Decision 1]
+- [x] CHK007 Is “clear feedback” translated into measurable or objective wording beyond qualitative descriptors? [Clarity, Measurability, Spec §FR-012, Spec §SC-005]
+- [x] CHK008 Is the 2-second retry window requirement clear on start/end boundaries and outcome precedence when recovery occurs near the boundary? [Clarity, Ambiguity, Spec §FR-015/FR-015a/FR-016, Data Model §TeammateValidationRecord]
+- [x] CHK009 Do rule-profile requirements remain consistent across spec, contract, and data model artifacts? [Consistency, Spec §FR-002a/FR-017, Contract §Get Active Solo Challenge State, Data Model §ValidationRuleProfile]
+- [x] CHK010 Do recognized-player gating requirements align between spec wording and contract rejection semantics? [Consistency, Spec §FR-001a/FR-013, Contract §Player Selection Invalid Response]
+- [x] CHK011 Do temporary-unavailable semantics align across FR statements, contract payload fields, and quickstart expectations? [Consistency, Spec §FR-015/FR-016, Contract §Dependency Unavailable Response, Quickstart §10]
+- [x] CHK012 Does submission-outcome terminology stay canonical across artifacts (`accepted`, `rejected_invalid_connection`, `temporary_unavailable`, `canceled`)? [Consistency, Terminology, Spec §Key Entities, Data Model §StepSubmissionAttempt, Contract §Submit Connection Step]
+- [x] CHK013 Are success criteria for feedback latency and retry recovery objectively measurable with explicit sample size and threshold definitions? [Acceptance Criteria, Measurability, Spec §SC-007/SC-008/SC-009]
+- [x] CHK014 Is requirement-to-acceptance linkage explicit enough for reviewers to map each high-risk FR (FR-001a, FR-002a, FR-015, FR-017) to measurable outcomes? [Traceability, Spec §Requirement-to-Validation Traceability, Contract §FR Traceability Annotations]
+- [x] CHK015 Are primary, alternate, and exception requirement classes all represented with explicit requirement language rather than only scenario prose? [Coverage, Spec §User Scenarios & Testing, Spec §FR-001..FR-017]
+- [x] CHK016 Are recovery-path requirements defined for transient dependency failures that recover within and beyond the retry window? [Coverage, Recovery, Spec §FR-015/FR-016, Quickstart §10]
+- [x] CHK017 Are requirement statements explicit for rapid-repeat submission conflict handling and one-outcome-per-submission determinism? [Coverage, Edge Case, Research §Decision 7, Data Model §StepSubmissionAttempt]
+- [x] CHK018 Are assumption statements about authoritative teammate data availability converted into enforceable dependency requirements where needed? [Assumption, Dependency, Spec §Assumptions/Dependencies]
+- [x] CHK019 Are rule-profile dependencies documented with ownership boundaries that stay consistent with constitutional data-boundary requirements? [Dependency, Spec §CR-002, Plan §Constitution Check]
+- [x] CHK020 Does any conflict remain between UC/AT baseline teammate rules and the clarified “rules differ per match” policy, and is precedence explicitly specified? [Conflict, Spec §Terminology and Rule Precedence, Spec §Clarifications, UCs/UC-32.md, ATs/AT-32.md]
+
+#### Summary: 20/20 items checked complete.
+
+### UC-32 recheck validation outcome
+
+Result: **Pass** for standard PR review gate.
+
+Reason: All previously open checklist items (CHK005, CHK006, CHK008, CHK012, CHK014, CHK020) are now resolved via explicit terminology normalization, authoritative identity-source wording, retry-boundary precedence semantics, canonical outcome naming cleanup, high-risk FR-to-SC traceability, and explicit UC/AT-baseline precedence for per-challenge rule profiles.
+
 ## UC-40
 
 **Q1. Which checklist focus should be mandatory for this UC-40 run?**

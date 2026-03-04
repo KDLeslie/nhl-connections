@@ -39,6 +39,8 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - Session-domain runtime data for active practice attempts/chains; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph + validation (030-single-player-practice)
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, session/token validation utilities, gameplay result retrieval service, existing solo-practice attempt services (031-view-solution-steps)
 - Session-domain runtime data for completed-attempt solution paths and solution-details reads; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation (031-view-solution-steps)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, solo challenge state service, gameplay validation service, session/token validation utilities, NHL graph teammate-validation service, React gameplay submission UI (032-validate-connection-steps)
+- Session-domain runtime state for active challenge, draft submission, validation outcomes, and feedback timing; SQLite identity/profile ownership unchanged; Neo4j gameplay graph ownership unchanged (032-validate-connection-steps)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -58,9 +60,8 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 032-validate-connection-steps: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, solo challenge state service, gameplay validation service, session/token validation utilities, NHL graph teammate-validation service, React gameplay submission UI
 - 031-view-solution-steps: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, session/token validation utilities, gameplay result retrieval service, existing solo-practice attempt services
-- 031-view-solution-steps: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, session/token validation utilities, gameplay result retrieval service, existing solo-practice attempt services
-- 030-single-player-practice: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, gameplay validation service, session/token utilities, NHL graph path/teammate validation service
 
 
 <!-- MANUAL ADDITIONS START -->

@@ -277,6 +277,62 @@ Options
 #### My response: A
 ----------------------------------------
 
+## UC-32
+
+## Question 1: How should unrecognized/non-NHL player input be handled during step submission?
+Options
+- A: Treat unrecognized/non-NHL submissions as a distinct rejection reason (`unrecognized player`) and keep chain/current player unchanged.
+- B: Treat unrecognized/non-NHL submissions as generic `invalid step` (same as non-teammate) and keep state unchanged.
+- C: Block submit until a recognized player is selected, so unrecognized input never reaches validation.
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C, only allow recognized players to be selected
+----------------------------------------
+
+## Question 2: What validation-feedback latency target should apply?
+Options
+- A: No explicit validation-feedback latency target in this feature.
+- B: Show accept/reject feedback within 2 seconds for at least 95% of submissions in normal operation.
+- C: Show accept/reject feedback within 1 second for at least 95% of submissions in normal operation.
+- D: Show accept/reject feedback within 3 seconds for at least 99% of submissions in normal operation.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: C
+----------------------------------------
+
+## Question 3: How should temporary teammate-data unavailability be handled during validation?
+Options
+- A: Fail immediately when teammate data is unavailable; show retry guidance and require manual resubmission.
+- B: Auto-retry validation for up to 2 seconds, then show temporary-unavailable feedback and require manual resubmission.
+- C: Keep retrying until service recovers, then resolve submission without user action.
+- D: Queue submission and process later in background while user continues.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+
+## Question 4: Which teammate eligibility rule should validation use?
+Options
+- A: Count as teammates only if both players were on the same NHL team with overlapping regular-season tenure.
+- B: Count as teammates if they were on the same NHL team in any season, even without overlap.
+- C: Count as teammates if they were on NHL or non-NHL affiliated teams together (preseason/minors/international).
+- D: Rules differ per match (rule profile selected per match).
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: D, rules differ per match
+----------------------------------------
+
+## Question 5: How should the active teammate-rule profile be communicated to players?
+Options
+- A: Show the active teammate-rule profile clearly at challenge start and keep it visible during step submission.
+- B: Show the active rule only once at challenge start, then hide it during play.
+- C: Do not show rule details; players infer behavior from validation outcomes.
+- D: Reveal the active rule only after an invalid submission.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?

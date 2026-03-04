@@ -257,6 +257,57 @@ Gap closure check:
 
 Conclusion: previously reported UC-31 congruence gaps are fixed; plan/design artifacts are now congruent with the current FR set.
 
+## UC-32
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, session-domain runtime state for active challenge and submission outcomes, SQLite identity/profile ownership unchanged, Neo4j gameplay graph ownership unchanged).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core UC-32 entities aligned with most functional requirements: `SoloChallengeSession` with rule-profile binding and chain progression, `ValidationRuleProfile` with profile-specific teammate eligibility policies, `StepDraftSubmission` with recognized-player-only gating, `StepSubmissionAttempt` with distinct outcome types and latency tracking, `TeammateValidationRecord` with 2-second retry-window policy, and `ChallengeFeedbackEvent` for user-visible feedback.
+
+Data model is congruent for FR-001 through FR-014 and FR-017 baseline behavior (submission gating, profile-aware validation, non-mutating rejection/cancel, clear feedback, feedback-latency tracking, and profile visibility).
+
+Congruence gaps remain against current `spec.md` FR details:
+
+- FR-015 and FR-015a define explicit 2-second retry-window boundary semantics and outcome precedence (results arriving at or before 2-second boundary determine the outcome; results after the boundary do not override finalized `temporary_unavailable`). The data model defines `retryDurationMs <= 2000` and a `temporary_unavailable` outcome state, but does not explicitly encode the boundary-precedence rule as a normative state-transition constraint (i.e., "if feedback already shown for temporary_unavailable at 1950ms, a positive validation result arriving at 2100ms must not change the state").
+
+- The terminology section in spec.md explicitly clarifies "active challenge rule profile" (not "active match rule profile") and documents the precedence rule for per-challenge profiles versus UC/AT baseline wording. The data model uses `ruleProfileId` and `ValidationRuleProfile`, but does not explicitly document or encode the terminology normalization and rule-precedence rule as a modeled policy constraint.
+
+### contracts interfaces check
+
+Contract covers challenge-state retrieval, step submission, and cancellation operations, with role-specific success responses, outcome-specific failure responses, and feedback-latency observable fields.
+
+Contract is congruent for FR-001/FR-001a recognized-player gating (via request policy rules), FR-002/FR-002a/FR-003 profile-aware acceptance semantics, FR-004 chain progression on accepted outcomes, FR-005/FR-006/FR-007 rejection and unchanged-state guarantees with corrective messaging, FR-008 consecutive independent submissions, FR-009/FR-010 cancellation semantics, FR-011 authoritative outcome matching, FR-012 clear feedback payloads, FR-013 unrecognized-player rejection, FR-014 feedback-latency measurement, FR-015/FR-016 temporary-unavailable retry and manual resubmission, and FR-017 rule-profile visibility.
+
+Congruence gaps remain against current `spec.md` FR details:
+
+- FR-015a boundary-precedence rule (outcomes arriving after 2-second window do not override finalized `temporary_unavailable`) is not explicitly stated in contract behavioral guarantees or policy rules. The contract defines `retryWindowMs = 2000` but does not explicitly guarantee that a late-arriving positive validation result will not change an already-finalized temporary_unavailable outcome.
+
+- Terminology for "active challenge rule profile" is not consistently enforced in contract payloads or policy annotations. The contract uses `activeRuleProfile` in the challenge-state response, which is correct, but the FR Traceability Annotations section does not explicitly cross-reference the terminology normalization and rule-precedence clarifications from spec.md §Terminology.
+
+Overall validation result: **Did not pass yet**. The branch is close, but not fully congruent with FR-015a and terminology clarifications in `spec.md`. Rerun/refine plan generation so `data-model.md` explicitly encodes FR-015a boundary-precedence rule as a normative state-transition constraint, and `contracts/step-validation-api.md` explicitly guarantees FR-015a behavior and includes terminology clarification cross-references in policy rules and traceability annotations.
+
+### UC-32 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-015a boundary-precedence semantics are now explicit in `data-model.md` as normative validation/state-transition constraints via `retryWindowMs = 2000`, `retryWindowClosedAt`, explicit at-or-before boundary outcome determination, and explicit prohibition of late-result override after finalized `temporary_unavailable`.
+- Submission lifecycle now explicitly encodes the non-mutating late-arrival boundary case (`resolved(temporary_unavailable)` remains unchanged on post-boundary result arrival).
+- Contract policy rules now explicitly define retry-window boundary semantics and state that results after the 2-second boundary cannot override finalized `temporary_unavailable`.
+- Contract behavioral guarantees now explicitly enforce that a finalized `temporary_unavailable` outcome is terminal with respect to late authoritative results.
+- Contract policy + traceability annotations now explicitly use canonical **active challenge rule profile** terminology and cross-reference spec terminology/rule-precedence clarifications.
+
+Conclusion: previously reported UC-32 congruence gaps are fixed; plan/design artifacts are now congruent with FR-015a boundary precedence and terminology/rule-precedence requirements in `spec.md`.
+
 ## UC-40
 
 ### plan.md check
