@@ -167,6 +167,51 @@ No major contract congruence gaps found for UC-04 FR details.
 
 Overall validation result: **pass**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/profile-summary-api.md` are congruent with the current UC-04 functional requirements in `spec.md`.
 
+## UC-30
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, session-domain runtime practice data, and keeps SQLite/Neo4j ownership boundaries unchanged).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, authoritative validation integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core UC-30 entities and transitions aligned with most functional requirements: challenge generation attempts (3 automatic retries and 15-second timeout semantics), session-scoped attempt lifecycle, accepted/rejected submission outcomes, chain progression, completion result, and session-end discard behavior.
+
+Data model is congruent for FR-001 through FR-007, FR-009 through FR-017, FR-019, and FR-020 coverage intent (start constraints, immutable rejection state, completion locking behavior support, startup timeout/retry policy, session-only retention, repeated-player rejection, dependency-unavailable rejection).
+
+Congruence gap remains against current `spec.md` FR details:
+- FR-008a requires every rejection message to include three explicit components (reason category, immediate corrective next step, and unchanged-progress confirmation), but `ConnectionSubmission` currently models only a generic `outcomeMessage` and does not explicitly model those required structured message fields as normative data constraints.
+
+### contracts interfaces check
+
+Contract covers start, submit, exit, and current-state interfaces, and includes explicit startup-failure handling (3 retries + 15-second timeout), structured rejection categories, repeated-player rejection, dependency-unavailable retry guidance, and post-completion submission rejection behavior.
+
+Contract is congruent for FR-001 through FR-017, FR-019, and FR-020 in externally visible behavior.
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-018 requires in-progress display to include Start Player, End Player, current player, accepted chain sequence, and current step count. `GET /api/practice/single-player/{practiceAttemptId}` satisfies this, but startup success response does not explicitly include `currentPlayer`, leaving an avoidable ambiguity at attempt initialization.
+- FR traceability annotations in contract currently stop at FR-017 and do not explicitly map FR-018 through FR-020, even though endpoint semantics largely cover FR-019/FR-020; this is a traceability congruence gap relative to current FR set completeness expectations.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/single-player-practice-api.md` explicitly encode FR-008a structured rejection-message fields and close FR-018/traceability ambiguities (including explicit FR-018..FR-020 mapping).
+
+### UC-30 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-008a structured rejection-message requirements are now explicitly encoded in `data-model.md` as normative fields/constraints (`reasonCategory`, `nextStepCode`, `progressUnchanged=true`) within `ConnectionSubmission`.
+- Startup success contract now explicitly includes `currentPlayer` initialized to `startPlayer`, removing FR-018 initialization ambiguity.
+- Contract FR traceability annotations now explicitly map FR-018, FR-019, and FR-020 with direct interface coverage statements.
+- Submission-time dependency-unavailable handling remains explicit and congruent in both model and contract, including required retry guidance and unchanged-progress confirmation semantics.
+
+Conclusion: previously reported UC-30 congruence gaps are fixed; plan/design artifacts are now congruent with the current FR set.
+
 ## UC-40
 
 ### plan.md check

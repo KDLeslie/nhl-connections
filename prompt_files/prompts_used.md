@@ -103,7 +103,7 @@ For UC-XX, please check the following. You can find all the relevent files withi
 
 Follow the recommended prompt actions in `validations/analyze.md` for UC-XX. Keep running the spec-kit commands defined as needed until the analyze report correctly fixes the discovered errors. Ensure you actually run /prompts:speckit.analyze to ensure all issues are resolved.
 
-Please fix all the issues in the table, and put the resulting metrics in the correct spot for UC-46 in `validations/analyze.md`, following the template of the other use cases.
+Please fix all the issues in the table, and put the resulting metrics in the correct spot for UC-XX in `validations/analyze.md`, following the template of the other use cases.
 
 
 ```

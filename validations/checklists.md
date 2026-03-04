@@ -443,6 +443,100 @@ Result: **Pass** for standard PR review gate.
 
 Reason: All previously open checklist items were resolved by adding explicit FR-to-acceptance traceability, introducing a requirement and scenarios for in-view session expiry boundary handling, and adding a detailed traceability matrix.
 
+## UC-30
+
+**Q1. Which requirement-quality focus should be mandatory for UC-30?**
+A) Scenario + edge-case coverage only
+B) Clarity + measurability only
+C) Full-spectrum (coverage, clarity, consistency, NFR, dependencies, traceability)
+
+**Q2. Who will primarily use this checklist?**
+A) Spec author pre-implementation
+B) PR reviewer
+C) QA handoff
+
+**Q3. What depth should I target?**
+A) Lightweight (10–14 items)
+B) Standard (15–22 items)
+C) Formal gate (23–35 items)
+
+#### My response: C, B, B
+
+### UC-30 Checked Checklist (review.md)
+
+- [x] CHK001 Are startup requirements fully specified for success, generation-failure retry, and timeout outcomes? [Completeness, Spec §User Story 1, Spec §FR-001/FR-003/FR-013/FR-017]
+- [x] CHK002 Are completion requirements fully defined for end-state lock, result contents, and reveal timing constraints? [Completeness, Spec §FR-009/FR-010/FR-011/FR-015]
+- [x] CHK003 Are rejection requirements complete for invalid player, non-teammate, and repeated-player cases with unchanged-state guarantees? [Completeness, Spec §FR-006/FR-007/FR-008/FR-016]
+- [ ] CHK004 Is "clear error message" defined with objective quality criteria sufficient for consistent review interpretation? [Clarity, Ambiguity, Spec §FR-007/FR-008]
+- [ ] CHK005 Is "visible in-progress state" defined with reviewable specificity rather than qualitative phrasing? [Clarity, Ambiguity, Spec §User Story 1 Acceptance Scenario 2]
+- [x] CHK006 Are retry-flow requirements specific about what "stable failure state" must include beyond a generic retry option? [Clarity, Spec §Clarifications Q4, Spec §FR-013, Spec §Edge Cases]
+- [x] CHK007 Do session-retention requirements remain consistent across Clarifications, Assumptions, Functional Requirements, and Data Model lifecycle text? [Consistency, Spec §Clarifications Q1, Spec §Assumptions, Spec §FR-014, Data Model §Data Lifecycle Rules]
+- [x] CHK008 Do startup failure semantics align across Spec, Plan, and Contract (3 retries + 15-second timeout + no active attempt creation)? [Consistency, Spec §FR-013/FR-017, Plan §Summary/Constraints, Contract §Start Single-Player Practice]
+- [x] CHK009 Do repeated-player rejection rules align between Edge Cases, FR-016, Data Model submission outcomes, and contract rejection paths? [Consistency, Spec §Edge Cases, Spec §FR-016, Data Model §ConnectionSubmission, Contract §Submit Connection Guess]
+- [ ] CHK010 Are all success criteria objectively measurable without hidden measurement assumptions (population, observation window, pass threshold)? [Measurability, Spec §SC-001..SC-006]
+- [ ] CHK011 Is SC-005 framed with an explicit evaluation context (participant type and task definition) to avoid subjective interpretation? [Acceptance Criteria, Ambiguity, Spec §SC-005]
+- [ ] CHK012 Is SC-001 specific enough to distinguish generation failures vs timeout failures in reviewer pass/fail assessment? [Acceptance Criteria, Spec §SC-001, Spec §FR-013/FR-017]
+- [x] CHK013 Are primary, alternate, exception, and recovery scenario classes each represented by explicit requirements and not only narrative scenarios? [Coverage, Spec §User Stories, Spec §Edge Cases, Spec §FR-001..FR-017]
+- [x] CHK014 Are cancellation/abandonment requirements complete for both immediate exit and mid-attempt exit paths? [Coverage, Spec §User Story 3, Spec §Edge Cases, Spec §FR-012]
+- [x] CHK015 Are boundary-case requirements explicit for shortest-path length of one step and immediate completion behavior? [Edge Case, Spec §Edge Cases, Spec §FR-009/FR-010]
+- [ ] CHK016 Are requirements explicit for behavior after completion when users attempt further submissions or exits? [Edge Case, Spec §FR-011/FR-012, Contract §Submit Connection Guess/Exit]
+- [ ] CHK017 Are performance-related requirements defined with objective measurement expectations beyond narrative latency wording? [Non-Functional, Gap, Plan §Performance Goals, Spec §SC-006]
+- [x] CHK018 Are security/privacy requirements for guest-accessed practice data sufficiently explicit for data exposure boundaries and session isolation? [Non-Functional, Spec §CR-003, Plan §Security Gate]
+- [ ] CHK019 Are external dependency assumptions (player recognition, teammate validation, shortest-path availability) documented with failure-handling requirements for each dependency loss mode? [Dependency, Assumption, Spec §Assumptions, Spec §FR-003/FR-013/FR-017]
+- [x] CHK020 Are data ownership assumptions across session runtime, SQLite, and Neo4j consistently reflected across Spec, Plan, and Data Model artifacts? [Dependency, Consistency, Spec §CR-002, Plan §Technical Context, Data Model §Data Lifecycle Rules]
+
+#### Summary: 12/20 items checked complete.
+
+### UC-30 validation outcome (review.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 8 checklist items remain incomplete (CHK004, CHK005, CHK010, CHK011, CHK012, CHK016, CHK017, CHK019). These gaps materially affect clarity, measurable acceptance criteria, post-completion boundary behavior, non-functional precision, and dependency-failure determinism needed for consistent implementation and review.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK004** (objective definition of “clear error message”): **Necessary = Yes**. CMS-quality requirements need reviewer-checkable messaging criteria to avoid subjective interpretation and inconsistent UI behavior across invalid-input paths.
+- **CHK005** (specific definition of “visible in-progress state”): **Necessary = Yes**. The active-attempt state is central to UC-30 startup and play flow; without explicit indicators, reviewers cannot deterministically verify that gameplay actually started.
+- **CHK010** (success criteria fully measurable without hidden assumptions): **Necessary = Yes**. PR-gate validation requires explicit measurement context (population/window/threshold) so pass/fail decisions are reproducible rather than inferred.
+- **CHK011** (SC-005 explicit evaluation context): **Necessary = Yes**. Human-usability outcomes must define participant/task context or they become non-repeatable and weak as acceptance evidence.
+- **CHK012** (SC-001 distinguishes generation failure vs timeout failure): **Necessary = Yes**. UC-30 has two distinct startup failure modes (retry-exhaustion and 15-second timeout), and CMS validation needs separate pass/fail visibility for each mode.
+- **CHK016** (explicit post-completion behavior for submit/exit attempts): **Necessary = Yes**. Terminal-state rules must be deterministic so clients and backend remain consistent after completion and do not permit contradictory actions.
+- **CHK017** (objective performance-related requirement wording): **Necessary = Yes**. Startup-time and responsiveness expectations are core quality constraints in this UC; narrative-only wording is insufficient for reliable review and testing.
+- **CHK019** (dependency-loss handling for recognition/teammate/shortest-path services): **Necessary = Yes**. UC-30 depends on external validation/path capabilities; CMS requirements must define behavior per dependency failure mode to prevent broken or undefined runtime states.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK004, CHK005, CHK010, CHK011, CHK012, CHK016, CHK017, and CHK019 in `specs/030-single-player-practice/spec.md` (and align contract/data-model wording where acceptance measurement or dependency-failure behavior is defined).
+
+Suggested rerun:
+- `Run /speckit.specify` (focus on objective wording, measurable SC definitions, and post-completion/dependency-failure boundaries)
+- `Run /speckit.plan` (if specify changes non-functional/dependency/traceability constraints)
+
+### UC-30 Recheck (review.md)
+
+- [x] CHK001 Are startup requirements fully specified for success, generation-failure retry, and timeout outcomes? [Completeness, Spec §User Story 1, Spec §FR-001/FR-003/FR-013/FR-017]
+- [x] CHK002 Are completion requirements fully defined for end-state lock, result contents, and reveal timing constraints? [Completeness, Spec §FR-009/FR-010/FR-011/FR-015]
+- [x] CHK003 Are rejection requirements complete for invalid player, non-teammate, and repeated-player cases with unchanged-state guarantees? [Completeness, Spec §FR-006/FR-007/FR-008/FR-016]
+- [x] CHK004 Is "clear error message" defined with objective quality criteria sufficient for consistent review interpretation? [Clarity, Ambiguity, Spec §FR-007/FR-008]
+- [x] CHK005 Is "visible in-progress state" defined with reviewable specificity rather than qualitative phrasing? [Clarity, Ambiguity, Spec §User Story 1 Acceptance Scenario 2]
+- [x] CHK006 Are retry-flow requirements specific about what "stable failure state" must include beyond a generic retry option? [Clarity, Spec §Clarifications Q4, Spec §FR-013, Spec §Edge Cases]
+- [x] CHK007 Do session-retention requirements remain consistent across Clarifications, Assumptions, Functional Requirements, and Data Model lifecycle text? [Consistency, Spec §Clarifications Q1, Spec §Assumptions, Spec §FR-014, Data Model §Data Lifecycle Rules]
+- [x] CHK008 Do startup failure semantics align across Spec, Plan, and Contract (3 retries + 15-second timeout + no active attempt creation)? [Consistency, Spec §FR-013/FR-017, Plan §Summary/Constraints, Contract §Start Single-Player Practice]
+- [x] CHK009 Do repeated-player rejection rules align between Edge Cases, FR-016, Data Model submission outcomes, and contract rejection paths? [Consistency, Spec §Edge Cases, Spec §FR-016, Data Model §ConnectionSubmission, Contract §Submit Connection Guess]
+- [x] CHK010 Are all success criteria objectively measurable without hidden measurement assumptions (population, observation window, pass threshold)? [Measurability, Spec §SC-001..SC-006]
+- [x] CHK011 Is SC-005 framed with an explicit evaluation context (participant type and task definition) to avoid subjective interpretation? [Acceptance Criteria, Ambiguity, Spec §SC-005]
+- [x] CHK012 Is SC-001 specific enough to distinguish generation failures vs timeout failures in reviewer pass/fail assessment? [Acceptance Criteria, Spec §SC-001, Spec §FR-013/FR-017]
+- [x] CHK013 Are primary, alternate, exception, and recovery scenario classes each represented by explicit requirements and not only narrative scenarios? [Coverage, Spec §User Stories, Spec §Edge Cases, Spec §FR-001..FR-017]
+- [x] CHK014 Are cancellation/abandonment requirements complete for both immediate exit and mid-attempt exit paths? [Coverage, Spec §User Story 3, Spec §Edge Cases, Spec §FR-012]
+- [x] CHK015 Are boundary-case requirements explicit for shortest-path length of one step and immediate completion behavior? [Edge Case, Spec §Edge Cases, Spec §FR-009/FR-010]
+- [x] CHK016 Are requirements explicit for behavior after completion when users attempt further submissions or exits? [Edge Case, Spec §FR-011/FR-012, Contract §Submit Connection Guess/Exit]
+- [x] CHK017 Are performance-related requirements defined with objective measurement expectations beyond narrative latency wording? [Non-Functional, Gap, Plan §Performance Goals, Spec §SC-006]
+- [x] CHK018 Are security/privacy requirements for guest-accessed practice data sufficiently explicit for data exposure boundaries and session isolation? [Non-Functional, Spec §CR-003, Plan §Security Gate]
+- [x] CHK019 Are external dependency assumptions (player recognition, teammate validation, shortest-path availability) documented with failure-handling requirements for each dependency loss mode? [Dependency, Assumption, Spec §Assumptions, Spec §FR-003/FR-013/FR-017]
+- [x] CHK020 Are data ownership assumptions across session runtime, SQLite, and Neo4j consistently reflected across Spec, Plan, and Data Model artifacts? [Dependency, Consistency, Spec §CR-002, Plan §Technical Context, Data Model §Data Lifecycle Rules]
+
+#### Summary: 20/20 items checked complete.
+
 ## UC-40
 
 **Q1. Which checklist focus should be mandatory for this UC-40 run?**

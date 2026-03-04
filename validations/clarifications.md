@@ -193,6 +193,56 @@ Options
 #### My response: B; full profile shows all history
 ----------------------------------------
 
+## UC-30
+
+## Question 1: Should single-player practice attempts persist beyond the current session?
+Options
+- A: Keep practice attempts session-only; do not persist completion/abandonment history after the session ends.
+- B: Persist both completed and abandoned attempts for later retrieval/analytics.
+- C: Persist only completed attempts; discard abandoned attempts.
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+## Question 2: When should the known shortest-path length be revealed to the player?
+Options
+- A: Show the known shortest-path length immediately when the challenge starts.
+- B: Show the known shortest-path length only after the challenge is completed.
+- C: Let the player reveal shortest-path length mid-attempt as an optional hint.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+## Question 3: Should players be allowed to resubmit players already used earlier in the same attempt?
+Options
+- A: Allow submitting any recognized valid teammate, including players already used in the chain.
+- B: Disallow repeated players within the same attempt (including revisiting earlier chain players).
+- C: Allow repeats but cap total repeated submissions per attempt (e.g., 2).
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+## Question 4: How should repeated random-pair generation failures be handled?
+Options
+- A: Unlimited retries when challenge generation fails.
+- B: Up to 3 automatic retries, then show a stable failure state with a manual "Try Again" action.
+- C: Single automatic retry only, then fail.
+- D: No automatic retries; manual retry only.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+## Question 5: How should slow challenge generation/validation be handled at startup?
+Options
+- A: Wait indefinitely for validation/path computation before accepting any submission.
+- B: Keep accepting submissions optimistically while validation catches up later.
+- C: If generation/validation for a new challenge exceeds 5 seconds, fail startup gracefully and show retry flow.
+- D: If generation/validation exceeds 15 seconds, fail startup gracefully and show retry flow.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: D
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?

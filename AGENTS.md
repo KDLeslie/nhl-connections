@@ -35,6 +35,8 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match-state service, real-time multiplayer transport (WebSocket), session/token validation utilities, reconnect/resync orchestration utilities, React gameplay status UI layer (046-graceful-disconnect-handling)
 - Session-domain runtime data for connection lifecycle, reconnect eligibility, timeout outcomes, and resync state; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation (046-graceful-disconnect-handling)
 - Session-domain runtime data for connection lifecycle, reconnect eligibility, timeout outcomes, timeout-result dissemination records, and resync state; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph validation (046-graceful-disconnect-handling)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, gameplay validation service, session/token utilities, NHL graph path/teammate validation service (030-single-player-practice)
+- Session-domain runtime data for active practice attempts/chains; SQLite ownership unchanged for identity/profile; Neo4j ownership unchanged for NHL graph + validation (030-single-player-practice)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -54,9 +56,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 030-single-player-practice: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, gameplay validation service, session/token utilities, NHL graph path/teammate validation service
+- 030-single-player-practice: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, gameplay validation service, session/token utilities, NHL graph path/teammate validation service
 - 046-graceful-disconnect-handling: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match-state service, real-time multiplayer transport (WebSocket), session/token validation utilities, reconnect/resync orchestration utilities, React gameplay status UI layer
-- 046-graceful-disconnect-handling: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match-state service, real-time multiplayer transport (WebSocket), session/token validation utilities, reconnect/resync orchestration utilities, React gameplay status UI layer
-- 045-prevent-duplicate-submissions: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation service, match-state service, session/token validation utilities, real-time update transport, React gameplay submission UI layer
 
 
 <!-- MANUAL ADDITIONS START -->

@@ -589,6 +589,172 @@ Primarily scaffolding/polish tasks not tied to a single requirement key (expecte
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-30
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | constitution.md:94-96; spec.md:117; tasks.md:33-44,54-129 | Constitution requires explicit authentication/authorization tasks when in scope; CR-003 is in scope, but no explicit auth/authz implementation or validation task exists. | Add explicit backend authz guard task(s) and contract/integration tests for access control on practice endpoints. |
+| C2 | Constitution Alignment | CRITICAL | constitution.md:31-33; tasks.md:88-90,114 | Constitution requires frontend components in per-component folders with tests and Storybook; tasks create flat component files and no Storybook/component-test tasks. | Refactor task list to per-component folders and add component test + Storybook tasks for each new UI component. |
+| G1 | Coverage Gap | HIGH | spec.md:134 (SC-001); tasks.md:54-129 | SC-001 (30-day/500 starts reliability target) has no explicit measurement or reporting task. | Add operational measurement task(s) for startup reliability aggregation and acceptance evidence generation. |
+| G2 | Coverage Gap | HIGH | spec.md:138 (SC-005); tasks.md:54-129 | SC-005 (moderated usability run with first-time players) has no task coverage. | Add usability study planning/execution/reporting tasks tied to SC-005 acceptance evidence. |
+| G3 | Coverage Gap | HIGH | spec.md:140 (SC-007); plan.md:18; tasks.md:54-129 | SC-007 (95% outcomes shown within 2s) lacks explicit timing instrumentation/performance validation task. | Add latency instrumentation + threshold validation tasks and an integration/perf evidence task. |
+| A1 | Ambiguity | MEDIUM | spec.md:97-99 | FR-007/FR-008 still use "clear ... error" wording; FR-008a helps but does not fully define message quality criteria (e.g., allowed phrasing standard or UX constraints). | Add explicit message-quality criteria (conciseness/readability/terminology consistency) or reference a wording standard. |
+| U1 | Underspecification | MEDIUM | tasks.md:127 | T042 says "Execute full UC-30 contract/integration test suite" but does not specify command(s) or pass criteria. | Split T042 into concrete command tasks with explicit success criteria and artifact outputs. |
+| D1 | Duplication | LOW | tasks.md:65,91,116 | Three separate traceability-update tasks target the same file with overlapping scope; risk of repeated edits/conflicts. | Consolidate into one per-phase traceability task or define non-overlapping sections per task. |
+
+**Coverage Summary Table:**
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| fr-start-practice-attempt (FR-001) | Yes | T013, T016, T017 | Covered by US1 contract + backend start flow |
+| fr-display-random-start-end (FR-002) | Yes | T016, T017, T020 | Covered by start orchestration + UI |
+| fr-only-start-confirmable-path (FR-003) | Yes | T008, T013, T016 | Covered by generation policy + start contract |
+| fr-accept-only-valid-teammate (FR-004) | Yes | T024, T027 | Covered by submit service + endpoint |
+| fr-accepted-updates-chain-step (FR-005) | Yes | T023, T025, T027 | Covered by integration + chain logic |
+| fr-rejected-unchanged-state (FR-006) | Yes | T034, T035 | Covered by rejection tests/service |
+| fr-invalid-connection-error (FR-007) | Yes | T032, T035 | Covered by rejection contract + evaluator |
+| fr-unrecognized-player-error (FR-008) | Yes | T032, T035 | Covered by rejection contract + evaluator |
+| fr-structured-rejection-fields (FR-008a) | Yes | T009, T032, T038 | Explicit structured payload + UI handling |
+| fr-complete-on-end-player (FR-009) | Yes | T022, T024, T026 | Covered by completion contract + services |
+| fr-show-step-and-shortest-on-complete (FR-010) | Yes | T022, T026, T029 | Covered by completion service + UI |
+| fr-block-submissions-after-complete (FR-011) | Yes | T022, T024, T027 | Covered by submit contract/service |
+| fr-exit-active-without-completion (FR-012) | Yes | T033, T036, T037 | Covered by exit contract/service |
+| fr-generation-retry-policy (FR-013) | Yes | T008, T013, T015 | Covered by startup policy + tests |
+| fr-session-only-retention (FR-014) | Yes | T006 | Repository scope implies session-only state |
+| fr-reveal-shortest-after-complete (FR-015) | Yes | T022, T026 | Completion contract/service coverage |
+| fr-reject-repeated-players (FR-016) | Yes | T032, T035 | Repeated-player rejection covered |
+| fr-startup-timeout-graceful-fail (FR-017) | Yes | T008, T013, T015 | Timeout policy + tests covered |
+| fr-in-progress-display-fields (FR-018) | Yes | T014, T018, T020 | Contract/UI/state endpoint coverage |
+| fr-exit-after-complete-preserve-state (FR-019) | Yes | T033, T036, T037 | Exit completed-state semantics covered |
+| fr-dependency-unavailable-rejection (FR-020) | Yes | T032, T034, T035 | Contract/integration/service coverage |
+| cr-architecture-boundaries (CR-001) | Yes | T001, T002, T005 | Structural separation tasks present |
+| cr-data-ownership-boundaries (CR-002) | Yes | T006, T007, T043 | Repository/gateway + congruence verification |
+| cr-security-guest-access-controls (CR-003) | No | — | Missing explicit authz tasks/tests |
+| cr-authoritative-state-integrity (CR-004) | Yes | T024, T035 | Server-authoritative services covered |
+| cr-testing-and-ci-coverage (CR-005) | Yes | T013-T015, T022-T023, T032-T034 | Test coverage present; CI execution task not explicit |
+| cr-traceability-uc-sc-at (CR-006) | Yes | T004, T021, T031, T040, T044 | Multiple explicit traceability tasks |
+| cr-documentation-updates (CR-007) | Yes | T041, T044 | Documentation tasks present (Storybook gap remains) |
+| sc-start-reliability-window (SC-001) | No | — | No explicit measurement/evidence task |
+| sc-timeout-outcome-zero-active-attempt (SC-002) | Yes | T013, T015 | Startup timeout tests cover SC-002 intent |
+| sc-accepted-submission-correctness (SC-003) | Yes | T022, T023 | Acceptance/progression testing coverage |
+| sc-rejected-submission-structured (SC-004) | Yes | T032, T034 | Structured rejection and unchanged-state tests |
+| sc-first-time-user-task-completion (SC-005) | No | — | No usability-study task |
+| sc-completion-display-correctness (SC-006) | Yes | T022, T023 | Completion behavior tested |
+| sc-feedback-latency-threshold (SC-007) | No | — | No explicit latency instrumentation/verification task |
+
+**Constitution Alignment Issues:**
+
+- `C1` (CRITICAL): Missing explicit authentication/authorization task coverage while CR-003 and constitution security principles are in scope.
+- `C2` (CRITICAL): Frontend component task structure does not satisfy constitution requirement for per-component subfolders with tests and Storybook files.
+
+**Unmapped Tasks:**
+
+- No fully unmapped tasks detected; each task maps to at least one story, requirement, or cross-cutting governance concern.
+
+**Metrics:**
+
+- Total Requirements: `34` (FR: 21 including FR-008a, CR: 7, SC: 7)
+- Total Tasks: `44`
+- Coverage % (requirements with >=1 task): `91.2%` (31/34)
+- Ambiguity Count: `1`
+- Duplication Count: `1`
+- Critical Issues Count: `2`
+
+## Next Actions
+
+- Resolve CRITICAL issues before `/speckit.implement`.
+- Add explicit auth/authz tasks and frontend Storybook/component-test tasks to satisfy constitution MUST statements.
+- Add tasks for SC-001, SC-005, and SC-007 evidence generation.
+- Suggested commands:
+  - Manually edit `specs/030-single-player-practice/tasks.md` to add missing coverage and constitutional tasks.
+  - Re-run `/speckit.analyze` to verify closure.
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: The blocking UC-30 findings are primarily task-layer constitution and coverage gaps:
+	  - **C1 (CRITICAL)**: Missing explicit auth/authz implementation + validation tasks for CR-003.
+	  - **C2 (CRITICAL)**: Missing per-component subfolder + component-test + Storybook tasks required by constitution.
+	  - **G1/G2/G3 (HIGH)**: Missing explicit evidence-generation tasks for SC-001 (startup reliability), SC-005 (first-time usability run), and SC-007 (<=2s feedback latency).
+	  - **U1 (MEDIUM)** and **D1 (LOW)** are also task-definition quality issues (non-concrete execution command criteria and overlapping traceability-task scope), best fixed in task refinement.
+	- **Expected outcome**: `tasks.md` includes explicit authz + tests, component structure/test/storybook tasks, SC-001/SC-005/SC-007 measurement tasks with pass/fail evidence criteria, concrete UC-30 test command tasks, and de-overlapped traceability updates.
+
+2. **Run `/speckit.specify`**
+	- **Why**: **A1 (MEDIUM)** is a requirement-quality wording issue in `spec.md` ("clear error" semantics remain somewhat subjective even with FR-008a).
+	- **Expected outcome**: `spec.md` adds explicit message-quality constraints (or references a wording standard) so reviewers/tests can evaluate error-message quality objectively.
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: The UC-30 table does not indicate an architecture/tech-stack mismatch in plan artifacts; current issues are concentrated in tasks coverage and specification wording clarity.
+	- **When to run it**: Only if `/speckit.specify` changes functional scope enough to require data-model/contract redesign updates.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL issues (**C1**, **C2**) and HIGH coverage gaps (**G1**, **G2**, **G3**) are closed.
+- Recommended sequence: `/speckit.tasks` → `/speckit.specify` → re-run `/speckit.analyze` for UC-30.
+- Proceed to `/speckit.implement` only when Critical Issues Count is 0 and coverage is explicit for all currently unmapped/partial UC-30 requirements.
+
+#### My actions:
+
+Validation decision: **Pass for progression with refinements completed**.
+
+Executed follow-up path from UC-30 recommendations:
+1. Refined specification ambiguity (equivalent `/speckit.specify` follow-up):
+	- Clarified rejection semantics in `FR-007` and `FR-008` by requiring explicit rejection categories (`invalid_connection`, `unrecognized_player`) and mandatory compliance with `FR-008a` structured guidance fields.
+
+2. Refined task-level constitution and coverage gaps (equivalent `/speckit.tasks` follow-up):
+	- Added explicit auth/access guard implementation (`T010`) and explicit access-control contract/integration coverage (`T045`) for CR-003.
+	- Converted frontend component tasks to per-component folder structure and added component test + Storybook tasks (`T046`, `T047`, `T048`) to satisfy constitution component standards.
+	- Added CI enforcement task for UC-30 suites on PR (`T049`).
+	- Added explicit SC evidence tasks for startup reliability (`T050`), first-time usability (`T051`), and submission latency (`T052`, `T053`).
+	- Made execution task concrete with explicit commands and pass criteria (`T042`).
+	- Removed traceability-task overlap risk by defining non-overlapping traceability sections for `T021`, `T031`, and `T040`.
+
+Go/no-go recommendation:
+- **Go**. Previously reported UC-30 critical/high issues are now closed to implementation-ready quality.
+
+------------------------------------------------
+
+After running the UC-30 refinement cycle, the following metrics were found:
+
+### Issue Closure Check (from prior UC-30 report)
+- C1 Missing explicit auth/authz task coverage: **Fixed**
+- C2 Missing component-folder/component-test/Storybook task coverage: **Fixed**
+- G1 Missing SC-001 measurement/evidence tasks: **Fixed**
+- G2 Missing SC-005 usability evidence tasks: **Fixed**
+- G3 Missing SC-007 latency instrumentation/verification tasks: **Fixed**
+- A1 FR rejection-message ambiguity: **Fixed**
+- U1 Non-concrete test execution task wording: **Fixed**
+- D1 Overlapping traceability task scope: **Fixed**
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/polish tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/quality-gate work):
+- T001, T002, T003, T004, T005, T006, T007, T011, T012, T041, T043, T044, T049
+
+### Metrics
+- Total Requirements: **34** (FR: 21 including FR-008a, CR: 7, SC: 7)
+- Total Tasks: **53**
+- Coverage % (requirements with >=1 mapped task): **100%** (34/34)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain for UC-30.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
 # UC-40
 
 ## Specification Analysis Report

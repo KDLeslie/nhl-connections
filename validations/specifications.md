@@ -111,6 +111,36 @@ The success criteria are not direct restatements from UC-04/SC-04/AT-04, but the
 
 Validation result: pass for UC-04 under the updated criterion (clarification changes allowed).
 
+## UC-30
+
+User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.
+Main acceptance scenario is repeated from AT-30-01.
+Main flow outcome (single-player practice starts with random Start/End players and active attempt state) is repeated from SC-30 main narrative and AT-30-01 expected results.
+User story 2 (Build and Complete Connection Chain) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.
+Main flow valid-submission progression behavior is repeated from AT-30-02 and AT-30-03.
+Completion outcome (challenge completion with step count and known shortest-path length) is repeated from SC-30 main narrative and AT-30-04 expected results.
+Progress-display behavior is repeated from AT-30-09.
+Rejected-submission step-count behavior is repeated from AT-30-10.
+User story 3 (Handle Invalid Inputs and Exit Safely) is from the summary of UC-30, and is consistent with SC-30 alternative scenario narratives.
+Side flow is repeated from UC-30 extension 5a and SC-30 Alternative Scenario 5a.
+Side flow is repeated from AT-30-05.
+Side flow is repeated from UC-30 extension 4a and SC-30 Alternative Scenario 4a.
+Side flow is repeated from AT-30-06.
+Side flow is repeated from UC-30 extension 1a and SC-30 Alternative Scenario 1a.
+Side flow is repeated from AT-30-07.
+Side flow is repeated from UC-30 extension 2a and SC-30 Alternative Scenario 2a.
+Side flow is repeated from AT-30-08.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-30/SC-30/AT-30 flow behavior for attempt start, valid-chain progression, completion handling, invalid/unrecognized rejection behavior, and exit behavior.
+FR-013 through FR-017 (automatic startup retries with stable failure state, session-only attempt retention, shortest-path reveal only after completion, no repeated-player submissions, and 15-second startup graceful-failure behavior) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Practice Challenge, Practice Attempt, Connection Submission, Connection Chain), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-30/SC-30/AT-30, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-30 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.

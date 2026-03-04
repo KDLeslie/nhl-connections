@@ -54,6 +54,20 @@ Cross-cutting tasks that were previously identified in analysis (Storybook/compo
 
 So, there are no invalid blocking dependencies in the UC-04 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-30
+
+There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared practice types/repository, NHL validation gateway, startup retry/timeout policy, structured rejection payload builder, and access guard middleware are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/endpoints, then frontend integration and traceability updates).
+
+The dependencies are internally consistent and non-circular. Story-level tasks that rely on shared middleware/policies are correctly placed after foundation, and cross-cutting remediation tasks from the UC-30 analyze findings (auth/authz coverage, component test + Storybook work, CI gate, and SC-001/SC-005/SC-007 evidence tasks) are positioned in Phase 6 as closure tasks without creating deadlock loops.
+
+The dependency declarations in the execution-order section are coherent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can run in parallel afterward, and polish depends on selected story completion.
+
+So, there are no invalid blocking dependencies in the UC-30 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).
