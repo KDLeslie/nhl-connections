@@ -333,6 +333,63 @@ Options
 #### My response: A
 ----------------------------------------
 
+## UC-33
+
+## Question 1: What level of per-step detail should be shown in the full connection path?
+Options
+- A: Show only player names in the full path
+- B: Show player name + teammate context (team and overlap season) for each step
+- C: Show player name + full stat card for each player
+- D: Let player toggle between compact (names only) and detailed (context) view
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 2: What display-time target should apply when showing a valid full connection path?
+Options
+- A: No explicit display-time target
+- B: Show full path within 2 seconds for at least 95% of valid requests
+- C: Show full path within 1 second for at least 95% of valid requests
+- D: Show full path within 500 ms for at least 95% of valid requests
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C
+----------------------------------------
+
+## Question 3: Which completed attempts should be viewable in this feature?
+Options
+- A: Only the most recent completed attempt can be viewed
+- B: Any completed attempt owned by the player can be viewed
+- C: Only attempts from the current active session can be viewed
+- D: View scope is unspecified in this feature
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 4: How should temporary path-retrieval failures be handled?
+Options
+- A: Treat retrieval failure the same as invalid/incomplete (single generic unavailable message)
+- B: Show a distinct temporary-unavailable message for retrieval failures and allow manual retry
+- C: Auto-retry indefinitely until path is shown
+- D: Auto-retry once, then treat as invalid/incomplete
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 5: What accessibility baseline should full path view satisfy in this feature?
+Options
+- A: No explicit accessibility requirement in this feature
+- B: Full path view must support keyboard navigation and screen-reader readable ordered content
+- C: Accessibility requirement deferred entirely to later phase
+- D: Keyboard navigation only (no screen-reader requirement)
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: No accessibility requirements needed
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?

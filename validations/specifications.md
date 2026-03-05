@@ -190,6 +190,31 @@ The success criteria are not direct restatements from UC-32/SC-32/AT-32, but the
 
 Validation result: pass for UC-32 under the updated criterion (clarification changes allowed).
 
+## UC-33
+
+User story 1 (Show Complete Path After Valid Completion) is from the summary of UC-33, and is consistent with SC-33 main scenario narrative.
+Main acceptance scenario is repeated from AT-33-01.
+Main flow outcome (solo player requests full path after completion and sees full ordered Start-to-End sequence) is repeated from SC-33 main narrative and AT-33-01 expected results.
+Exact-order behavior is repeated from AT-33-02.
+Readable full-path presentation behavior is repeated from AT-33-03.
+Read-only repeated-view consistency behavior is repeated from AT-33-04.
+User story 2 (Handle Invalid or Incomplete Connection Requests) is from the summary of UC-33, and is consistent with SC-33 Alternative Scenario 1a.
+Side flow is repeated from UC-33 extension 1a and SC-33 Alternative Scenario 1a.
+Side flow is repeated from AT-33-05.
+User story 3 (Cancel Path View Request) is from the summary of UC-33, and is consistent with SC-33 Alternative Scenario 2a.
+Side flow is repeated from UC-33 extension 2a and SC-33 Alternative Scenario 2a.
+Side flow is repeated from AT-33-06.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-33/SC-33/AT-33 flow behavior for view-request handling, stored-path retrieval, exact ordered display with endpoints, readable presentation, repeated-view consistency, read-only behavior, invalid/incomplete unavailable handling, non-misleading output, and cancel behavior.
+FR-001a (view any owned completed attempt), FR-005a (step-level teammate context details), FR-013 (1-second 95th-percentile display target), and FR-014 (temporary-unavailable message with manual retry) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Completed Connection Attempt, Full Connection Path, Path View Request, Path View Availability State), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-33/SC-33/AT-33, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-33 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.

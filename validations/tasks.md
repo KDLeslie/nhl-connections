@@ -105,6 +105,20 @@ The documented parallel execution examples explicitly show which tasks can run c
 
 So, there are no invalid blocking dependencies in the UC-32 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-33
+
+There are phase-level blocking dependencies in `specs/033-view-connection-path/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared path-view domain models, ownership authorization middleware, response/error mappers, route wiring, frontend API wrappers, and shared fixtures are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed with story-level independence after foundation, while each story preserves coherent internal ordering (tests first, then backend services/controllers/routes, then frontend state/components and Storybook coverage).
+
+Within stories, dependencies are consistent and non-circular. US2 and US3 both build on the same foundational and US1-established retrieval/view primitives, but there is no reverse dependency chain that would create deadlock loops. The recommended completion order (`US1 -> US2 -> US3`) is valid for incremental delivery and does not conflict with the stated parallel execution model.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (SC-007 latency evidence, SC-006 usability evidence, CI workflow gate, documentation updates, and full-suite result capture). Their placement after core story implementation is appropriate and does not block earlier phases or create circular dependencies.
+
+So, there are no invalid blocking dependencies in the UC-33 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).

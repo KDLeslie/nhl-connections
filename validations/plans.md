@@ -308,6 +308,53 @@ Gap closure check:
 
 Conclusion: previously reported UC-32 congruence gaps are fixed; plan/design artifacts are now congruent with FR-015a boundary precedence and terminology/rule-precedence requirements in `spec.md`.
 
+## UC-33
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test, uses correct languages/framework split: React frontend + Node.js backend, completed-attempt retrieval/session validation flow, and keeps SQLite identity/profile ownership and Neo4j gameplay graph/path ownership unchanged).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, real-time integrity (authoritative read-only result view), quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core UC-33 entities and transitions aligned with most functional requirements: owned completed attempt eligibility, authoritative ordered full path, per-step teammate context, request lifecycle (`requested/displayed/canceled/unavailable_invalid_or_incomplete/temporary_unavailable`), and read-only/non-mutating behavior.
+
+Data model is congruent for FR-001 through FR-004, FR-005a, FR-006 through FR-012, and FR-014 baseline behavior (owned-attempt retrieval, exact ordering and endpoints, per-step context, repeated-view consistency, unavailable/cancel semantics, and distinct temporary-unavailable state).
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-005b requires explicit readability semantics that include both step-order indicators and preserved full-sequence visibility; `data-model.md` encodes `sequenceIndex` continuity but does not explicitly model full-sequence-visibility constraints as normative display-policy state.
+- FR-014a defines temporary reason as recoverable retrieval interruption for an otherwise eligible attempt; `data-model.md` distinguishes temporary failures but does not explicitly encode recoverability/eligibility conditions as normative validation fields or policy constraints.
+
+### contracts interfaces check
+
+Contract covers full-path retrieval, invalid/incomplete unavailable response, temporary-unavailable response with manual retry guidance, and close/cancel behavior.
+
+Contract is congruent for FR-001 through FR-004, FR-005a, FR-006 through FR-013, and FR-014 baseline externally visible behavior (owned access, exact ordered path with endpoints, per-step context, no partial misleading results, distinct temporary-unavailable response, and non-mutating close semantics).
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-005b is only partially explicit in contract semantics: sequence ordering is exposed, but explicit requirement-level guarantee for preserved full-sequence visibility is not clearly specified in behavioral guarantees.
+- FR-014a recoverable temporary-failure semantics are only partially explicit: contract distinguishes `temporary_unavailable` but does not explicitly guarantee that this state applies only when attempt validity is unchanged and later retry can succeed.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/full-connection-path-api.md` explicitly encode FR-005b full-sequence-visibility semantics and FR-014a recoverable temporary-failure eligibility semantics.
+
+### UC-33 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-005b full-sequence-visibility semantics are now explicitly modeled in `data-model.md` via `FullConnectionPath.fullSequenceVisible` and `orderIndicatorMode` plus validation rules requiring explicit step-order indicators and preserved full-sequence visibility for baseline full-path view.
+- FR-005b contract semantics are now explicit in `contracts/full-connection-path-api.md` through response fields (`fullSequenceVisible`, `orderIndicatorMode`) and behavioral guarantees that baseline full-path responses preserve full-sequence visibility with explicit order indicators.
+- FR-014a recoverable temporary-failure eligibility semantics are now explicitly modeled in `data-model.md` via `PathViewRequest.attemptEligibilityUnchanged`, `retryEligible`, and `interruptionRecoverable` with normative validation constraints for `temporary_unavailable` classification.
+- FR-014a contract semantics are now explicit in `contracts/full-connection-path-api.md` through required `503` payload fields (`attemptEligibilityUnchanged`, `retryEligible`, `interruptionRecoverable`) and behavioral guarantees that `temporary_unavailable` applies only when interruption is recoverable and attempt eligibility remains unchanged.
+- `quickstart.md` now includes explicit verification flows for FR-005b and FR-014a semantics, and `plan.md` Phase 1 design notes explicitly call out these congruence requirements.
+
+Conclusion: previously reported UC-33 congruence gaps are fixed; `plan.md`, `research.md`, `data-model.md`, `contracts/full-connection-path-api.md`, and `quickstart.md` are now congruent with FR-005b and FR-014a details in `spec.md`.
+
 ## UC-40
 
 ### plan.md check

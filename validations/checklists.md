@@ -718,6 +718,111 @@ Result: **Pass** for standard PR review gate.
 
 Reason: All previously open checklist items (CHK005, CHK006, CHK008, CHK012, CHK014, CHK020) are now resolved via explicit terminology normalization, authoritative identity-source wording, retry-boundary precedence semantics, canonical outcome naming cleanup, high-risk FR-to-SC traceability, and explicit UC/AT-baseline precedence for per-challenge rule profiles.
 
+## UC-33
+
+**Q1. What source scope should this UC-33 requirements-quality checklist evaluate?**
+A) `spec.md` only  
+B) `spec.md + plan.md`  
+C) `spec.md + plan.md + contracts/ + data-model.md + quickstart.md`
+
+**Q2. What depth should I target?**
+A) Lightweight (10-14 items)  
+B) Standard (15-24 items)  
+C) Strict (25-35 items)
+
+**Q3. Which risk area should be mandatory for this checklist?**
+A) Ambiguity/measurability of UX readability requirements  
+B) Access-control and ownership requirement quality  
+C) Error-state distinction requirements (invalid/incomplete vs temporary unavailable vs cancel)  
+D) Performance requirement quality (1s / 95%) and measurement method clarity  
+E) Include all A-D as mandatory focus
+
+#### My response: C, B, E
+
+### UC-33 Checked Checklist (requirements-quality.md)
+
+- [x] CHK001 Are requirements documented for all path-view outcome classes (available, invalid/incomplete unavailable, temporary-unavailable, canceled/closed)? [Completeness, Spec §Functional Requirements FR-001..FR-014]
+- [x] CHK002 Are requirements explicit about owned-attempt scope across non-most-recent completed attempts? [Completeness, Spec §FR-001a, Spec §Assumptions]
+- [x] CHK003 Are per-step content requirements fully specified for every displayed path step, not only for sample scenarios? [Completeness, Spec §FR-005a, Data Model §PathStepPlayer]
+- [ ] CHK004 Is "readable format" defined with objective requirement language rather than subjective interpretation? [Clarity, Ambiguity, Spec §FR-005]
+- [ ] CHK005 Is "temporary reason" for retrieval failure defined clearly enough to separate operational failure from validity-state failure? [Clarity, Spec §FR-014, Spec §Edge Cases]
+- [x] CHK006 Are cancel semantics before display and during display unambiguous about what output is suppressed and what state remains unchanged? [Clarity, Spec §FR-011..FR-012]
+- [x] CHK007 Do ownership requirements remain consistent between spec, plan, and contract path-access statements? [Consistency, Spec §FR-001a, Plan §Technical Context, Contract §Access and Security Semantics]
+- [x] CHK008 Are invalid/incomplete-unavailable versus temporary-unavailable terms used consistently across all documents without semantic drift? [Consistency, Spec §FR-008..FR-009, Spec §FR-014, Contract §2-3, Data Model §PathViewRequest]
+- [x] CHK009 Do path detail requirements (team + overlap season) align consistently between specification and contract/data-model field definitions? [Consistency, Spec §FR-005a, Contract §1 Success Response, Data Model §PathStepPlayer]
+- [x] CHK010 Are all success criteria objectively measurable with explicit thresholds, sample size, and pass condition language? [Measurability, Spec §SC-001..SC-007]
+- [ ] CHK011 Is SC-007 measurement context ("normal operation") sufficiently defined to avoid inconsistent interpretation during review? [Clarity, Measurability, Spec §SC-007, Plan §Performance Goals]
+- [x] CHK012 Is usability criterion wording specific enough to assess what "correctly identify start and end" means without reviewer subjectivity? [Clarity, Measurability, Spec §SC-006]
+- [x] CHK013 Are requirements present for primary, alternate, and exception/recovery flows rather than only story narrative coverage? [Coverage, Spec §User Stories 1-3, Spec §FR-001..FR-014]
+- [x] CHK014 Are repeated-view consistency requirements defined for unchanged attempt data and cross-request stability? [Coverage, Spec §FR-006, Spec §Edge Cases]
+- [x] CHK015 Are ownership-denied request scenarios covered at requirement level (not only in technical contract notes)? [Coverage, Gap, Spec §CR-003, Contract §Error Semantics]
+- [x] CHK016 Are boundary requirements defined for direct two-player paths and very long paths with readability expectations? [Edge Case, Spec §Edge Cases]
+- [x] CHK017 Are completion-boundary timing cases (request immediately after completion finalization) described with deterministic requirement outcomes? [Edge Case, Spec §Edge Cases, Spec §FR-008..FR-009]
+- [x] CHK018 Are retry expectations for temporary retrieval failures and manual retry guidance explicitly stated as requirements (not only implementation hints)? [Edge Case, Spec §FR-014, Quickstart §6]
+- [x] CHK019 Are performance requirements aligned across spec, plan, and contract with no conflicting latency/percentile thresholds? [Non-Functional, Consistency, Spec §FR-013, Spec §SC-007, Plan §Performance Goals, Contract §1]
+- [x] CHK020 Is the explicit accessibility exclusion documented consistently and without contradicting any existing baseline requirement sections? [Non-Functional, Consistency, Spec §Clarifications, Spec §Assumptions]
+- [x] CHK021 Are dependency assumptions for attempt-status/path retrieval and session ownership checks stated as verifiable requirement dependencies? [Dependency, Assumption, Spec §Dependencies, Plan §Technical Context]
+- [x] CHK022 Are data-ownership boundary requirements (SQLite unchanged, Neo4j unchanged) consistently documented across artifacts? [Dependency, Consistency, Spec §CR-002, Plan §Technical Context, Data Model §Data Lifecycle Rules]
+- [x] CHK023 Is there any unresolved ambiguity between "no partial/misleading full path" and potential partial-data operational states? [Ambiguity, Conflict, Spec §FR-009, Spec §Edge Cases]
+- [x] CHK024 Is traceability explicit enough to map each major requirement cluster to UC/SC/AT artifacts without inferred links? [Traceability, Spec §CR-006, Quickstart §Traceability]
+
+#### Summary: 21/24 items checked complete.
+
+### UC-33 validation outcome (requirements-quality.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 3 checklist items remain incomplete (CHK004, CHK005, CHK011). These gaps affect requirement clarity for readability and temporary-failure semantics, plus measurability consistency for the SC-007 evaluation context.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK004** (objective definition of “readable format”): **Necessary = Yes**. UC-33 depends on path readability as a user-facing quality requirement; without objective criteria, reviewers and implementers can reach different conclusions about whether the same UI behavior satisfies FR-005.
+- **CHK005** (clear definition of “temporary reason” for retrieval failure): **Necessary = Yes**. The CMS must deterministically separate temporary operational failures from invalid/incomplete result states so users receive the correct message and retry behavior, and so requirements FR-008/FR-014 remain non-conflicting.
+- **CHK011** (defined SC-007 “normal operation” measurement context): **Necessary = Yes**. The 1-second/95% performance target is only reviewable if the measurement context is explicit (workload/profile assumptions); otherwise pass/fail becomes subjective and cannot be validated consistently across teams.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK004, CHK005, and CHK011 in `specs/033-view-connection-path/spec.md` by adding objective readability criteria, explicit temporary-failure classification rules, and a concrete SC-007 measurement context.
+
+Suggested rerun:
+- `Run /speckit.specify`
+- `Run /speckit.plan` (if the clarification updates modify requirement wording, measurement assumptions, or traceability language)
+
+### UC-33 Recheck (requirements-quality.md)
+
+- [x] CHK001 Are requirements documented for all path-view outcome classes (available, invalid/incomplete unavailable, temporary-unavailable, canceled/closed)? [Completeness, Spec §Functional Requirements FR-001..FR-014]
+- [x] CHK002 Are requirements explicit about owned-attempt scope across non-most-recent completed attempts? [Completeness, Spec §FR-001a, Spec §Assumptions]
+- [x] CHK003 Are per-step content requirements fully specified for every displayed path step, not only for sample scenarios? [Completeness, Spec §FR-005a, Data Model §PathStepPlayer]
+- [x] CHK004 Is "readable format" defined with objective requirement language rather than subjective interpretation? [Clarity, Ambiguity, Spec §FR-005]
+- [x] CHK005 Is "temporary reason" for retrieval failure defined clearly enough to separate operational failure from validity-state failure? [Clarity, Spec §FR-014, Spec §Edge Cases]
+- [x] CHK006 Are cancel semantics before display and during display unambiguous about what output is suppressed and what state remains unchanged? [Clarity, Spec §FR-011..FR-012]
+- [x] CHK007 Do ownership requirements remain consistent between spec, plan, and contract path-access statements? [Consistency, Spec §FR-001a, Plan §Technical Context, Contract §Access and Security Semantics]
+- [x] CHK008 Are invalid/incomplete-unavailable versus temporary-unavailable terms used consistently across all documents without semantic drift? [Consistency, Spec §FR-008..FR-009, Spec §FR-014, Contract §2-3, Data Model §PathViewRequest]
+- [x] CHK009 Do path detail requirements (team + overlap season) align consistently between specification and contract/data-model field definitions? [Consistency, Spec §FR-005a, Contract §1 Success Response, Data Model §PathStepPlayer]
+- [x] CHK010 Are all success criteria objectively measurable with explicit thresholds, sample size, and pass condition language? [Measurability, Spec §SC-001..SC-007]
+- [x] CHK011 Is SC-007 measurement context ("normal operation") sufficiently defined to avoid inconsistent interpretation during review? [Clarity, Measurability, Spec §SC-007, Plan §Performance Goals]
+- [x] CHK012 Is usability criterion wording specific enough to assess what "correctly identify start and end" means without reviewer subjectivity? [Clarity, Measurability, Spec §SC-006]
+- [x] CHK013 Are requirements present for primary, alternate, and exception/recovery flows rather than only story narrative coverage? [Coverage, Spec §User Stories 1-3, Spec §FR-001..FR-014]
+- [x] CHK014 Are repeated-view consistency requirements defined for unchanged attempt data and cross-request stability? [Coverage, Spec §FR-006, Spec §Edge Cases]
+- [x] CHK015 Are ownership-denied request scenarios covered at requirement level (not only in technical contract notes)? [Coverage, Gap, Spec §CR-003, Contract §Error Semantics]
+- [x] CHK016 Are boundary requirements defined for direct two-player paths and very long paths with readability expectations? [Edge Case, Spec §Edge Cases]
+- [x] CHK017 Are completion-boundary timing cases (request immediately after completion finalization) described with deterministic requirement outcomes? [Edge Case, Spec §Edge Cases, Spec §FR-008..FR-009]
+- [x] CHK018 Are retry expectations for temporary retrieval failures and manual retry guidance explicitly stated as requirements (not only implementation hints)? [Edge Case, Spec §FR-014, Quickstart §6]
+- [x] CHK019 Are performance requirements aligned across spec, plan, and contract with no conflicting latency/percentile thresholds? [Non-Functional, Consistency, Spec §FR-013, Spec §SC-007, Plan §Performance Goals, Contract §1]
+- [x] CHK020 Is the explicit accessibility exclusion documented consistently and without contradicting any existing baseline requirement sections? [Non-Functional, Consistency, Spec §Clarifications, Spec §Assumptions]
+- [x] CHK021 Are dependency assumptions for attempt-status/path retrieval and session ownership checks stated as verifiable requirement dependencies? [Dependency, Assumption, Spec §Dependencies, Plan §Technical Context]
+- [x] CHK022 Are data-ownership boundary requirements (SQLite unchanged, Neo4j unchanged) consistently documented across artifacts? [Dependency, Consistency, Spec §CR-002, Plan §Technical Context, Data Model §Data Lifecycle Rules]
+- [x] CHK023 Is there any unresolved ambiguity between "no partial/misleading full path" and potential partial-data operational states? [Ambiguity, Conflict, Spec §FR-009, Spec §Edge Cases]
+- [x] CHK024 Is traceability explicit enough to map each major requirement cluster to UC/SC/AT artifacts without inferred links? [Traceability, Spec §CR-006, Quickstart §Traceability]
+
+#### Summary: 24/24 items checked complete.
+
+### UC-33 recheck validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: Previously open items CHK004, CHK005, and CHK011 are now resolved by explicit readability criteria (FR-005b), explicit temporary-reason definition (FR-014a), and an explicit normal-operation measurement context used by SC-007 and plan performance goals.
+
 ## UC-40
 
 **Q1. Which checklist focus should be mandatory for this UC-40 run?**

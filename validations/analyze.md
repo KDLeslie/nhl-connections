@@ -1090,6 +1090,157 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-33
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:31-33`, `specs/033-view-connection-path/plan.md:63-67`, `specs/033-view-connection-path/tasks.md:15-17,48-58,80-81,103-104` | Constitution requires frontend components in per-component subfolders that include component code, tests, and Storybook files; current plan/tasks use a centralized `frontend/tests/` structure and do not include Storybook tasks. | Add explicit tasks to implement/update per-component folders, colocated tests, and Storybook stories for each modified frontend component. |
+| G1 | Coverage Gap | HIGH | `specs/033-view-connection-path/spec.md:136`, `specs/033-view-connection-path/tasks.md` | SC-006 usability target (>=90% of 20 players can identify start/end on first view) has no explicit task coverage. | Add a usability validation task (or defined proxy protocol) tied directly to SC-006 evidence capture. |
+| G2 | Coverage Gap | HIGH | `specs/033-view-connection-path/spec.md:114`, `specs/033-view-connection-path/tasks.md:46-49,71-74,95-98` | Owner-only access (CR-003) has middleware implementation, but there is no explicit negative contract/integration test task for non-owner attempt access denial. | Add contract + integration test tasks for non-owned `attemptId` requests returning authorization denial. |
+| U1 | Underspecification | MEDIUM | `specs/033-view-connection-path/spec.md:63-70`, `specs/033-view-connection-path/tasks.md:46-49,71-74` | Several edge cases (two-node path, completion-finalizing race, rapid repeated requests) are listed but not explicitly represented as dedicated test tasks. | Add explicit integration test tasks for each listed edge case with expected outcomes. |
+| D1 | Duplication | MEDIUM | `specs/033-view-connection-path/spec.md:96-99` | FR-005 (“readable format”) overlaps with FR-005a and FR-005b, creating redundant normative phrasing. | Keep FR-005 as umbrella and make FR-005a/FR-005b the measurable authority (or consolidate into one requirement block). |
+| A1 | Ambiguity | MEDIUM | `specs/033-view-connection-path/spec.md:96` | “Readable format” remains subjective unless directly bound to measurable fields/rules in the same requirement text. | Replace “readable” phrasing with objective criteria or explicit reference to FR-005a/FR-005b verification fields. |
+| I1 | Inconsistency | LOW | `specs/033-view-connection-path/spec.md:5`, `specs/033-view-connection-path/plan.md:95-97`, `specs/033-view-connection-path/tasks.md:1-8` | Spec remains in `Draft` status while plan/tasks are execution-ready and already generated. | Update spec status after closing critical/high issues to reflect implementation readiness. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| request-full-path-after-completion (FR-001) | Yes | T014, T015, T016, T018 | Core retrieval/display flow covered |
+| request-any-owned-completed-attempt (FR-001a) | Yes | T006, T014 | No explicit non-most-recent attempt test |
+| retrieve-stored-full-path (FR-002) | Yes | T014, T015 | |
+| exact-stored-order-display (FR-003) | Yes | T011, T012, T013, T018 | |
+| include-start-end-players (FR-004) | Yes | T011, T013, T018 | |
+| readable-start-end-identifiable (FR-005) | Yes | T013, T018 | Qualitative wording overlaps with FR-005a/b |
+| explicit-order-full-sequence-visible (FR-005b) | Yes | T011, T013, T018 | |
+| show-name-team-overlap-per-step (FR-005a) | Yes | T011, T013, T018 | |
+| repeated-view-identical (FR-006) | Yes | T012, T019 | |
+| read-only-no-mutation (FR-007) | Yes | T015, T029, T031 | |
+| invalid-incomplete-unavailable (FR-008) | Yes | T020, T021, T023, T024, T026 | |
+| no-partial-misleading-path (FR-009) | Yes | T021, T022, T024, T026 | |
+| allow-cancel-close-before-during (FR-010) | Yes | T028, T029, T030, T031, T033, T034 | |
+| pre-display-cancel-return-prior-state (FR-011) | Yes | T029, T030, T034 | |
+| during-display-close-preserve-data (FR-012) | Yes | T029, T030, T031, T033 | |
+| display-under-1s-for-95-percent (FR-013) | Yes | T015, T035 | |
+| temporary-unavailable-with-manual-retry (FR-014) | Yes | T020, T021, T022, T023, T024, T025, T026, T027 | |
+| temporary-reason-recoverable-eligibility-unchanged (FR-014a) | Yes | T020, T021, T023, T025 | |
+| full-path-endpoints-100-percent (SC-001) | Yes | T011, T012, T013 | |
+| strict-order-100-percent (SC-002) | Yes | T011, T012, T013 | |
+| repeated-view-consistency-100-percent (SC-003) | Yes | T012, T019 | |
+| unavailable-feedback-no-misleading-output (SC-004) | Yes | T020, T021, T022, T024, T026 | |
+| cancel-no-data-mutation (SC-005) | Yes | T028, T029, T030, T031, T033, T034 | |
+| first-view-identifiability-90-percent (SC-006) | No | — | Missing explicit usability validation task |
+| latency-95-percent-within-1s-over-300 (SC-007) | Yes | T035 | |
+
+### Constitution Alignment Issues
+- `C1 (CRITICAL)`: Missing constitution-required frontend component subfolder + Storybook task coverage.
+- `G2 (HIGH)`: Missing explicit negative authorization test coverage for owner-only access semantics.
+
+### Unmapped Tasks
+Primarily scaffolding/cross-cutting tasks not tied to one requirement key (expected if intentional):
+- `T001`, `T002`, `T003`, `T004`, `T010`, `T036`, `T037`, `T038`
+
+### Metrics
+- Total Requirements: **25** (18 FR + 7 SC)
+- Total Tasks: **38**
+- Coverage % (requirements with >=1 task): **96.0%** (24/25)
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **1**
+
+## Next Actions
+- CRITICAL issue exists; resolve before `/speckit.implement`.
+1. Run `/speckit.tasks` to add frontend component-structure/Storybook tasks and non-owner denial tests.
+2. Add explicit SC-006 usability validation task(s) with evidence capture location.
+3. Run `/speckit.specify` to tighten FR-005 wording and remove overlap ambiguity.
+4. Re-run `/speckit.analyze` for UC-33 after updates.
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: The blocking UC-33 findings are primarily task-layer constitution and coverage gaps:
+	  - **C1 (CRITICAL)**: Missing explicit frontend per-component subfolder + Storybook task coverage required by constitution.
+	  - **G1 (HIGH)**: Missing explicit SC-006 usability validation/evidence task (>=90% of 20 players identify start/end on first view).
+	  - **G2 (HIGH)**: Missing explicit negative authorization test coverage for owner-only access (non-owner `attemptId` denial).
+	  - **U1 (MEDIUM)**: Edge cases are listed but not represented as dedicated test tasks.
+	- **Expected outcome**: `tasks.md` includes explicit component-structure + Storybook tasks, SC-006 usability evidence tasks, owner-only negative contract/integration tests, and explicit edge-case integration tests.
+
+2. **Run `/speckit.specify`**
+	- **Why**: Remaining issues are specification-text quality concerns:
+	  - **D1 (MEDIUM)**: FR-005 overlaps with FR-005a/FR-005b.
+	  - **A1 (MEDIUM)**: “Readable format” remains subjective unless bound to measurable criteria.
+	  - **I1 (LOW)**: Spec status is still `Draft` while plan/tasks are execution-ready.
+	- **Expected outcome**: `spec.md` normalizes FR-005-family wording, replaces subjective “readable” wording with measurable verification language, and aligns status/traceability posture after blockers are closed.
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: UC-33 findings do not indicate a plan architecture or technical-context mismatch; identified gaps are concentrated in tasks/spec quality.
+
+Go/no-go recommendation:
+- **No-go** until CRITICAL/HIGH findings are closed (`C1`, `G1`, `G2`).
+- Recommended sequence: `/speckit.tasks` → `/speckit.specify` → re-run `/speckit.analyze` for UC-33.
+- Proceed to `/speckit.implement` only when Critical Issues Count is 0 and SC-006 plus owner-only negative-path coverage are explicit in tasks.
+
+#### My actions:
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Refined `tasks.md` to close constitution and coverage gaps**
+	- **Why**: Closed all blocking UC-33 gaps:
+	  - Added per-component frontend folder tasks with colocated test and Storybook coverage (`C1`).
+	  - Added explicit owner-only negative-path contract/integration tests for non-owned attempts (`G2`).
+	  - Added explicit edge-case integration tests (two-player path, completion-finalizing race, rapid repeated requests) (`U1`).
+	  - Added SC-006 usability evidence task with measurable sample/threshold capture (`G1`).
+	- **Expected/achieved outcome**: All prior missing task coverage is now explicit and executable.
+
+2. **Refined `spec.md` for requirement clarity and status alignment**
+	- **Why**:
+	  - Rewrote FR-005 to be objective by binding it directly to FR-005a/FR-005b verification semantics (`D1`, `A1`).
+	  - Updated spec status from `Draft` to `Ready for Implementation` after closure of blockers (`I1`).
+	- **Expected/achieved outcome**: Requirement wording is measurable and no longer carries subjective “readable format” ambiguity.
+
+3. **Refined `plan.md` to align constitution-required frontend structure**
+	- **Why**: Added explicit per-component subfolder, colocated tests, and Storybook structure in project layout and testing context (`C1`).
+	- **Expected/achieved outcome**: Plan/task/spec artifacts are consistent with constitution Principle I and ready for implementation sequencing.
+
+Go/no-go recommendation:
+- **Go**. No critical blockers remain for UC-33 progression.
+
+------------------------------------------------
+
+After running plan/spec/task refinements to close the above issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/validation work):
+- T001, T002, T003, T004, T005, T006, T011, T012, T048, T049, T050
+
+### Metrics
+- Total Requirements: **25** (18 FR + 7 SC)
+- Total Tasks: **50**
+- Coverage % (requirements with >=1 mapped task): **100%** (25/25)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-33 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
 # UC-40
 
 ## Specification Analysis Report
