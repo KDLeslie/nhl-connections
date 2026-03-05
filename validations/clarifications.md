@@ -390,6 +390,62 @@ Options
 #### My response: No accessibility requirements needed
 ----------------------------------------
 
+## UC-34
+
+## Question 1: What completed solo games should be eligible for viewing optimal solution?
+Options
+- A: Only the most recent completed solo game is eligible
+- B: Any completed solo game owned by the player is eligible
+- C: Only games completed in the current session are eligible
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 2: What display-time target should apply when showing an available optimal solution?
+Options
+- A: No explicit display-time target
+- B: Show optimal solution within 1 second for at least 95% of valid requests
+- C: Show optimal solution within 2 seconds for at least 95% of valid requests
+- D: Show optimal solution within 500 ms for at least 95% of valid requests
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 3: How should access control apply to optimal-solution requests?
+Options
+- A: Any authenticated player can view any completed game’s optimal solution
+- B: Only the owning player can view optimal solution for their completed games
+- C: Owners can view theirs; admins can view all
+- D: Access control is unspecified in this feature
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 4: How should temporarily unavailable optimal-solution retrieval be handled?
+Options
+- A: Use one generic "unavailable" message for all failure causes
+- B: Show a distinct temporary-unavailable message and allow manual retry
+- C: Auto-retry indefinitely until a solution is shown
+- D: Auto-retry once, then show generic unavailable
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 5: For performance measurement, what should "normal operation" mean?
+Options
+- A: Any environment and load condition, including outages
+- B: Owner-authorized requests for existing completed games under baseline load, excluding simulated outages/fault injection/network impairment
+- C: Production peak-load conditions only
+- D: Leave "normal operation" undefined
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?

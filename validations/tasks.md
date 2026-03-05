@@ -119,6 +119,22 @@ Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (SC-007 latency evidenc
 
 So, there are no invalid blocking dependencies in the UC-33 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-34
+
+There are phase-level blocking dependencies in `specs/034-view-optimal-solution/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared optimal-solution domain types, ownership/non-disclosure policy helpers, FR-015 policy evaluator, shared response DTO builders, and route wiring are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration/component tests first, then backend services/controllers/routes, then frontend API/state/component integration).
+
+Within stories, dependencies are consistent and non-circular. US1 provides the MVP retrieval and ownership-denial semantics, US2 extends retrieval outcomes with unavailable/temporary-unavailable handling and policy-window evaluation, and US3 adds close/cancel lifecycle behavior. US2 and US3 both reuse shared retrieval/service/UI surfaces, but there is no reverse dependency chain that would create deadlock loops.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (player-facing guidance, Storybook state coverage, full-suite execution with SC evidence capture, traceability/constitution evidence updates, and source-file/function documentation updates). Their placement after core story implementation is appropriate and does not block earlier phases or create circular dependencies.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend on foundation and can proceed in parallel after completion, and polish depends on selected story completion. Recommended merge order (`US1 -> US2 -> US3`) is a sequencing preference, not a blocking deadlock.
+
+So, there are no invalid blocking dependencies in the UC-34 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).

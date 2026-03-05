@@ -355,6 +355,59 @@ Gap closure check:
 
 Conclusion: previously reported UC-33 congruence gaps are fixed; `plan.md`, `research.md`, `data-model.md`, `contracts/full-connection-path-api.md`, and `quickstart.md` are now congruent with FR-005b and FR-014a details in `spec.md`.
 
+## UC-34
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (retrieved correct use case and acceptance test references, uses correct language/framework split: React frontend + Node.js backend, and preserves SQLite/Neo4j ownership boundaries).
+
+Architecture decisions look plausible. Uses correct languages. Splits source code from tests and keeps frontend/backend boundaries explicit. Security/RBAC, read-only integrity, quality, and traceability gates are present and aligned with constitutional intent.
+
+No constitution violations caught.
+
+### data_model.md check
+
+Includes core UC-34 entities and lifecycle state aligned with most functional requirements: completed-game ownership scope, optimal-path structure with ordered steps, minimum-step validity constraints, unavailable vs temporary-unavailable outcomes, retry-eligible temporary failures, and non-mutating cancel behavior.
+
+Data model is congruent for FR-001, FR-001a, FR-002 through FR-014 baseline behavior (owned completed-game request flow, minimum-length teammate-valid path constraints, unavailable handling, temporary-unavailable retry eligibility, and cancel/close non-mutation semantics).
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-001c requires explicit non-disclosure semantics for ownership-denied requests (no optimal-path content or path metadata). `data-model.md` does not explicitly model ownership-denied outcome constraints as normative data/policy fields.
+- FR-015 defines a quantified SLO (>=95% within 1 second under normal operation), but `data-model.md` tracks per-request latency only and does not explicitly encode the percentile/window policy as modeled validation or observability constraints.
+
+### contracts interfaces check
+
+Contract covers retrieval, unavailable and temporary-unavailable responses, and close/cancel operation, with strong baseline semantics for minimum-step validity, tie handling, no-partial-output on unavailable, manual retry guidance for temporary interruptions, and non-mutating close behavior.
+
+Contract is congruent for FR-001, FR-001a, FR-002 through FR-015 baseline externally visible behavior.
+
+Congruence gaps remain against current `spec.md` FR details:
+- FR-001c is only partially explicit. The contract states access-denied behavior for non-owned requests, but does not define a concrete access-denied response schema/guarantee that path metadata fields are omitted in that response class.
+- FR traceability annotations omit explicit mapping for FR-001c even though the requirement is distinct and security-critical.
+
+Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/optimal-solution-api.md` explicitly encode FR-001c non-disclosure semantics and add explicit modeled/contractual representation of FR-015 policy-level measurement semantics.
+
+Suggested rerun/refinement focus:
+- Add explicit ownership-denied outcome model + contract response schema that guarantees no path content/metadata leakage.
+- Add explicit FR-001c traceability mapping in contract annotations.
+- Add explicit policy modeling for FR-015 aggregate conformance semantics (normal-operation scope + percentile threshold evaluation model), not only per-request latency capture.
+
+### UC-34 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+- FR-001c non-disclosure semantics are now explicitly modeled in `data-model.md` via `OptimalSolutionRequest.requestState = ownership_denied`, explicit disclosure flags (`pathContentDisclosed`, `pathMetadataDisclosed`), `OwnershipDeniedOutcome` entity, and normative validation rules forbidding path content/metadata fields in denied outcomes.
+- FR-001c contract semantics are now explicit in `contracts/optimal-solution-api.md` through a dedicated `403 Forbidden` ownership-denied response schema and behavioral guarantees that denial responses omit `optimalPath`, `minimumStepCount`, `startPlayer`, `endPlayer`, `solutionId`, and equivalent path metadata.
+- Contract traceability now explicitly maps FR-001c in FR Traceability Annotations.
+- FR-015 policy-level semantics are now explicitly modeled in `data-model.md` via `OptimalSolutionSLOPolicy` and `OptimalSolutionSLOWindowResult`, including normal-operation scope, `<=1000 ms` threshold, `>=95%` percentile target, and minimum rolling window size of 300 in-scope requests.
+- FR-015 contractual policy semantics are now explicit in `contracts/optimal-solution-api.md` under `FR-015 Conformance Policy Semantics`, including in-scope request definition, normal-operation exclusions, and rolling-window conformance rule.
+- `plan.md`, `research.md`, and `quickstart.md` were updated to align planning decisions and validation flow with FR-001c non-disclosure and FR-015 aggregate conformance semantics.
+
+Conclusion: previously reported UC-34 congruence gaps are fixed; `plan.md`, `research.md`, `data-model.md`, `contracts/optimal-solution-api.md`, and `quickstart.md` are now congruent with current FR-001c and FR-015 details in `spec.md`.
+
 ## UC-40
 
 ### plan.md check

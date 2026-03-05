@@ -215,6 +215,32 @@ The success criteria are not direct restatements from UC-33/SC-33/AT-33, but the
 
 Validation result: pass for UC-33 under the updated criterion (clarification changes allowed).
 
+## UC-34
+
+User story 1 (View Verified Optimal Path) is from the summary of UC-34, and is consistent with SC-34 main scenario narrative.
+Main acceptance scenario is repeated from AT-34-01.
+Main flow outcome (solo player requests optimal solution after completion and sees an ordered start-to-end optimal path) is repeated from SC-34 main narrative and AT-34-01 expected results.
+Teammate-validity behavior is repeated from AT-34-02.
+Minimum-step optimality behavior is repeated from AT-34-03.
+Multiple tied-optimal-path handling is repeated from AT-34-04 and aligns with UC-34 open issue treatment.
+User story 2 (Handle Unavailable Optimal Solution) is from the summary of UC-34, and is consistent with SC-34 Alternative Scenario 3a.
+Side flow is repeated from UC-34 extension 3a and SC-34 Alternative Scenario 3a.
+Side flow is repeated from AT-34-05.
+User story 3 (Cancel Optimal Solution View) is from the summary of UC-34, and is consistent with SC-34 Alternative Scenario 2a.
+Side flow is repeated from UC-34 extension 2a and SC-34 Alternative Scenario 2a.
+Side flow is repeated from AT-34-06.
+Presentation-clarity behavior is repeated from AT-34-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-013 map directly to UC-34/SC-34/AT-34 flow behavior for post-completion request handling, optimal-path retrieval/verification, ordered display with endpoints, minimum-length correctness, unavailable handling, no partial/misleading output, cancel-before/during-display behavior, and non-mutating completed results.
+FR-001a (view any owned completed solo game), FR-001b (deny non-owner access), FR-008a (distinct temporary-unavailable message with manual retry), FR-014 (explicitly identifiable ordered presentation), and FR-015 (1-second 95th-percentile display target under normal operation) come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Completed Solo Game, Optimal Solution Path, Optimal Solution Request, Optimal Solution Availability State), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-34/SC-34/AT-34, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-34 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.

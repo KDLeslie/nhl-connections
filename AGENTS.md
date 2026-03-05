@@ -44,6 +44,9 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, completed-attempt retrieval service, session/token validation middleware, NHL graph path retrieval service, React result/path-view UI (033-view-connection-path)
 - Session-domain runtime/result-view state for path display requests and cancellation; SQLite identity/profile ownership unchanged; Neo4j gameplay graph/path ownership unchanged (033-view-connection-path)
 - Session-domain runtime/result-view request and feedback state; SQLite identity/profile ownership unchanged; Neo4j gameplay graph/path ownership unchanged (033-view-connection-path)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, completed-game retrieval service, session/token validation middleware, NHL graph path solver/validation service, React results-view UI (034-view-optimal-solution)
+- Session-domain runtime request/feedback state; SQLite ownership unchanged for identity/profile/social data; Neo4j ownership unchanged for NHL graph/path validation data (034-view-optimal-solution)
+- Session-domain runtime request/feedback/policy-observability state; SQLite ownership unchanged for identity/profile/social data; Neo4j ownership unchanged for NHL graph/path data (034-view-optimal-solution)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -63,9 +66,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 034-view-optimal-solution: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, completed-game retrieval service, session/token validation middleware, NHL graph path solver/validation service, React results-view UI
+- 034-view-optimal-solution: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, completed-game retrieval service, session/token validation middleware, NHL graph path solver/validation service, React results-view UI
 - 033-view-connection-path: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, completed-attempt retrieval service, session/token validation middleware, NHL graph path retrieval service, React result/path-view UI
-- 033-view-connection-path: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, completed-attempt retrieval service, session/token validation middleware, NHL graph path retrieval service, React result/path-view UI
-- 032-validate-connection-steps: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, solo challenge state service, gameplay validation service, session/token validation utilities, NHL graph teammate-validation service, React gameplay submission UI
 
 
 <!-- MANUAL ADDITIONS START -->

@@ -1241,6 +1241,153 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-34
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:31-33,94-96`, `specs/034-view-optimal-solution/tasks.md:44-66,96-113` | Constitution requires frontend components to include code, tests, and Storybook files; US1/US3 tasks include code/tests but no Storybook tasks. | Add Storybook tasks for `OptimalSolutionView` and related state components. |
+| C2 | Constitution Alignment | HIGH | `.specify/memory/constitution.md:67-73`, `specs/034-view-optimal-solution/tasks.md:59-112` | Constitution requires source-file purpose comments and function-level docs for non-trivial logic; tasks do not explicitly include this quality gate. | Add cross-cutting tasks enforcing purpose headers/function docs in backend/frontend files touched by UC-34. |
+| G1 | Coverage Gap | HIGH | `specs/034-view-optimal-solution/spec.md:106`, `specs/034-view-optimal-solution/tasks.md:52-66` | FR-007 (tie-handling for multiple minimum-length paths) has no explicit implementation/test task. | Add contract/integration test and service task explicitly validating tie-case behavior. |
+| G2 | Coverage Gap | MEDIUM | `specs/034-view-optimal-solution/spec.md:143`, `specs/034-view-optimal-solution/tasks.md:71-125` | SC-006 usability metric (20-player comprehension test) has no explicit task coverage. | Add usability validation task with evidence capture target aligned to SC-006. |
+| U1 | Underspecification | MEDIUM | `specs/034-view-optimal-solution/spec.md:125`, `specs/034-view-optimal-solution/tasks.md:122-124` | CR-007 requires player-facing guidance; tasks only update quickstart/contract docs (developer-facing). | Add task for player-facing copy/help text update in frontend UI or user docs. |
+| I1 | Inconsistency | MEDIUM | `specs/034-view-optimal-solution/tasks.md:136-137` | Dependency section says US2/US3 can run in parallel with US1 but also states priority order US1 first, causing sequencing ambiguity. | Clarify: either strict sequence or “parallel allowed after Phase 2; priority affects merge order only.” |
+| A1 | Ambiguity | LOW | `specs/034-view-optimal-solution/spec.md:114,143` | “clear ordered format” remains qualitative; SC-006 partially bounds this but FR wording is still subjective. | Add objective FR wording (e.g., numbered steps + explicit start/end markers). |
+| U2 | Unmapped Task | LOW | `specs/034-view-optimal-solution/tasks.md:125` | T040 updates `validations/plans.md`; not mapped to a spec requirement/user story outcome. | Move to optional process/admin section or map it explicitly to governance/traceability policy. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| request-optimal-solution-after-completion (FR-001) | Yes | T015,T017 | Core retrieval flow covered. |
+| allow-any-owned-completed-game (FR-001a) | Yes | T015,T017 | Ownership scope implemented in retrieval/controller. |
+| deny-non-owned-requests (FR-001b) | Yes | T012,T018 | Explicit denial tests + handling. |
+| non-disclosure-on-denial (FR-001c) | Yes | T012,T018,T021 | Contract and UI non-disclosure covered. |
+| retrieve-optimal-path-for-start-end (FR-002) | Yes | T015,T017 | Retrieval path logic covered. |
+| display-ordered-player-sequence (FR-003) | Yes | T014,T020 | UI rendering and test coverage. |
+| include-start-and-end-players (FR-004) | Yes | T014,T020 | Explicitly covered via display tests/UI. |
+| enforce-adjacent-teammate-validity (FR-005) | Yes | T013,T016 | Integration + validation service. |
+| enforce-minimum-step-count (FR-006) | Yes | T013,T016 | Integration + validation service. |
+| allow-any-valid-minimum-tie-path (FR-007) | No | — | Gap: tie-case not directly tasked. |
+| unavailable-when-no-solution (FR-008) | Yes | T022,T024,T026 | Unavailable path covered. |
+| temporary-unavailable-and-retry (FR-008a) | Yes | T023,T024,T027,T030 | Distinct temp-unavailable handling covered. |
+| no-partial-misleading-output (FR-009) | Yes | T022,T024,T027 | Response behavior covered via tests/controller. |
+| allow-cancel-close (FR-010) | Yes | T031,T034,T035,T036 | Endpoint + UI flow covered. |
+| pre-display-cancel-no-show (FR-011) | Yes | T032,T034,T036 | Integration and service/UI flow. |
+| during-display-close-return-prior (FR-012) | Yes | T032,T035,T036 | Close lifecycle covered. |
+| view-cancel-non-mutating (FR-013) | Yes | T032,T034 | Non-mutation asserted in integration/service. |
+| clear-ordered-format (FR-014) | Yes | T014,T020 | Covered but quality wording still subjective. |
+| 95-percent-under-1s-normal-operation (FR-015) | Yes | T007,T025,T028 | Policy evaluator + integration checks. |
+| optimal-path-includes-start-end-100pct (SC-001) | Yes | T013,T014,T039 | Tested via integration/component plus suite run. |
+| minimum-step-100pct-controlled-cases (SC-002) | Yes | T013,T039 | Covered via integration + full run. |
+| adjacent-pairs-valid-100pct (SC-003) | Yes | T013,T016,T039 | Validation + integration coverage. |
+| unavailable-no-partial-output (SC-004) | Yes | T022,T024,T039 | Covered. |
+| cancel-non-mutation (SC-005) | Yes | T032,T034,T039 | Covered. |
+| usability-90pct-identify-order (SC-006) | No | — | Gap: no usability task/evidence task. |
+| performance-95pct-under-1s-300-requests (SC-007) | Yes | T007,T025,T028,T039 | Covered. |
+
+### Constitution Alignment Issues
+- `C1 (CRITICAL)`: Missing Storybook tasks for frontend component deliverables.
+- `C2 (HIGH)`: Missing explicit tasks for mandatory source-file/function documentation discipline.
+
+### Unmapped Tasks
+- `T040` appears process-oriented and not tied to a specific FR/SC/user story outcome.
+
+### Metrics
+- Total Requirements: **26** (19 FR + 7 SC)
+- Total Tasks: **40**
+- Coverage % (requirements with >=1 mapped task): **92.3%** (24/26)
+- Ambiguity Count: **1**
+- Duplication Count: **0**
+- Critical Issues Count: **1**
+
+## Next Actions
+- Because a **CRITICAL** constitution issue exists, resolve before `/speckit.implement`.
+- Recommended sequence:
+1. Run `/speckit.tasks` refinement for Storybook + documentation-discipline + tie-case + SC-006 usability tasks.
+2. If FR wording is updated (FR-014 measurability), run `/speckit.specify` refinement.
+3. If architecture/process structure changes, run `/speckit.plan` update.
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Run `/speckit.tasks`**
+	- **Why**: All blocking and most high-signal UC-34 findings are task-layer coverage/alignment gaps:
+	  - **C1 (CRITICAL)**: Missing constitution-required frontend Storybook/component-deliverable tasks.
+	  - **C2 (HIGH)**: Missing explicit task coverage for constitution-required source-file/function documentation discipline.
+	  - **G1 (HIGH)**: FR-007 tie-handling has no explicit implementation/test task coverage.
+	  - **G2 (MEDIUM)**: SC-006 usability evidence task is missing.
+	  - **U1 (MEDIUM)**: CR-007 player-facing guidance is not represented by an explicit task.
+	  - **I1 (MEDIUM)** and **U2 (LOW)** are also task-structure issues (dependency wording ambiguity and an unmapped process task).
+	- **Expected outcome**: `tasks.md` gains explicit Storybook/component tasks, documentation-discipline tasks, tie-case validation tasks, SC-006 usability evidence tasks, player-facing guidance tasks, and clarified dependency sequencing language.
+
+2. **Optionally run `/speckit.specify`**
+	- **Why**: **A1 (LOW)** is requirement wording quality (“clear ordered format” still qualitative) and is not a blocker once task gaps are fixed.
+	- **Expected outcome**: `spec.md` wording becomes more objective/measurable for FR-014; reduces interpretation drift during implementation/review.
+
+3. **Do not run `/speckit.plan` at this time**
+	- **Why**: UC-34 findings do not indicate an architecture/technical-context mismatch in plan artifacts; gaps are concentrated in task coverage and minor requirement wording.
+
+Go/no-go recommendation:
+- **No-go** until at least the CRITICAL issue (**C1**) and key coverage gaps (**C2**, **G1**, **G2**, **U1**) are addressed in regenerated tasks.
+- Recommended sequence: `/speckit.tasks` → (optional) `/speckit.specify` → re-run `/speckit.analyze` for UC-34.
+- Proceed to `/speckit.implement` only when Critical Issues Count is 0 and FR-007/SC-006/CR-007 have explicit task coverage.
+
+#### My actions:
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Refined `tasks.md` to close all task-layer blockers**
+	- **Why**: Closed each UC-34 gap identified in the analysis table:
+	  - Added explicit Storybook task coverage for frontend component states (`C1`).
+	  - Added explicit source-file/function documentation discipline task (`C2`).
+	  - Added explicit tie-handling test/implementation coverage for FR-007 (`G1`).
+	  - Added explicit SC-006 usability evidence task with measurable threshold (`G2`).
+	  - Added explicit player-facing guidance task for CR-007 (`U1`).
+	  - Clarified dependency wording from conflicting sequence/parallel semantics (`I1`).
+	  - Reframed process task to explicit traceability/compliance evidence output (`U2`).
+
+2. **Refined `spec.md` requirement wording**
+	- **Why**: Resolved residual FR-014 ambiguity (`A1`) by making display-format requirement objectively testable.
+	- **Expected/achieved outcome**: FR-014 now specifies numbered ordered sequence plus explicit start/end labels.
+
+Go/no-go recommendation:
+- **Go**. No blocking UC-34 analysis issues remain.
+
+------------------------------------------------
+
+After running the UC-34 remediation updates, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/compliance work):
+- `T001`, `T002`, `T003`, `T004`, `T005`, `T008`, `T009`, `T010`, `T040`, `T041`
+
+### Metrics
+- Total Requirements: **26** (19 FR + 7 SC)
+- Total Tasks: **41**
+- Coverage % (requirements with >=1 mapped task): **100%** (26/26)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-34 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
 # UC-40
 
 ## Specification Analysis Report

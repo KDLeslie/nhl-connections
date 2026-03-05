@@ -823,6 +823,112 @@ Result: **Pass** for a standard PR review gate.
 
 Reason: Previously open items CHK004, CHK005, and CHK011 are now resolved by explicit readability criteria (FR-005b), explicit temporary-reason definition (FR-014a), and an explicit normal-operation measurement context used by SC-007 and plan performance goals.
 
+## UC-34
+
+**Q1. What rigor level should this checklist enforce for UC-34?**
+A) Lightweight author self-check  
+B) Standard PR reviewer gate  
+C) Formal release gate
+
+**Q2. Which risk emphasis should be mandatory in the checklist?**
+A) Correctness + minimum-step optimality  
+B) Security/ownership + privacy boundaries  
+C) Performance + reliability behaviors  
+D) Balanced A+B+C
+
+**Q3. Should accessibility/localization requirement quality checks be included now?**
+A) Include both accessibility and localization checks  
+B) Include accessibility only  
+C) Exclude both for this run
+
+#### My response: B, A, C
+
+### UC-34 Checked Checklist (optimality.md)
+
+- [x] CHK001 Are eligibility requirements fully specified for owned completed games beyond the most recent attempt? [Completeness, Spec §FR-001a, Spec §Clarifications]
+- [x] CHK002 Are ownership-denial requirements explicitly documented for non-owned completed-game requests? [Completeness, Spec §FR-001b, Spec §CR-003]
+- [x] CHK003 Are temporary-unavailable requirements explicitly separated from generic unavailable outcomes? [Completeness, Spec §FR-008, Spec §FR-008a]
+- [x] CHK004 Are read-only/non-mutating requirements defined for both view and cancel flows? [Completeness, Spec §FR-013, Spec §CR-004]
+- [x] CHK005 Is “minimum possible number of steps” defined clearly enough to avoid alternate interpretations of optimality? [Clarity, Spec §Assumptions, Spec §FR-006]
+- [x] CHK006 Is the tie-handling rule for multiple optimal paths unambiguous and bounded? [Clarity, Spec §FR-007, Spec §User Story 1 Scenario 4]
+- [ ] CHK007 Is “temporary recoverable reason” sufficiently clear for reviewers to distinguish it from permanent unavailability? [Clarity, Spec §FR-008a, Spec §Edge Cases]
+- [x] CHK008 Is “normal operation” defined with explicit measurement boundaries for performance evaluation? [Clarity, Spec §Assumptions, Spec §FR-015]
+- [x] CHK009 Do user stories, functional requirements, and success criteria stay consistent on ownership scope and access control? [Consistency, Spec §User Story 1, Spec §FR-001a/FR-001b, Spec §CR-003]
+- [x] CHK010 Do unavailable and temporary-unavailable narratives remain consistent across scenarios, FRs, and edge cases? [Consistency, Spec §User Story 2, Spec §FR-008/FR-008a/FR-009, Spec §Edge Cases]
+- [x] CHK011 Do performance statements align between clarifications, FR-015, and SC-007 without conflicting thresholds? [Consistency, Spec §Clarifications, Spec §FR-015, Spec §SC-007]
+- [x] CHK012 Are acceptance scenarios mapped to objective pass/fail outcomes for optimality, validity, unavailable, and cancel classes? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [ ] CHK013 Are acceptance criteria explicit enough to evaluate “owner-only access denial” without inferred behavior? [Acceptance Criteria, Gap, Spec §User Scenarios & Testing, Spec §FR-001b]
+- [x] CHK014 Are success metrics quantitatively defined with sample sizes and thresholds for each critical outcome? [Measurability, Spec §SC-001..SC-007]
+- [x] CHK015 Are primary, alternate, exception, and recovery scenario classes all represented by explicit requirement text? [Coverage, Spec §User Stories 1-3, Spec §Edge Cases]
+- [x] CHK016 Are repeated-request scenarios covered with requirement-level expectations (validity + minimum length) rather than implied behavior? [Coverage, Spec §Edge Cases, Spec §FR-006]
+- [x] CHK017 Are cancellation timing variants (before display and during display) explicitly covered with distinct expected outcomes? [Coverage, Spec §User Story 3, Spec §FR-011/FR-012]
+- [x] CHK018 Are boundary-case requirements explicit for direct two-player paths and tied-optimal-path cases? [Edge Case, Spec §Edge Cases, Spec §FR-007]
+- [x] CHK019 Are stale/late response expectations after cancel explicitly specified to prevent contradictory interpretations? [Edge Case, Spec §Edge Cases, Gap]
+- [x] CHK020 Is the performance requirement measurable and technology-agnostic for reviewer validation? [Non-Functional, Spec §FR-015, Spec §SC-007]
+- [ ] CHK021 Is the current exclusion or inclusion of accessibility/localization requirements explicitly stated to prevent scope ambiguity? [Non-Functional, Spec §Clarifications, Spec §Assumptions]
+- [x] CHK022 Are external dependency assumptions (completed-game context and teammate-data availability) documented with clear effect on requirements when unavailable? [Dependencies, Spec §Dependencies, Spec §FR-008]
+- [x] CHK023 Are assumptions constrained to requirement-relevant statements and free of hidden implementation choices? [Assumption, Spec §Assumptions]
+- [x] CHK024 Are ambiguous adjectives (for example, “clear ordered format”) supported by measurable or objective criteria? [Ambiguity, Spec §FR-014, Spec §SC-006]
+- [x] CHK025 Are there any conflicting statements between “any owned completed game” scope and other journey language that still implies most-recent-only behavior? [Conflict, Spec §User Story 1, Spec §FR-001a]
+
+#### Summary: 22/25 items checked complete.
+
+### UC-34 validation outcome (optimality.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 3 checklist items remain incomplete (CHK007, CHK013, CHK021), covering recoverable-failure clarity criteria, explicit owner-denial acceptance scenario coverage, and explicit accessibility/localization inclusion/exclusion scope wording.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK007** (clear definition of “temporary recoverable reason”): **Necessary = Yes**. The CMS must cleanly distinguish temporary operational failure from permanent/unavailable validity outcomes so retry behavior, user messaging, and test assertions remain deterministic.
+- **CHK013** (explicit acceptance criteria for owner-only access denial): **Necessary = Yes**. Ownership enforcement is a core security boundary in UC-34; without explicit denial acceptance criteria, reviewers must infer expected behavior and negative-path coverage can be inconsistent.
+- **CHK021** (explicit accessibility/localization inclusion/exclusion scope): **Necessary = Yes**. Even when excluded, the scope decision must be explicit so implementation/review does not drift and future work can trace whether those requirements were intentionally deferred.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK007, CHK013, and CHK021 in `specs/034-view-optimal-solution/spec.md`, then rerun checklist validation.
+
+Suggested rerun:
+- `Run /speckit.specify` (clarify temporary-recoverable failure classification, add explicit owner-denial acceptance scenario criteria, and state accessibility/localization inclusion/exclusion explicitly)
+- `Run /speckit.plan` (only if `/speckit.specify` changes scope/quality gates that should be reflected in planning artifacts)
+
+### UC-34 Recheck (optimality.md)
+
+- [x] CHK001 Are eligibility requirements fully specified for owned completed games beyond the most recent attempt? [Completeness, Spec §FR-001a, Spec §Clarifications]
+- [x] CHK002 Are ownership-denial requirements explicitly documented for non-owned completed-game requests? [Completeness, Spec §FR-001b, Spec §CR-003]
+- [x] CHK003 Are temporary-unavailable requirements explicitly separated from generic unavailable outcomes? [Completeness, Spec §FR-008, Spec §FR-008a]
+- [x] CHK004 Are read-only/non-mutating requirements defined for both view and cancel flows? [Completeness, Spec §FR-013, Spec §CR-004]
+- [x] CHK005 Is “minimum possible number of steps” defined clearly enough to avoid alternate interpretations of optimality? [Clarity, Spec §Assumptions, Spec §FR-006]
+- [x] CHK006 Is the tie-handling rule for multiple optimal paths unambiguous and bounded? [Clarity, Spec §FR-007, Spec §User Story 1 Scenario 4]
+- [x] CHK007 Is “temporary recoverable reason” sufficiently clear for reviewers to distinguish it from permanent unavailability? [Clarity, Spec §FR-008a, Spec §Edge Cases]
+- [x] CHK008 Is “normal operation” defined with explicit measurement boundaries for performance evaluation? [Clarity, Spec §Assumptions, Spec §FR-015]
+- [x] CHK009 Do user stories, functional requirements, and success criteria stay consistent on ownership scope and access control? [Consistency, Spec §User Story 1, Spec §FR-001a/FR-001b, Spec §CR-003]
+- [x] CHK010 Do unavailable and temporary-unavailable narratives remain consistent across scenarios, FRs, and edge cases? [Consistency, Spec §User Story 2, Spec §FR-008/FR-008a/FR-009, Spec §Edge Cases]
+- [x] CHK011 Do performance statements align between clarifications, FR-015, and SC-007 without conflicting thresholds? [Consistency, Spec §Clarifications, Spec §FR-015, Spec §SC-007]
+- [x] CHK012 Are acceptance scenarios mapped to objective pass/fail outcomes for optimality, validity, unavailable, and cancel classes? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK013 Are acceptance criteria explicit enough to evaluate “owner-only access denial” without inferred behavior? [Acceptance Criteria, Gap, Spec §User Scenarios & Testing, Spec §FR-001b]
+- [x] CHK014 Are success metrics quantitatively defined with sample sizes and thresholds for each critical outcome? [Measurability, Spec §SC-001..SC-007]
+- [x] CHK015 Are primary, alternate, exception, and recovery scenario classes all represented by explicit requirement text? [Coverage, Spec §User Stories 1-3, Spec §Edge Cases]
+- [x] CHK016 Are repeated-request scenarios covered with requirement-level expectations (validity + minimum length) rather than implied behavior? [Coverage, Spec §Edge Cases, Spec §FR-006]
+- [x] CHK017 Are cancellation timing variants (before display and during display) explicitly covered with distinct expected outcomes? [Coverage, Spec §User Story 3, Spec §FR-011/FR-012]
+- [x] CHK018 Are boundary-case requirements explicit for direct two-player paths and tied-optimal-path cases? [Edge Case, Spec §Edge Cases, Spec §FR-007]
+- [x] CHK019 Are stale/late response expectations after cancel explicitly specified to prevent contradictory interpretations? [Edge Case, Spec §Edge Cases, Gap]
+- [x] CHK020 Is the performance requirement measurable and technology-agnostic for reviewer validation? [Non-Functional, Spec §FR-015, Spec §SC-007]
+- [x] CHK021 Is the current exclusion or inclusion of accessibility/localization requirements explicitly stated to prevent scope ambiguity? [Non-Functional, Spec §Clarifications, Spec §Assumptions]
+- [x] CHK022 Are external dependency assumptions (completed-game context and teammate-data availability) documented with clear effect on requirements when unavailable? [Dependencies, Spec §Dependencies, Spec §FR-008]
+- [x] CHK023 Are assumptions constrained to requirement-relevant statements and free of hidden implementation choices? [Assumption, Spec §Assumptions]
+- [x] CHK024 Are ambiguous adjectives (for example, “clear ordered format”) supported by measurable or objective criteria? [Ambiguity, Spec §FR-014, Spec §SC-006]
+- [x] CHK025 Are there any conflicting statements between “any owned completed game” scope and other journey language that still implies most-recent-only behavior? [Conflict, Spec §User Story 1, Spec §FR-001a]
+
+#### Summary: 25/25 items checked complete.
+
+### UC-34 recheck validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: Previously open items CHK007, CHK013, and CHK021 are now resolved by explicit temporary-recoverable classification wording, owner-denial acceptance criteria/non-disclosure requirements, and explicit accessibility/localization scope statements.
+
 ## UC-40
 
 **Q1. Which checklist focus should be mandatory for this UC-40 run?**
