@@ -169,6 +169,36 @@ The success criteria are not direct restatements from UC-13/SC-13/AT-13, but the
 
 Validation result: pass for UC-13 under the updated criterion (clarification changes allowed).
 
+## UC-14
+
+Minor wording updates were made so the spec explicitly repeats the UC-14 main success sequence and the extension `4a2` operational-alert behavior from the use case and scenario artifacts.
+
+User story 1 (Spend a Powerup After a Successful Use) is from the summary of UC-14, and is consistent with SC-14 main scenario narrative.
+Main acceptance scenario is repeated from AT-14-01.
+Main flow outcome (player activates a powerup, the system verifies that a use remains, applies the effect to authoritative game state, decrements the remaining count, records the consumption event, and updates player interfaces with the new count) is now repeated explicitly from UC-14 main flow, SC-14 main narrative, and AT-14-01 expected results.
+Zero-remaining-count success-path completion behavior is consistent with the UC-14 success end condition and AT-14-01 expected result that the count decreases correctly.
+
+User story 2 (Keep Inventory Unchanged on Rejected Use) is from the summary of UC-14 extension behavior, and is consistent with SC-14 alternative scenario narratives.
+Side flow is repeated from UC-14 extension 2a and SC-14 Alternative Scenario 2a.
+Side flow is repeated from AT-14-02.
+Side flow is repeated from UC-14 extension 3a and SC-14 Alternative Scenario 3a.
+Side flow is repeated from AT-14-04.
+
+User story 3 (Resolve Partial Failures Without Silent Mismatch) is from the summary of UC-14 extension 4a, and is consistent with SC-14 Alternative Scenario 4a.
+Side flow is repeated from UC-14 extension 4a and SC-14 Alternative Scenario 4a.
+Side flow is repeated from AT-14-03.
+Operational-alert behavior is now repeated explicitly from UC-14 extension 4a2 and SC-14 Alternative Scenario 4a.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-010 map directly to UC-14/SC-14/AT-14 flow behavior for remaining-use verification, successful effect application, decrement, match-log recording, updated count visibility, exhausted-powerup rejection, apply-time validation rejection, rollback-based partial-failure recovery, player-visible recovery outcome, and operational failure handling.
+FR-011 comes from the clarification and validation pass as an at-most-once safeguard for duplicate delivery or retry behavior and is a valid addition under the updated validation criterion.
+
+Key entities (Remaining Powerup Count, Powerup Consumption Event, Consumption Finalization Outcome, Recovery Incident), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-14/SC-14/AT-14, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-14 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.

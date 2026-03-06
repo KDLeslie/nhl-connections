@@ -259,6 +259,61 @@ The contract is congruent with the current functional requirements:
 Congruence refinement was needed:
 - FR traceability annotations in the contract lagged the newer FR IDs (`FR-002a`, `FR-005a`, `FR-006a`) even though the interface semantics already supported them.
 
+## UC-14
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps SQLite ownership unchanged for identity/account scope, keeps Neo4j ownership unchanged for NHL graph validation, preserves session-domain runtime ownership for live match behavior, and keeps frontend component expectations aligned with per-component folders containing component code, tests, and Storybook files.
+
+Architecture decisions were close to constitutional intent, but one structural anomaly needed refinement before pass: the planned source tree still showed nested `frontend/tests` and `backend/tests` paths even though this repository’s intended top-level layout is `backend/`, `frontend/`, and `tests/`, with integration and contract coverage living in the top-level `tests/` directory.
+
+Refinement applied:
+- Removed nested `frontend/tests` and `backend/tests` from the planned source tree.
+- Updated the structure-decision text so colocated frontend component tests remain inside component folders, while shared integration and contract coverage is explicitly owned by the top-level `tests/` directory.
+
+After refinement, `plan.md` is aligned with the constitution and the repository’s intended architecture.
+
+### data_model.md check
+
+The data model covers the current UC-14 functional requirements:
+- participant-scoped consumption attempts and finalized outcomes
+- authoritative remaining-use inventory state
+- successful match-log recording for consumed uses
+- rollback recovery incidents with operator-alert state
+- participant-visible live count broadcast
+- exact-once idempotency guard for duplicate delivery or retry
+
+Congruence refinement was needed:
+- The recovery flow referenced lifecycle states (`recovery_incident_open`, `alert_dispatched`) that were not fully modeled in entity fields.
+
+Refinement applied:
+- Added `incidentLifecycleState` to `PowerupRecoveryIncident`.
+- Aligned validation rules and recovery transitions so incident lifecycle states are explicitly modeled and consistent with rollback/alert handling.
+
+After refinement, `data-model.md` is congruent with the current FR set in `spec.md`.
+
+### contracts interfaces check
+
+The contract is now congruent with the current functional requirements:
+- `POST /api/matches/{matchId}/powerups/activations` models success, exhausted rejection, apply-time validation rejection, and rollback recovery outcomes with explicit player-visible messaging semantics.
+- `GET /api/matches/{matchId}/powerups/inventory` models authoritative remaining-count retrieval aligned to participant visibility rules.
+- live match inventory events model both successful consumption and rollback recovery.
+- access and security semantics align with participant-scoped gameplay behavior and no-admin-bypass rules.
+
+Congruence refinement was needed:
+- The live event payloads referenced `affectedParticipantIds` in behavioral guarantees but did not include that field in the event payload schema.
+- FR traceability annotations lagged the newer FR IDs added during checklist-driven refinement (`FR-005a`, `FR-006a`, `FR-007a`, `FR-010a`).
+- The rollback recovery path implied operator alerting but did not say so explicitly in the interface guarantees.
+
+Refinement applied:
+- Added `affectedParticipantIds` to both live event payload schemas.
+- Expanded FR traceability annotations to cover the refined FR set.
+- Added explicit behavioral guarantee that every `rolled_back_after_failure` outcome creates a recovery incident and dispatches an operator-visible alert outside the participant gameplay interface.
+
+Overall validation result: **pass after refinement**. The architectural decisions and tech stack in `plan.md` now match the constitutional intent, and `data-model.md` plus `contracts/powerup-consumption-finalization-api.md` are congruent with the current functional requirements in `spec.md`.
+
 Refinement applied:
 - Updated contract FR traceability annotations to explicitly map `FR-002a`, `FR-005a`, and `FR-006a`.
 

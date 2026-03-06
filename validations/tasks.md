@@ -66,6 +66,73 @@ After that correction, the remaining dependencies are intentional and valid. Pha
 
 So, there are no remaining invalid blocking dependencies in the UC-12 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-13
+
+I reviewed `specs/013-use-match-powerups/tasks.md` specifically for invalid blocking dependencies, with attention to tasks marked `[P]`, shared-file collisions, and ordering contradictions between the phase breakdown and the execution-order notes.
+
+### Findings
+
+One blocking-sequence issue was present:
+
+- `T042` was marked `[P]` even though it writes to the same files as later polish tasks:
+  - `T036` also updates `specs/013-use-match-powerups/quickstart.md`
+  - `T040` also updates `validations/tasks.md`
+
+That made the prior parallelization note inaccurate because those tasks could not safely run concurrently without introducing edit conflicts.
+
+### Actions Taken
+
+I updated `specs/013-use-match-powerups/tasks.md` to remove the `[P]` marker from `T042` and tightened the polish-phase dependency note:
+
+- `T036`, `T037`, `T038`, `T039`, `T041`, and `T043` remain parallelizable
+- `T042` now explicitly runs after `T036`
+- `T040` now explicitly runs after `T042`
+
+### Post-Fix Assessment
+
+After that correction, there are no invalid blocking dependencies in the UC-13 task sequence.
+
+The remaining blocking dependencies are intentional and valid:
+
+- Setup precedes foundational work.
+- Foundational work blocks all user stories.
+- Each user story preserves coherent internal ordering: tests first, then core implementation, then integration/UI closure.
+- US2 and US3 remain behaviorally independent after foundation, even though this task list schedules them after US1 because they touch the same activation surfaces.
+- Polish tasks now have an accurate sequencing rule for the shared-output files.
+
+### Validation Result
+
+- Status: Pass after minor task-sequencing refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/013-use-match-powerups/tasks.md`
+
+## UC-14
+
+There was one real blocking dependency in `specs/014-consume-powerups/tasks.md`, and it has been fixed.
+
+The original Phase 6 sequence asked `T043` to record implementation validation results from `npm test`, `npm run lint`, and the `SC-006` moderated review, but there was no earlier task that actually executed the moderated review. That meant `T043` depended on evidence the task list never produced, which is a genuine blocking dependency in the validation path.
+
+I fixed this by splitting the work into two tasks:
+
+- `T043` now runs the `SC-006` moderated review using the prepared runbook and captures participant results in `specs/014-consume-powerups/quickstart.md`.
+- `T044` now records the combined implementation validation results, including test/lint output, moderated-review evidence, and this dependency-sequence check, in `validations/tasks.md`.
+
+I also updated the Phase 6 parallel/dependency note so it now explicitly states:
+
+- `T043` depends on `T038` preparing the moderated-review runbook.
+- `T044` depends on the implementation, test, and moderated-review tasks being complete.
+
+After that correction, the remaining dependencies are intentional and valid. Setup first, then foundational work, is correct. Phase 2 is explicitly blocking before all user stories, and that is appropriate because access control, runtime models, route/controller shells, store/service scaffolding, exact-once helpers, and alerting shells are shared prerequisites for all story behavior.
+
+Within story phases, the ordering is coherent and non-circular:
+
+- US1 tests are front-loaded, then accepted-finalization, exact-once, controller wiring, realtime delivery, and frontend state/UI work follow.
+- US2 extends the same surfaces with rejection behavior after the successful path is established.
+- US3 extends the same surfaces with rollback recovery and alerting after the foundational outcome contract is in place.
+
+So, there are no remaining invalid blocking dependencies in the UC-14 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ## UC-30
 
 There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).
@@ -264,44 +331,3 @@ Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (traceability updates, 
 The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
 
 So, there are no invalid blocking dependencies in the UC-46 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
-
-## UC-13
-
-I reviewed `specs/013-use-match-powerups/tasks.md` specifically for invalid blocking dependencies, with attention to tasks marked `[P]`, shared-file collisions, and ordering contradictions between the phase breakdown and the execution-order notes.
-
-### Findings
-
-One blocking-sequence issue was present:
-
-- `T042` was marked `[P]` even though it writes to the same files as later polish tasks:
-  - `T036` also updates `specs/013-use-match-powerups/quickstart.md`
-  - `T040` also updates `validations/tasks.md`
-
-That made the prior parallelization note inaccurate because those tasks could not safely run concurrently without introducing edit conflicts.
-
-### Actions Taken
-
-I updated `specs/013-use-match-powerups/tasks.md` to remove the `[P]` marker from `T042` and tightened the polish-phase dependency note:
-
-- `T036`, `T037`, `T038`, `T039`, `T041`, and `T043` remain parallelizable
-- `T042` now explicitly runs after `T036`
-- `T040` now explicitly runs after `T042`
-
-### Post-Fix Assessment
-
-After that correction, there are no invalid blocking dependencies in the UC-13 task sequence.
-
-The remaining blocking dependencies are intentional and valid:
-
-- Setup precedes foundational work.
-- Foundational work blocks all user stories.
-- Each user story preserves coherent internal ordering: tests first, then core implementation, then integration/UI closure.
-- US2 and US3 remain behaviorally independent after foundation, even though this task list schedules them after US1 because they touch the same activation surfaces.
-- Polish tasks now have an accurate sequencing rule for the shared-output files.
-
-### Validation Result
-
-- Status: Pass after minor task-sequencing refinement
-- Remaining invalid blockers: 0
-- Files updated during remediation:
-  - `specs/013-use-match-powerups/tasks.md`

@@ -571,6 +571,99 @@ Result: **Pass** after requirement-package updates.
 
 Reason: All checklist items are now enforced by the written requirements and supporting design artifacts, with no remaining open checklist items for UC-13.
 
+## UC-14
+
+**Q1. Should the checklist stay limited to `spec.md`, or include the supporting planning/design artifacts too?**
+A) `spec.md` only  
+B) `spec.md` + `plan.md`  
+C) `spec.md` + `plan.md` + Phase 1 artifacts
+
+**Q2. Which risk areas should be mandatory checklist gates for UC-14?**
+A) Rollback consistency + exact-once consumption  
+B) Role/security boundaries + operator alerting  
+C) Real-time count visibility + participant messaging  
+D) All three
+
+**Q3. Who is the primary user of this checklist, and how hard should it gate progress?**
+A) Author, lightweight sanity pass  
+B) PR reviewer, standard gate  
+C) Formal review gate
+
+#### My response: C, D, B
+
+### UC-14 Checked Checklist (requirements.md)
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+#### Summary: 16/16 items checked complete.
+
+### UC-14 Checked Checklist (consumption-review.md)
+
+- [x] CHK001 Are all six UC-14 main-flow steps explicitly represented in the written requirements set, including verification, effect application, decrement, match-log recording, and player-visible count update? [Completeness, Spec §User Story 1, Spec §Functional Requirements]
+- [x] CHK002 Are rejected-use requirements fully specified for both exhausted inventory and apply-time validation failure, including unchanged effect state and unchanged remaining count? [Completeness, Spec §User Story 2, Spec §Functional Requirements, Contract §1]
+- [x] CHK003 Are rollback recovery requirements complete about incident recording, operator alerting, player-visible final outcome, and restored authoritative state after post-application failure? [Completeness, Spec §User Story 3, Spec §Functional Requirements, Contract §1, Data Model §PowerupRecoveryIncident]
+- [x] CHK004 Does the documentation explicitly define which artifacts own the participant-visible inventory outcome, match-log outcome, and recovery-incident outcome so reviewers are not left inferring responsibility? [Completeness, Spec §Dependencies, Plan §Technical Context, Data Model §Relationships]
+- [x] CHK005 Is "exactly once" consumption expressed with objective wording that distinguishes semantic-use uniqueness from transport retries or duplicate delivery? [Clarity, Spec §FR-011, Research Decision 3, Data Model §ConsumptionIdempotencyGuard]
+- [x] CHK006 Is "tentative effect" defined clearly enough that reviewers can tell when rollback is required versus when a use is simply rejected before effect application? [Clarity, Spec §Terminology, Spec §FR-007, Spec §FR-008]
+- [x] CHK007 Is the term "player-visible outcome" precise about what participants must be told after rollback recovery and where that requirement is surfaced? [Clarity, Spec §FR-009, Contract §1, Contract §3]
+- [x] CHK008 Are "updated count is visible in match state" and "affected participants" defined specifically enough to avoid ambiguity about who must see inventory updates and through which documented surfaces? [Clarity, Spec §User Story 1, Spec §FR-005, Contract §2, Contract §3]
+- [x] CHK009 Do the rollback semantics remain consistent across the clarification log, functional requirements, research decisions, contract responses, data-model states, and quickstart recovery flow? [Consistency, Spec §Clarifications, Spec §FR-008, Research Decision 2, Contract §1, Data Model §Recovery Flow, Quickstart §5]
+- [x] CHK010 Are the exact-once safeguards aligned across the spec, plan, research, data model, contract, and quickstart so none of them imply a second decrement is acceptable after retry or reconnect? [Consistency, Spec §FR-011, Plan §Constraints, Research Decision 3, Data Model §ConsumptionIdempotencyGuard, Contract §1, Quickstart §6]
+- [x] CHK011 Are role-boundary requirements consistent between the spec, plan, research, and contract regarding what `guest_user`, `registered_user`, and `admin` may and may not do? [Consistency, Spec §CR-003, Plan §Constraints, Research Decision 6, Contract §Roles, Contract §Access and Security Semantics]
+- [x] CHK012 Do storage-boundary statements stay consistent across spec, plan, research, and data model about SQLite and Neo4j remaining unchanged while consumption state stays in session-domain runtime scope? [Consistency, Spec §CR-002, Plan §Storage, Research Decision 4, Data Model §Data Lifecycle Rules]
+- [x] CHK013 Are the success criteria measurable enough that a reviewer can distinguish count-update latency, rollback resolution guarantees, and duplicate-delivery protection without inventing new thresholds? [Acceptance Criteria, Spec §Measurable Outcomes]
+- [x] CHK014 Do the acceptance scenarios and quickstart flows describe the same observable outcomes for AT-14-01 through AT-14-04, or do any leave reviewers to guess how written requirements translate into validation evidence? [Measurability, Spec §Acceptance Scenarios, Quickstart §Validation Flow, Spec §Traceability Matrix]
+- [x] CHK015 Is the operator-alerting requirement measurable enough to support review of whether alert dispatch is required, optional, or environment-dependent? [Clarity, Spec §FR-010, Plan §Constraints, Data Model §PowerupRecoveryIncident]
+- [x] CHK016 Are primary, alternate, and recovery scenario classes all represented with explicit requirement statements rather than being left only in narrative form? [Coverage, Spec §User Stories 1-3, Spec §Functional Requirements]
+- [x] CHK017 Does the written material cover the zero-remaining-use-on-success scenario distinctly from the exhausted-attempt rejection scenario so these adjacent but different paths cannot be conflated? [Coverage, Spec §User Story 1 Scenario 2, Spec §User Story 2 Scenario 1, Quickstart §2, Quickstart §3]
+- [x] CHK018 Are participant-facing messaging requirements complete for success, rejection, and rollback recovery outcomes, or is any scenario missing written expectations for what the player should be told? [Coverage, Spec §FR-005, Spec §FR-009, Contract §1, Contract §3]
+- [x] CHK019 Are boundary conditions documented for stale visible counts, last-use consumption, duplicate delivery, and delayed recovery completion, or do any of these still rely on reviewer assumptions? [Edge Case Coverage, Spec §Edge Cases]
+- [x] CHK020 Is the failed-end-condition from UC-14 transformed into explicit written recovery requirements that eliminate the inconsistent-state outcome rather than merely naming it? [Recovery Coverage, Spec §User Story 3, Spec §FR-008, Research Decision 2]
+- [x] CHK021 Are rollback requirements complete about which failure stages can occur after tentative application and how each stage must converge on the same authoritative result? [Completeness, Data Model §PowerupRecoveryIncident, Data Model §Recovery Flow, Plan §Phase 0]
+- [x] CHK022 Are real-time visibility requirements quantified for participant count updates and stated consistently enough to review against the feature's latency expectations? [Non-Functional, Spec §SC-005, Plan §Performance Goals]
+- [x] CHK023 Are operational-review requirements defined clearly enough to distinguish player-facing recovery behavior from administrator-only incident review paths? [Non-Functional, Spec §CR-003, Contract §Access and Security Semantics, Data Model §PowerupRecoveryIncident]
+- [x] CHK024 Are documentation obligations complete for frontend component folders, Storybook coverage, backend file/function documentation, and validation evidence tied to this feature's changed requirement surfaces? [Completeness, Spec §CR-007, Plan §Phase 2]
+- [x] CHK025 Are dependencies on earlier activation validation behavior, match-log support, monitoring support, and live synchronization stated as explicit assumptions or contracts rather than hidden prerequisites? [Dependencies, Spec §Dependencies, Plan §Technical Context, Research Decision 5]
+- [x] CHK026 Are assumptions about runtime-only storage and unchanged SQLite/Neo4j ownership validated by matching design artifacts, or do any documents imply durability requirements that the spec never approved? [Assumption, Spec §Assumptions, Research Decision 4, Data Model §Data Lifecycle Rules]
+- [x] CHK027 Does any wording still blur the difference between "activation request accepted," "consumption finalized," and "recovery completed," creating lifecycle ambiguity across the documents? [Ambiguity, Spec §Terminology, Contract §1, Data Model §PowerupConsumptionAttempt]
+- [x] CHK028 Are there any residual conflicts between the contract's single activation endpoint and the plan's framing of consumption as finalization work layered onto activation, or is that relationship explicitly understandable from the written artifacts? [Conflict, Plan §Summary, Research Decision 5, Contract §1]
+- [x] CHK029 Is the traceability for FR-011 sufficient for reviewer use, or does the absence of a direct AT-14 reference leave the exact-once requirement under-specified for downstream task generation? [Traceability, Spec §Traceability Matrix, Quickstart §6, Gap]
+
+#### Summary: 29/29 items checked complete.
+
+### UC-14 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All checklist items are now satisfied after tightening the written requirements and design artifacts around exact-once consumption, lifecycle terminology, player-facing outcome messaging, operator alert dispatch, participant visibility scope, outcome ownership, and FR-011 traceability.
+
+### Specification and design updates required to reach pass
+
+- Added explicit success, rejection, and rollback messaging requirements (`FR-005a`, `FR-006a`, `FR-007a`) so participant-facing outcome expectations are written, not inferred.
+- Added explicit rollback-alert requirement (`FR-010a`) and measurable alert criterion (`SC-004a`) so operator alerting is objective and reviewable.
+- Added `Outcome Ownership` and extended terminology definitions in `spec.md` so reviewers can distinguish participant-visible inventory outcomes, match-log outcomes, recovery-incident outcomes, and lifecycle boundaries such as "consumption finalized."
+- Tightened the plan, contract, quickstart, and data model so they explicitly state that activation is the only player-facing action while consumption finalization is the internal authoritative stage of that same request.
+- Strengthened FR-011 traceability by linking it to AT-14-01 baseline behavior plus explicit exact-once supplementary validation in `quickstart.md`.
+
+### Recommendation
+
+UC-14 checklist review is complete and the feature documents are ready to proceed under the current planning state.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

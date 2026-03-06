@@ -127,94 +127,6 @@ Primarily infrastructure/polish tasks not tied to a single FR key (expected and 
 Suggested commands:
 - `Run /speckit.implement`
 
-# UC-13
-
-I first ran a strict read-only analysis and did not modify files during that pass. The report below is the output of that analysis, followed by the corrective actions taken afterward.
-
-## Previous Analysis Output
-
-## Specification Analysis Report
-
-| ID | Category | Severity | Location(s) | Summary | Recommendation |
-|----|----------|----------|-------------|---------|----------------|
-| C1 | Constitution Alignment | CRITICAL | plan.md:56, constitution.md:28, tasks.md:27 | The plan's source tree shows flat component files under `frontend/src/components/matchPowerups/`, but the constitution requires per-component subfolders and the tasks already assume that structure. | Update the plan's source tree so it matches the constitution and the task file's folder layout. |
-| I1 | Inconsistency | HIGH | plan.md:63, tasks.md:26, tasks.md:42 | `tasks.md` depends on `backend/src/realtime/` and `frontend/src/state/`, but those landing zones are missing from the plan's source-code structure. | Expand the plan structure to include `realtime/` and `state/`, or retarget the tasks to plan-defined locations. |
-| G1 | Coverage Gap | HIGH | spec.md:180, tasks.md:129 | `SC-006` requires a moderated usability review with 20 players, but no task plans that review or records evidence for it. | Add an explicit usability-review task and an evidence-capture task, or remove/replace `SC-006` if that outcome is out of scope for this increment. |
-| A1 | Ambiguity | HIGH | spec.md:180, spec.md:100, tasks.md:85 | `SC-006` says players must distinguish the "three primary rejection categories," but the spec defines at least four player-visible rejection reasons (`no uses`, `timing`, `invalid target`, `match state unavailable`), plus conflict rejection in US3. | Clarify exactly which rejection categories the usability criterion covers. |
-| I2 | Inconsistency | MEDIUM | spec.md:155, spec.md:168, tasks.md:109 | The spec traceability matrix still says FR-005a, FR-016, and FR-017 need "additional acceptance coverage required during planning," but planning and tasks have already been completed. | Refresh the traceability matrix so it reflects current task and contract coverage rather than a future-planning placeholder. |
-| G2 | Coverage Gap | MEDIUM | spec.md:111, plan.md:94, tasks.md:132 | The spec and plan explicitly call for constitution-required purpose comments and concise function-level documentation in changed source files, but `tasks.md` only schedules external docs updates. | Add an explicit task for source-file purpose comments and function-level documentation review across changed backend/frontend files. |
-
-**Coverage Summary Table**
-
-| Requirement Key | Has Task? | Task IDs | Notes |
-|-----------------|-----------|----------|-------|
-| `participant-authorization` | Yes | T004, T011, T020 | Access guard exists; denial-path testing lands late. |
-| `in-match-set-and-target-discovery` | Yes | T011, T013, T014, T017, T018, T019 | Covers visible set and target-required indication. |
-| `availability-and-timing-validation` | Yes | T014, T021, T023 | Includes default timing window. |
-| `target-validation-and-graph-scope` | Yes | T018, T020, T023 | Graph-sensitive validation is covered in backend validation tasks. |
-| `accepted-activation-and-state-versioning` | Yes | T010, T012, T014, T024, T033 | Exact-once state advancement is represented. |
-| `state-distribution-to-affected-participants` | Yes | T012, T016 | Live propagation is covered. |
-| `no-uses-and-timing-rejections` | Yes | T020, T021, T023, T026 | Good coverage. |
-| `invalid-target-and-retry` | Yes | T020, T021, T022, T023, T027 | Good coverage. |
-| `unchanged-state-on-reject` | Yes | T021, T024 | Good coverage. |
-| `unavailable-match-state-rejection` | Yes | T020, T021, T023, T024 | Good coverage. |
-| `disconnect-retention-and-resync` | Yes | T028, T029, T031, T032, T034, T035 | Latest-snapshot-only behavior is covered. |
-| `conflict-resolution` | Yes | T028, T029, T033 | Good coverage. |
-| `activation-performance` | Yes | T012, T037 | Matches SC-004. |
-| `reconnect-performance` | Yes | T029, T037 | Matches SC-005. |
-| `usability-understanding` | No | - | SC-006 had no task coverage at analysis time. |
-| `acceptance-correctness` | Yes | T011, T012, T020, T021, T028, T029 | SC-001/002/003/007 are covered by story tests. |
-
-**Constitution Alignment Issues**
-- `C1` was a direct constitution conflict. The plan's illustrated frontend structure did not satisfy the required per-component subfolder rule.
-
-**Unmapped Tasks**
-- T001-T003 are scaffolding tasks.
-- T040 is a validation-recording task.
-- These are acceptable support tasks, but they do not map directly to a feature requirement.
-
-**Metrics**
-- Total Requirements: 16 clustered requirement keys
-- Total Tasks: 41
-- Coverage %: 94% (15/16)
-- Ambiguity Count: 1
-- Duplication Count: 0
-- Critical Issues Count: 1
-
-## Actions Taken
-
-1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/013-use-match-powerups/plan.md` so the documented source tree now matches the constitution and the task plan:
-   - Frontend powerup components now use per-component subfolders with code, test, and Storybook files.
-   - `frontend/src/state/` and `backend/src/realtime/` are now present in the planned source layout.
-
-2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/013-use-match-powerups/spec.md` to remove ambiguity and stale planning placeholders:
-   - `SC-006` now explicitly names the four player-visible rejection categories it measures.
-   - The traceability matrix heading now reflects supplementary validation where the core AT set is intentionally narrower than the planned contract/integration coverage.
-   - FR-005a, FR-016, and FR-017 rows now point to concrete task-defined supplementary validation instead of stale "required during planning" placeholders.
-
-3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/013-use-match-powerups/tasks.md` to close the remaining coverage gaps:
-   - Added `T042` for the `SC-006` moderated usability review and evidence capture.
-   - Added `T043` for constitution-required purpose comments and concise function-level documentation in changed source files.
-   - Updated the polish-phase parallelization note and format-validation range from `T001-T041` to `T001-T043`.
-
-## Post-Remediation Status
-
-- Constitution alignment issue `C1`: resolved
-- Plan/task structure inconsistency `I1`: resolved
-- Usability coverage gap `G1`: resolved
-- Rejection-category ambiguity `A1`: resolved
-- Traceability placeholder inconsistency `I2`: resolved
-- Source-documentation coverage gap `G2`: resolved
-
-Updated metrics after remediation:
-- Total Tasks: 43
-- Critical Issues Count: 0
-- High-Severity Open Issues Count: 0
-
-Recommendation after remediation:
-- UC-13 is ready to proceed to implementation from the perspective of cross-artifact consistency and constitution alignment.
-- Optional cleanup: `Run /speckit.tasks` only if you want to reword the dependency graph label for clarity.
-
 # UC-02
 
 ## Specification Analysis Report
@@ -809,6 +721,271 @@ Primarily scaffolding and deliberate cross-cutting validation/documentation task
 
 Suggested commands:
 - `Run /speckit.implement`
+
+# UC-13
+
+I first ran a strict read-only analysis and did not modify files during that pass. The report below is the output of that analysis, followed by the corrective actions taken afterward.
+
+## Previous Analysis Output
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | plan.md:56, constitution.md:28, tasks.md:27 | The plan's source tree shows flat component files under `frontend/src/components/matchPowerups/`, but the constitution requires per-component subfolders and the tasks already assume that structure. | Update the plan's source tree so it matches the constitution and the task file's folder layout. |
+| I1 | Inconsistency | HIGH | plan.md:63, tasks.md:26, tasks.md:42 | `tasks.md` depends on `backend/src/realtime/` and `frontend/src/state/`, but those landing zones are missing from the plan's source-code structure. | Expand the plan structure to include `realtime/` and `state/`, or retarget the tasks to plan-defined locations. |
+| G1 | Coverage Gap | HIGH | spec.md:180, tasks.md:129 | `SC-006` requires a moderated usability review with 20 players, but no task plans that review or records evidence for it. | Add an explicit usability-review task and an evidence-capture task, or remove/replace `SC-006` if that outcome is out of scope for this increment. |
+| A1 | Ambiguity | HIGH | spec.md:180, spec.md:100, tasks.md:85 | `SC-006` says players must distinguish the "three primary rejection categories," but the spec defines at least four player-visible rejection reasons (`no uses`, `timing`, `invalid target`, `match state unavailable`), plus conflict rejection in US3. | Clarify exactly which rejection categories the usability criterion covers. |
+| I2 | Inconsistency | MEDIUM | spec.md:155, spec.md:168, tasks.md:109 | The spec traceability matrix still says FR-005a, FR-016, and FR-017 need "additional acceptance coverage required during planning," but planning and tasks have already been completed. | Refresh the traceability matrix so it reflects current task and contract coverage rather than a future-planning placeholder. |
+| G2 | Coverage Gap | MEDIUM | spec.md:111, plan.md:94, tasks.md:132 | The spec and plan explicitly call for constitution-required purpose comments and concise function-level documentation in changed source files, but `tasks.md` only schedules external docs updates. | Add an explicit task for source-file purpose comments and function-level documentation review across changed backend/frontend files. |
+
+**Coverage Summary Table**
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| `participant-authorization` | Yes | T004, T011, T020 | Access guard exists; denial-path testing lands late. |
+| `in-match-set-and-target-discovery` | Yes | T011, T013, T014, T017, T018, T019 | Covers visible set and target-required indication. |
+| `availability-and-timing-validation` | Yes | T014, T021, T023 | Includes default timing window. |
+| `target-validation-and-graph-scope` | Yes | T018, T020, T023 | Graph-sensitive validation is covered in backend validation tasks. |
+| `accepted-activation-and-state-versioning` | Yes | T010, T012, T014, T024, T033 | Exact-once state advancement is represented. |
+| `state-distribution-to-affected-participants` | Yes | T012, T016 | Live propagation is covered. |
+| `no-uses-and-timing-rejections` | Yes | T020, T021, T023, T026 | Good coverage. |
+| `invalid-target-and-retry` | Yes | T020, T021, T022, T023, T027 | Good coverage. |
+| `unchanged-state-on-reject` | Yes | T021, T024 | Good coverage. |
+| `unavailable-match-state-rejection` | Yes | T020, T021, T023, T024 | Good coverage. |
+| `disconnect-retention-and-resync` | Yes | T028, T029, T031, T032, T034, T035 | Latest-snapshot-only behavior is covered. |
+| `conflict-resolution` | Yes | T028, T029, T033 | Good coverage. |
+| `activation-performance` | Yes | T012, T037 | Matches SC-004. |
+| `reconnect-performance` | Yes | T029, T037 | Matches SC-005. |
+| `usability-understanding` | No | - | SC-006 had no task coverage at analysis time. |
+| `acceptance-correctness` | Yes | T011, T012, T020, T021, T028, T029 | SC-001/002/003/007 are covered by story tests. |
+
+**Constitution Alignment Issues**
+- `C1` was a direct constitution conflict. The plan's illustrated frontend structure did not satisfy the required per-component subfolder rule.
+
+**Unmapped Tasks**
+- T001-T003 are scaffolding tasks.
+- T040 is a validation-recording task.
+- These are acceptable support tasks, but they do not map directly to a feature requirement.
+
+**Metrics**
+- Total Requirements: 16 clustered requirement keys
+- Total Tasks: 41
+- Coverage %: 94% (15/16)
+- Ambiguity Count: 1
+- Duplication Count: 0
+- Critical Issues Count: 1
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/013-use-match-powerups/plan.md` so the documented source tree now matches the constitution and the task plan:
+   - Frontend powerup components now use per-component subfolders with code, test, and Storybook files.
+   - `frontend/src/state/` and `backend/src/realtime/` are now present in the planned source layout.
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/013-use-match-powerups/spec.md` to remove ambiguity and stale planning placeholders:
+   - `SC-006` now explicitly names the four player-visible rejection categories it measures.
+   - The traceability matrix heading now reflects supplementary validation where the core AT set is intentionally narrower than the planned contract/integration coverage.
+   - FR-005a, FR-016, and FR-017 rows now point to concrete task-defined supplementary validation instead of stale "required during planning" placeholders.
+
+3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/013-use-match-powerups/tasks.md` to close the remaining coverage gaps:
+   - Added `T042` for the `SC-006` moderated usability review and evidence capture.
+   - Added `T043` for constitution-required purpose comments and concise function-level documentation in changed source files.
+   - Updated the polish-phase parallelization note and format-validation range from `T001-T041` to `T001-T043`.
+
+## Post-Remediation Status
+
+- Constitution alignment issue `C1`: resolved
+- Plan/task structure inconsistency `I1`: resolved
+- Usability coverage gap `G1`: resolved
+- Rejection-category ambiguity `A1`: resolved
+- Traceability placeholder inconsistency `I2`: resolved
+- Source-documentation coverage gap `G2`: resolved
+
+Updated metrics after remediation:
+- Total Tasks: 43
+- Critical Issues Count: 0
+- High-Severity Open Issues Count: 0
+
+Recommendation after remediation:
+- UC-13 is ready to proceed to implementation from the perspective of cross-artifact consistency and constitution alignment.
+- Optional cleanup: `Run /speckit.tasks` only if you want to reword the dependency graph label for clarity.
+
+# UC-14 Analyze Validation
+
+**Feature**: `014-consume-powerups`  
+**Date**: 2026-03-06  
+**Artifacts Reviewed**:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/tasks.md`
+
+## Original `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| E1 | Coverage Gap | HIGH | `spec.md:89`, `spec.md:96`, `tasks.md:55`, `tasks.md:62`, `tasks.md:67-73` | `FR-011` and `CR-004` include reconnect semantics, but the plan/tasks only decompose duplicate delivery and retry. There is no reconnect-specific test or implementation task. | Add explicit reconnect/resync exact-once coverage in `plan.md` and `tasks.md`, including one integration test and one implementation task tied to outcome reuse after reconnect. |
+| E2 | Coverage Gap | HIGH | `spec.md:95`, `plan.md:15`, `plan.md:19`, `plan.md:102`, `tasks.md:38`, `tasks.md:111` | Security and role-access behavior is in scope, but task coverage only names participant-role semantics on the rollback contract. There is no explicit test task for unauthorized/non-participant access on the activation POST and inventory GET surfaces. | Add contract/integration tasks for unauthorized, expired-session, and wrong-match access on both player-facing interfaces. |
+| F1 | Inconsistency | MEDIUM | `plan.md:52-69`, `tasks.md:27`, `tasks.md:42`, `tasks.md:73`, `tasks.md:89`, `tasks.md:97`, `tasks.md:113`, `tasks.md:121`, `tasks.md:135` | The plan’s source tree omits `frontend/src/state/`, but the tasks depend on that directory and several files under it. | Update `plan.md` project structure to include the state layer, or retarget tasks to a documented location. |
+| E3 | Coverage Gap | MEDIUM | `spec.md:171`, `plan.md:97-103`, `tasks.md:127-136` | `SC-006` requires a moderated review of player comprehension, but neither the plan nor the tasks include any usability/moderated-review activity. | Add a validation task for the moderated review, or remove/downgrade `SC-006` if that evidence will not be collected for this feature. |
+| A1 | Ambiguity | MEDIUM | `spec.md:115-116`, `tasks.md:71`, `tasks.md:81-97`, `tasks.md:120` | The spec says live synchronization distributes the final authoritative outcome after successful use, rejection, or recovery, but tasks only make realtime delivery explicit for success and rollback. Rejection propagation is unclear. | Clarify whether rejection is requester-only or also broadcast to affected participants, then reflect that in plan/tasks/contracts. |
+| D1 | Duplication | LOW | `spec.md:78-88` | `FR-005/005a`, `FR-006/006a`, `FR-007/007a`, and `FR-010/010a` split base behavior from messaging/timing refinements, but the phrasing is repetitive enough to make traceability noisier than necessary. | Keep the requirements if you want explicitness, but consider grouping them under one parent requirement with sub-bullets or a consistent suffix convention. |
+
+### Coverage Summary
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| `verify-remaining-use-at-finalization` | Yes | T012, T013, T015, T025 | Covered. |
+| `consume-exactly-one-on-accepted-use` | Yes | T013, T015, T016 | Covered. |
+| `update-authoritative-remaining-count` | Yes | T015, T018, T019, T021 | Covered. |
+| `record-successful-consumption-history` | Yes | T013, T017 | Covered. |
+| `communicate-updated-count-to-affected-participants` | Yes | T019, T020, T021 | Covered for success path. |
+| `send-explicit-consumed-outcome-message` | Yes | T014, T021 | Covered. |
+| `reject-exhausted-use-without-changing-count` | Yes | T022, T023, T025 | Covered. |
+| `message-exhausted-rejection-with-unchanged-count` | Yes | T024, T026, T028, T029 | Covered. |
+| `reject-apply-time-invalid-use-without-consumption` | Yes | T022, T023, T025 | Covered. |
+| `message-apply-time-rejection-with-no-consumption` | Yes | T024, T026, T028, T029 | Covered. |
+| `rollback-tentative-effect-on-finalization-failure` | Yes | T030, T031, T033, T035 | Covered. |
+| `prefer-rollback-over-forced-consumption` | Yes | T031, T033, T035 | Covered. |
+| `surface-player-visible-final-recovery-outcome` | Yes | T032, T036, T037 | Covered. |
+| `record-and-alert-on-post-activation-failure` | Yes | T031, T033, T034 | Covered. |
+| `alert-before-incident-handled` | Yes | T031, T034 | Covered. |
+| `enforce-at-most-once-consumption` | Yes | T013, T016 | Partial: reconnect-specific behavior is not decomposed. |
+
+**Coverage note:** 16/16 functional requirements have at least one mapped task, but `FR-011` is only partially decomposed because reconnect handling is missing from plan/tasks.
+
+### Constitution Alignment Issues
+
+No direct constitution MUST violation is explicit in the current text.
+
+Potential concern:
+- `E1` weakens alignment with Principle III because reconnect behavior is in scope in the spec but not explicitly planned or tasked.
+
+### Unmapped Tasks
+
+None clearly unmapped. Setup/foundation tasks `T001-T011` are legitimate cross-cutting scaffolding rather than orphaned work.
+
+### Metrics
+
+- Total Requirements: 16 functional requirements analyzed
+- Total Tasks: 43
+- Coverage %: 100% of functional requirements have at least one mapped task
+- Ambiguity Count: 1
+- Duplication Count: 1
+- Critical Issues Count: 0
+
+### Next Actions
+
+High issues should be resolved before `/speckit.implement`.
+
+Recommended sequence:
+1. Update `plan.md` and `tasks.md` to add reconnect-specific exact-once coverage for `FR-011`.
+2. Add explicit auth/access test tasks for activation and inventory endpoints.
+3. Align `plan.md`’s source tree with the `frontend/src/state/` tasks.
+4. Decide whether rejection outcomes are requester-only or realtime-broadcast.
+5. Either add a moderated-review task for `SC-006` or relax/remove that criterion.
+
+Suggested commands:
+- Manually edit `spec.md`, `plan.md`, and `tasks.md`
+- Re-run `/speckit.tasks` if you substantially change story/task decomposition
+- Re-run `/speckit.analyze` after the revisions
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+## Remediation Actions Taken
+
+### 1. Reconnect coverage added for exact-once finalization
+
+Updated:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/tasks.md`
+
+Actions:
+- Expanded User Story 1 Scenario 3 to include reconnect replay.
+- Updated terminology, traceability, and `SC-007` so reconnect replay is part of the exact-once requirement evidence.
+- Updated plan summary, testing scope, constraints, and execution-plan bullets to include reconnect-safe exact-once reuse.
+- Updated task `T013`, `T016`, and `T021` so reconnect behavior is explicitly tested and implemented.
+
+Status: Resolved.
+
+### 2. Explicit auth/access coverage added for player-facing interfaces
+
+Updated:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/tasks.md`
+
+Actions:
+- Expanded plan testing and execution text to include inventory access denial and participant-role access semantics.
+- Updated task `T012` to include contract coverage for unauthorized and wrong-match callers on activation and inventory retrieval.
+- Updated task `T018` so controller wiring explicitly includes access-denied handling.
+
+Status: Resolved.
+
+### 3. `frontend/src/state/` added to the plan structure
+
+Updated:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/plan.md`
+
+Actions:
+- Added `frontend/src/state/` to the documented source tree so the implementation plan matches the task file’s state-store work.
+
+Status: Resolved.
+
+### 4. `SC-006` moderated-review work added to plan/tasks
+
+Updated:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/tasks.md`
+
+Actions:
+- Added SC-006 moderated-review evidence to the plan’s documentation/validation bullet.
+- Expanded task `T038` to include the moderated-review runbook.
+- Expanded task `T043` to record moderated-review results alongside test/lint evidence.
+
+Status: Resolved.
+
+### 5. Rejection-delivery ambiguity removed
+
+Updated:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/014-consume-powerups/tasks.md`
+
+Actions:
+- Clarified in the spec dependency section that successful uses and rollback recovery broadcast to affected participants only when shared state changes, while rejections remain requester-only outcomes.
+- Updated the plan summary, scope, and execution plan to use the same requester-only rejection rule.
+- Updated tasks `T022`, `T026`, and `T028` to test and implement requester-only rejection delivery semantics.
+
+Status: Resolved.
+
+### 6. Low-severity duplication retained intentionally
+
+Updated:
+- No structural change made to requirement numbering.
+
+Actions:
+- Kept `FR-005/005a`, `FR-006/006a`, `FR-007/007a`, and `FR-010/010a` as separate lines because the split maintains explicit traceability between behavior and player/operator messaging expectations.
+
+Status: Accepted as intentional, low-risk documentation structure.
+
+## Post-Remediation Summary
+
+| Finding ID | Outcome |
+|------------|---------|
+| E1 | Resolved |
+| E2 | Resolved |
+| F1 | Resolved |
+| E3 | Resolved |
+| A1 | Resolved |
+| D1 | Accepted as low-risk explicit traceability structure |
+
+## Notes
+
+- No implementation source files were changed.
+- This remediation updated documentation artifacts only: `spec.md`, `plan.md`, `tasks.md`, and this validation log.
+
 
 # UC-30
 

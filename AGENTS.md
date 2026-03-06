@@ -51,6 +51,8 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - Session-domain match-setup data for powerup option availability, loadout validation results, save-attempt lifecycle, and upcoming-match loadout assignment; SQLite identity/profile ownership unchanged; Neo4j NHL teammate graph ownership unchanged (012-select-prematch-powerups)
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport, session/token validation utilities, match-state service, powerup rule validation service, React gameplay UI layer (013-use-match-powerups)
 - SQLite ownership unchanged for identity/profile/session-backed account access; Neo4j ownership unchanged for NHL player graph validation; in-match powerup availability, activation outcomes, and reconnect synchronization remain session-domain runtime data (013-use-match-powerups)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, session/token validation utilities, authoritative match-state service, powerup consumption/finalization service, match log service, operational alerting hooks, React gameplay UI layer (014-consume-powerups)
+- SQLite ownership unchanged for identity/profile/session-backed account access; Neo4j ownership unchanged for NHL player graph validation; in-match powerup counts, consumption outcomes, recovery incidents, and duplicate-delivery guards remain session-domain runtime data (014-consume-powerups)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -70,9 +72,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 014-consume-powerups: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, session/token validation utilities, authoritative match-state service, powerup consumption/finalization service, match log service, operational alerting hooks, React gameplay UI layer
 - 013-use-match-powerups: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport, session/token validation utilities, match-state service, powerup rule validation service, React gameplay UI layer
 - 012-select-prematch-powerups: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, session/token validation middleware, match setup service, powerup catalog/inventory service, React lobby/pre-match UI, Storybook-backed frontend component folders
-- 034-view-optimal-solution: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, completed-game retrieval service, session/token validation middleware, NHL graph path solver/validation service, React results-view UI
 
 
 <!-- MANUAL ADDITIONS START -->
