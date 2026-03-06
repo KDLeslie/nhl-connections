@@ -536,6 +536,41 @@ Result: **Pass** for standard PR review gate.
 
 Reason: All checklist items now pass. The specification update removed stack-specific wording, added canonical setup-window definitions, clarified access control and setup-data unavailability, added accessibility and match-start record requirements, made replacement-save and retry behavior explicit, added confirmation-time eligibility-change acceptance coverage, and rewrote the success criteria with measurable scope and sample context.
 
+## UC-13
+
+Reviewed checklist files:
+- `specs/013-use-match-powerups/checklists/requirements.md`
+- `specs/013-use-match-powerups/checklists/realtime-powerups.md`
+
+### UC-13 checklist findings
+
+- `requirements.md` remained fully satisfied and required no additional checklist-specific corrections.
+- `realtime-powerups.md` exposed five requirement-quality gaps that needed correction before a clean pass:
+  - missing requirement language for how participants learn whether a powerup requires a target before submission
+  - ambiguity about whether every successful activation must advance authoritative state exactly once
+  - ambiguity about whether canonical NHL graph validation applies to all powerups or only graph-sensitive ones
+  - wording that could blur `admin` operational review access with gameplay-path access
+  - documentation language that did not yet explicitly cover Storybook and constitution-driven source documentation expectations
+
+### UC-13 specification corrections made
+
+- Added `FR-002a`, `FR-005a`, and `FR-006a` plus a new acceptance scenario and edge-case wording in `specs/013-use-match-powerups/spec.md`.
+- Tightened `CR-003` and `CR-007` in `specs/013-use-match-powerups/spec.md` to make `admin` non-bypass boundaries and documentation obligations explicit.
+- Updated `specs/013-use-match-powerups/plan.md` to align the technical context and execution plan with graph-sensitive validation scope, exact state-version advancement, and documentation expectations.
+- Added a dedicated research decision in `specs/013-use-match-powerups/research.md` clarifying that canonical NHL validation applies only to graph-sensitive powerups.
+- Extended `specs/013-use-match-powerups/data-model.md` with `requiresGraphValidation`, `requiresTarget`, and exact one-version advancement wording.
+- Updated `specs/013-use-match-powerups/contracts/in-match-powerup-activation-api.md` so contract requirements expose target requirement visibility, graph-validation visibility, exact state-version advancement, and explicit `admin` exclusion from participant-scoped operations.
+- Updated `specs/013-use-match-powerups/quickstart.md` so reviewer-visible expectations reflect target discoverability, graph-sensitive validation visibility, and one-version advancement on successful activation.
+
+### UC-13 checklist result
+
+- `requirements.md`: **12/12 complete**
+- `realtime-powerups.md`: **35/35 complete**
+
+Result: **Pass** after requirement-package updates.
+
+Reason: All checklist items are now enforced by the written requirements and supporting design artifacts, with no remaining open checklist items for UC-13.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

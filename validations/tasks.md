@@ -264,3 +264,44 @@ Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (traceability updates, 
 The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
 
 So, there are no invalid blocking dependencies in the UC-46 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-13
+
+I reviewed `specs/013-use-match-powerups/tasks.md` specifically for invalid blocking dependencies, with attention to tasks marked `[P]`, shared-file collisions, and ordering contradictions between the phase breakdown and the execution-order notes.
+
+### Findings
+
+One blocking-sequence issue was present:
+
+- `T042` was marked `[P]` even though it writes to the same files as later polish tasks:
+  - `T036` also updates `specs/013-use-match-powerups/quickstart.md`
+  - `T040` also updates `validations/tasks.md`
+
+That made the prior parallelization note inaccurate because those tasks could not safely run concurrently without introducing edit conflicts.
+
+### Actions Taken
+
+I updated `specs/013-use-match-powerups/tasks.md` to remove the `[P]` marker from `T042` and tightened the polish-phase dependency note:
+
+- `T036`, `T037`, `T038`, `T039`, `T041`, and `T043` remain parallelizable
+- `T042` now explicitly runs after `T036`
+- `T040` now explicitly runs after `T042`
+
+### Post-Fix Assessment
+
+After that correction, there are no invalid blocking dependencies in the UC-13 task sequence.
+
+The remaining blocking dependencies are intentional and valid:
+
+- Setup precedes foundational work.
+- Foundational work blocks all user stories.
+- Each user story preserves coherent internal ordering: tests first, then core implementation, then integration/UI closure.
+- US2 and US3 remain behaviorally independent after foundation, even though this task list schedules them after US1 because they touch the same activation surfaces.
+- Polish tasks now have an accurate sequencing rule for the shared-output files.
+
+### Validation Result
+
+- Status: Pass after minor task-sequencing refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/013-use-match-powerups/tasks.md`

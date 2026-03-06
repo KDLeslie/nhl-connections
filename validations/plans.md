@@ -212,6 +212,64 @@ Gap closure check:
 
 Conclusion: previously reported UC-12 plan/design congruence gaps are fixed; architecture and tech-stack decisions now match the constitution, and `data-model.md` plus `contracts/prematch-powerup-loadout-api.md` are congruent with the current functional requirements in `spec.md`.
 
+## UC-13
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps SQLite ownership unchanged for identity/account scope, keeps Neo4j ownership unchanged for NHL graph validation, preserves session-domain runtime ownership for live match behavior, and retains frontend per-component folder expectations with tests and Storybook. Security/RBAC, server-authoritative real-time behavior, documentation obligations, and traceability gates are all present and aligned with the constitution.
+
+Architecture decisions are congruent with constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is preserved in the planned source layout
+- `guest_user`, `registered_user`, and `admin` role behavior is explicit
+- real-time behavior remains server-authoritative with deterministic conflict resolution and reconnect resync
+- integration and contract test expectations are called out
+
+No constitution violations caught for UC-13.
+
+### data_model.md check
+
+The data model covers the feature’s core FR set:
+- participant-scoped activation request and availability state
+- timing-window evaluation and target evaluation
+- accepted/rejected activation outcomes
+- authoritative state-version change semantics
+- retained reconnect synchronization state
+- participant real-time state for stale-version prevention and resync
+
+Congruence refinement was needed:
+- The contract exposed `requiresGraphValidation` in the participant-visible powerup listing, but `InMatchPowerupAvailability` did not yet model that same participant-visible field.
+
+Refinement applied:
+- Added `requiresGraphValidation` to `InMatchPowerupAvailability` with an explicit validation rule that it must be visible before submission when NHL relationship validation is part of the powerup rule.
+
+After refinement, `data-model.md` is congruent with the current FR set in `spec.md`.
+
+### contracts interfaces check
+
+The contract is congruent with the current functional requirements:
+- `GET /api/matches/{matchId}/powerups` covers participant-scoped listing, target discoverability, graph-validation visibility, availability state, and default timing-window visibility
+- `POST /api/matches/{matchId}/powerups/activations` covers accepted activation, exhausted inventory rejection, timing rejection, invalid-target rejection, match-state rejection, and conflict-loss rejection
+- live match update channel covers propagation and newer-state-version guarantees
+- resync endpoint covers latest-snapshot-only reconnect behavior
+- access/security semantics align with participant ownership and no-admin-bypass gameplay rules
+
+Congruence refinement was needed:
+- FR traceability annotations in the contract lagged the newer FR IDs (`FR-002a`, `FR-005a`, `FR-006a`) even though the interface semantics already supported them.
+
+Refinement applied:
+- Updated contract FR traceability annotations to explicitly map `FR-002a`, `FR-005a`, and `FR-006a`.
+
+After refinement, the interface contract is congruent with the current functional requirements in `spec.md`.
+
+### UC-13 validation outcome
+
+Result: **Pass** after minor refinement.
+
+Reason: Plan architecture and tech-stack decisions already matched the constitution. One small cross-artifact drift remained between the participant-visible listing contract and the data model, plus lagging FR traceability annotations in the contract. Those issues are now corrected, and the plan/design package is congruent with the current UC-13 functional requirements.
+
 ## UC-30
 
 ### plan.md check

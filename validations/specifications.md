@@ -139,6 +139,36 @@ The success criteria are not direct restatements from UC-12/SC-12/AT-12, but the
 
 Validation result: pass for UC-12 under the updated criterion (clarification changes allowed).
 
+## UC-13
+
+Minor wording updates were made so the spec explicitly repeats the UC-13 powerup-selection step and the disconnected-client resynchronization flow that retains synchronization state until reconnect.
+
+User story 1 (Activate an Eligible Powerup) is from the summary of UC-13, and is consistent with SC-13 main success scenario narrative.
+Main acceptance scenario is repeated from AT-13-01.
+Main flow outcome (player selects a powerup from the current in-match set, the system validates availability/timing/targeting, applies the effect to authoritative match state, updates affected clients, and gameplay continues) is repeated from UC-13 main flow, SC-13 main narrative, and AT-13-01 expected results.
+
+User story 2 (Receive Clear Rejection for Invalid Activation Attempts) is from the summary of UC-13, and is consistent with SC-13 alternative scenario narratives.
+Side flow is repeated from UC-13 extension 2a and SC-13 Alternative Scenario 2a.
+Side flow is repeated from AT-13-02.
+Side flow is repeated from UC-13 extension 3a and SC-13 Alternative Scenario 3a.
+Side flow is repeated from AT-13-03.
+Side flow is repeated from UC-13 extension 3b and SC-13 Alternative Scenario 3b.
+Side flow is repeated from AT-13-04.
+
+User story 3 (Stay Synchronized Through Temporary Disconnects) is from the summary of UC-13 extension 5a, and is consistent with SC-13 Alternative Scenario 5a.
+Side flow is repeated from UC-13 extension 5a and SC-13 Alternative Scenario 5a.
+Side flow is repeated from AT-13-05.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-015 map directly to UC-13/SC-13/AT-13 flow behavior for in-match selection from the player's active powerup set, availability/timing/target validation, successful authoritative application, client update propagation, rejection outcomes, unchanged state on rejection, corrected-target retry, retained synchronization state, and reconnect resynchronization.
+FR-004a, FR-014a, FR-016, and FR-017 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (In-Match Powerup Request, Powerup Eligibility State, Powerup Activation Outcome, Affected Match State, Reconnect Sync Snapshot), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-13/SC-13/AT-13, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-13 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.
