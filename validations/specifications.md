@@ -111,6 +111,34 @@ The success criteria are not direct restatements from UC-04/SC-04/AT-04, but the
 
 Validation result: pass for UC-04 under the updated criterion (clarification changes allowed).
 
+## UC-12
+
+Minor wording updates were made so the spec explicitly repeats the UC-12 lobby or matchmaking precondition and the main and alternative flow outcomes from the supporting scenario artifacts.
+
+User story 1 (Save a Valid Pre-Match Loadout) is from the summary of UC-12, and is consistent with SC-12 main success scenario narrative.
+Main acceptance scenario is repeated from AT-12-01.
+Main flow outcome (player opens the pre-match powerup selection view, sees available powerups/descriptions/selection limits, confirms a valid loadout, and enters the match with the saved powerups available) is repeated from SC-12 main narrative and AT-12-01 expected results.
+
+User story 2 (Correct Invalid Loadout Choices Before Match Start) is from the summary of UC-12, and is consistent with SC-12 alternative scenario narratives.
+Side flow is repeated from UC-12 extension 3a and SC-12 Alternative Scenario 3a.
+Side flow is repeated from AT-12-02.
+Side flow is repeated from UC-12 extension 4a and SC-12 Alternative Scenario 4a.
+Side flow is repeated from AT-12-03.
+
+User story 3 (Recover From Temporary Save Failure) is from the summary of UC-12, and is consistent with SC-12 Alternative Scenario 5a.
+Side flow is repeated from UC-12 extension 5a and SC-12 Alternative Scenario 5a.
+Side flow is repeated from AT-12-04.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-010 map directly to UC-12/SC-12/AT-12 flow behavior for pre-match view access, option display, loadout selection, rule validation, over-selection prevention, mode-restricted rejection, successful save, match-start availability, save-failure handling, and no false confirmation.
+FR-002a, FR-003a, FR-007a, FR-007b, FR-011, FR-012, and FR-013 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Pre-Match Powerup Option, Match Powerup Loadout, Loadout Validation Result, Loadout Save Outcome), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-12/SC-12/AT-12, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-12 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.

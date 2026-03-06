@@ -193,6 +193,60 @@ Options
 #### My response: B; full profile shows all history
 ----------------------------------------
 
+## UC-12
+
+## Question 1: What should happen if a player reaches match start without confirming a pre-match loadout?
+Options
+- A: Start the match with no powerups if the player never confirms a loadout
+- B: Auto-assign a system default loadout when no selection is confirmed
+- C: Reuse the player's most recently confirmed loadout automatically
+- D: Prevent the match from starting until the player confirms a loadout
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 2: Is an empty loadout a valid choice?
+Options
+- A: Player may intentionally confirm zero powerups as a valid loadout
+- B: Player must confirm at least one powerup for a loadout to be valid
+- C: Empty loadout is allowed only in some modes
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 3: Can a player change a saved loadout before match start?
+Options
+- A: Player may reopen and resave the loadout until the setup window closes; last confirmed loadout wins
+- B: First successful confirmation locks the loadout for that match
+- C: Player may edit after confirmation only if the match has not entered a final ready state
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 4: What retry behavior should save failure use?
+Options
+- A: Automatic retry only
+- B: Manual retry only
+- C: One automatic retry, then manual retry until setup closes
+- D: Repeated automatic retries only until setup closes
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C
+----------------------------------------
+
+## Question 5: How should mode-ineligible powerups appear in pre-match selection?
+Options
+- A: Show ineligible powerups, but mark them unavailable and do not allow normal selection
+- B: Hide ineligible powerups completely
+- C: Show them as normally selectable and reject only at confirmation
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
 ## UC-30
 
 ## Question 1: Should single-player practice attempts persist beyond the current session?

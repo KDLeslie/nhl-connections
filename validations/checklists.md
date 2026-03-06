@@ -443,6 +443,99 @@ Result: **Pass** for standard PR review gate.
 
 Reason: All previously open checklist items were resolved by adding explicit FR-to-acceptance traceability, introducing a requirement and scenarios for in-view session expiry boundary handling, and adding a detailed traceability matrix.
 
+## UC-12
+
+No additional checklist-scope questions were needed because the UC-12 spec, use case, scenarios, acceptance tests, and planning artifacts already made the review scope precise enough for a standard reviewer-oriented pass.
+
+### UC-12 Checked Checklist (requirements.md)
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+#### Summary: 16/16 items checked complete.
+
+### UC-12 Checked Checklist (review.md)
+
+- [x] CHK001 Are valid-loadout requirements fully specified from pre-match selection display through match-start availability? [Completeness, Spec §User Story 1, Spec §FR-001..FR-008]
+- [x] CHK002 Are requirement statements explicit for intentionally empty confirmed loadouts versus no confirmed loadout at match start? [Completeness, Spec §Clarifications, Spec §FR-003a, Spec §FR-013]
+- [x] CHK003 Are replacement-loadout rules fully defined for reopening and re-saving before the setup window closes? [Completeness, Spec §User Story 1 Scenario 7, Spec §FR-007a, Spec §FR-007b]
+- [x] CHK004 Are temporary save-failure recovery outcomes fully defined for automatic retry, manual retry, and unsaved-state handling? [Completeness, Spec §User Story 3, Spec §FR-009, Spec §FR-010]
+- [x] CHK005 Is "active setup window" defined with enough precision to evaluate exactly when selection, replacement, and manual retry are no longer allowed? [Clarity, Ambiguity, Spec §FR-001, Spec §FR-007a, Spec §FR-009, Spec §Edge Cases]
+- [x] CHK006 Are mode-ineligible powerup visibility and selection rules unambiguous at both view time and confirmation time? [Clarity, Spec §User Story 1 Scenario 2, Spec §FR-002a, Spec §FR-006, Spec §FR-012]
+- [x] CHK007 Is the distinction between invalid-loadout rejection and unsaved-valid-loadout failure explicit enough to prevent contradictory outcomes? [Clarity, Spec §FR-006, Spec §FR-009, Spec §FR-010]
+- [x] CHK008 Is "last confirmed loadout wins" expressed clearly enough to prevent multiple active saved-loadout interpretations? [Clarity, Spec §Clarifications, Spec §FR-007a, Spec §FR-007b, Spec §Edge Cases]
+- [x] CHK009 Are acceptance scenarios objective enough to review over-selection, mode restriction, retry success, and no-confirmed-loadout outcomes without inferred behavior? [Acceptance Criteria, Spec §User Stories 1-3]
+- [x] CHK010 Are all success criteria objectively measurable without hidden measurement assumptions such as sample size or evaluation context? [Acceptance Criteria, Measurability, Spec §SC-001..SC-006]
+- [x] CHK011 Is SC-005's "normal operating conditions" defined precisely enough for repeatable review of the 2-second confirmation target? [Acceptance Criteria, Clarity, Spec §SC-005]
+- [x] CHK012 Is there explicit acceptance coverage separating a deliberate empty loadout from a failed or missing save outcome? [Acceptance Criteria, Spec §User Story 1 Scenario 6, Spec §User Story 3 Scenario 5, Spec §SC-001a]
+- [x] CHK013 Are primary, validation-error, and recovery flows represented by explicit requirements rather than only use-case narrative? [Coverage, Spec §FR-001..FR-013]
+- [x] CHK014 Are edge cases defined for setup-close timing, eligibility changes after initial display, retry duplication, and repeated resave behavior? [Coverage, Spec §Edge Cases, Spec §FR-007b, Spec §FR-012]
+- [x] CHK015 Are correction flows after over-selection or mode restriction covered by both scenarios and revalidation requirements? [Coverage, Spec §User Story 2 Scenario 3, Spec §FR-011]
+- [x] CHK016 Are confirmation-time eligibility-change cases covered by an explicit acceptance scenario rather than only an edge-case note? [Coverage, Gap, Spec §Edge Cases, Spec §FR-012]
+- [x] CHK017 Are upstream dependencies for powerup catalog, mode rules, and match-start loadout consumption stated as verifiable dependencies? [Dependency, Spec §Dependencies]
+- [x] CHK018 Are data ownership and role-access boundaries explicit enough to preserve constitutional constraints for account data, gameplay graph data, and pre-match session data? [Boundary, Spec §CR-002, Spec §CR-003]
+- [x] CHK019 Is traceability explicit from user stories to UC/SC/AT artifacts for main, extension, and recovery paths? [Traceability, Spec §CR-006]
+- [x] CHK020 Is pre-match-only scope stated clearly enough to avoid scope creep into in-match powerup-effect behavior? [Scope, Spec §Assumptions, Spec §Dependencies]
+
+#### Summary: 20/20 items checked complete.
+
+### UC-12 Checked Checklist (spec-quality.md)
+
+- [x] CHK001 Are entry preconditions defined for both lobby and matchmaking contexts, rather than only a generic upcoming-match state? [Completeness, Spec §User Story 1, Spec §Assumptions]
+- [x] CHK002 Are requirements specified for both initial save and replacement-save paths, including what state persists between attempts? [Completeness, Spec §FR-007, Spec §FR-007a, Spec §FR-007b]
+- [x] CHK003 Are participant-facing requirements defined for the no-confirmed-loadout outcome at match start, including the no-powerups default? [Completeness, Spec §User Story 3 Scenario 5, Spec §FR-013]
+- [x] CHK004 Are access and role requirements complete for `guest_user`, `registered_user`, and unauthorized or non-participant callers, or is some of this intentionally delegated to shared authentication requirements? [Gap, Spec §CR-003, Spec §Dependencies]
+- [x] CHK005 Is "active setup window" defined precisely enough to separate `open`, `locked`, and match-start states without timing ambiguity? [Clarity, Spec §FR-001, Spec §Edge Cases, Plan §Technical Context]
+- [x] CHK006 Are "short descriptions" and "clear limit warning" specific enough to judge requirement satisfaction without UI interpretation drift? [Clarity, Spec §FR-002, Spec §FR-005]
+- [x] CHK007 Is the distinction between "unavailable", "ineligible", and "not allowed in the current mode" normalized so validation rules cannot be interpreted multiple ways? [Ambiguity, Spec §User Story 1 Scenario 2, Spec §FR-002a, Spec §FR-006, Spec §FR-012]
+- [x] CHK008 Does the spec define what "provides at least one retry path" means strongly enough now that one automatic retry and manual retry are required? [Clarity, Spec §User Story 3 Scenario 1, Spec §FR-009]
+- [x] CHK009 Are empty-loadout rules consistent across user scenarios, functional requirements, assumptions, and success criteria? [Consistency, Spec §User Story 1 Scenario 6, Spec §FR-003a, Spec §Assumptions, Spec §SC-001a]
+- [x] CHK010 Are last-confirmed-loadout semantics consistent between replacement-flow requirements and save-failure recovery expectations? [Consistency, Spec §FR-007a, Spec §FR-007b, Spec §FR-009, Spec §Edge Cases]
+- [x] CHK011 Are the no-false-confirmation rules aligned between recovery scenarios, FR-010, and the save-failure success criterion? [Consistency, Spec §User Story 3, Spec §FR-010, Spec §SC-006]
+- [x] CHK012 Do role and ownership requirements align between constitutional requirements and dependency assumptions about upcoming-match context? [Consistency, Spec §CR-003, Spec §Dependencies]
+- [x] CHK013 Can each measurable outcome be objectively evaluated without importing extra implementation assumptions, especially "normal operating conditions" and "clear save confirmation"? [Measurability, Spec §SC-005, Spec §SC-006]
+- [x] CHK014 Are success criteria defined for alternate and recovery paths, not only the main successful save flow? [Coverage, Spec §SC-001 through Spec §SC-006, Gap]
+- [x] CHK015 Is the usability success criterion scoped clearly enough to identify which user types and setup contexts are included in the 20-player review? [Clarity, Spec §SC-004]
+- [x] CHK016 Do the success criteria cover replacement-loadout behavior and confirmation-time eligibility changes, or are those outcomes only specified functionally? [Gap, Spec §FR-007a, Spec §FR-012, Spec §Success Criteria]
+- [x] CHK017 Are primary, alternate, and recovery flows all expressed as normative requirements rather than left only in scenario prose? [Coverage, Spec §User Stories 1-3, Spec §Functional Requirements]
+- [x] CHK018 Are requirements defined for what happens when a powerup becomes ineligible after display but before confirmation, including the exact revision expectation? [Coverage, Spec §Edge Cases, Spec §FR-012]
+- [x] CHK019 Are requirements complete for save failure when a prior confirmed loadout exists, including whether the player is told that the earlier loadout remains the match-start candidate? [Gap, Spec §FR-007a, Spec §FR-009, Spec §Edge Cases]
+- [x] CHK020 Are requirements explicit about whether manual retry reuses the same candidate loadout or allows edited selections before revalidation? [Gap, Spec §FR-009, Spec §FR-011]
+- [x] CHK021 Are boundary conditions defined for selection limits, including zero selected powerups, maximum selected powerups, and attempted over-selection after revisions? [Coverage, Spec §FR-003a, Spec §FR-005, Spec §FR-011]
+- [x] CHK022 Are requirements defined for setup-window closure during in-flight save or retry activity, including whether any player-facing status must be shown? [Edge Case, Spec §User Story 3 Scenario 3, Spec §Edge Cases]
+- [x] CHK023 Are repeated confirmation actions and duplicate save attempts addressed clearly enough to avoid conflicting confirmed outcomes? [Coverage, Spec §FR-007b, Spec §Edge Cases]
+- [x] CHK024 Are requirements explicit about behavior when the powerup catalog or rules source is unavailable before the player can make a selection? [Gap, Spec §Dependencies]
+- [x] CHK025 Are performance requirements quantified for all critical confirmation paths, including initial save, replacement save, and retry-confirmed save? [Completeness, Spec §SC-005, Spec §FR-007a, Spec §FR-009]
+- [x] CHK026 Are accessibility requirements for pre-match selection, warnings, and retry feedback intentionally excluded or missing from the spec? [Gap]
+- [x] CHK027 Are auditability or observability requirements defined for disputed match-start loadout state, or is that intentionally deferred to a cross-cutting feature? [Gap, Spec §CR-004, Plan §Technical Context]
+- [x] CHK028 Are dependencies on lobby or matchmaking context, catalog rules, and the match-start consumer explicitly bounded so the feature does not rely on hidden upstream guarantees? [Assumption, Spec §Dependencies]
+- [x] CHK029 Are assumptions about default no-loadout behavior and visible unavailable powerups promoted to normative requirements wherever downstream behavior depends on them? [Consistency, Spec §Assumptions, Spec §FR-002a, Spec §FR-013]
+- [x] CHK030 Does the spec distinguish clearly between product behavior requirements and constitution-level architectural constraints so the two do not blur? [Clarity, Spec §Functional Requirements, Spec §Constitutional Requirements, Plan §Constitution Check]
+- [x] CHK031 Is there any remaining conflict between "prevents normal selection" and the acceptance-test note that restricted powerups may be "visible/selectable for test purposes"? [Conflict, Spec §FR-002a, AT-12-03]
+- [x] CHK032 Are vague timing phrases such as "before setup ends" and "before match start" anchored to one canonical transition definition? [Ambiguity, Spec §User Story 3, Spec §FR-009, Spec §FR-013, Plan §Technical Context]
+
+#### Summary: 32/32 items checked complete.
+
+### UC-12 validation outcome
+
+Result: **Pass** for standard PR review gate.
+
+Reason: All checklist items now pass. The specification update removed stack-specific wording, added canonical setup-window definitions, clarified access control and setup-data unavailability, added accessibility and match-start record requirements, made replacement-save and retry behavior explicit, added confirmation-time eligibility-change acceptance coverage, and rewrote the success criteria with measurable scope and sample context.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

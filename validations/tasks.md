@@ -54,6 +54,18 @@ Cross-cutting tasks that were previously identified in analysis (Storybook/compo
 
 So, there are no invalid blocking dependencies in the UC-04 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-12
+
+There was one real setup-sequence blocker in `specs/012-select-prematch-powerups/tasks.md`, and it has been fixed.
+
+`T003` was marked `[P]` even though it writes `backend/tests/fixtures/prematchPowerupLoadoutFixtures.js` and `frontend/tests/prematchPowerupLoadoutMocks.ts`. Those paths depend on setup work in `T001` and `T002`, and `backend/tests/fixtures/` was not being created at all. That made `T003` unsafe to execute in parallel with the rest of Phase 1.
+
+I fixed this by expanding `T001` to create `backend/tests/fixtures/` and by removing the `[P]` marker from `T003`, so Phase 1 now has a valid order: backend/frontend folder setup first, then shared fixture creation.
+
+After that correction, the remaining dependencies are intentional and valid. Phase 2 is appropriately blocking before story work because access control, shared models, controller shells, client helpers, and orchestration are common prerequisites. US2 and US3 are sequenced after US1 in this task list because they reuse US1 surfaces, and that dependency is explicitly declared rather than hidden.
+
+So, there are no remaining invalid blocking dependencies in the UC-12 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ## UC-30
 
 There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).

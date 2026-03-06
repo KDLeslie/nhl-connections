@@ -167,6 +167,51 @@ No major contract congruence gaps found for UC-04 FR details.
 
 Overall validation result: **pass**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/profile-summary-api.md` are congruent with the current UC-04 functional requirements in `spec.md`.
 
+## UC-12
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good (uses the correct React frontend + Node.js backend split, keeps SQLite ownership unchanged for identity/social/leaderboard data, and keeps Neo4j ownership unchanged for NHL graph data).
+
+Architecture decisions were close to constitutional intent, but two congruence gaps remained before refinement: the plan mixed "setup closes/closure" wording with the spec's lock-boundary semantics, and it did not explicitly restate the constitution's MVC separation across controller/API, service, and model/data-access responsibilities.
+
+### data_model.md check
+
+Core entities were close and already covered setup session state, powerup option visibility, loadout lifecycle, validation outcomes, and save-attempt retry behavior.
+
+Congruence gaps remained against current `spec.md` FR details:
+- FR-002b was not modeled explicitly: there was no session-level representation of temporarily unavailable powerup options or rules.
+- FR-002 and FR-002c were only partial: the model carried option descriptions, but did not make the one-sentence strategic-use rule or player-facing validation/save message requirements explicit.
+- FR-009b, FR-009c, and FR-013a were only partial: same-candidate versus revised-candidate retry behavior and lock-boundary outcome disclosure were not explicitly modeled.
+- CR-004 / Key Entity coverage was incomplete: the spec's `Match-Start Loadout Record` did not yet exist in `data-model.md`.
+
+### contracts interfaces check
+
+The contract already covered the main GET/PUT flows, invalid-loadout rejection, temporary save failure, and setup-window denial behavior.
+
+Congruence gaps remained against current `spec.md` FR details:
+- FR-002b was not explicit: there was no selection-data-unavailable response for the GET interface.
+- FR-002c, FR-007c, FR-009c, and FR-013a were only partial: the contract did not consistently require player-facing text for saved-state, validation-warning, retry, and lock-boundary outcomes, and it did not explicitly tell the player which loadout would apply at match start when the setup window locked.
+- FR-009a and FR-009b were implied but not explicit: same-candidate retry versus revised-candidate retry behavior was not clearly stated in the PUT contract.
+- FR traceability annotations lagged the current FR set and did not explicitly cover FR-001a, FR-002b, FR-002c, FR-007c, FR-009a, FR-009b, FR-009c, or FR-013a.
+
+Overall validation result: **did not pass yet**. The branch was close, but `plan.md`, `data-model.md`, and `contracts/prematch-powerup-loadout-api.md` needed refinement to align completely with the constitution and the current UC-12 functional requirements.
+
+### UC-12 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+- `plan.md` now uses canonical setup-window lock terminology and explicitly preserves MVC boundaries across frontend presentation, backend controller/API, backend services, and backend model/data-access layers.
+- `data-model.md` now models `selectionDataState`, player-facing validation/save messages, same-candidate versus revised-candidate retry behavior, and the `MatchStartLoadoutRecord` required by the current spec.
+- `contracts/prematch-powerup-loadout-api.md` now defines a temporary selection-data-unavailable GET response, text-bearing save/warning/status fields, explicit manual retry semantics for unchanged versus edited candidates, and lock-boundary match-start outcome disclosure.
+- Contract terminology now matches the spec's canonical `mode_ineligible` and `setup window locks` language.
+- Contract FR traceability annotations now cover the full current FR set for contract-facing behavior, including FR-001a, FR-002b, FR-002c, FR-007c, FR-009a, FR-009b, FR-009c, and FR-013a.
+
+Conclusion: previously reported UC-12 plan/design congruence gaps are fixed; architecture and tech-stack decisions now match the constitution, and `data-model.md` plus `contracts/prematch-powerup-loadout-api.md` are congruent with the current functional requirements in `spec.md`.
+
 ## UC-30
 
 ### plan.md check

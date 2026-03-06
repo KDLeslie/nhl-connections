@@ -589,6 +589,140 @@ Primarily scaffolding/polish tasks not tied to a single requirement key (expecte
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-12
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | HIGH | spec.md:105, spec.md:134, plan.md:27, tasks.md:38, tasks.md:59 | Access control and RBAC are declared in spec/plan, but tasks only name one guard middleware and no explicit contract/integration tests for unauthorized, inactive-session, or role-based denial paths. | Add explicit auth negative-path contract and integration tasks covering participant mismatch, inactive session, and guest/registered/admin behavior. |
+| G1 | Coverage Gap | MEDIUM | spec.md:177, tasks.md:128 | SC-004 requires moderated usability coverage across guest and signed-in users and both lobby and matchmaking entry points, but no task plans that evaluation. | Add a validation task or narrow SC-004 if that study is not intended in this increment. |
+| G2 | Coverage Gap | MEDIUM | spec.md:178, plan.md:18, tasks.md:128 | The 2-second confirmation target appears in spec and plan, but no task measures or gathers evidence for it. | Add an explicit performance-validation task for save-confirmation latency. |
+| C2 | Constitution Alignment | MEDIUM | spec.md:138, plan.md:31, tasks.md:126, tasks.md:128 | Player-facing and team documentation updates are mandated, but tasks only mention Storybook refresh and quickstart validation. | Add a dedicated documentation task for lobby/help copy and team-facing guidance. |
+| A1 | Ambiguity | LOW | tasks.md:139, tasks.md:147 | US2 and US3 are called independent after Foundational, but also described as practically following US1 because they reuse US1 surfaces. | Clarify that independence is behavioral only, or move shared surfaces into Foundational. |
+| I1 | Inconsistency | LOW | spec.md:45, spec.md:108, tasks.md:84, tasks.md:91 | The same condition is named as temporary unavailability, selection-data-unavailable, and temporary-selection-data. | Normalize one canonical term across all three artifacts. |
+
+**Coverage Summary Table**
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| fr-001-participant-only-open-selection | Yes | T004,T014 | Guard plus route wiring |
+| fr-001a-deny-other-user-or-inactive-session | Yes | T004 | Implementation only; test coverage not explicit |
+| fr-002-show-powerup-details-and-limit | Yes | T012,T015,T016 | UI display covered |
+| fr-002a-show-ineligible-as-unavailable | Yes | T015,T021,T024 | Display and warning flow covered |
+| fr-002b-block-confirm-when-data-unavailable | Yes | T019,T022,T023,T025 | Backend and UI coverage present |
+| fr-002c-support-text-and-keyboard-review | Yes | T012,T018,T025,T031,T034 | Mostly UI plus regression test |
+| fr-003-select-and-deselect-during-open-window | Yes | T012,T016 | Picker interaction covered |
+| fr-003a-allow-empty-loadout | Yes | T010,T011,T013,T016 | Explicit empty-save flow covered |
+| fr-004-validate-before-final-save | Yes | T013,T022,T029,T030 | Validation path covered |
+| fr-005-block-over-limit-selection | Yes | T019,T020,T021,T022,T025 | Strong coverage |
+| fr-006-require-fix-for-ineligible-selection | Yes | T019,T020,T021,T022,T024,T025 | Strong coverage |
+| fr-007-save-only-validated-loadout | Yes | T010,T011,T013,T014 | Save flow covered |
+| fr-007a-allow-replacement-before-lock | Yes | T010,T011,T013,T016 | Replacement flow covered |
+| fr-007b-latest-confirmed-loadout-wins | Yes | T011,T013,T017,T030 | Match-start assignment covered |
+| fr-007c-show-single-current-saved-outcome | Yes | T018,T031 | UI messaging covered |
+| fr-008-make-saved-loadout-available-in-match | Yes | T011,T017,T030 | Match-start propagation covered |
+| fr-009-auto-retry-then-manual-retry | Yes | T026,T027,T028,T029,T030,T031 | Strong coverage |
+| fr-009a-retry-same-candidate-with-revalidation | Yes | T026,T027,T029,T030,T032 | Covered |
+| fr-009b-edited-retry-is-new-candidate | Yes | T027,T029,T030,T032 | Covered |
+| fr-009c-retain-earlier-loadout-after-failed-replacement | Yes | T027,T029,T030,T031 | Covered |
+| fr-010-never-activate-invalid-unsaved-or-partial-loadout | Yes | T017,T027,T030 | Covered |
+| fr-011-revalidate-after-warning | Yes | T020,T022,T025,T032 | Covered |
+| fr-012-use-confirmation-time-validation | Yes | T020,T022,T023,T025 | Covered |
+| fr-013-default-to-no-loadout-when-unconfirmed | Yes | T011,T017,T027,T030 | Covered |
+| fr-013a-lock-window-stops-save-and-edit | Yes | T026,T027,T030,T031,T032 | Covered |
+| sc-001-valid-loadout-available-at-match-start | Yes | T011,T017,T030 | Acceptance evidence planned |
+| sc-001a-empty-loadout-not-treated-as-failure | Yes | T010,T011,T013,T016 | Acceptance evidence planned |
+| sc-001b-most-recent-confirmed-loadout-active | Yes | T011,T013,T017,T018 | Acceptance evidence planned |
+| sc-002-over-selection-blocked-with-limit-warning | Yes | T019,T020,T021,T022,T025 | Acceptance evidence planned |
+| sc-003-ineligible-loadouts-never-confirmed | Yes | T019,T020,T021,T022,T024,T025 | Acceptance evidence planned |
+| sc-003a-eligibility-change-rejected-at-confirm | Yes | T020,T022,T023,T025 | Acceptance evidence planned |
+| sc-004-usability-across-roles-and-entry-points | No | — | No explicit usability-study task |
+| sc-005-clear-save-confirmation-within-two-seconds | No | — | No explicit measurement task |
+| sc-006-auto-retry-manual-retry-no-false-confirmation | Yes | T026,T027,T028,T029,T030,T031 | Acceptance evidence planned |
+| sc-006a-lock-outcome-disclosed-and-edits-disabled | Yes | T026,T027,T030,T031,T032 | Acceptance evidence planned |
+| sc-007-text-and-keyboard-accessibility-review | Yes | T015,T016,T018,T025,T031,T034 | Good coverage |
+
+**Constitution Alignment Issues**
+- `C1`: security scope is present in spec/plan but underrepresented in task-level test coverage.
+- `C2`: documentation obligations are stated strongly enough to warrant an explicit documentation task, not just Storybook and quickstart work.
+
+**Unmapped Tasks**
+- No materially unmapped tasks found.
+- `T001` to `T003` are infrastructure scaffolding.
+- `T033` to `T035` are cross-cutting documentation/validation support.
+
+**Metrics**
+- Total Requirements Analyzed: 36
+- Total Tasks: 35
+- Coverage %: 94% (34/36)
+- Ambiguity Count: 1
+- Duplication Count: 0
+- Critical Issues Count: 0
+
+**Next Actions**
+- No CRITICAL blockers were found, but resolving `C1`, `G1`, `G2`, and `C2` before `/speckit.implement` would reduce rework and improve constitution compliance.
+- Best next step: adjust `tasks.md` to add explicit auth denial tests, usability/performance validation tasks, and a documentation-update task.
+- If you want cleaner artifact consistency first, also normalize the temporary-unavailability term and clarify US2/US3 dependency wording in `tasks.md`.
+
+Would you like me to suggest concrete remediation edits for the top 5 issues?
+
+#### My actions:
+
+Validation decision: **Pass for progression with refinements completed**.
+
+Executed follow-up path from UC-12 recommendations:
+1. Refined task-level constitution and coverage gaps:
+	- Expanded access-control implementation coverage by making the foundational guard explicitly role-aware for `guest_user`, `registered_user`, and no-override `admin` access in `specs/012-select-prematch-powerups/tasks.md`.
+	- Expanded US1 contract and integration test tasks to include participant-only, inactive-session, non-participant, and admin-denial coverage.
+	- Added explicit SC-004 usability-evidence task (`T037`) for guest and signed-in players across both lobby and matchmaking entry points.
+	- Added explicit SC-005 save-confirmation-latency evidence task (`T036`) for the 2-second target.
+	- Added explicit documentation task (`T038`) for player-facing guidance and team documentation on selection limits, selection-data-unavailable behavior, setup-window locking, replacement behavior, and save-failure outcomes.
+2. Refined artifact consistency and ambiguity:
+	- Added `Selection-data-unavailable state` as a canonical term in `specs/012-select-prematch-powerups/spec.md` and updated the affected scenario, requirement, edge-case, and dependency wording to use it consistently.
+	- Updated `specs/012-select-prematch-powerups/tasks.md` to replace mixed temporary-unavailability terminology with the canonical `selection-data-unavailable` wording.
+	- Clarified that US2 and US3 are behaviorally independent after Foundational, but this task plan schedules them after US1 because the current implementation plan reuses shared surfaces.
+3. Refined plan and interface alignment:
+	- Updated `specs/012-select-prematch-powerups/plan.md` so the testing context now explicitly includes participant-scoped access-control coverage plus latency/usability evidence work.
+	- Updated `specs/012-select-prematch-powerups/contracts/prematch-powerup-loadout-api.md` to use the same `selection-data-unavailable` terminology as the spec/tasks set.
+
+Go/no-go recommendation:
+- **Go**. The previously identified UC-12 medium/low issues are now closed to implementation-ready quality.
+
+------------------------------------------------
+
+After running the UC-12 refinement cycle, the following metrics were found:
+
+### Issue Closure Check (from prior UC-12 report)
+- C1 Access-control/RBAC task coverage gap: **Fixed**
+- G1 Missing SC-004 moderated usability task coverage: **Fixed**
+- G2 Missing SC-005 save-confirmation-latency evidence task: **Fixed**
+- C2 Missing explicit documentation-update task: **Fixed**
+- A1 US2/US3 dependency wording ambiguity: **Fixed**
+- I1 Selection-data-unavailable terminology drift: **Fixed**
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding and deliberate cross-cutting validation/documentation tasks, which remain acceptable:
+- T001, T002, T003, T033, T034, T035, T036, T037, T038
+
+### Metrics
+- Total Requirements Analyzed: **36**
+- Total Tasks: **38**
+- Coverage % (requirements with >=1 mapped task): **100%** (**36/36**)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain for UC-12.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
 # UC-30
 
 ## Specification Analysis Report
