@@ -402,6 +402,40 @@ Options
 #### My response: A
 ----------------------------------------
 
+## UC-27
+
+## Question 1: In which match modes should exact opponent ELO be shown?
+Options
+- A: Show exact opponent ELO in all match modes.
+- B: Show exact opponent ELO only in ranked modes; show restricted context in non-ranked or privacy-restricted modes.
+- C: Hide opponent rating context entirely outside ranked modes.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+
+## Question 2: What should restricted opponent-rating display show in non-ranked or privacy-restricted modes?
+Options
+- A: Show a tier label only for restricted displays.
+- B: Show a numeric range or band only for restricted displays.
+- C: Show only a generic `rating hidden` status for restricted displays.
+- D: Show no rating context at all for restricted displays.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: C
+----------------------------------------
+
+## Question 3: How should the system recover from temporary opponent-rating retrieval failures?
+Options
+- A: Automatic retry only.
+- B: Manual retry only.
+- C: Both automatic and manual retry.
+- D: No retry; show temporary notice only.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: C
+----------------------------------------
+
 ## UC-30
 
 ## Question 1: Should single-player practice attempts persist beyond the current session?

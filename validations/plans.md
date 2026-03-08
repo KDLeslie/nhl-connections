@@ -560,6 +560,69 @@ After refinement, `contracts/match-rating-outcome-api.md` is congruent with the 
 
 Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/match-rating-outcome-api.md` are now congruent with the current UC-26 functional requirements in `spec.md`.
 
+## UC-27
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps SQLite ownership for persistent ELO data, keeps Neo4j ownership unchanged for NHL graph validation, preserves session-domain scope only for current-match participant visibility, and keeps frontend work in per-component folders with tests and Storybook expectations.
+
+Architecture decisions are congruent with constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is preserved in the planned source layout
+- `registered_user`, `guest_user`, and `admin` role boundaries are explicit
+- opponent rating display remains read-only and does not weaken server-authoritative real-time match behavior
+- integration and contract test expectations are called out
+
+No constitution violations caught for UC-27.
+
+### data_model.md check
+
+The data model covers the feature's core FR set:
+- match-scoped rating-view requests with role and roster scoping
+- participant rating states for exact, provisional or unrated, restricted, and temporary-unavailable outcomes
+- visibility-policy evaluation for ranked versus restricted display
+- retrieval attempts, panel state, and operational-event modeling
+- reconnect-triggered reload and participant-alignment handling
+
+Congruence refinement was needed:
+- FR-001b was only partial: the model did not explicitly represent the loading state required while the latest participant-rating request is unresolved.
+- FR-008 / FR-008a were only partial: retry timing expectations (first retry within 5 seconds, subsequent retries no more than 15 seconds apart) were not modeled explicitly.
+- FR-015 / FR-016 were only partial: the model did not explicitly carry canonical state-label semantics needed for accessible and localized participant state presentation.
+- There was an internal naming conflict between request-level `partial_success`, contract-level `partial_success`, and panel-state `partially_loaded`.
+
+Refinement applied:
+- Added `loading` as an explicit `MatchParticipantRatingPanelState.panelAvailability` value plus `loadingVisible`.
+- Added `retrySequenceNumber` and `nextRetryDueAt` to `MatchParticipantRatingRetrievalAttempt` with validation rules for the 5-second first retry and 15-second retry interval cap.
+- Added canonical `stateLabelKey` fields and lifecycle rules so player-visible state wording remains meaning-stable across localization and accessibility surfaces.
+- Renamed panel-state terminology to `partial_success` to align with the spec and contract.
+
+After refinement, `data-model.md` is congruent with the current FR set in `spec.md`.
+
+### contracts interfaces check
+
+The contract is congruent with the current functional requirements:
+- match-scoped read access is limited to current match participants
+- ranked exact display and non-ranked or privacy-restricted `rating_hidden` behavior are explicit
+- provisional or unrated and temporary-unavailable participant states are explicit
+- partial-success and full temporary-unavailable outcomes are explicit
+- retry, reconnect reload, and scope/security semantics align with the read-only match-context requirement
+
+Congruence refinement was needed:
+- Full-success responses still advertised `manualRetryAvailable=true`, which conflicted with FR-008's scope that manual retry is part of the temporary-unavailable period.
+- Participant items did not carry canonical state-label information, leaving FR-015 / FR-016 only implicit.
+- `503 Service Unavailable` responses lacked an explicit panel-state value, which made the whole-panel degraded-state semantics less precise than the spec and contract's partial-success distinction.
+
+Refinement applied:
+- Set `panelState=loaded` and `manualRetryAvailable=false` for the full-success response.
+- Added `stateLabelKey` to participant item shape so canonical accessible/localizable state semantics are explicit in the interface.
+- Added `panelState=temporarily_unavailable` to the `503 Service Unavailable` response and tightened behavioral guarantees around canonical state labels.
+
+After refinement, `contracts/match-participant-rating-api.md` is congruent with the current FR set in `spec.md`.
+
+Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/match-participant-rating-api.md` are now congruent with the current UC-27 functional requirements in `spec.md`.
+
 ## UC-30
 
 ### plan.md check

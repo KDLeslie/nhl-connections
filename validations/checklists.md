@@ -819,6 +819,54 @@ Reason: All checklist items are now satisfied after tightening non-final-state d
 
 UC-26 checklist review is complete and the feature documents are ready to proceed under the current planning state.
 
+## UC-27
+
+**Q1. Which requirement areas should this checklist prioritize for UC-27?**
+A) UX/state clarity
+B) Access/privacy rules
+C) Contract/data consistency
+D) Balanced review
+
+**Q2. How rigorous should this checklist be?**
+A) Lightweight author pass
+B) Standard PR review
+C) Formal gate
+
+**Q3. Who will primarily use this checklist?**
+A) Author
+B) Reviewer
+C) QA/spec validator
+
+#### My response: A, B, B
+
+Reviewed both UC-27 checklists against the current feature package and corrected the specification/design artifacts until every checklist item was actually enforceable by the written requirements.
+
+### UC-27 checked checklist results
+
+- `requirements.md`: **16/16 items checked complete**
+- `ux.md`: **30/30 items checked complete**
+
+### Specification and design updates required to reach pass
+
+- Added canonical UX-state definitions in `specs/027-view-opponent-elo/spec.md` for `exact_rating`, `provisional_unrated`, `rating_hidden`, `temporarily_unavailable`, loading state, current participant rating data, and the panel-level temporary-unavailable notice so reviewers no longer need to infer state meanings.
+- Added explicit loading-state coverage (`User Story 1 Scenario 3`, `FR-001b`) so the feature now states what players see before the latest participant-rating request resolves and forbids stale values from appearing as current.
+- Added partial-success and reconnect recovery coverage (`User Story 3 Scenarios 4-6`, `FR-007a`, `FR-010`) so the spec now explicitly covers mixed availability, panel-level degraded state, and reconnect-triggered reload behavior instead of leaving them implicit in planning artifacts.
+- Quantified retry behavior (`FR-008`, `FR-008a`, `SC-004a`) by requiring the first automatic retry within 5 seconds, repeated automatic retries no more than 15 seconds apart while the panel remains open, visible manual retry throughout the outage, and explicit notice persistence/clear timing.
+- Clarified roster-usability and participant-alignment rules (`FR-007`, `FR-013a`) so usable state now includes participant names, panel open/close behavior, and retry actions, while join/leave or reorder changes cannot misattach prior rating states.
+- Added accessibility and localization requirement language (`FR-015`, `FR-016`) so keyboard/screen-reader support and canonical player-facing terminology are part of the written requirement set rather than deferred assumptions.
+- Strengthened the assumptions, dependencies, and traceability sections so the spec now distinguishes upstream visibility-policy input from feature-defined outputs, documents reconnect dependency explicitly, and requires every new normative requirement ID to be added to the traceability matrix before review approval.
+- Aligned `specs/027-view-opponent-elo/contracts/match-participant-rating-api.md` with the tightened spec by adding explicit `partial_success` panel semantics and the same quantified automatic-retry expectations, eliminating the earlier ambiguity between panel-level degraded state and participant-level degraded state.
+
+### UC-27 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All checklist items are now satisfied after tightening the written requirements around loading-state behavior, partial-success panel semantics, quantified retry timing, reconnect recovery, accessibility/localization expectations, participant-identity alignment, and stable FR-traceability across the spec and contract.
+
+### Recommendation
+
+UC-27 checklist review is complete and the feature documents are ready to proceed under the current planning state.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

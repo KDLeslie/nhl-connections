@@ -264,6 +264,37 @@ So, there are no invalid blocking dependencies in the UC-26 task sequence. The b
 - Files updated during remediation:
   - None
 
+## UC-27
+
+There was one real blocking dependency in `specs/027-view-opponent-elo/tasks.md`, and it has been fixed.
+
+The issue was in Phase 6. `T056` originally asked to record CI gate evidence for build, contract tests, integration tests, and lint coverage before the task list actually ran the contract tests, integration tests, and lint commands. That created a backward dependency because the summary task depended on outputs that would only be produced later by `T057`, `T058`, and `T059`.
+
+I fixed this by reordering the final validation tasks so the sequence now matches the actual evidence flow:
+
+- `T055` runs the CI-required build command(s)
+- `T056` runs contract tests
+- `T057` runs integration tests
+- `T058` runs lint
+- `T059` records the combined CI gate evidence after all required outputs exist
+
+After that correction, the remaining dependencies are intentional and valid:
+
+- Setup first, then foundational work, is correct.
+- Phase 2 is appropriately blocking because the shared models, repository, authorization policy, controller and route scaffolding, response mapper, and frontend client and state scaffolding are prerequisites for all three stories.
+- US2 is correctly sequenced after US1 because both stories extend the same query, response-mapper, badge, state, and page surfaces.
+- US3 is correctly sequenced after US2 because it further extends those same shared backend and frontend files with restricted-display and retry behavior.
+- The Phase 6 evidence-writing tasks are now aligned with the order of evidence production, so there is no remaining hidden blocker in the final validation path.
+
+So, there are no remaining invalid blocking dependencies in the UC-27 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Validation Result
+
+- Status: Pass after task-sequencing refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/027-view-opponent-elo/tasks.md`
+
 ## UC-30
 
 There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).

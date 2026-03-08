@@ -317,6 +317,36 @@ The success criteria are not direct restatements from UC-26/SC-26/AT-26, but the
 
 Validation result: pass for UC-26 under the updated criterion (clarification changes allowed).
 
+## UC-27
+
+Minor wording updates were made so the spec explicitly repeats the UC-27 trigger and main success sequence where opening the match roster or participant panel causes the system to request current rating data for match participants and then display the available rating context.
+
+User story 1 (Compare Opponent Skill Context In Match) is from the summary of UC-27, and is consistent with SC-27 main success scenario narrative.
+Main acceptance scenario is repeated from AT-27-01.
+Main flow outcome (the player opens the match roster or in-game participant panel, the system requests current rating data for match participants, the rating service returns available values, and the interface shows each opponent's allowed rating context next to the correct participant name) is now repeated explicitly from UC-27 main flow, SC-27 main narrative, and AT-27-01 expected results.
+The clarification-derived rule that exact opponent ELO appears only in ranked modes narrows the UC open issue around casual-mode visibility, but it remains congruent with the use-case intent that players see permitted competitive context in the match interface.
+
+User story 2 (Recognize Provisional Or Unrated Opponents) is from the summary of UC-27 extension 3a, and is consistent with SC-27 Alternative Scenario 3a.
+Side flow is repeated from UC-27 extension 3a and SC-27 Alternative Scenario 3a.
+Side flow is repeated from AT-27-02.
+
+User story 3 (Handle Restricted Or Unavailable Rating Displays Clearly) combines the remaining UC-27 extension behavior and is consistent with SC-27 alternative scenario narratives.
+Side flow is repeated from UC-27 extension 4a and SC-27 Alternative Scenario 4a.
+Side flow is repeated from AT-27-04.
+Side flow is repeated from UC-27 extension 2a and SC-27 Alternative Scenario 2a.
+Side flow is repeated from AT-27-03.
+The clarification-derived `rating hidden` restricted display rule and automatic-plus-manual retry recovery rule narrow policy and recovery behavior, but they remain congruent with the use-case intent that the player receives only policy-permitted rating context and clear retry behavior when retrieval is temporarily unavailable.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-011 and FR-013 map directly to UC-27/SC-27/AT-27 flow behavior for roster or panel access, participant rating retrieval, exact display where permitted, provisional or unrated labeling, restricted policy display, temporary-unavailable notice, retry refresh, correct participant-to-rating alignment, and read-only viewing scope.
+FR-012 (allow any validated current-match participant to see only policy-permitted opponent context when the match allows that access) and FR-014 (operational failure recording without exposing hidden values) come from the clarification and validation pass and are valid additions under the updated validation criterion.
+
+Key entities (Match Participant Rating View, Rating Visibility Policy, Participant Rating Status, Rating Retrieval Attempt), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-27/SC-27/AT-27, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-27 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.

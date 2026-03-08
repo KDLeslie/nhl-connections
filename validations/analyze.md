@@ -1432,6 +1432,102 @@ Primarily setup and polish tasks not tied to a single requirement key, which is 
 Recommendation after remediation:
 - UC-26 is ready to proceed to implementation from the perspective of cross-artifact consistency, coverage, and constitution alignment.
 
+# UC-27 Analyze Validation
+
+**Feature**: `027-view-opponent-elo`  
+**Date**: 2026-03-08  
+**Artifacts Reviewed**:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/tasks.md`
+
+## Previous `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| K1 | Constitution Alignment | CRITICAL | `constitution.md:43`, `plan.md:15`, `tasks.md:140` | The constitution requires CI build and test checks on every push or merge, but the UC-27 plan/tasks only called out `npm test` and `npm run lint`; no build verification or CI evidence task was present. | Add an explicit build or CI validation requirement to the plan and a corresponding task in `tasks.md` before implementation. |
+| C1 | Coverage Gap | HIGH | `spec.md:120`, `spec.md:131`, `plan.md:27`, `tasks.md:38`, `tasks.md:57` | Role-based access was specified for `registered_user`, `guest_user`, and no new `admin` override, but task coverage was only explicit for policy validation and non-participant denial. There was no explicit guest-success test or admin-denial test. | Add contract or integration tasks that prove allowed guest-in-match access and denied admin override access. |
+| C2 | Coverage Gap | HIGH | `spec.md:123`, `plan.md:15`, `tasks.md:39`, `tasks.md:111` | `FR-014` requires operational failure recording, and the plan explicitly mentioned validating temporary-unavailable operational-event behavior, but the task list only implemented logging. No task explicitly verified emission or redaction behavior. | Add an integration task for operational-event creation and secret-safe metadata redaction on temporary-unavailable and policy-failure paths. |
+| C3 | Coverage Gap | HIGH | `spec.md:135`, `plan.md:31`, `tasks.md:136`, `tasks.md:138` | `CR-007` requires player-facing match-roster guidance or competitive-rating help-text updates. The tasks only mentioned quickstart, contract examples, and Storybook copy, which were not clearly the same as end-user guidance. | Add a concrete task targeting the actual player-facing help or guidance surface that fulfills `CR-007`. |
+| A1 | Ambiguity | MEDIUM | `spec.md:113`, `spec.md:189`, `tasks.md:120` | “Keep the roster usable” remained vague. The artifacts implied names remain visible and retry controls work, but the minimum operable behaviors during outage were not stated as one normalized acceptance target. | Tighten the spec or plan to define outage usability explicitly, for example: names remain visible, panel can close, retry remains operable, and other participants' visible states remain readable. |
+| D1 | Duplication | MEDIUM | `spec.md:111`, `spec.md:112`, `spec.md:113`, `spec.md:114`, `spec.md:117` | The restricted-display rule was split across `FR-005` and `FR-006`, and temporary-unavailable obligations were spread across `FR-007`, `FR-007a`, and `FR-009`. The requirements were not contradictory, but they were partially overlapping and harder to map cleanly to implementation and tests. | Consolidate or cross-reference the stronger requirement in each cluster and keep one statement as the primary normative rule. |
+| C4 | Coverage Gap | MEDIUM | `spec.md:192`, `tasks.md:139` | `SC-006` requires a moderated player-comprehension review with 20 players, but no task captured that evidence. The polish tasks only ran generic validation, tests, and lint. | Add a validation or evidence task for `SC-006`, or explicitly defer or remove that success criterion for this increment. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| `match-scoped-rating-view` | Yes | `T007`, `T010`, `T014`, `T018`, `T019` | Core roster-scope retrieval was covered. |
+| `request-before-display` | Yes | `T012`, `T013`, `T018`, `T020`, `T023` | Covered through client/server orchestration. |
+| `loading-without-stale-values` | Yes | `T011`, `T016`, `T020`, `T021`, `T024` | Explicitly covered. |
+| `ranked-exact-display` | Yes | `T014`, `T015`, `T018`, `T019`, `T021`, `T023` | Explicitly covered. |
+| `provisional-unrated-labeling` | Yes | `T025`, `T026`, `T028`, `T030`, `T032` | Explicitly covered. |
+| `restricted-rating-hidden` | Yes | `T034`, `T036`, `T039`, `T045`, `T047` | Explicitly covered. |
+| `temporary-unavailable-retry-recovery` | Yes | `T035`, `T037`, `T038`, `T040`, `T041`, `T042`, `T044`, `T047`, `T048` | Explicitly covered. |
+| `read-only-current-match-access` | Yes | `T008`, `T014`, `T018`, `T019` | Coverage existed, but role-matrix evidence was incomplete. |
+| `participant-identity-alignment` | Yes | `T009`, `T017`, `T038`, `T040` | Explicitly covered. |
+| `operational-failure-logging` | Yes | `T009`, `T040` | Implementation existed, but verification was missing. |
+| `accessible-canonical-labels` | Yes | `T011`, `T030`, `T042`, `T043`, `T046`, `T051` | Coverage was present but mostly implicit. |
+| `architecture-and-data-boundaries` | Yes | `T001`, `T002`, `T007`, `T018`, `T039`, `T050`, `T051` | Constitution-aligned. |
+| `test-and-traceability-gates` | Yes | `T003`, `T014-T017`, `T025-T027`, `T034-T038`, `T052-T056` | Build or CI check was the main gap. |
+| `player-facing-guidance` | Partial | `T049`, `T051` | Storybook and quickstart updates were not clearly equivalent to in-product help text. |
+| `player-comprehension-review` | No | — | `SC-006` had no evidence task. |
+
+### Metrics
+- Total Requirements: `23`
+- Total Tasks: `56`
+- Coverage %: `100%` of listed requirement families had at least one mapped task, but several had only implicit or incomplete evidence
+- Ambiguity Count: `1`
+- Duplication Count: `1`
+- Critical Issues Count: `1`
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/spec.md` to resolve ambiguity and overlap in the normative requirements:
+   - Reworded `FR-006` so it explicitly enforces `FR-005` rather than restating the same restricted-display rule independently.
+   - Reworded `FR-007` to define “usable” concretely as participant names remaining visible, already available participant rating states remaining readable, panel close behavior remaining operable, and retry actions remaining operable.
+   - Reworded `FR-009` so it explicitly extends `FR-007` and `FR-007a` rather than standing as an isolated overlapping temporary-unavailable rule.
+   - Tightened User Story 3 Scenario 2, Edge Case 5, and `SC-004` to use the same concrete outage-usability language instead of the vague phrase “keep the roster usable.”
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/plan.md` to close the constitution and coverage gaps:
+   - Expanded the testing line to include the project build command(s) required by CI, role-matrix validation for `registered_user`, `guest_user`, and `admin`, temporary-unavailable operational-event validation, and `SC-006` player-comprehension evidence capture.
+   - Tightened the performance-goal wording so outage usability is stated in concrete operability terms rather than as a generic usability promise.
+   - Strengthened the Quality Gate and Documentation Gate so CI build/test/lint expectations and actual player-facing roster-guidance/help surfaces are explicit.
+   - Clarified that quickstart validation now includes evidence expected for the player-comprehension review.
+
+3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/tasks.md` to add explicit task coverage for every previously flagged gap:
+   - Strengthened `T014` and `T015` so contract and integration coverage now explicitly include allowed `guest_user` success paths and `admin` override denial.
+   - Strengthened `T037` so the temporary-unavailable integration test now verifies secret-safe operational-event emission, not just UI recovery behavior.
+   - Strengthened `T049` so role-matrix scenarios are explicitly reflected in quickstart and contract example maintenance.
+   - Strengthened `T051` so player-facing roster-help copy is explicitly updated in the actual roster UI surfaces, including `ParticipantRatingStatusNotice.tsx`, `PreMatchRoomPage.tsx`, and `MatchPage.tsx`, rather than only in Storybook/supporting artifacts.
+   - Added `T054` for `SC-006` moderated player-comprehension review evidence capture.
+   - Added `T055` for running the CI-required build command(s).
+   - Added `T056` for recording CI gate evidence for build, contract tests, integration tests, and lint.
+   - Shifted the validation command tasks to `T057-T059`, bringing the total task count to `59`.
+
+## Post-Remediation Status
+
+| Finding ID | Outcome |
+|------------|---------|
+| K1 | Resolved |
+| C1 | Resolved |
+| C2 | Resolved |
+| C3 | Resolved |
+| A1 | Resolved |
+| D1 | Resolved |
+| C4 | Resolved |
+
+Updated status after remediation:
+- Total Tasks: `59`
+- All previously missing build/CI, role-matrix, operational-event, player-guidance, and `SC-006` evidence coverage is now explicit.
+- No previously reported critical or high-severity issue remains open.
+- No automated tests were run during this remediation; this was a documentation and task-package correction pass.
+
+Recommendation after remediation:
+- UC-27 is ready to proceed to implementation from the perspective of cross-artifact consistency, constitution alignment, and task coverage.
+
 # UC-30
 
 ## Specification Analysis Report
