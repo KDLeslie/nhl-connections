@@ -325,6 +325,70 @@ Result: **Pass** after minor refinement.
 
 Reason: Plan architecture and tech-stack decisions already matched the constitution. One small cross-artifact drift remained between the participant-visible listing contract and the data model, plus lagging FR traceability annotations in the contract. Those issues are now corrected, and the plan/design package is congruent with the current UC-13 functional requirements.
 
+## UC-15
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps SQLite ownership unchanged for identity/social/leaderboard scope, keeps Neo4j ownership unchanged for NHL graph validation, preserves session-domain runtime ownership for live match feedback behavior, and keeps frontend component folders colocated with tests and Storybook expectations.
+
+Architecture decisions are congruent with constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is preserved through planned `api/`, `services/`, `models/`, and frontend presentation folders
+- `guest_user`, `registered_user`, and `admin` behavior is explicit and bounded
+- real-time behavior remains server-authoritative with deterministic reconnect summary and fallback recovery handling
+- integration and contract test expectations are called out per constitution quality gates
+
+No constitution violations caught for UC-15.
+
+### data_model.md check
+
+The data model covers the feature's core FR set:
+- one authoritative feedback outcome per successful powerup use
+- participant-targeted live delivery with explicit-message versus state-only distinctions
+- reconnect summaries for missed live feedback
+- partial-effect details that distinguish applied and unapplied portions
+- fallback recovery state for malformed or incomplete payloads
+- reviewable history entries and authoritative affected-view projections
+
+Congruence refinement was needed:
+- `FR-004a` was only partially represented because `PowerupHistoryEntry` required consistency with the live feedback wording, but not explicitly with reconnect summaries.
+- `FR-012a` was only partially represented because `FallbackRecoveryRecord` did not explicitly model stale pre-refresh feedback replacement with corrected authoritative current-state details.
+- `FR-014a` was only partially represented because `AffectedMatchViewProjection` and related delivery artifacts did not make history-surface change signaling explicit for close-together distinguishable outcomes.
+
+Refinement applied:
+- Added a `PowerupHistoryEntry` validation rule requiring the same final authoritative meaning as reconnect summaries for the same outcome.
+- Extended `FallbackRecoveryRecord` with `correctedSummaryMessage` and `stalePresentationCleared`, plus reconciliation rules that enforce stale-feedback replacement semantics.
+- Extended `AffectedMatchViewProjection` with `historyChanged` so history-surface change is modeled alongside other affected match-view elements.
+
+After refinement, `data-model.md` is congruent with the current FR set in `spec.md`.
+
+### contracts interfaces check
+
+The contract is congruent with the current functional requirements:
+- live feedback event covers structured authoritative feedback delivery, participant-targeted explicit versus state-only updates, partial-effect detail, affected-view projection, and state-version ordering
+- reconnect summary interface covers current-state-aligned reconnect-time summaries rather than replayed live messages
+- history query covers reviewable outcome reads under authorized access boundaries
+- fallback recovery interface covers fallback notice plus authoritative refresh recovery
+- access/security semantics align with participant-scoped live feedback and non-live review access boundaries
+
+Congruence refinement was needed:
+- FR traceability annotations lagged the current spec and did not explicitly cover `FR-004a`, `FR-012a`, `FR-013b`, or `FR-014a`.
+- The fallback-recovery response did not explicitly expose stale-presentation replacement semantics required by `FR-012a`.
+- The live feedback payload did not make history-surface change explicit inside `affectedView`, even though the spec treats reviewable history as an affected UI surface.
+- Reconnect-summary guarantees did not explicitly state same-meaning consistency with live feedback and history required by `FR-004a`.
+
+Refinement applied:
+- Added `historyChanged` to the live feedback `affectedView` payload.
+- Extended reconnect-summary behavioral guarantees to require the same final authoritative meaning as live feedback and reviewable history.
+- Extended fallback-recovery response with `outcomeType` and `stalePresentationCleared`, plus a guarantee that stale pre-refresh feedback is replaced with corrected authoritative current-state details.
+- Updated FR traceability annotations to cover `FR-004a`, `FR-012a`, `FR-013b`, and `FR-014a`.
+
+After refinement, `contracts/powerup-feedback-sync-api.md` is congruent with the current functional requirements in `spec.md`.
+
+Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/powerup-feedback-sync-api.md` are now congruent with the current UC-15 functional requirements in `spec.md`.
+
 ## UC-30
 
 ### plan.md check

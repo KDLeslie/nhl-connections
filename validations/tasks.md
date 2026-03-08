@@ -133,6 +133,36 @@ Within story phases, the ordering is coherent and non-circular:
 
 So, there are no remaining invalid blocking dependencies in the UC-14 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-15
+
+There was one task-sequencing issue in `specs/015-display-powerup-feedback/tasks.md`, and it has been fixed.
+
+The phase ordering itself was valid: Setup precedes Foundational, Foundational blocks all story work, and each story phase correctly puts tests before implementation. The only real issue was in the `Parallel Opportunities` section, where three notes referenced dependencies in the wrong direction:
+
+- US1 said follow-on work could run “after `T016` begins,” even though `T015` and `T016` together establish the successful-outcome contract that later tasks depend on.
+- US2 said `T028` and `T031` could run after `T029` begins, even though `T029` depends on `T028`’s reconnect-summary model rules.
+- US3 said `T037`, `T040`, and `T042` could run after `T038` begins, even though `T038` depends on `T037`’s partial-effect and fallback model rules.
+
+I fixed this by updating the dependency notes so they now reflect the actual execution prerequisites:
+
+- US1 now states that `T017` and `T018` can run in parallel after `T015` and `T016` establish the successful-outcome semantics, and that `T022` and `T023` can run in parallel after `T020` and `T021` establish the frontend feedback shape.
+- US2 now states that `T030` and `T031` can run in parallel after `T028` and `T029` define reconnect-summary semantics.
+- US3 now states that `T040` and `T042` can run in parallel after `T037` and `T038` define partial-effect and fallback-recovery semantics.
+
+After that correction, the remaining dependencies are intentional and valid:
+
+- Setup first, then Foundational work, is correct.
+- Phase 2 is appropriately blocking because access control, shared models, service shells, controller shells, and store scaffolding are common prerequisites.
+- US1, US2, and US3 remain internally coherent and non-circular.
+- Phase 6 closure tasks correctly depend on implementation completion rather than introducing new blockers.
+
+### Validation Result
+
+- Status: Pass after minor dependency-note refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/015-display-powerup-feedback/tasks.md`
+
 ## UC-30
 
 There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).
