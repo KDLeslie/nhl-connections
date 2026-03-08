@@ -449,6 +449,59 @@ After refinement, `contracts/opponent-powerup-usage-sync-api.md` is congruent wi
 
 Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/opponent-powerup-usage-sync-api.md` are now congruent with the current UC-16 functional requirements in `spec.md`.
 
+## UC-25
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps persistent ELO ownership in SQLite-backed account/profile data, keeps Neo4j ownership unchanged for NHL graph validation, preserves frontend per-component folder expectations with tests and Storybook, and explicitly keeps active-match ELO display read-only so it cannot affect authoritative gameplay state.
+
+Architecture decisions are congruent with constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is preserved across API, services, repositories, and presentation
+- `registered_user`, `guest_user`, and `admin` role behavior is explicit
+- testing and traceability gates are present and mapped to UC-25 / SC-25 / AT-25
+- documentation obligations and Storybook impacts are called out
+
+No constitution violations caught for UC-25.
+
+### data_model.md check
+
+The data model covers the feature's core FR set:
+- idempotent ensure requests across approved competitive contexts
+- one persistent ELO record per account
+- first-time baseline initialization attempts with duplicate-init suppression
+- guest restriction and temporary-unavailable access outcomes
+- context-specific display projections across profile, ranked queue, and active ranked match
+- operational-event coverage for temporary-unavailable and duplicate-init conditions
+
+The data model is congruent with the current functional requirements:
+- `CompetitiveRatingRecord` enforces the one-record-per-account rule from FR-006.
+- `CompetitiveRatingAccessOutcome` models guest restriction, temporary-unavailable states, and the profile-vs-ranked access split from FR-009a, FR-010a, and FR-011a.
+- `CompetitiveRatingInitializationAttempt` and `CompetitiveRatingOperationalEvent` cover FR-012 / FR-012a / FR-015 recovery and observability expectations.
+- unreadable existing-rating handling from FR-005a is modeled explicitly and prevented from triggering baseline overwrite.
+
+No major data-model congruence gaps found for UC-25 FR details.
+
+### contracts interfaces check
+
+The contract is now congruent with the current functional requirements:
+- `POST /api/competitive-rating/ensure` covers baseline creation, existing-rating reuse, guest restriction, temporary-unavailable handling, and context-specific ranked-entry blocking behavior.
+- `GET /api/competitive-rating` covers read-only retrieval for already initialized ratings and explicit temporary-unavailable handling when an existing record is unreadable.
+- access/security semantics align with FR-013 and CR-003 by keeping the feature account-scoped and excluding public, opponent, spectator, and admin-facing rating views.
+
+Congruence refinement was needed:
+- The ensure contract originally returned `temporary_unavailable` without exposing whether the cause was ordinary storage outage or invalid existing-rating data, even though `data-model.md` already distinguished those states.
+
+Refinement applied:
+- Added the `reason` field (`storage_unavailable` | `existing_record_invalid`) to the `POST /api/competitive-rating/ensure` temporary-unavailable response.
+- Added an explicit behavioral guarantee that the ensure contract must distinguish ordinary storage failure from invalid existing-rating data.
+
+After refinement, `contracts/competitive-rating-api.md` is congruent with the current functional requirements in `spec.md`.
+
+Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/competitive-rating-api.md` are now congruent with the current UC-25 functional requirements in `spec.md`.
+
 ## UC-30
 
 ### plan.md check

@@ -257,6 +257,35 @@ The success criteria are not direct restatements from UC-16/SC-16/AT-16, but the
 
 Validation result: pass for UC-16 under the updated criterion (clarification changes allowed).
 
+## UC-25
+
+Minor wording updates were made so the spec explicitly repeats both UC-25 trigger paths (first ranked entry and competitive profile view) and the temporary-storage extension behavior without losing the clarification-derived ranked-entry blocking rule.
+
+User story 1 (Start Competitive Tracking With a Persistent Rating) is from the summary of UC-25, and is consistent with SC-25 main scenario narrative.
+Main acceptance scenario is repeated from AT-25-01.
+Main flow outcome (the player enters ranked mode for the first time or requests the competitive profile, the system checks for an existing ELO, assigns a baseline when none exists, stores it with the account, and displays the current ELO in profile, queue, or match context) is now repeated explicitly from UC-25 main flow, SC-25 main narrative, and AT-25-01 expected results.
+
+User story 2 (Keep Existing Rating Continuity) is from the summary of UC-25 extension 2a, and is consistent with SC-25 Alternative Scenario 2a.
+Side flow is repeated from UC-25 extension 2a and SC-25 Alternative Scenario 2a.
+Side flow is repeated from AT-25-02.
+
+User story 3 (Prevent Misleading Ranked Tracking When ELO Cannot Be Used) combines the remaining UC-25 extension behavior and is consistent with SC-25 alternative scenario narratives.
+Side flow is repeated from UC-25 extension 4a and SC-25 Alternative Scenario 4a.
+Side flow is repeated from AT-25-03.
+Side flow is repeated from UC-25 extension 1a and SC-25 Alternative Scenario 1a.
+Side flow is repeated from AT-25-04.
+The clarification-derived ranked-entry blocking rule narrows the ranked-access behavior during temporary storage failure, but it remains congruent with the use-case intent that no usable persistent ELO is available until storage succeeds.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-25/SC-25/AT-25 flow behavior for first-time ELO checks, baseline assignment, persistence, display, existing-rating retrieval, duplicate-initialization prevention, temporary-unavailable warnings, unresolved-persistence handling, recovery after temporary failure, and guest restriction.
+FR-011a (block ranked entry while first-time ELO persistence is unresolved), FR-013 (limit visibility to the player's own competitive contexts), and FR-014 (keep later ELO updates out of scope) come from the clarification and validation pass and are valid additions under the updated validation criterion.
+
+Key entities (Competitive Rating Record, Competitive Rating Request, Competitive Eligibility State, Competitive Rating Display State), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-25/SC-25/AT-25, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-25 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.

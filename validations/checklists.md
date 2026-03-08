@@ -721,6 +721,54 @@ Reason: All checklist items are now satisfied after tightening recipient-scope d
 
 UC-16 checklist review is complete and the feature documents are ready to proceed under the current planning state.
 
+## UC-25
+
+**Q1. Which checklist focus should be primary for UC-25?**
+A) Requirements quality across the full spec  
+B) API and contract requirements quality  
+C) Data model and persistence requirements quality  
+D) Security and access-control requirements quality  
+E) UX and player-facing flow requirements quality
+
+**Q2. How strict should this checklist be?**
+A) Standard pre-implementation review  
+B) Formal PR gate  
+C) Lightweight author sanity check
+
+**Q3. Who will primarily use this checklist?**
+A) Spec author  
+B) PR reviewer  
+C) Team lead / release reviewer
+
+#### My response: A, B, B
+
+Reviewed both UC-25 checklists against the current feature package and corrected the specification/design artifacts until every checklist item was actually enforceable by the written requirements.
+
+### UC-25 checked checklist results
+
+- `requirements.md`: **12/12 items checked complete**
+- `review.md`: **32/32 items checked complete**
+
+### Specification and design updates required to reach pass
+
+- Added a canonical definition that "competitive rating" and "ELO rating" refer to the same persistent account-linked value, plus explicit dependencies on registration/login/profile flows and baseline-value policy.
+- Added an explicit existing-rating integrity flow to the spec (`User Story 2 Scenario 3`, `FR-005a`) so unreadable or incomplete stored ELO records are treated as temporary unavailability instead of being overwritten with a fresh baseline.
+- Split the temporary-unavailable behavior more clearly by context with `FR-010a`, `FR-011a`, and `User Story 3 Scenario 4`, so competitive profile may remain viewable with a warning while ranked queue and ranked match entry stay blocked.
+- Added retry-after-recovery coverage (`FR-012a`, `SC-005a`) so ranked-entry blocking has an explicit completion path once persistence succeeds.
+- Added guest-denial precision (`FR-009a`) so guest access is limited to account-required denial outcomes and never returns a persistent ELO payload.
+- Added operational observability requirements (`FR-015`) and aligned the plan, data model, contract, and quickstart with reviewable operational-event coverage for temporary-unavailable creation failures, unreadable existing-rating detection, and duplicate-init suppression.
+- Tightened success criteria (`SC-002a`, `SC-005`) so unreadable-existing-rating handling and ranked-entry blocking are objectively reviewable rather than implied.
+
+### UC-25 validation outcome
+
+Result: **Pass** for a formal PR review gate.
+
+Reason: All checklist items are now satisfied after tightening outage-context behavior, unreadable-existing-rating handling, guest denial semantics, recovery-path requirements, observability coverage, and cross-document consistency between the spec, plan, contract, data model, and quickstart.
+
+### Recommendation
+
+UC-25 checklist review is complete and the feature documents are ready to proceed under the current planning state.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

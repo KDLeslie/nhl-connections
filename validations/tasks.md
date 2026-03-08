@@ -183,6 +183,60 @@ I also checked the previous analyze-driven fixes for hidden blockers:
 
 So, there are no invalid blocking dependencies in the UC-16 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-25
+
+There were two real task-sequencing issues in `specs/025-maintain-player-elo/tasks.md`, and both have been fixed.
+
+The first issue was hidden shared-file contention across the user-story phases. The prior dependency section said US2 and US3 could begin after the Foundational phase, but in practice those phases extend files already introduced earlier in the sequence:
+
+- `backend/src/api/competitiveRating/competitiveRatingRoutes.js`
+- `frontend/src/state/competitiveRating/competitiveRatingState.ts`
+- `frontend/src/components/competitiveRating/CompetitiveRatingBadge/CompetitiveRatingBadge.tsx`
+- `frontend/src/pages/CompetitiveProfilePage.test.tsx`
+- `frontend/src/pages/RankedQueuePage.test.tsx`
+- `frontend/src/pages/MatchPage.test.tsx`
+
+That did not create a circular dependency, but it did create an unsafe execution model because US2 and US3 were described as parallelizable while still depending on shared surfaces established in earlier stories.
+
+The second issue was in Phase 6. The prior task list marked `T049`, `T052`, and `T053` as parallelizable and the parallel-opportunities note implied that they could run together, even though all of them write to the same file:
+
+- `validations/tasks.md`
+
+That made the previous sequencing unsafe because those tasks would have competed for the same output artifact.
+
+### Actions Taken
+
+I updated `specs/025-maintain-player-elo/tasks.md` to make the real sequencing explicit:
+
+- Phase dependencies now state:
+  - **US2 depends on US1**
+  - **US3 depends on US2**
+- User-story dependency notes now explicitly call out the shared route/store/component/page-test files that force that order.
+- The “Within Each User Story” section now states that later stories must wait when they extend shared files created earlier.
+- The parallel-opportunities section now says:
+  - US2 parallel work starts only **after US1 completes**
+  - US3 parallel work starts only **after US2 completes**
+  - Phase 6 tasks that append evidence to `validations/tasks.md` must run **sequentially**
+- I removed the `[P]` markers from `T049`, `T052`, and `T053` so the checklist itself no longer claims unsafe parallel execution.
+
+### Post-Fix Assessment
+
+After those corrections, there are no invalid blocking dependencies in the UC-25 task sequence.
+
+The remaining dependencies are intentional and valid:
+
+- Setup first, then Foundational work, is correct.
+- Phase 2 is appropriately blocking because repository, policy, routing, operational-event, match-projection, API-client, and shared-state scaffolding are common prerequisites.
+- US1, US2, and US3 now have an explicit, non-circular order that matches the actual shared-file surfaces they extend.
+- Phase 6 still allows genuinely independent documentation tasks to run in parallel, while evidence-writing tasks are now correctly serialized.
+
+### Validation Result
+
+- Status: Pass after task-sequencing refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/025-maintain-player-elo/tasks.md`
+
 ## UC-30
 
 There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).

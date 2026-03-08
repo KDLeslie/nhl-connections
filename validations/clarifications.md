@@ -348,6 +348,28 @@ Options
 #### My response: B
 ----------------------------------------
 
+## UC-25
+
+## Question 1: Which competitive contexts should display a player's ELO in this feature?
+Options
+- A: Show ELO in competitive profile, ranked queue, and active ranked match context
+- B: Show ELO in competitive profile and ranked queue only, not during the active match
+- C: Show ELO only in the competitive profile
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 2: What should happen if first-time ELO persistence is temporarily unavailable during ranked entry?
+Options
+- A: Allow ranked entry to continue with a warning, and create ELO later when storage recovers
+- B: Block ranked entry until ELO persistence succeeds, and show a temporary-unavailable message
+- C: Allow viewing competitive profile, but block ranked queue and ranked match entry until ELO persistence succeeds
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
 ## UC-30
 
 ## Question 1: Should single-player practice attempts persist beyond the current session?
