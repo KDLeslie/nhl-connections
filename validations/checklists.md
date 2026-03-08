@@ -664,6 +664,35 @@ Reason: All checklist items are now satisfied after tightening the written requi
 
 UC-14 checklist review is complete and the feature documents are ready to proceed under the current planning state.
 
+## UC-15
+
+Reviewed both UC-15 checklists against the current feature package and corrected the specification until every checklist item was actually enforceable by the written requirements.
+
+### UC-15 checked checklist results
+
+- `requirements.md`: **16/16 items checked complete**
+- `realtime-feedback.md`: **29/29 items checked complete**
+
+### Specification updates required to reach pass
+
+- Added explicit definitions for `explicit feedback message`, `state-only update`, `fallback feedback`, and `usable authoritative match view` so reviewers can distinguish the message surfaces and recovery outcomes without inference.
+- Added User Story 1 Scenario 5 so authorized but non-directly-affected participants are covered by a written state-only-update requirement rather than an implied behavior.
+- Added `FR-004a` so live explicit feedback, reconnect-time summaries, and reviewable history must preserve the same final authoritative meaning.
+- Added `FR-012a` so fallback recovery must replace stale or unusable pre-refresh feedback with corrected authoritative current-state details when the underlying state has already changed.
+- Added `FR-013b` so review-viewer history access is explicitly separated from player-scoped live feedback delivery.
+- Added `FR-014a` so close-together successful powerup outcomes remain distinguishable as separate live/history outcomes while preserving authoritative order.
+- Added `SC-002a` and tightened `SC-005` so summary/history consistency and fallback-recovery success are objectively reviewable.
+
+### UC-15 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All checklist items are now satisfied after tightening the written requirements around feedback-surface definitions, participant-visibility boundaries, reconnect summary semantics, fallback recovery after state change, history/live-summary consistency, and close-succession distinguishability.
+
+### Recommendation
+
+UC-15 checklist review is complete and the feature documents are ready to proceed under the current planning state.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

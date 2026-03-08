@@ -292,6 +292,28 @@ Options
 - Short: Provide a different short answer (<=5 words)
 
 #### My response: A
+---------------------------------------
+
+## UC-15
+
+## Question 1: After a temporary disconnect, should the player see the original missed powerup feedback or a reconnect-time summary?
+Options
+- A: Replay the original missed live powerup feedback message when the player reconnects
+- B: Show a reconnect-time authoritative summary of the final powerup outcome instead of replaying the original message
+- C: Show both the original message and a reconnect summary
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 2: Which participants should see the explicit powerup feedback message?
+Options
+- A: Show the explicit feedback message to all active match participants
+- B: Show the explicit feedback message only to the initiating player and any directly affected participants
+- C: Show the explicit feedback message only to the initiating player
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
 ----------------------------------------
 
 ## UC-30

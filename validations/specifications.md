@@ -199,6 +199,35 @@ The success criteria are not direct restatements from UC-14/SC-14/AT-14, but the
 
 Validation result: pass for UC-14 under the updated criterion (clarification changes allowed).
 
+## UC-15
+
+Minor wording updates were made so the spec explicitly repeats the UC-15 structured powerup-event emission step in the main success flow and the reconnect resynchronization step in extension `3a`.
+
+User story 1 (Understand a Successful Powerup Outcome Immediately) is from the summary of UC-15, and is consistent with SC-15 main scenario narrative.
+Main acceptance scenario is repeated from AT-15-01.
+Main flow outcome (player activates a powerup, the authoritative system applies the effect, emits a structured powerup feedback event, the client shows a clear message naming the powerup and effect, affected UI elements update, and the event is recorded in in-match history) is now repeated explicitly from UC-15 main flow, SC-15 main narrative, and AT-15-01 expected results.
+
+User story 2 (Recover Missed Feedback After a Temporary Disconnect) is from the summary of UC-15 extension 3a, and is consistent with SC-15 Alternative Scenario 3a.
+Side flow is repeated from UC-15 extension 3a and SC-15 Alternative Scenario 3a.
+Side flow is repeated from AT-15-02.
+The reconnect-time authoritative-summary clarification narrows how missed feedback is shown after resynchronization, but it remains congruent with the use-case intent that the player receives the missed outcome after reconnect.
+
+User story 3 (Stay Informed When Feedback Details Are Imperfect) combines the remaining UC-15 extension behavior and is consistent with SC-15 alternative scenario narratives.
+Side flow is repeated from UC-15 extension 4a and SC-15 Alternative Scenario 4a.
+Side flow is repeated from AT-15-03.
+Side flow is repeated from UC-15 extension 2a and SC-15 Alternative Scenario 2a.
+Side flow is repeated from AT-15-04.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-014 map directly to UC-15/SC-15/AT-15 flow behavior for successful feedback generation, powerup/effect naming, affected UI updates, history capture, reconnect recovery, partial-effect clarity, malformed-payload fallback, authorized visibility, and authoritative event ordering.
+FR-001a, FR-002a, and FR-013a come from the clarification and validation pass as explicit structured-event emission, directly affected participant visibility, and non-affected participant messaging constraints, and are valid additions under the updated validation criterion.
+
+Key entities (Powerup Feedback Outcome, Affected Match View, Partial Effect Detail, Fallback Correction, History Entry), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-15/SC-15/AT-15, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-15 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.

@@ -987,6 +987,119 @@ Status: Accepted as intentional, low-risk documentation structure.
 - This remediation updated documentation artifacts only: `spec.md`, `plan.md`, `tasks.md`, and this validation log.
 
 
+# UC-15 Analyze Validation
+
+**Feature**: `015-display-powerup-feedback`  
+**Date**: 2026-03-07  
+**Artifacts Reviewed**:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/015-display-powerup-feedback/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/015-display-powerup-feedback/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/015-display-powerup-feedback/tasks.md`
+
+## Previous `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| D1 | Duplication | MEDIUM | `spec.md:85-86` | `FR-001` and `FR-001a` were too close, with `FR-001a` leaking implementation shape through “structured ... event or equivalent authoritative outcome record.” | Keep both only if one is rewritten as an implementation-neutral traceability requirement; otherwise merge into one clearer requirement. |
+| A1 | Ambiguity | MEDIUM | `spec.md:101-103`, `plan.md:19` | `FR-013` said feedback/history are visible to “other authorized viewers whose role permits access,” but the concrete non-participant role model elsewhere was only `admin` via review paths. | Narrow this to named roles/pathways or define the additional viewer role explicitly. |
+| U1 | Underspecification | MEDIUM | `spec.md:29-41`, `tasks.md:53-76` | US1’s independent test in the spec checked initiating-player clarity/history, but not Scenario 4 and 5 behavior for directly affected vs state-only recipients, which tasks assumed. | Expand the spec’s US1 independent test so it matches the full story scope already encoded in tasks. |
+| I1 | Inconsistency | LOW | `plan.md:37-45`, `plan.md:68-70`, `tasks.md:28`, `tasks.md:76` | The plan’s structure stayed generic (`pages/`, no `traceability.md`), while tasks hard-coded `frontend/src/pages/MatchPage.tsx` and added `traceability.md`. | Either name these intended files in the plan or keep the tasks at folder-level until the exact landing file is confirmed. |
+| C1 | Coverage / Traceability | MEDIUM | `plan.md:29-31`, `spec.md:157-181`, `tasks.md:22-145` | Requirement-to-task traceability was present only by inference. The spec had a traceability matrix, and tasks scaffolded `traceability.md`, but tasks did not cite FR/SC IDs. | Add explicit FR/SC references in tasks or populate `traceability.md` before implementation begins. |
+
+### Coverage Summary
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| successful-feedback-generated | Yes | T012, T013, T016, T018, T022, T024 | Core live-feedback path covered |
+| authoritative-feedback-event-emitted | Yes | T012, T015, T016, T018, T020 | Event/outcome contract covered |
+| feedback-identifies-powerup-and-change | Yes | T012, T013, T014, T016, T022 | Live wording covered |
+| explicit-message-only-to-initiator-and-directly-affected | Yes | T012, T013, T017, T018, T022, T024 | Audience partition covered |
+| affected-view-consistent-with-feedback | Yes | T013, T015, T016, T021, T024 | Live-state consistency covered |
+| history-recorded-during-match | Yes | T012, T013, T016, T019, T023, T024 | History surface covered |
+| history-and-reconnect-same-meaning | Yes | T025, T026, T027, T029, T033 | Reconnect/history consistency covered |
+| initiator-receives-feedback-without-refresh | Yes | T013, T014, T018, T021, T022, T024 | Implied by live UI/store tasks |
+| reconnect-summary-restores-missed-feedback | Yes | T025, T026, T029, T030, T032, T033 | Reconnect flow covered |
+| reconnect-shows-one-authoritative-outcome | Yes | T025, T026, T029, T031, T032, T033 | Stale/conflict suppression covered |
+| partial-effect-applied-vs-unapplied | Yes | T034, T035, T037, T038, T043 | Partial-effect semantics covered |
+| partial-effect-not-misleading | Yes | T034, T035, T036, T038, T043 | Wording/presentation covered |
+| fallback-feedback-on-bad-payload | Yes | T034, T035, T038, T039, T042 | Fallback notice covered |
+| refresh-authoritative-state-after-fallback | Yes | T034, T035, T038, T039, T041 | Refresh/reconcile path covered |
+| fallback-fails-safe-no-silent-loss | Yes | T035, T038, T040, T041, T043 | Safe recovery covered |
+| stale-pre-refresh-feedback-replaced | Yes | T035, T036, T038, T041, T043 | Stale replacement covered |
+| feedback-history-access-role-scoped | Yes | T004, T012, T019, T025, T030 | Access-control covered |
+| unaffected-participants-state-only | Yes | T013, T014, T017, T021, T024 | State-only recipients covered |
+| review-viewers-history-only | Yes | T012, T019, T030 | Review-path restriction covered |
+| feedback-order-follows-authoritative-order | Yes | T013, T016, T018, T026, T031 | Ordering covered |
+| close-succession-outcomes-distinguishable | Yes | T013, T018, T021, T023 | Distinguishability covered |
+| live-feedback-latency-targets | Yes | T013, T014, T044 | Timing validation explicit |
+| view-and-history-consistency-rate | Yes | T013, T014, T016, T021, T023, T024 | Story-level coverage plus UI/state |
+| reconnect-history-live-meaning-consistent | Yes | T025, T026, T027, T029 | Consistency covered |
+| reconnect-recovery-timing | Yes | T026, T029, T032, T044 | Timing covered |
+| partial-effect-clarity-rate | Yes | T035, T036, T038, T043 | Clarity measurable through tests |
+| fallback-recovery-usable-state-rate | Yes | T035, T036, T038, T041, T044 | Recovery/usability covered |
+| player-comprehension-rate | Yes | T047, T048 | Moderated review explicitly covered |
+
+### Constitution Alignment Issues
+
+- None detected in the original report.
+
+### Unmapped Tasks
+
+- None materially unmapped. Setup and polish tasks were treated as acceptable cross-cutting work.
+
+### Metrics
+
+- Total Requirements: `27`
+- Total Tasks: `48`
+- Coverage %: `100%`
+- Ambiguity Count: `1`
+- Duplication Count: `1`
+- Critical Issues Count: `0`
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/015-display-powerup-feedback/spec.md` to remove the analysis findings in the specification itself:
+   - Rewrote `FR-001a` to be implementation-neutral and explicitly tie live feedback, reconnect recovery, and history to one authoritative outcome record.
+   - Narrowed `FR-013` to active participants plus `admin` review access through approved review paths.
+   - Aligned the `Review viewer` terminology entry with the now-explicit `admin` review-path rule.
+   - Expanded the US1 independent test so it explicitly includes directly affected recipients and state-only recipients.
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/015-display-powerup-feedback/plan.md` to match the task plan’s concrete landing zones:
+   - Added `traceability.md` to the documented feature artifacts.
+   - Added `frontend/src/pages/MatchPage.tsx` to the source tree so the plan matches the task file’s page target.
+   - Added explicit traceability-artifact generation to Phase 1 design.
+
+3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/015-display-powerup-feedback/tasks.md` to make cross-artifact coverage explicit:
+   - Added `traceability.md` to prerequisites.
+   - Tightened `T003` so it seeds the requirement-to-task traceability artifact rather than only creating generic scaffolding.
+   - Added a `Requirement Coverage Anchors` section that maps story phases to the FR/SC sets they implement.
+   - Updated `T048` so final implementation evidence is recorded in `traceability.md` as well as `validations/tasks.md`.
+
+4. Created `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/015-display-powerup-feedback/traceability.md` with explicit mappings from UC-15 functional requirements, success criteria, and constitutional obligations to planned task IDs.
+
+## Post-Remediation Status
+
+| Finding ID | Outcome |
+|------------|---------|
+| D1 | Resolved |
+| A1 | Resolved |
+| U1 | Resolved |
+| I1 | Resolved |
+| C1 | Resolved |
+
+Updated metrics after remediation:
+- Total Requirements: `27`
+- Total Tasks: `48`
+- Coverage %: `100%`
+- Ambiguity Count: `0`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+
+Recommendation after remediation:
+- UC-15 is ready to proceed to implementation from the perspective of cross-artifact consistency, traceability, and constitution alignment.
+
 # UC-30
 
 ## Specification Analysis Report
