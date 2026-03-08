@@ -334,6 +334,50 @@ So, there are no remaining invalid blocking dependencies in the UC-28 task seque
 - Files updated during remediation:
   - `specs/028-elo-matchmaking/tasks.md`
 
+## UC-29
+
+There were two real task-sequencing issues in `specs/029-competitive-leaderboard/tasks.md`, and both have been fixed.
+
+The first issue was in `US2`. `T023` was marked `[P]` even though it extends the same two test files already owned by `T021` and `T022`:
+
+- `tests/contract/leaderboards/competitiveLeaderboardOwnRank.contract.test.ts`
+- `tests/integration/leaderboards/competitiveLeaderboardOwnRank.integration.test.ts`
+
+That made the prior parallelization unsafe because `T021`, `T022`, and `T023` could not actually run concurrently without file contention.
+
+The second issue was in Phase 6. `T040` was marked `[P]` even though it adds source-file purpose comments and function-level documentation to files that are still being finalized by earlier implementation and polish tasks, including:
+
+- `backend/src/services/leaderboards/competitiveLeaderboardService.ts`
+- `backend/src/api/leaderboards/competitiveLeaderboardController.ts`
+- `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.tsx`
+
+That created a hidden blocker because the task list implied `T040` could run in parallel with work that still mutates those same files.
+
+I fixed this by updating `tasks.md`:
+
+- Removed the `[P]` marker from `T023`.
+- Removed the `[P]` marker from `T040`.
+- Added an explicit within-story dependency note stating that follow-up tasks touching the same test or source files must run after the earlier file-owning task.
+- Added a Phase 6 dependency note clarifying that `T038` and `T039` can run in parallel, `T040` follows completion of the touched implementation files, `T041` follows the documentation updates it records, and `T042` runs last.
+
+After those refinements, the remaining dependencies are intentional and valid:
+
+- Setup first, then foundational work, is correct.
+- Phase 2 is appropriately blocking because the shared request/response types, policy helpers, repository interface, service skeleton, API client, and shared state container are prerequisites for all user stories.
+- `US1` correctly establishes the baseline leaderboard retrieval and rendering path.
+- `US2` extends those surfaces with own-rank and `admin`-parity behavior without introducing circular dependencies.
+- `US3` then adds failure-recovery and empty-state behavior on top of the shared service, controller, state, and leaderboard surface established earlier.
+- The final validation task now clearly depends on the implementation, documentation, and quickstart updates being complete.
+
+So, there are no remaining invalid blocking dependencies in the UC-29 task sequence. The blocking dependencies that remain are necessary, clearly declared, and now consistent with the actual shared-file execution order.
+
+### Validation Result
+
+- Status: Pass after task-sequencing refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/029-competitive-leaderboard/tasks.md`
+
 ## UC-30
 
 There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).

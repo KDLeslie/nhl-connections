@@ -468,6 +468,41 @@ Options
 #### My response: C
 ----------------------------------------
 
+## UC-29
+
+## Question 1: Which summary stats should each visible leaderboard entry show?
+Options
+- A: Show only rank and player name
+- B: Show rank, player name, ELO, and win-loss record
+- C: Show rank, player name, ELO, win-loss record, and streak
+- D: Show rank, player name, and ELO only
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 2: When leaderboard retrieval fails, what retry behavior should the player get?
+Options
+- A: Manual retry only
+- B: Automatic retry only
+- C: Both automatic and manual retry
+- D: No retry; show error only
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C
+----------------------------------------
+
+## Question 3: Which user roles can view leaderboard content versus personalized own-rank context?
+Options
+- A: Only `registered_user` can view any leaderboard content
+- B: `registered_user` and `guest_user` can view leaderboard content; only signed-in players get own-rank context
+- C: `registered_user`, `guest_user`, and `admin` all see the same public leaderboard content; only signed-in players get own-rank context
+- D: Public leaderboard view with no role restrictions at all
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
 ## UC-30
 
 ## Question 1: Should single-player practice attempts persist beyond the current session?

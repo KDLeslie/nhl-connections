@@ -1646,6 +1646,74 @@ Updated status after remediation:
 Recommendation after remediation:
 - UC-28 is ready to proceed to implementation from the perspective of cross-artifact consistency, constitution alignment, and task coverage.
 
+# UC-29
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | [.specify/memory/constitution.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/.specify/memory/constitution.md#L67), [.specify/memory/constitution.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/.specify/memory/constitution.md#L94), [spec.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/spec.md#L151), [tasks.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/tasks.md#L122) | Constitution V and workflow gates require explicit documentation-update tasks for changed source files, including file headers and function-level docs. `tasks.md` includes Storybook and spec-doc updates, but no explicit task covers source-file purpose comments or non-trivial function docs. | Add explicit documentation tasks for touched backend/frontend source files, not just Storybook and feature docs. |
+| E1 | Coverage Gap | HIGH | [spec.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/spec.md#L137), [spec.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/spec.md#L139), [tasks.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/tasks.md#L78), [tasks.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/tasks.md#L85) | `FR-009b` says `admin` must be limited to the same player-facing, read-only surface, but no task explicitly implements or tests that rule. Current tasks cover signed-in own-rank gating, not admin-scope parity. | Add an explicit authz/controller contract task and a test task for admin same-surface read-only behavior. |
+| I1 | Inconsistency | MEDIUM | [plan.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/plan.md#L56), [plan.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/plan.md#L64), [tasks.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/tasks.md#L86), [tasks.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/tasks.md#L109) | The plan’s intended frontend structure lists `CompetitiveLeaderboard`, `LeaderboardEntryRow`, and `LeaderboardFilterTabs`, but later tasks also require `OwnRankSummary` and `LeaderboardStatusNotice`. | Extend the plan structure section or collapse those tasks into already-declared component folders. |
+| U1 | Underspecification | MEDIUM | [tasks.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/tasks.md#L108), [spec.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/spec.md#L115), [plan.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/plan.md#L19) | `T032` introduces “forbidden response handling”, but the spec and plan do not define a forbidden leaderboard scenario or its acceptance semantics. | Either specify the forbidden cases in `spec.md`/`plan.md` or remove/narrow `T032` to only the states already specified. |
+
+### Coverage Summary
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| `open-current-view` | Yes | T003, T008, T011, T012, T015, T018 | Covers FR-001. |
+| `approved-ranking-order-and-fields` | Yes | T005, T011, T012, T013, T014, T016, T020 | Covers FR-001a, FR-001b, FR-007, FR-008. |
+| `switch-active-view-with-qualifiers` | Yes | T005, T008, T011, T012, T014, T017, T018, T030, T035 | Covers FR-002, FR-002a, FR-002b, FR-002c after task renumbering. |
+| `show-own-rank-context` | Yes | T021, T022, T024, T025, T026, T027, T028, T029 | Covers FR-003, FR-003a, FR-003b, FR-003c, FR-009a. |
+| `recover-from-temporary-failure` | Yes | T030, T031, T032, T033, T034, T035, T036, T038 | Covers FR-004, FR-004a, FR-005, FR-005a, FR-005b, FR-005c, FR-011. |
+| `recover-from-empty-view` | Yes | T030, T031, T033, T034, T036, T037 | Covers FR-006, FR-006a. |
+| `canonical-state-wording` | Yes | T030, T034, T037, T039 | Covers FR-008a. |
+| `public-readonly-access` | Yes | T021, T022, T023, T025, T026 | Covers FR-009 for `registered_user`/`guest_user` and explicit `admin` parity for FR-009b. |
+| `traceability-to-uc-sc-at` | Yes | T010, T041, T042 | Covers FR-010 and CR-006. |
+| `architecture-and-data-boundaries` | Yes | T001, T004, T006, T007, T013, T014, T015 | Covers CR-001, CR-002. |
+| `security-and-ci-gates` | Yes | T021, T022, T023, T025, T026, T030, T031, T042 | Covers CR-003, CR-005. |
+| `realtime-boundary-preservation` | Yes | T007, T032 | Covers CR-004 by keeping leaderboard logic read-only and non-authoritative to gameplay. |
+| `documentation-discipline` | Yes | T019, T029, T037, T040, T041 | Storybook plus explicit source documentation coverage. |
+
+### Constitution Alignment Issues
+
+- C1 was the only constitution-level failure in the original read-only report.
+
+### Unmapped Tasks
+
+- No fully unmapped implementation tasks remain after remediation. Setup and validation tasks remain intentionally cross-cutting.
+
+### Metrics
+
+- Total Requirements: **34**
+- Total Tasks: **42**
+- Coverage %: **100%** (34/34 requirements with explicit task support after remediation)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Actions Taken To Resolve Findings
+
+1. Updated [spec.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/spec.md) to add an explicit `admin` edge case and tie `FR-009b` traceability to that edge case.
+2. Updated [plan.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/plan.md) to:
+   - add `OwnRankSummary` and `LeaderboardStatusNotice` to the intended frontend component structure
+   - extend both documentation-gate statements to include file-header and function-level documentation obligations
+3. Updated [tasks.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/tasks.md) to:
+   - add explicit `admin` parity coverage and implementation tasks (`T023`, `T025`, `T026`)
+   - replace the undefined `forbidden` response task wording with defined empty/temporary-unavailable handling (`T033`)
+   - add an explicit source documentation task for changed backend/frontend files (`T040`)
+   - renumber downstream tasks and fix the parallel execution examples accordingly
+
+## Post-Remediation Status
+
+- Original issue `C1`: **Fixed**
+- Original issue `E1`: **Fixed**
+- Original issue `I1`: **Fixed**
+- Original issue `U1`: **Fixed**
+
+Go/no-go recommendation:
+- **Go**. UC-29 is no longer blocked by the previous `/speckit.analyze` findings and can proceed to implementation.
+
 # UC-30
 
 ## Specification Analysis Report

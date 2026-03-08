@@ -914,6 +914,54 @@ Reason: All checklist items are now satisfied after tightening the written requi
 
 UC-28 checklist review is complete and the feature documents are ready to proceed under the current planning state.
 
+## UC-29
+
+**Q1. Should this checklist stay focused on the product requirements in `spec.md`, or also scrutinize requirement quality implied by `plan.md` and the API contract?**
+A) `spec.md` only
+B) `spec.md` + `plan.md`
+C) `spec.md` + `plan.md` + contract
+
+**Q2. Which risk emphasis should be mandatory in this checklist?**
+A) UX and scenario coverage
+B) Security and access control
+C) Both A and B
+
+**Q3. Is this checklist intended as a lightweight author self-check or a stricter PR-review gate?**
+A) `author`
+B) `PR review`
+C) `release gate`
+
+#### My response: C, C, B
+
+Reviewed both UC-29 checklists against the current feature package and corrected the specification and planning artifacts until every checklist item was enforceable by the written requirements.
+
+### UC-29 checked checklist results
+
+- `requirements.md`: **16/16 items checked complete**
+- `pr-review.md`: **37/37 items checked complete**
+
+### Specification and design updates required to reach pass
+
+- Added canonical definitions in `specs/029-competitive-leaderboard/spec.md` for `leaderboard qualifier`, `available leaderboard view`, and `recognized player identity` so reviewers no longer need to infer key scope and access terms.
+- Tightened ranking-policy ownership language in the spec, research, and contract so the feature now explicitly consumes upstream ranking and moderation outputs instead of appearing to define them.
+- Added explicit qualifier requirements (`FR-002c`) so regional and seasonal views now require a region code or season identifier while global views explicitly omit qualifiers.
+- Quantified retry behavior across the spec, plan, contract, data model, and quickstart so the first automatic retry now occurs within 5 seconds, later automatic retries remain bounded, and manual retry remains available until recovery or exit.
+- Clarified same-surface recovery behavior for empty views (`FR-006a`) so fallback access is explicitly preserved from the same leaderboard screen rather than being implied.
+- Added canonical wording and accessibility/localization requirements (`FR-008a`, updated dependencies, plan constraints, contract guarantees, quickstart checks) so loaded, empty, and temporary-unavailable states have reviewable message expectations instead of implicit UI wording assumptions.
+- Tightened `admin` scope wording in the spec, assumptions, plan, data model, and contract so `admin` is clearly limited to the same player-facing read-only leaderboard surface unless another feature expands that scope.
+- Added explicit observability requirements (`FR-011`, updated research, data model, and plan quality gate) so temporary retrieval failures, stale-result suppression, and unavailable personalized context now produce reviewable operational events without exposing secrets or hidden moderation details.
+- Fixed the traceability summary in the spec to cover all current edge cases and added qualifier/accessibility/observability requirement traceability entries.
+
+### UC-29 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All checklist items are now satisfied after tightening the written requirements around qualifier handling, upstream ranking-policy ownership, quantified retry timing, same-screen empty-state recovery, accessibility/localization-safe wording, admin scope clarity, observability for degraded states, and explicit traceability across the spec, plan, research, contract, data model, and quickstart.
+
+### Recommendation
+
+UC-29 checklist review is complete and the feature documents are ready to proceed under the current planning state.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

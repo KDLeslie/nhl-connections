@@ -380,6 +380,36 @@ The success criteria are not direct restatements from UC-28/SC-28/AT-28, but the
 
 Validation result: pass for UC-28 under the updated criterion (clarification changes allowed).
 
+## UC-29
+
+No spec changes were required during this validation pass because the current spec already repeats the UC-29 information and flows clearly.
+
+User story 1 (Compare Top Competitive Standings) is from the summary of UC-29, and is consistent with SC-29 main scenario narrative.
+Main acceptance scenario is repeated from AT-29-01.
+Main flow outcome (player opens the leaderboard, the system retrieves ordered entries by ranking policy, shows top-ranked players with summary stats, highlights the requesting player's rank when available, and supports browsing or filtering global, regional, or seasonal views) is repeated from UC-29 main flow, SC-29 main narrative, and AT-29-01 expected results.
+
+User story 2 (See My Own Standing In Context) is from the summary of UC-29 extension 4a, and is consistent with SC-29 Alternative Scenario 4a.
+Side flow is repeated from UC-29 extension 4a and SC-29 Alternative Scenario 4a.
+Side flow is repeated from AT-29-03.
+The clarification-derived distinction that only signed-in players receive personalized own-rank context narrows visibility rules, but it remains congruent with the use-case intent that the requesting player sees highlighted or separate rank context when available.
+
+User story 3 (Recover From Empty Or Failed Leaderboard Views) combines the remaining UC-29 extension behavior and is consistent with SC-29 alternative scenario narratives.
+Side flow is repeated from UC-29 extension 2a and SC-29 Alternative Scenario 2a.
+Side flow is repeated from AT-29-02.
+Side flow is repeated from UC-29 extension 5a and SC-29 Alternative Scenario 5a.
+Side flow is repeated from AT-29-04.
+The clarification-derived automatic-plus-manual retry rule narrows the failure recovery behavior, but it remains congruent with the use-case requirement that the system offers retry when leaderboard retrieval fails.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-008 and FR-010 map directly to UC-29/SC-29/AT-29 flow behavior for leaderboard access, ordered retrieval, summary-stat display, view switching, own-rank highlighting or separate rank display, stale-data avoidance, retry recovery, empty-state handling, and traceability.
+FR-001b, FR-005a, FR-005c, FR-009, FR-009a, and FR-009b come from the clarification and validation pass as explicit visible leaderboard fields, combined automatic-plus-manual retry behavior, retry-overlap consistency, read-only public leaderboard access, signed-in own-rank gating, and admin scope limits, and are valid additions under the updated validation criterion.
+
+Key entities (Leaderboard View, Leaderboard Entry, Own-Rank Context, Leaderboard Retrieval Outcome), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-29/SC-29/AT-29, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-29 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.

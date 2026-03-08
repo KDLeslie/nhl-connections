@@ -678,6 +678,62 @@ After refinement, `contracts/elo-matchmaking-api.md` is congruent with the curre
 
 Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/elo-matchmaking-api.md` are now congruent with the current UC-28 functional requirements in `spec.md`.
 
+## UC-29
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps SQLite ownership for identity/profile/leaderboard data, keeps Neo4j ownership unchanged for NHL graph validation, preserves per-component frontend folders with tests and Storybook expectations, and keeps request/retry coordination state transient instead of turning it into a new persistent owner.
+
+Architecture decisions are congruent with constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is preserved in the planned source layout
+- `admin`, `registered_user`, and `guest_user` role boundaries are explicit
+- the feature correctly stays read-only and does not invent new authoritative gameplay state that would violate the real-time integrity principle
+- integration, contract, observability, and CI expectations are called out
+
+No constitution violations caught for UC-29.
+
+### data_model.md check
+
+The data model covers the feature's core FR set:
+- request-scoped leaderboard loading with `global`, `regional`, and `seasonal` scopes plus qualifier rules
+- populated, empty, temporary-unavailable, and forbidden outcomes
+- signed-in own-rank context with highlighted, separate-rank, unranked, and not-available states
+- retry-attempt timing and stale-result suppression
+- reviewable operational events for temporary failure, stale-result suppression, and unavailable own-rank context
+- canonical state-message keys for loaded, empty, and temporary-unavailable states
+
+Congruence refinement was needed:
+- `FR-008a` required canonical player-visible wording for loaded, empty, and temporary-unavailable states, but `LeaderboardPanelState` did not yet model an explicit state message key per visible state.
+
+Refinement applied:
+- Added `stateMessageKey` to `LeaderboardPanelState` with required values for `loaded`, `empty`, and `temporary_unavailable`.
+
+After refinement, `data-model.md` is congruent with the current FR set in `spec.md`.
+
+### contracts interfaces check
+
+The contract is congruent with the current functional requirements:
+- `GET /api/leaderboards/competitive` covers leaderboard read access, qualifier rules, populated and empty responses, temporary failure recovery, and signed-in own-rank context
+- role semantics align with read-only public leaderboard visibility and signed-in-only personalization
+- quantified retry timing and stale-result suppression semantics are explicit
+- canonical state-key behavior is now represented for loaded, empty, and temporary-unavailable states
+- access/security semantics align with the spec's read-only scope and `admin` restriction
+
+Congruence refinement was needed:
+- The earlier contract wording implied canonical state messaging, but did not explicitly surface that state-key output in response bodies.
+- FR traceability annotations lagged newer `FR-002c` and `FR-008a` semantics.
+
+Refinement applied:
+- Added `stateMessageKey` to populated, empty, and temporary-failure response bodies.
+- Updated FR traceability annotations to explicitly cover `FR-002c` and `FR-008a`.
+
+After refinement, `contracts/competitive-leaderboard-api.md` is congruent with the current FR set in `spec.md`.
+
+Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/competitive-leaderboard-api.md` are now congruent with the current UC-29 functional requirements in `spec.md`.
+
 ## UC-30
 
 ### plan.md check
