@@ -247,6 +247,40 @@ Options
 #### My response: A
 ----------------------------------------
 
+## UC-13
+
+## Question 1: Which rule should resolve nearly simultaneous conflicting powerup activation requests?
+Options
+- A: First valid activation request received by the authoritative server wins; later conflicting requests are rejected against the updated state
+- B: Current-turn player gets priority if requests conflict at nearly the same time
+- C: Powerup type priority decides conflicts using a predefined ranking
+- D: Conflicting requests are both canceled and neither effect is applied
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 2: What default timing window should apply to in-match powerups when a specific powerup does not define its own window?
+Options
+- A: Default window is the player's own active turn before that turn's timer expires, unless a specific powerup explicitly defines a different window
+- B: Default window is any time while the match is active, unless a specific powerup explicitly narrows it
+- C: Default window is only during turn transitions or after a completed move
+- D: Default window is only during the opponent's active turn
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 3: What should reconnecting clients receive after missing a successful powerup update?
+Options
+- A: Send only the latest authoritative match state needed to resume play
+- B: Send the latest authoritative state plus a short list of missed powerup events
+- C: Replay all missed powerup events in order before showing current state
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
 ## UC-30
 
 ## Question 1: Should single-player practice attempts persist beyond the current session?
