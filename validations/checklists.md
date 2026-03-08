@@ -769,6 +769,56 @@ Reason: All checklist items are now satisfied after tightening outage-context be
 
 UC-25 checklist review is complete and the feature documents are ready to proceed under the current planning state.
 
+## UC-26
+
+**Q1. Which source documents should this checklist treat as in scope for requirements quality review?**
+A) `spec.md` only
+B) `spec.md` + `plan.md`
+C) `spec.md` + `plan.md` + `data-model.md` + `contracts/`
+D) All available docs, including `quickstart.md`
+
+**Q2. Which risk areas should the checklist make mandatory gating checks for?**
+A) Failure/recovery paths only
+B) Security/authorization only
+C) Failure/recovery + security/authorization
+D) Non-functional quality only
+
+**Q3. What depth should this checklist target?**
+A) Lightweight author sanity check
+B) Standard PR reviewer checklist
+C) Formal planning gate
+
+#### My response: C, C, B
+
+Reviewed both UC-26 checklists against the current feature package and corrected the specification/design artifacts until every checklist item was actually enforceable by the written requirements.
+
+### UC-26 checked checklist results
+
+- `requirements.md`: **16/16 items checked complete**
+- `rating-quality.md`: **32/32 items checked complete**
+
+### Specification and design updates required to reach pass
+
+- Added explicit definitions for `finalized valid result` and `missing rating state hold` so non-final states are distinguishable without inference.
+- Bounded the feature scope to two-player head-to-head ranked matches in this iteration and clarified that contested or abandoned results stay out of scope unless upstream finalization first normalizes them into a valid, invalidated, or adjudication state; draw handling is only in scope when upstream ranked policy already permits it.
+- Tightened invalidation semantics by replacing vague "undo or neutralize" wording with exact reversal of already-applied persistent ELO changes plus neutralization of related processing records.
+- Added explicit recovery requirements for adjudication-resolution resumption (`User Story 2 Scenario 4`, `FR-009a`) so a match held under review has a documented path back to finalized processing without double application.
+- Added explicit retrieval-before-processing requirements (`FR-007a`) and aligned the contract/data model so participants receive a self-only pending outcome with `processing_not_started` rather than a missing or misleading result.
+- Clarified retry semantics by distinguishing retryable persistence failure from blocked adjudication and missing-rating-state holds (`FR-010`, `FR-010a`, updated dependencies, updated contract semantics).
+- Expanded observability requirements so missing-rating-state holds are explicitly included alongside adjudication holds, failed persistence, and duplicate-application suppression (`FR-016`, data-model operational events, plan technical context).
+- Added a requirement-ID traceability scheme across artifacts by treating spec FR/CR IDs as canonical and adding explicit FR-traceability sections to the data model and contract.
+- Updated quickstart coverage to include adjudication-resolution resumption and retrieval-before-processing validation flows.
+
+### UC-26 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All checklist items are now satisfied after tightening non-final-state definitions, participant-count scope, draw/contested-result boundaries, reversal semantics for mid-processing invalidation, adjudication recovery behavior, retrieval-before-processing rules, retry-state clarity, and cross-document FR traceability between the spec, plan, contract, data model, and quickstart.
+
+### Recommendation
+
+UC-26 checklist review is complete and the feature documents are ready to proceed under the current planning state.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

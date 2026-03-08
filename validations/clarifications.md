@@ -370,6 +370,38 @@ Options
 #### My response: B
 ----------------------------------------
 
+## UC-26
+
+## Question 1: If any participant's current rating cannot be retrieved at match finalization, should the system hold the entire match's ELO update or only that participant's update?
+Options
+- A: Hold ELO updates for all participants until every participant's current rating state is available
+- B: Update participants whose ratings are available, and mark only the missing participant's update as pending
+- C: Treat the match result as invalid for rating purposes and never apply ELO changes for that match
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 2: In post-match results, should players see only their own rating outcome or also their opponent's rating outcome?
+Options
+- A: Each player sees only their own rating delta and updated ELO in post-match results
+- B: Each player sees both their own and their opponent's rating delta and updated ELO
+- C: Players see only whether ratings changed, not the numeric delta or new ELO
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 3: If a match is invalidated while rating processing is already underway, should already-applied rating writes be undone so the whole match returns to a non-final state?
+Options
+- A: Undo or neutralize any already-applied rating writes so the whole match returns to a non-final pending or adjudication state
+- B: Keep any successful writes in place, but mark only unfinished participants as pending until adjudication ends
+- C: Let the in-progress update finish, then handle any correction only after adjudication completes
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
 ## UC-30
 
 ## Question 1: Should single-player practice attempts persist beyond the current session?

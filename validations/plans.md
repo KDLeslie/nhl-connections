@@ -502,6 +502,64 @@ After refinement, `contracts/competitive-rating-api.md` is congruent with the cu
 
 Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/competitive-rating-api.md` are now congruent with the current UC-25 functional requirements in `spec.md`.
 
+## UC-26
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps persistent ELO ownership in SQLite-backed account/profile data, keeps Neo4j ownership unchanged for NHL graph validation, preserves frontend per-component folder expectations with tests and Storybook, and keeps the feature server-authoritative by consuming only finalized authoritative match outcomes rather than changing live gameplay authority.
+
+Architecture decisions are congruent with constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is preserved across API, services, repositories, and presentation
+- `registered_user`, `guest_user`, and `admin` role behavior is explicit
+- testing and traceability gates are present and mapped to UC-26 / SC-26 / AT-26
+- documentation obligations and Storybook impacts are called out
+- the plan explicitly bounds this iteration to two-player ranked matches without changing the broader architectural stack
+
+No constitution violations caught for UC-26.
+
+### data_model.md check
+
+The data model covers the feature's core FR set:
+- match-scoped authoritative rating-processing requests with explicit non-final states
+- participant rating-state retrieval and standard/provisional policy application
+- at-most-once delta computation and persistence attempts
+- pending reconciliation for retryable storage failure
+- self-only post-match rating outcomes, including pre-processing retrieval states
+- operational-event coverage for holds, retryable failure, and duplicate-application suppression
+
+The data model is congruent with the current functional requirements:
+- `MatchRatingProcessingRequest`, `ParticipantRatingState`, and `RatingDeltaComputation` cover FR-001 through FR-006 for finalized-result gating, participant-state retrieval, policy selection, delta computation, and persistence.
+- `PostMatchRatingOutcome` models FR-007, FR-007a, and FR-013 with self-only finalized and non-final player-visible outcomes.
+- `MatchRatingPersistenceAttempt` and `RatingReconciliationItem` cover FR-008a, FR-010, FR-010a, FR-011, and FR-012 for reversal after invalidation, retryable persistence failure, blocked non-final states, reconciliation, and at-most-once guarantees.
+- `ParticipantRatingState` and `MatchRatingProcessingRequest` make the whole-match hold from FR-014 explicit.
+- `participantCount = 2` in `MatchRatingProcessingRequest` makes FR-015's current iteration scope explicit.
+- `MatchRatingOperationalEvent` covers FR-016 without exposing secrets.
+
+No major data-model congruence gaps remain for UC-26.
+
+### contracts interfaces check
+
+The contract is congruent with the current functional requirements:
+- processing is triggered only from authoritative finalized outcomes and preserves at-most-once application semantics (FR-001 through FR-006, FR-012)
+- self-only post-match retrieval is explicit, including non-final outcomes before processing or during pending/review states (FR-007, FR-007a, FR-013)
+- invalidation, adjudication hold, reversal of already-applied writes, and resumed processing after adjudication resolution are explicit (FR-008, FR-008a, FR-009, FR-009a)
+- retryable persistence failure versus blocked adjudication/missing-rating-state holds is explicit (FR-010, FR-010a, FR-011, FR-014)
+- participant-only access scope, guest exclusion, and no new admin read path are explicit (FR-015, CR-003)
+
+Congruence refinement was needed:
+- FR-009a adjudication-resolution resumption was previously only implicit in the interface contract even though it was explicit in the spec and data model.
+
+Refinement applied:
+- Added an explicit behavioral guarantee that a previously held adjudication case resolved as `finalized_valid` resumes the same match's rating workflow without duplicate application.
+- Added an explicit error-semantics note stating that a retried `POST` after adjudication resolution resumes processing from the held state subject to the same at-most-once guarantees.
+
+After refinement, `contracts/match-rating-outcome-api.md` is congruent with the current functional requirements in `spec.md`.
+
+Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/match-rating-outcome-api.md` are now congruent with the current UC-26 functional requirements in `spec.md`.
+
 ## UC-30
 
 ### plan.md check

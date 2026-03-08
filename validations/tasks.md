@@ -237,6 +237,33 @@ The remaining dependencies are intentional and valid:
 - Files updated during remediation:
   - `specs/025-maintain-player-elo/tasks.md`
 
+## UC-26
+
+There are phase-level blocking dependencies in `specs/026-update-match-elo/tasks.md`, but they are intentional and valid rather than problematic blockers.
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because the shared match-rating models, repository, request-policy enforcement, orchestration shell, API route scaffolding, and frontend state/client scaffolding are prerequisites for every story.
+
+After Phase 2, the task sequence remains coherent and non-circular:
+
+- US1 establishes the finalized-result processing path, finalized self-only retrieval behavior, and the initial post-match presentation surfaces.
+- US2 extends those same backend and frontend surfaces with non-final states, rollback, adjudication, retry, and hold behavior. The task list explicitly sequences US2 after US1 because both stories modify `matchRatingProcessingOrchestrator.js`, `matchRatingOutcomeQueryService.js`, `matchRatingOutcomeApiClient.ts`, `matchRatingOutcomeState.ts`, and `MatchResultsPage.tsx`.
+- US3 extends the same finalized-processing and presentation surfaces with provisional-policy behavior after US2 has stabilized the shared files.
+
+I also checked the likely shared-file contention areas created by the recent analyze remediation:
+
+- The new access-control tasks remain safe because the contract and integration test tasks write separate files, while the shared request-policy/controller/orchestrator files stay in non-parallel implementation tasks.
+- The participant-rating-state retrieval and validation work is now explicitly tied to `T012` and validated by `T031`, which preserves the intended “foundation before story behavior” order instead of introducing a hidden dependency later in the sequence.
+- The Phase 6 evidence-writing tasks remain correctly serialized. `T052`, `T053`, `T054`, and `T055` all append to `validations/tasks.md`, and the parallel-opportunities section already says those tasks must run sequentially. `T047` and `T051` both touch `quickstart.md`, but only `T047` is marked `[P]`, so the checklist itself does not claim unsafe concurrent execution there.
+
+So, there are no invalid blocking dependencies in the UC-26 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Validation Result
+
+- Status: Pass
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - None
+
 ## UC-30
 
 There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).

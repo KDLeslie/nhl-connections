@@ -59,6 +59,8 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - SQLite ownership unchanged for identity/profile/social/leaderboard data; Neo4j ownership unchanged for NHL player graph validation; opponent powerup usage notices, reconnect summaries, delivery ordering metadata, and review records remain session-domain runtime data (016-opponent-powerup-usage)
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, account/profile service, session/token validation utilities, ranked entry/queue service, React competitive profile and ranked-context UI components (025-maintain-player-elo)
 - SQLite-backed account/profile data owns persistent ELO; Neo4j ownership for NHL player-graph gameplay validation remains unchanged (025-maintain-player-elo)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match finalization service, account/profile service, session/token validation utilities, post-match result presentation layer, React post-match and competitive-rating UI components (026-update-match-elo)
+- SQLite-backed account/profile data owns persistent ELO and match-linked rating update records; session-domain runtime/state-management services coordinate in-flight rating processing and pending reconciliation; Neo4j ownership for NHL player-graph gameplay validation remains unchanged (026-update-match-elo)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -78,9 +80,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 026-update-match-elo: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match finalization service, account/profile service, session/token validation utilities, post-match result presentation layer, React post-match and competitive-rating UI components
 - 025-maintain-player-elo: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, account/profile service, session/token validation utilities, ranked entry/queue service, React competitive profile and ranked-context UI components
 - 016-opponent-powerup-usage: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport, session/token validation utilities, authoritative match-state service, reconnect/resync orchestration utilities, React gameplay UI layer
-- 015-display-powerup-feedback: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport, session/token validation utilities, authoritative match-state service, match event/history service, reconnect/resync orchestration utilities, React gameplay UI layer
 
 
 <!-- MANUAL ADDITIONS START -->

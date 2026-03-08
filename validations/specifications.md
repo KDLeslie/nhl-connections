@@ -286,6 +286,37 @@ The success criteria are not direct restatements from UC-25/SC-25/AT-25, but the
 
 Validation result: pass for UC-25 under the updated criterion (clarification changes allowed).
 
+## UC-26
+
+Minor wording updates were made so the spec explicitly repeats the UC-26 main success sequence from authoritative match finalization through current-ELO retrieval, delta calculation, profile persistence, and post-match display.
+
+User story 1 (Apply Fair Rating Changes After Ranked Results) is from the summary of UC-26, and is consistent with SC-26 main scenario narrative.
+Main acceptance scenario is repeated from AT-26-01.
+Main flow outcome (the game server finalizes a valid ranked result, the rating service retrieves current ELO values, computes expected outcomes and rating deltas, the system applies increases or decreases, stores updated ELO values in player profiles, and players see post-match rating changes) is now repeated explicitly from UC-26 main flow, SC-26 main narrative, and AT-26-01 expected results.
+The clarification-derived self-only post-match visibility rule narrows display scope, but it remains congruent with the use-case intent that each player can see their rating change and new ELO after the match.
+
+User story 2 (Protect Rating Integrity When Finality or Storage Is Uncertain) combines the UC-26 alternative flows for invalidation and persistence failure, and is consistent with SC-26 alternative scenario narratives.
+Side flow is repeated from UC-26 extension 1a and SC-26 Alternative Scenario 1a.
+Side flow is repeated from AT-26-02.
+Side flow is repeated from UC-26 extension 5a and SC-26 Alternative Scenario 5a.
+Side flow is repeated from AT-26-03.
+The clarification-derived rollback rule for mid-processing invalidation and whole-match hold on missing participant rating state narrow failure handling, but they remain congruent with the use-case intent that incorrect or partial rating updates must not be left as final.
+
+User story 3 (Handle New or Provisional Ranked Participants Correctly) is from the summary of UC-26 extension 2a, and is consistent with SC-26 Alternative Scenario 2a.
+Side flow is repeated from UC-26 extension 2a and SC-26 Alternative Scenario 2a.
+Side flow is repeated from AT-26-04.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-011 and FR-013 map directly to UC-26/SC-26/AT-26 flow behavior for finalized-result gating, current-rating retrieval, standard and provisional rating-policy application, outcome-driven increases/decreases, persistence, post-match display, invalidation withholding, pending-status messaging, failed-write retry, no silent data loss, and successful pending-update completion.
+FR-012 (at-most-once application), FR-014 (whole-match hold when any participant rating state is unavailable), FR-015 (match-participant-only update scope), and FR-016 (operational incident recording) come from the clarification and validation pass and are valid additions under the updated validation criterion.
+FR-008a comes from the clarification session as explicit rollback or neutralization behavior when invalidation happens after writes have already started, and is a valid addition under the updated validation criterion.
+
+Key entities (Ranked Match Rating Update, Participant Rating State, Post-Match Rating Presentation, Rating Reconciliation Item), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-26/SC-26/AT-26, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-26 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.
