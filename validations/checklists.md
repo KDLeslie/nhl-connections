@@ -693,6 +693,34 @@ Reason: All checklist items are now satisfied after tightening the written requi
 
 UC-15 checklist review is complete and the feature documents are ready to proceed under the current planning state.
 
+## UC-16
+
+Reviewed both UC-16 checklists against the current feature package and corrected the specification/design artifacts until every checklist item was actually enforceable by the written requirements.
+
+### UC-16 checked checklist results
+
+- `requirements.md`: **16/16 items checked complete**
+- `realtime-access.md`: **26/26 items checked complete**
+
+### Specification and design updates required to reach pass
+
+- Added explicit definitions for `materially consistent information`, `current authoritative match state`, `final resulting effect`, and `non-live review record` so the reconnect, live-notice, and review-path requirements no longer rely on interpretation.
+- Added an assumption, acceptance scenario, edge case, and requirement (`FR-006a`) stating that multiple missed successful opponent uses produce one reconnect summary per missed usage outcome in accepted-outcome order rather than one aggregate summary.
+- Added recipient-scope requirements (`FR-001a`, `FR-004`, `FR-004b`) so "connected non-activating participant" is unambiguously every other active participant in the same match and each ordered notice remains tied to its own authoritative outcome/version.
+- Tightened `FR-007` and aligned the contract/data model so text fallback explicitly preserves opponent identity, powerup identity, and accepted effect meaning.
+- Added non-live review-record coverage in the spec (`User Story 3 Scenario 3`, `FR-009a`) and aligned the contract, quickstart, and data model so approved review records explicitly identify who used the powerup, which powerup was used, what effect occurred, and the authoritative outcome order/version without recreating a live notice.
+- Tightened `FR-010` so exact remaining opponent inventory counts stay undisclosed across live notices, reconnect summaries, and non-live review records.
+
+### UC-16 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All checklist items are now satisfied after tightening recipient-scope definitions, reconnect-summary multiplicity, review-record content requirements, fallback-content clarity, and cross-document consistency between the spec, plan, contract, data model, and quickstart.
+
+### Recommendation
+
+UC-16 checklist review is complete and the feature documents are ready to proceed under the current planning state.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

@@ -163,6 +163,26 @@ After that correction, the remaining dependencies are intentional and valid:
 - Files updated during remediation:
   - `specs/015-display-powerup-feedback/tasks.md`
 
+## UC-16
+
+There are phase-level blocking dependencies in `specs/016-opponent-powerup-usage/tasks.md`, but they are intentional and valid rather than problematic blockers.
+
+Setup first, then Foundational work, is correct. Phase 2 is explicitly marked as blocking before all user stories, and that is appropriate because role-scoped opponent-usage access control, shared runtime models, route/gateway shells, frontend service/store scaffolding, and shared audience/presentation/reconnect/review services are prerequisites for every story.
+
+After Phase 2, the task sequence remains coherent and non-circular:
+
+- US1 establishes the live opponent-usage payload, ordered-delivery semantics, and participant-facing review-record path.
+- US2 extends those same surfaces with reconnect-summary behavior, and its dependency notes correctly require the reconnect-summary model/service semantics before the endpoint, store, and UI recovery work fan out.
+- US3 extends the shared surfaces with fallback rendering, rejected-activation suppression, and `admin` non-live review enforcement without depending on any later-phase artifact.
+
+I also checked the previous analyze-driven fixes for hidden blockers:
+
+- The exact-inventory nondisclosure tasks added to US1 and US2 were placed inside the same story phases that own the live and reconnect payloads, so they do not introduce any backward dependency.
+- The `SC-006` moderated-evaluation task is now in Phase 6 after implementation, test, and documentation work, which is the correct direction of dependency and removes the earlier risk of asking the final validation step to record evidence that had never been produced.
+- Shared-file contention is already accounted for by the execution-order notes: US2 and US3 are allowed after Foundational, but are sequenced after US1 because they extend the same service, store, audience/presentation, and `MatchPage.tsx` surfaces.
+
+So, there are no invalid blocking dependencies in the UC-16 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ## UC-30
 
 There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).

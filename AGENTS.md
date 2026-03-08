@@ -55,6 +55,8 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - SQLite ownership unchanged for identity/profile/session-backed account access; Neo4j ownership unchanged for NHL player graph validation; in-match powerup counts, consumption outcomes, recovery incidents, and duplicate-delivery guards remain session-domain runtime data (014-consume-powerups)
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport, session/token validation utilities, authoritative match-state service, match event/history service, reconnect/resync orchestration utilities, React gameplay UI layer (015-display-powerup-feedback)
 - SQLite ownership unchanged for identity/profile/social/leaderboard data; Neo4j ownership unchanged for NHL player graph validation; powerup feedback events, reconnect summaries, malformed-payload recovery state, and in-match history entries remain session-domain runtime data (015-display-powerup-feedback)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport, session/token validation utilities, authoritative match-state service, reconnect/resync orchestration utilities, React gameplay UI layer (016-opponent-powerup-usage)
+- SQLite ownership unchanged for identity/profile/social/leaderboard data; Neo4j ownership unchanged for NHL player graph validation; opponent powerup usage notices, reconnect summaries, delivery ordering metadata, and review records remain session-domain runtime data (016-opponent-powerup-usage)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -74,9 +76,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 016-opponent-powerup-usage: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport, session/token validation utilities, authoritative match-state service, reconnect/resync orchestration utilities, React gameplay UI layer
 - 015-display-powerup-feedback: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport, session/token validation utilities, authoritative match-state service, match event/history service, reconnect/resync orchestration utilities, React gameplay UI layer
 - 014-consume-powerups: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, session/token validation utilities, authoritative match-state service, powerup consumption/finalization service, match log service, operational alerting hooks, React gameplay UI layer
-- 013-use-match-powerups: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, real-time multiplayer transport, session/token validation utilities, match-state service, powerup rule validation service, React gameplay UI layer
 
 
 <!-- MANUAL ADDITIONS START -->

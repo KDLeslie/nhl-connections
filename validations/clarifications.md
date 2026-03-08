@@ -316,6 +316,38 @@ Options
 #### My response: B
 ----------------------------------------
 
+## UC-16
+
+## Question 1: When a player reconnects after missing an opponent's successful powerup use, what should they receive?
+Options
+- A: Replay the original missed opponent usage event exactly as it first appeared
+- B: Show a reconnect-time summary of the missed opponent usage and its final effect
+- C: Do not show a separate notice; rely only on the current match state
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 2: If multiple successful opponent powerup uses happen close together, how should the receiving player see them?
+Options
+- A: Show each successful use as a separate notice in accepted-outcome order
+- B: Show only the most recent notice and discard earlier ones
+- C: Merge close-together uses into one combined summary
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 3: How should `admin` access work for opponent powerup usage visibility?
+Options
+- A: Admins may receive the same live notices as active match participants
+- B: Admins do not receive live notices; they may only access non-live review records through approved review paths
+- C: Admins have no access to opponent usage information at all
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
 ## UC-30
 
 ## Question 1: Should single-player practice attempts persist beyond the current session?

@@ -228,6 +228,35 @@ The success criteria are not direct restatements from UC-15/SC-15/AT-15, but the
 
 Validation result: pass for UC-15 under the updated criterion (clarification changes allowed).
 
+## UC-16
+
+Minor wording updates were made so the spec explicitly repeats the UC-16 validate/apply/broadcast/display/continue main flow, the reconnect recovery flow in extension `3a`, and the visibility outcome in extensions `4a` and `2a`.
+
+User story 1 (See Opponent Powerups As They Happen) is from the summary of UC-16, and is consistent with SC-16 main scenario narrative.
+Main acceptance scenario is repeated from AT-16-01.
+Main flow outcome (an opponent activates a powerup, the authoritative match flow accepts and applies the effect, the resulting usage notice is delivered to the other connected players in the match, each receiving client shows who used the powerup and what effect occurred, and play continues with shared understanding of the updated match state) is now repeated explicitly from UC-16 main flow, SC-16 main narrative, and AT-16-01 expected results.
+
+User story 2 (Recover Missed Opponent Usage After Reconnect) is from the summary of UC-16 extension 3a, and is consistent with SC-16 Alternative Scenario 3a.
+Side flow is repeated from UC-16 extension 3a and SC-16 Alternative Scenario 3a.
+Side flow is repeated from AT-16-02.
+The reconnect-time-summary clarification narrows the use-case wording that the system queues or replays missed events, but it remains congruent with the use-case intent that the disconnected player regains awareness of the missed opponent usage after reconnect.
+
+User story 3 (Keep Opponent Usage Visible in Degraded or Rejected Cases) combines the remaining UC-16 extension behavior and is consistent with SC-16 alternative scenario narratives.
+Side flow is repeated from UC-16 extension 4a and SC-16 Alternative Scenario 4a.
+Side flow is repeated from AT-16-03.
+Side flow is repeated from UC-16 extension 2a and SC-16 Alternative Scenario 2a.
+Side flow is repeated from AT-16-04.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-010 map directly to UC-16/SC-16/AT-16 flow behavior for successful opponent-use visibility, actor/effect identification, aligned shared match state, reconnect recovery, text fallback, rejected-activation suppression, audience scoping, and opponent inventory visibility constraints.
+FR-004a comes from the clarification session as an explicit rapid-sequence notice-ordering rule and is a valid addition under the updated validation criterion.
+
+Key entities (Opponent Powerup Usage Notice, Powerup Activation Outcome, Reconnect Usage Summary, Receiving Match View, Fallback Usage Notice), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-16/SC-16/AT-16, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-16 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.

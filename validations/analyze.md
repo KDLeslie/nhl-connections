@@ -1100,6 +1100,102 @@ Updated metrics after remediation:
 Recommendation after remediation:
 - UC-15 is ready to proceed to implementation from the perspective of cross-artifact consistency, traceability, and constitution alignment.
 
+# UC-16 Analyze Validation
+
+**Feature**: `016-opponent-powerup-usage`  
+**Date**: 2026-03-08  
+**Artifacts Reviewed**:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/016-opponent-powerup-usage/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/016-opponent-powerup-usage/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/016-opponent-powerup-usage/tasks.md`
+
+## Previous `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| I1 | Inconsistency | HIGH | `spec.md#L86`, `spec.md#L161` | The traceability matrix mapped `FR-009`, `FR-009a`, and `FR-010` to “User Story 3 Scenario 3”, but User Story 3 only defined 2 acceptance scenarios. | Fix the traceability matrix and align those requirements to an actual scenario, likely US1 Scenario 6 and/or a new explicit US3 scenario. |
+| I2 | Inconsistency | MEDIUM | `spec.md#L54`, `tasks.md#L106`, `plan.md#L20` | Non-live review access was specified in US1 acceptance flow, but the plan/tasks treated it as part of US3 hardening. That weakened story independence and muddled where review-path behavior is verified. | Decide whether review access belongs to US1 or US3, then make spec, plan, and tasks use the same story boundary. |
+| C1 | Coverage Gap | HIGH | `spec.md#L117`, `tasks.md#L112`, `tasks.md#L118` | `FR-010` applied to live notices, reconnect summaries, and review records, but tasks only mentioned nondisclosure explicitly in the US3 fallback/access slice. Live and reconnect surfaces had no direct nondisclosure task coverage. | Add explicit contract/integration and service/model tasks for live-notice and reconnect-summary nondisclosure. |
+| C2 | Coverage Gap | MEDIUM | `spec.md#L175`, `plan.md#L100`, `tasks.md#L129`, `quickstart.md#L23` | `SC-006` required a moderated evaluation with 20 players, but there was no plan step, task, or quickstart flow that executed or recorded it. | Add a polish-phase task and quickstart procedure for the moderated evaluation, or remove/replace the criterion if it is intentionally out of scope. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| notify-connected-non-activating-participants | Yes | T012, T013, T016, T017, T018 | Core live-delivery coverage present. |
+| target-every-other-active-participant | Yes | T012, T013, T017 | Audience scope is covered. |
+| identify-opponent-and-effect | Yes | T012, T013, T020, T021 | Covered in contract, integration, and UI tasks. |
+| align-live-state-with-notice | Yes | T013, T019, T021 | Covered through state/store and page wiring. |
+| keep-materially-consistent-information | Yes | T012, T013, T015, T017, T019 | Covered across payload, model, and store work. |
+| preserve-separate-rapid-sequence-notices | Yes | T012, T013, T016, T021 | Ordered live-notice behavior is covered. |
+| tie-notices-to-authoritative-order | Yes | T012, T015, T016, T019 | Version/sequence handling is covered. |
+| show-reconnect-summary | Yes | T022, T023, T026, T027, T028, T030 | Reconnect flow is well covered. |
+| avoid-stale-replay-on-reconnect | Yes | T022, T023, T026, T028, T030 | Covered. |
+| return-one-summary-per-missed-usage | Yes | T022, T023, T025, T026, T029 | Covered. |
+| fallback-to-text-notice | Yes | T031, T032, T035, T037, T038, T039 | Covered. |
+| suppress-rejected-activation-notice | Yes | T031, T032, T035, T039 | Covered. |
+| restrict-live-access-to-participants | Yes | T031, T032, T035, T036 | Covered, but story mapping was inconsistent with spec traceability. |
+| provide-non-live-review-record | Yes | T012, T013, T016, T018, T031, T036 | Covered, but split across US1 and US3. |
+| avoid-exact-inventory-disclosure | Yes | T032, T034 | Coverage existed but was incomplete for live and reconnect surfaces. |
+
+### Constitution Alignment Issues
+
+- None found. `.specify/memory/constitution.md` principles remained materially respected by the current spec, plan, and tasks.
+
+### Unmapped Tasks
+
+- None material. Setup/polish tasks map to constitutional documentation/testing obligations rather than to a single FR.
+
+### Metrics
+
+- Total Requirements: `15`
+- Total Tasks: `43`
+- Coverage %: `100%`
+- Ambiguity Count: `0`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/016-opponent-powerup-usage/spec.md` to remove the story-boundary and traceability inconsistencies:
+   - Expanded the US1 independent test so participant-facing non-live review congruence is explicitly part of the core story.
+   - Added a new US3 Acceptance Scenario 3 covering `admin` non-live-only review access.
+   - Updated the traceability matrix so `FR-009`, `FR-009a`, and `FR-010` now map to real scenarios.
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/016-opponent-powerup-usage/plan.md` to carry the missing downstream validation requirements:
+   - Added SC-006 moderated-evaluation evidence to the Testing section.
+   - Added explicit live and reconnect nondisclosure expectations to the implementation plan.
+   - Added a dedicated implementation-plan bullet to run and document the SC-006 moderated evaluation.
+
+3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/016-opponent-powerup-usage/tasks.md` to close the coverage gaps:
+   - Added live-notice exact-inventory nondisclosure coverage to US1 contract, integration, and model tasks.
+   - Added reconnect-summary exact-inventory nondisclosure coverage to US2 contract, integration, and model tasks.
+   - Updated the final validation task so SC-006 moderated evaluation results are explicitly run and recorded.
+
+4. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/016-opponent-powerup-usage/quickstart.md` to add an executable SC-006 moderated comprehension evaluation flow with expected outcomes and recording guidance.
+
+## Post-Remediation Status
+
+| Finding ID | Outcome |
+|------------|---------|
+| I1 | Resolved |
+| I2 | Resolved |
+| C1 | Resolved |
+| C2 | Resolved |
+
+Updated metrics after remediation:
+- Total Requirements: `15`
+- Total Tasks: `43`
+- Coverage %: `100%`
+- Ambiguity Count: `0`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+
+Recommendation after remediation:
+- UC-16 is ready to proceed to implementation from the perspective of cross-artifact consistency, coverage, and constitution alignment.
+
 # UC-30
 
 ## Specification Analysis Report

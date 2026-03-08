@@ -389,6 +389,66 @@ After refinement, `contracts/powerup-feedback-sync-api.md` is congruent with the
 
 Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/powerup-feedback-sync-api.md` are now congruent with the current UC-15 functional requirements in `spec.md`.
 
+## UC-16
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps SQLite ownership unchanged for identity/social/leaderboard scope, keeps Neo4j ownership unchanged for NHL graph validation, preserves session-domain runtime ownership for opponent-usage visibility behavior, and keeps frontend component folders colocated with tests and Storybook expectations.
+
+Architecture decisions are congruent with constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is preserved through planned `api/`, `services/`, `models/`, and frontend presentation folders
+- `guest_user`, `registered_user`, and `admin` behavior is explicit and bounded
+- real-time behavior remains server-authoritative with deterministic reconnect summary handling and rejected-activation suppression
+- integration and contract test expectations are called out per constitution quality gates
+
+Congruence refinement was needed:
+- The initial plan summary and scope wording still implied delivery only to "connected non-activating participants" without restating the clarified audience boundary that visibility applies to every other active participant in the match and that exact remaining opponent inventory counts stay undisclosed across all visibility surfaces.
+
+Refinement applied:
+- Tightened the plan summary and scope wording so they explicitly cover every-other-active-participant delivery, one-summary-per-missed-usage reconnect behavior, non-live review records, and nondisclosure of exact remaining opponent inventory counts.
+
+After refinement, `plan.md` is congruent with the constitution and the current FR set in `spec.md`.
+
+### data_model.md check
+
+The data model covers the feature's core FR set:
+- one authoritative opponent-usage outcome per successful powerup use
+- participant-targeted live delivery and reconnect-summary delivery records
+- reconnect summaries for missed live notices
+- non-live review records
+- authoritative view projection for receiving players
+- presentation variants for rich notice versus text fallback
+
+Congruence refinement was needed:
+- `FR-010` was only partially represented because the model omitted explicit validation rules preventing live notices, reconnect summaries, review records, and presentation text from disclosing exact remaining opponent inventory counts.
+
+Refinement applied:
+- Added explicit nondisclosure validation rules to `OpponentPowerupUsageOutcome.effectSummary`, `ReconnectOpponentUsageSummary.summaryMessage`, `OpponentUsageReviewRecord.reviewSummary`, and `OpponentUsagePresentationVariant.headlineText` / `effectText`.
+
+After refinement, `data-model.md` is congruent with the current FR set in `spec.md`.
+
+### contracts interfaces check
+
+The contract is congruent with the current functional requirements:
+- live opponent-usage event covers successful-use visibility, recipient scope, ordered rapid-sequence notices, text fallback, and rejected-activation suppression
+- reconnect summary interface covers reconnect-time summaries instead of replay, including one summary per missed usage outcome
+- non-live review query covers approved participant/admin review access with no live-notice recreation
+- access/security semantics align with participant-scoped live visibility and non-live-only `admin` review boundaries
+
+Congruence refinement was needed:
+- `FR-010` was only partially represented because the contract omitted an explicit guarantee that live notice text, reconnect summaries, and review summaries do not disclose exact remaining opponent inventory counts.
+
+Refinement applied:
+- Added explicit nondisclosure guarantees to the live event, reconnect summary, and review-record behavioral guarantees.
+- Kept FR traceability annotations aligned with `FR-001a`, `FR-004b`, `FR-006a`, `FR-009a`, and `FR-010`.
+
+After refinement, `contracts/opponent-powerup-usage-sync-api.md` is congruent with the current functional requirements in `spec.md`.
+
+Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/opponent-powerup-usage-sync-api.md` are now congruent with the current UC-16 functional requirements in `spec.md`.
+
 ## UC-30
 
 ### plan.md check
