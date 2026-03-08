@@ -279,6 +279,19 @@ Options
 - Short: Provide a different short answer (<=5 words)
 
 #### My response: A
+---------------------------------------
+
+## UC-14
+
+## Question 1: Which final outcome should the system prefer when a powerup effect was tentatively applied but consumption finalization fails?
+Options
+- A: Roll back the tentative effect and keep the remaining count unchanged
+- B: Keep the tentative effect and force the powerup consumption to complete
+- C: Pause the match until manual resolution determines the final outcome
+- D: Keep the effect temporarily and reconcile inventory later
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
 ----------------------------------------
 
 ## UC-30
