@@ -867,6 +867,53 @@ Reason: All checklist items are now satisfied after tightening the written requi
 
 UC-27 checklist review is complete and the feature documents are ready to proceed under the current planning state.
 
+## UC-28
+
+**Q1. Should this checklist evaluate only the written requirements in spec.md, or also the planning/design requirements in plan.md, research.md, data-model.md, contracts/, and quickstart.md?**
+A) Spec only
+B) Spec + plan
+C) Full artifact set
+
+**Q2. Which risk areas should be mandatory checklist gates for UC-28?**
+A) Matchmaking fairness only
+B) Fairness + realtime recovery
+C) Fairness + recovery + security/access
+
+**Q3. Is this checklist meant to be a lightweight author sanity pass or a stricter reviewer/PR gate?**
+A) Author sanity pass
+B) Standard reviewer checklist
+C) Formal gate checklist
+
+#### My response: C, C, B
+
+Reviewed both UC-28 checklists against the current feature package and corrected the specification and planning artifacts until every checklist item was actually enforceable by the written requirements.
+
+### UC-28 checked checklist results
+
+- `requirements.md`: **16/16 items checked complete**
+- `matchmaking-quality.md`: **37/37 items checked complete**
+
+### Specification and design updates required to reach pass
+
+- Added canonical definitions in `specs/028-elo-matchmaking/spec.md` for `active allowed ELO band`, `best available connection quality`, `provisional matchmaking rules`, and `preserved wait progress` so reviewers no longer need to infer core matchmaking terms.
+- Added explicit ranked-access denial coverage (`Edge Case 7`, `FR-001a`) so ineligible ranked queue entry is a documented requirement, not only a contract-side assumption.
+- Tightened candidate-selection wording with an explicit tied-connection-quality fallback to smallest ELO difference (`FR-004b`) so the “best connection quality” policy is objectively reviewable rather than qualitative only.
+- Clarified preserved-wait-progress and recovery semantics (`FR-006a`, `FR-011a`, updated dependencies, updated research Decision 7, updated data model, updated contract, updated quickstart) so post-failure recovery now keeps the same queue request, preserves elapsed wait time, leaves the timeout window unchanged, and resumes search automatically on the next matchmaking cycle without manual rejoin.
+- Strengthened queue-surface consistency (`FR-010a`, updated contract authoritative-status rule, updated research Decision 9) so polling/status reads and event delivery are explicitly complementary rather than potentially conflicting.
+- Added accessibility and localization requirement language (`FR-016a`, updated data-model notification validation, updated contract message guarantees) so queue-state messaging is explicitly keyboard/screen-reader compatible and localization-safe.
+- Tightened data-model lifecycle rules so timed-out or closed requests require a new `requestId`, a new timeout window, and a restart at the initial band, eliminating ambiguity about post-timeout re-entry.
+- Added FR-level traceability in `quickstart.md` so each major validation flow now maps directly to the relevant FR or CR identifiers rather than relying only on AT references.
+
+### UC-28 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All checklist items are now satisfied after tightening the written requirements around ranked-access denial, tie-break ordering inside the active ELO band, preserved-wait-progress recovery semantics, authoritative status-vs-event alignment, accessibility/localization for queue messaging, post-timeout request independence, and explicit FR traceability across the spec, plan, research, contract, data model, and quickstart.
+
+### Recommendation
+
+UC-28 checklist review is complete and the feature documents are ready to proceed under the current planning state.
+
 ## UC-30
 
 **Q1. Which requirement-quality focus should be mandatory for UC-30?**

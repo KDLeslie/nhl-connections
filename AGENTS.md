@@ -63,6 +63,8 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - SQLite-backed account/profile data owns persistent ELO and match-linked rating update records; session-domain runtime/state-management services coordinate in-flight rating processing and pending reconciliation; Neo4j ownership for NHL player-graph gameplay validation remains unchanged (026-update-match-elo)
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, match session service, account/profile rating retrieval service, session/token validation utilities, existing reconnect/resync orchestration utilities, React match-roster and participant-panel UI components (027-view-opponent-elo)
 - SQLite-backed account/profile data owns persistent ELO retrieval and provisional or unrated status; session-domain match roster context determines which participants are in scope for the request; Neo4j ownership for NHL player-graph gameplay validation remains unchanged (027-view-opponent-elo)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, ranked matchmaking service, account/profile rating retrieval service, session/token validation utilities, match session creation service, real-time notification transport for queue and assignment updates, React queue-status and matchmaking feedback components, Storybook for constitution-required frontend component documentation (028-elo-matchmaking)
+- SQLite-backed account/profile data owns persistent ELO retrieval and provisional or unrated status; matchmaking request, search-band, reservation, and assignment-attempt state are session-domain runtime data; Neo4j ownership for NHL teammate graph validation remains unchanged (028-elo-matchmaking)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -82,9 +84,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 028-elo-matchmaking: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, ranked matchmaking service, account/profile rating retrieval service, session/token validation utilities, match session creation service, real-time notification transport for queue and assignment updates, React queue-status and matchmaking feedback components, Storybook for constitution-required frontend component documentation
 - 027-view-opponent-elo: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, match session service, account/profile rating retrieval service, session/token validation utilities, existing reconnect/resync orchestration utilities, React match-roster and participant-panel UI components
 - 026-update-match-elo: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match finalization service, account/profile service, session/token validation utilities, post-match result presentation layer, React post-match and competitive-rating UI components
-- 025-maintain-player-elo: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, account/profile service, session/token validation utilities, ranked entry/queue service, React competitive profile and ranked-context UI components
 
 
 <!-- MANUAL ADDITIONS START -->

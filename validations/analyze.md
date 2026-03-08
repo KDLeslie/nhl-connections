@@ -1528,6 +1528,124 @@ Updated status after remediation:
 Recommendation after remediation:
 - UC-27 is ready to proceed to implementation from the perspective of cross-artifact consistency, constitution alignment, and task coverage.
 
+# UC-28 Analyze Validation
+
+**Feature**: `028-elo-matchmaking`  
+**Date**: 2026-03-08  
+**Artifacts Reviewed**:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/tasks.md`
+
+## Previous `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `constitution.md:48,52-54`, `spec.md:35,137`, `plan.md:13,19,28`, `tasks.md:43,91,131,140` | The feature used real-time matchmaking events, but disconnect or reconnect or resync behavior while queued was not specified or tasked. Constitution Principle III makes deterministic disconnect handling mandatory per feature. | Add explicit spec, plan, and task coverage for event-stream disconnect, reconnect, and status resync while queued. |
+| I1 | Inconsistency | HIGH | `spec.md:35,137`, `plan.md:13,19`, `tasks.md:43,91,131,140` | `spec.md` said real-time notifications “MAY” be provided, but dependencies, plan, and tasks treated them as part of the baseline design. | Make delivery mode consistent: either require real-time notifications in the spec, or relax the plan and tasks to truly optional event support. |
+| E1 | Coverage Gap | HIGH | `spec.md:123,151`, `tasks.md:39,57-60` | Ranked-access denial was required, but tasks only covered implementation enforcement; there was no explicit negative-path contract or integration test for guest or unauthenticated or ineligible entry rejection. | Add denial-path contract and integration tasks for `FR-001a` and `CR-003`. |
+| E2 | Coverage Gap | MEDIUM | `spec.md:145,211`, `tasks.md:92-94,116-117,141-142,152` | Accessibility was mentioned, but localization-safe terminology and player-comprehension validation were only partially reflected in tasks. `SC-007` had no explicit validation task. | Add tasks for localized terminology review and a usability or moderated validation pass for queue-state comprehension. |
+| E3 | Coverage Gap | MEDIUM | `spec.md:115,131-132`, `tasks.md:83-94,131-145` | Fresh re-entry after timeout was specified as an edge case, but no task explicitly validated that a post-timeout retry creates a new request rather than reusing an expired one. | Add a timeout re-entry test and, if needed, an implementation task for new-request enforcement after terminal timeout. |
+| A1 | Ambiguity / Duplication | LOW | `spec.md:138-139` | `FR-011` and `FR-011a` overlapped heavily; the outcome and sequencing rules were split but partly restated the same preserved-progress behavior. | Tighten wording so `FR-011` owns recovery outcome and `FR-011a` owns automatic next-cycle re-entry semantics only. |
+| E4 | Coverage Gap | MEDIUM | `plan.md:15`, `constitution.md:58-63,97-98`, `tasks.md:154-155` | The plan required `npm test`, `npm run lint`, and build checks, but the task list only named quickstart and automated suite execution. Lint or build evidence was implicit, not explicit. | Add explicit lint/build/CI-evidence tasks or make `T052` name those checks directly. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| `fr-001-ranked-entry` | Yes | `T009`,`T012`,`T014`,`T020`,`T021` | Good. |
+| `fr-001a-deny-ineligible-entry` | Yes | `T009`,`T012` | Test coverage was weak before remediation. |
+| `fr-002-read-rating-status` | Yes | `T005`,`T018`,`T036`,`T037` | Good. |
+| `fr-003-search-eligible-active-queue` | Yes | `T018`,`T019`,`T027` | Good. |
+| `fr-004-select-in-band-opponent` | Yes | `T016`,`T018`,`T019` | Good. |
+| `fr-004a-prefer-best-connection` | Yes | `T017`,`T018` | Good. |
+| `fr-004b-tie-break-by-elo-diff` | Yes | `T017`,`T018` | Good. |
+| `fr-005-create-match-after-confirmation` | Yes | `T016`,`T019`,`T020` | Good. |
+| `fr-006-expand-search-band` | Yes | `T024`,`T025`,`T027`,`T028`,`T029` | Good. |
+| `fr-006a-preserve-progress-on-requeue` | Yes | `T041`,`T045`,`T046`,`T047` | Good. |
+| `fr-007-timeout-without-match` | Yes | `T024`,`T026`,`T027`,`T028`,`T030` | Good. |
+| `fr-008-apply-provisional-rules` | Yes | `T033`,`T034`,`T036`,`T037` | Good. |
+| `fr-008a-prefer-provisional-first` | Yes | `T034`,`T035`,`T036` | Good. |
+| `fr-009-do-not-fabricate-established-elo` | Yes | `T035`,`T036`,`T037`,`T038` | Good. |
+| `fr-010-notify-selected-players` | Yes | `T015`,`T016`,`T019`,`T022` | Good. |
+| `fr-010a-authoritative-status-and-canonical-states` | Yes | `T010`,`T011`,`T012`,`T013`,`T020`,`T029`,`T046` | Alignment test had been missing. |
+| `fr-011-recover-after-creation-failure` | Yes | `T040`,`T041`,`T045`,`T046`,`T047` | Good. |
+| `fr-011a-auto-reenter-next-cycle` | Yes | `T041`,`T045`,`T046` | Good. |
+| `fr-012-prevent-duplicate-assignment` | Yes | `T042`,`T044`,`T045` | Good. |
+| `fr-013-abandon-on-availability-change` | Yes | `T043`,`T044` | Good. |
+| `fr-014-no-rating-mutation` | Yes | `T005`,`T008`,`T019` | No explicit negative test before remediation. |
+| `fr-015-operational-review-without-secrets` | Yes | `T007`,`T045`,`T050` | Good. |
+| `fr-016-consistent-player-terminology` | Yes | `T010`,`T030`,`T038`,`T046`,`T047`,`T049` | Good. |
+| `fr-016a-accessible-localization-safe-messaging` | Yes | `T030`,`T032`,`T038`,`T048`,`T049` | Localization validation had been weak. |
+| `cr-001-architecture-boundaries` | Yes | `T001`,`T002`,`T005-T013` | Good. |
+| `cr-002-data-boundaries` | Yes | `T005`,`T008`,`T018`,`T045` | Good. |
+| `cr-003-security-rbac` | Yes | `T009`,`T012` | Negative-path tests had been missing. |
+| `cr-004-server-authoritative-integrity` | Yes | `T018`,`T019`,`T044`,`T045`,`T046` | Reconnect or resync handling had been missing. |
+| `cr-005-tests-and-ci` | Yes | `T014-T017`,`T024-T026`,`T033-T035`,`T040-T043`,`T051`,`T052` | Lint/build had been implicit. |
+| `cr-006-traceability` | Yes | `T051`,`T052` | Artifact traceability existed. |
+| `cr-007-documentation` | Yes | `T049` | Good. |
+
+### Metrics
+- Total Requirements: `31`
+- Total Tasks: `52`
+- Coverage %: `100%` with at least one mapped task
+- Ambiguity Count: `2`
+- Duplication Count: `1`
+- Critical Issues Count: `1`
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/spec.md` to resolve the constitution and consistency gaps:
+   - Added an explicit dependency for queue-notification reconnect or resync recovery and added User Story 2 Scenario 4 plus a matching reconnect edge case.
+   - Changed `FR-010a` so real-time queue and assignment notifications are required rather than optional, matching the existing plan and task intent.
+   - Added `FR-010b` for deterministic queue-notification reconnect or resync recovery without duplicate or contradictory outcomes.
+   - Tightened `FR-011` so it owns recovery outcome semantics, while `FR-011a` remains focused on automatic next-cycle re-entry semantics.
+   - Expanded the traceability matrix to cover `FR-010b` and corrected the edge-case count row.
+   - Added `SC-008` for measurable reconnect or resync recovery behavior.
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/plan.md` to make the architectural and quality implications explicit:
+   - Added reconnect or resync orchestration to the primary dependency set.
+   - Expanded the testing line to include ranked-access denial, reconnect or resync recovery, timeout re-entry as a fresh request, and CI build checks.
+   - Added a measurable reconnect-recovery performance goal.
+   - Tightened the constraints, research summary, quality gate, and documentation gate so real-time reconnect handling, canonical terminology, and CI-required checks are explicit rather than implied.
+
+3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/tasks.md` to close the coverage gaps without changing the phase structure:
+   - Strengthened `T014` and `T016` so denial-path contract and integration coverage for `FR-001a` and `CR-003` are explicit.
+   - Strengthened `T024-T032` so User Story 2 now explicitly covers status or event resync, reconnect behavior, timeout re-entry as a fresh request, reconnect-safe event publishing, and localized canonical queue-state validation.
+   - Strengthened `T038-T039`, `T049`, and `T051` so localization-safe terminology and moderated queue-state comprehension validation for `SC-007` are explicit.
+   - Strengthened `T052` so the CI-required `npm test`, `npm run lint`, and build command(s) are named explicitly.
+
+4. Updated supporting design artifacts for congruence:
+   - `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/contracts/elo-matchmaking-api.md` now defines reconnect or resync recovery rules and maps them to `FR-010b`.
+   - `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/data-model.md` now states reconnect or resync must not create duplicate terminal outcomes for the same queue request.
+   - `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/quickstart.md` now includes denial validation, reconnect-resync validation, timeout re-entry validation, moderated queue-state comprehension review, and explicit CI build command coverage.
+
+## Post-Remediation Status
+
+| Finding ID | Outcome |
+|------------|---------|
+| C1 | Resolved |
+| I1 | Resolved |
+| E1 | Resolved |
+| E2 | Resolved |
+| E3 | Resolved |
+| A1 | Resolved |
+| E4 | Resolved |
+
+Updated status after remediation:
+- Total Requirements: `32` (`25` functional requirements including `FR-010b`, plus `7` constitutional requirements)
+- Total Tasks: `52`
+- Coverage %: `100%` of requirements have explicit or direct task coverage
+- Ambiguity Count: `0`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+- No automated tests were run during this remediation; this was a documentation and task-package correction pass.
+
+Recommendation after remediation:
+- UC-28 is ready to proceed to implementation from the perspective of cross-artifact consistency, constitution alignment, and task coverage.
+
 # UC-30
 
 ## Specification Analysis Report

@@ -347,6 +347,39 @@ The success criteria are not direct restatements from UC-27/SC-27/AT-27, but the
 
 Validation result: pass for UC-27 under the updated criterion (clarification changes allowed).
 
+## UC-28
+
+Minor wording updates were made so the spec explicitly repeats the UC-28 main-flow connection-constraint step and the extension `5a1` retry behavior after returning selected players to queue.
+
+User story 1 (Find a Balanced Ranked Opponent) is from the summary of UC-28, and is consistent with SC-28 main scenario narrative.
+Main acceptance scenario is repeated from AT-28-01.
+Main flow outcome (player enters ranked queue, matchmaking retrieves rating and queue constraints, searches within acceptable ELO range and compatible connection constraints, selects a balanced opponent set, creates the match session, and notifies and moves players into the match) is now repeated explicitly from UC-28 main flow, SC-28 main narrative, and AT-28-01 expected results.
+
+User story 2 (Keep Searching When No Initial Opponent Fits) is from the summary of UC-28 extension 3a, and is consistent with SC-28 Alternative Scenario 3a.
+Side flow is repeated from UC-28 extension 3a and SC-28 Alternative Scenario 3a.
+Side flow is repeated from AT-28-02.
+Timeout-without-match behavior is repeated from SC-28 Alternative Scenario 3a and AT-28-02 expected results.
+
+User story 3 (Match Provisional or Unrated Players Fairly) is from the summary of UC-28 extension 2a, and is consistent with SC-28 Alternative Scenario 2a.
+Side flow is repeated from UC-28 extension 2a and SC-28 Alternative Scenario 2a.
+Side flow is repeated from AT-28-03.
+The clarification-derived preference for provisional opponents first narrows the provisional policy, but it remains congruent with the use-case intent that provisional or unrated players are matched under provisional rules rather than standard established-only logic.
+
+User story 4 (Recover Cleanly When Match Creation Fails) is from the summary of UC-28 extension 5a, and is consistent with SC-28 Alternative Scenario 5a.
+Side flow is repeated from UC-28 extension 5a and SC-28 Alternative Scenario 5a.
+Side flow is repeated from AT-28-04.
+Return-to-queue and retry behavior is now repeated explicitly from UC-28 extension 5a1, SC-28 Alternative Scenario 5a, and AT-28-04 expected results.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-008 and FR-010 through FR-011 map directly to UC-28/SC-28/AT-28 flow behavior for ranked queue entry, rating-context retrieval, search within active ELO band and compatibility constraints, balanced opponent selection, match creation, widening search behavior, timeout-without-match handling, provisional matchmaking, player notification, and failed-creation recovery.
+FR-004a, FR-008a, FR-009, and FR-012 through FR-016 come from the clarification and validation pass as connection-quality priority within the active ELO band, provisional-opponent preference, no invented established-rating treatment, duplicate-assignment prevention, availability-change recovery, no-rating-mutation match formation scope, operational review recording, and consistent queue-state messaging, and are valid additions under the updated validation criterion.
+
+Key entities (Ranked Queue Entry, Matchmaking Band, Match Candidate, Match Assignment Outcome), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-28/SC-28/AT-28, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-28 under the updated criterion (clarification changes allowed).
+
 ## UC-30
 
 User story 1 (Start Solo Practice Challenge) is from the summary of UC-30, and is consistent with SC-30 main scenario narrative.

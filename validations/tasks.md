@@ -295,6 +295,45 @@ So, there are no remaining invalid blocking dependencies in the UC-27 task seque
 - Files updated during remediation:
   - `specs/027-view-opponent-elo/tasks.md`
 
+## UC-28
+
+There was one real task-sequencing dependency issue in `specs/028-elo-matchmaking/tasks.md`, and it has been fixed.
+
+The problem was in the story-dependency and team-strategy sections. The task file treated `US2` and `US3` as effectively independent after `US1`, but that was not actually true. `US2` and `US3` both refine the same queue-status and page surfaces:
+
+- `backend/src/services/matchmaking/rankedMatchmakingStatusMapper.js`
+- `frontend/src/components/matchmaking/RankedQueueStatus/RankedQueueStatus.tsx`
+- `frontend/src/components/matchmaking/RankedQueueStatus/RankedQueueStatus.test.tsx`
+- `frontend/src/components/matchmaking/RankedQueueStatus/RankedQueueStatus.stories.tsx`
+- `frontend/src/pages/RankedQueuePage.tsx`
+
+That created a hidden blocker because the dependency graph implied `US3` could start directly after `US1`, and the parallel team strategy assigned `US2` and `US3` to different developers at the same time even though they would contend on those shared files.
+
+I fixed this by updating the sequence documentation in `tasks.md`:
+
+- `US3` now explicitly follows `US2` in the User Story Dependencies section.
+- The dependency graph now reflects `US1 -> US2 -> US3 -> US4`.
+- The parallel team strategy no longer claims `US2` and `US3` can proceed simultaneously on those shared queue-status surfaces.
+- The notes section now states that the recommended order sequences `US2` before `US3` specifically to avoid shared-file contention.
+
+After that refinement, the remaining blocking dependencies are intentional and valid:
+
+- Setup first, then foundational work, is correct.
+- Phase 2 is appropriately blocking because the shared domain models, repository, authorization policy, status mapper, API client, controller, routes, and realtime publisher are common prerequisites for all user stories.
+- `US1` correctly establishes the baseline queue-entry, status, and match-assignment path.
+- `US2` extends the queue lifecycle with expansion, timeout, reconnect or resync, and fresh re-entry behavior.
+- `US3` then extends those same stabilized queue-status and page surfaces with provisional-matchmaking behavior.
+- `US4` correctly depends on the earlier queue, status, reservation, and notification behavior before layering recovery and duplicate-assignment safeguards.
+
+So, there are no remaining invalid blocking dependencies in the UC-28 task sequence. The blocking dependencies that remain are necessary, clearly declared, and now consistent with the actual shared-file execution order.
+
+### Validation Result
+
+- Status: Pass after task-sequencing refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/028-elo-matchmaking/tasks.md`
+
 ## UC-30
 
 There are phase-level blocking dependencies in `specs/030-single-player-practice/tasks.md`, but they are intentional and valid (not problematic blockers).

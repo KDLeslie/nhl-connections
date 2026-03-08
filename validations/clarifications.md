@@ -436,6 +436,38 @@ Options
 #### My response: C
 ----------------------------------------
 
+## UC-28
+
+## Question 1: What should happen after match creation fails for players who were already selected?
+Options
+- A: Automatically return selected players to queue and preserve their current wait progress.
+- B: Automatically return selected players to queue but reset their wait progress.
+- C: End the failed attempt and require players to rejoin queue manually.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
+## Question 2: When multiple opponents are available inside the active ELO band, which priority should matchmaking use?
+Options
+- A: Prefer the closest ELO match, as long as connection quality remains minimally acceptable.
+- B: Prefer the best connection-quality match, as long as ELO remains within the active allowed band.
+- C: Use a balanced tradeoff that can choose either better ELO or better connection quality depending on overall fit.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+
+## Question 3: How should provisional or unrated players be prioritized during matchmaking?
+Options
+- A: Prefer matching provisional or unrated players only with other provisional or unrated players until no such opponent is available.
+- B: Treat provisional or unrated players the same as established players for matchmaking once they are in queue.
+- C: Prefer provisional or unrated opponents first, but allow established opponents under provisional matchmaking rules when needed.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: C
+----------------------------------------
+
 ## UC-30
 
 ## Question 1: Should single-player practice attempts persist beyond the current session?

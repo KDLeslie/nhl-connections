@@ -623,6 +623,61 @@ After refinement, `contracts/match-participant-rating-api.md` is congruent with 
 
 Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/match-participant-rating-api.md` are now congruent with the current UC-27 functional requirements in `spec.md`.
 
+## UC-28
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps SQLite ownership for persistent ELO data, keeps Neo4j ownership unchanged for NHL graph validation, preserves session-domain ownership for queue and assignment runtime state, and keeps frontend work in per-component folders with tests and Storybook expectations.
+
+Architecture decisions are congruent with constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is preserved in the planned source layout
+- `registered_user`, `guest_user`, and `admin` role boundaries are explicit
+- matchmaking entry, reservation, assignment, and recovery remain server-authoritative and do not weaken authoritative gameplay ownership
+- integration and contract test expectations are called out
+
+No constitution violations caught for UC-28.
+
+### data_model.md check
+
+The data model covers the feature's core FR set:
+- ranked queue request ownership, active-state progression, timeout handling, and post-timeout new-request semantics
+- active search policy, widening behavior, and provisional-opponent preference
+- candidate selection with connection-quality priority and tied-quality fallback to smaller ELO difference
+- assignment attempts, duplicate-assignment suppression, availability-change abandonment, and preserved-wait-progress recovery
+- player-visible queue notifications with accessibility/localization-safe message-key semantics
+- runtime operational events without secret leakage
+
+Congruence refinement was needed:
+- FR-011a and FR-006a recovery semantics were modeled, but the assignment-attempt transition text did not explicitly state that search resumes on the next matchmaking cycle with the unchanged timeout window.
+
+Refinement applied:
+- Tightened the `MatchAssignmentAttempt` state-transition wording so `creation_failed` now explicitly returns the same queue request to search with preserved wait progress, unchanged timeout window, and next-cycle resume semantics.
+
+After refinement, `data-model.md` is congruent with the current FR set in `spec.md`.
+
+### contracts interfaces check
+
+The contract is congruent with the current functional requirements:
+- ranked queue entry is limited to eligible authenticated `registered_user` callers and explicitly rejects ineligible entry without creating a queue request
+- authoritative status reads and event delivery both use the same canonical queue-state outcomes
+- active-band search, timeout-without-match, provisional-opponent preference, and tied-connection-quality fallback are explicit
+- preserved-wait-progress recovery and unchanged timeout-window behavior are explicit after match-creation failure
+- duplicate-assignment prevention, rating read-only scope, and security/access semantics align with the spec
+- accessibility/localization-safe queue messaging expectations are explicit at the contract level
+
+Congruence refinement was needed:
+- The interface semantics already covered the newer FRs, but the FR traceability annotations lagged the current spec and did not explicitly map FR-001a, FR-004b, FR-006a, FR-010a, FR-011a, or FR-016a.
+
+Refinement applied:
+- Updated `contracts/elo-matchmaking-api.md` FR Traceability Annotations to explicitly cover the current FR set, including ranked-access denial, tied-connection-quality fallback, preserved-timeout requeue behavior, status-vs-event alignment, automatic next-cycle requeue, and accessibility/localization-safe messaging.
+
+After refinement, `contracts/elo-matchmaking-api.md` is congruent with the current FR set in `spec.md`.
+
+Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/elo-matchmaking-api.md` are now congruent with the current UC-28 functional requirements in `spec.md`.
+
 ## UC-30
 
 ### plan.md check
