@@ -569,6 +569,36 @@ The success criteria are not direct restatements from UC-35/SC-35/AT-35, but the
 
 Validation result: pass for UC-35 under the updated criterion (clarification changes allowed).
 
+## UC-36
+
+Minor wording updates were made so the spec explicitly repeats the UC-36 validate/select-evidence/retrieve-metadata sequence in the main success flow before display.
+
+User story 1 (Show Why a Connection Was Accepted) is from the summary of UC-36, and is consistent with SC-36 main success scenario narrative.
+Main acceptance scenario is repeated from AT-36-01.
+Main flow outcome (player submits a connection step, the system validates the step, selects supporting teammate evidence, retrieves team/season/game-type metadata, displays the accepted connection with that metadata in the turn result, and stores the displayed metadata in match history) is now repeated explicitly from UC-36 main flow, SC-36 main narrative, and AT-36-01 expected results.
+
+User story 2 (Inspect Other Valid Contexts) is from the summary of UC-36 extension 3a, and is consistent with SC-36 Alternative Scenario 3a.
+Side flow is repeated from UC-36 extension 3a and SC-36 Alternative Scenario 3a.
+Side flow is repeated from AT-36-02.
+
+User story 3 (Receive Honest Feedback When Metadata Is Incomplete) is from the summary of UC-36 extension 3b, and is consistent with SC-36 Alternative Scenario 3b.
+Side flow is repeated from UC-36 extension 3b and SC-36 Alternative Scenario 3b.
+Side flow is repeated from AT-36-03.
+
+User story 4 (Review the Same Metadata Later) is from the summary of UC-36 extension 4a, and is consistent with SC-36 Alternative Scenario 4a.
+Side flow is repeated from UC-36 extension 4a and SC-36 Alternative Scenario 4a.
+Side flow is repeated from AT-36-04.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-014 map directly to UC-36/SC-36/AT-36 flow behavior for metadata retrieval after accepted validation, live turn-result display, match-history storage, multiple-valid-context handling, incomplete-metadata transparency handling, no fabricated metadata, cross-view consistency, and timely presentation.
+FR-002a comes from the clarification session as the explicit live-visibility rule for accepted-connection metadata, and is a valid addition under the updated validation criterion.
+
+Key entities (Accepted Connection Metadata Snapshot, Alternate Evidence Context, Metadata Review Flag, Match History Entry), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-36/SC-36/AT-36, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-36 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.

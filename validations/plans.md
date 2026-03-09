@@ -1023,6 +1023,55 @@ Overall validation result: **pass after refinement**.
 
 Conclusion: UC-35 `plan.md` now matches the constitution’s architectural intent, and `data-model.md` plus `contracts/real-game-validation-api.md` are congruent with the current functional requirements in `spec.md`.
 
+## UC-36
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check is aligned with the intended stack and architecture: the plan uses the required React frontend + Node.js backend split, keeps SQLite ownership unchanged for identity/profile/social/leaderboard data, keeps Neo4j ownership unchanged for NHL graph and teammate-evidence metadata, and treats metadata display state as session-domain or match-domain gameplay data.
+
+Architecture refinement was needed before pass:
+- The original structure decision implied service-layer ownership but did not restate MVC separation explicitly enough. `plan.md` was refined to state that backend API/controller responsibilities live in `api`, business logic in `services`/`validation`, and data shapes in `models`.
+
+After refinement, the architectural decisions and tech stack match constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is explicit
+- RBAC roles (`registered_user`, `guest_user`, `admin`) are preserved
+- live metadata, reconnect/resync playback, and history replay remain server-authoritative
+- frontend per-component folder expectations with tests and Storybook are explicit
+- documentation/testing gates remain aligned with the constitution
+
+No constitution violations remain for UC-36.
+
+### data_model.md check
+
+`data-model.md` is congruent with the current functional requirements in `spec.md`:
+- `AcceptedConnectionMetadataSnapshot` aligns with FR-003, FR-003a, FR-011, and FR-012 for the authoritative stored snapshot used across live display and history replay.
+- `AlternateEvidenceContext` aligns with FR-005, FR-005a, FR-006, FR-006a, and FR-007 for primary-context stability, alternate valid-context review, and empty-result handling.
+- `MetadataReviewFlag` aligns with FR-008, FR-008a, FR-009, FR-009a, and FR-010 for incomplete-metadata review, missing-field identification, transparency behavior, and no-fabrication rules.
+- `MatchHistoryMetadataEntry` aligns with FR-004, FR-011, FR-013, and FR-013a for post-match participant review scope and stable snapshot replay.
+
+One data-model refinement was applied before pass:
+- The contract exposed `historyRecorded` in the live accepted metadata event, but `LiveAcceptedMetadataResult` did not model that persisted-state guarantee. `data-model.md` was refined to add `historyRecorded` with an explicit validation rule.
+
+No data-model anomalies remain after refinement.
+
+### contracts interfaces check
+
+`contracts/connection-metadata-api.md` is congruent with the current functional requirements:
+- live accepted metadata event covers FR-001, FR-002, FR-002a, FR-003, FR-003a, FR-008 through FR-010, and FR-014/FR-014a
+- additional-context retrieval covers FR-005 through FR-007 and FR-013/FR-013a, including empty-result behavior when no alternate contexts exist
+- historical metadata retrieval covers FR-003, FR-003a, FR-004, FR-011, FR-012, and FR-013/FR-013a
+- policy rules now align with snapshot stability, no fabrication, authorized audience boundaries, and history replay semantics
+- direct FR traceability annotations make each contract surface mappable back to the spec
+
+No contract anomalies remain for UC-36.
+
+Overall validation result: **pass after refinement**.
+
+Conclusion: UC-36 `plan.md` now matches the constitution’s architectural intent, and `data-model.md` plus `contracts/connection-metadata-api.md` are congruent with the current functional requirements in `spec.md`.
+
 ## UC-40
 
 ### plan.md check

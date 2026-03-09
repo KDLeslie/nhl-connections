@@ -484,6 +484,39 @@ So, there are no remaining invalid blocking dependencies in the UC-35 task seque
 - Files updated during remediation:
   - `specs/035-real-game-validation/tasks.md`
 
+## UC-36
+
+There was one real blocking dependency in `specs/036-display-connection-metadata/tasks.md`, and it has been fixed.
+
+In Phase 5, the original US3 ordering put `T032` before `T033`:
+
+- `T032` implemented missing-field detection and review-flag creation in `backend/src/services/connectionMetadataService.js`
+- `T033` persisted review-flag records and transparency notice text in `backend/src/services/connectionMetadataRepository.js`
+
+That sequence was backwards for the declared execution model. The service task depends on repository persistence support being available first, and the task rules in the file already say persistence helpers should come before service orchestration. Leaving the order as-is would have made the service task depend on a later task in the same story phase.
+
+I fixed this by swapping the two tasks:
+
+- `T032` now persists review-flag records and transparency notice text in `backend/src/services/connectionMetadataRepository.js`
+- `T033` now implements missing-field detection and review-flag creation in `backend/src/services/connectionMetadataService.js`
+
+After that correction, the remaining dependencies are intentional and valid:
+
+- Setup first, then Foundational work, is correct.
+- Phase 2 is explicitly blocking before all user stories, and that is appropriate because shared models, repository helpers, access helpers, realtime plumbing, and frontend client adapters are common prerequisites.
+- Within each user story, tests still come first, then backend implementation, then frontend integration and Storybook closure, which is coherent and non-circular.
+- US2 and US3 validly depend on US1’s primary snapshot and live-display pipeline, and US4 validly depends on US1 with declared integration points from US2 and US3.
+- Phase 7 remains a closure phase and does not introduce any reverse dependency on later artifacts.
+
+So, there are no remaining invalid blocking dependencies in the UC-36 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Validation Result
+
+- Status: Pass after minor task-sequencing refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/036-display-connection-metadata/tasks.md`
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).

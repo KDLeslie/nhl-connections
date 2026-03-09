@@ -778,6 +778,19 @@ Options
 #### My response: A
 ----------------------------------------
 
+## UC-36
+
+## Question 1: Who should see live accepted-connection metadata during the match?
+Options
+- A: Show live accepted-connection metadata to all active match participants.
+- B: Show live accepted-connection metadata only to the submitting player.
+- C: Show live accepted-connection metadata only to the non-submitting opponent.
+- D: Show live accepted-connection metadata only in match history, not during the live turn result.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?

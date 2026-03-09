@@ -69,6 +69,8 @@ Auto-generated from all feature plans. Last updated: 2026-03-01
 - SQLite owns identity, profile, ELO, win-loss, and leaderboard-facing ranking data; leaderboard request and retry coordination state is transient request-domain runtime data; Neo4j ownership for NHL teammate graph validation remains unchanged (029-competitive-leaderboard)
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation service, canonical player identity resolution service, match-state service, session/token validation utilities, real-time match transport, React gameplay submission/feedback UI layer (035-real-game-validation)
 - Session-domain runtime validation outcomes and evidence references; SQLite ownership unchanged for identity/profile/social/leaderboards; Neo4j ownership unchanged for NHL player graph and teammate-validation evidence (035-real-game-validation)
+- JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match-state service, connection-validation/evidence service, match-history retrieval service, session/token validation utilities, real-time match transport, React gameplay metadata-display UI, Storybook-backed frontend component folders (036-display-connection-metadata)
+- Session-domain runtime metadata display state and review flags; SQLite ownership unchanged for identity/profile/social/leaderboards; Neo4j ownership unchanged for NHL player graph and teammate-evidence metadata (036-display-connection-metadata)
 
 - JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js web framework for auth/profile endpoints, React UI layer, SQLite client for identity/profile store, Neo4j driver for existing gameplay graph integrations (read-only impact for this feature) (001-optional-player-account)
 
@@ -88,9 +90,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 036-display-connection-metadata: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match-state service, connection-validation/evidence service, match-history retrieval service, session/token validation utilities, real-time match transport, React gameplay metadata-display UI, Storybook-backed frontend component folders
 - 035-real-game-validation: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, gameplay validation service, canonical player identity resolution service, match-state service, session/token validation utilities, real-time match transport, React gameplay submission/feedback UI layer
 - 029-competitive-leaderboard: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, leaderboard retrieval service, account/profile rating retrieval service, session/token validation utilities, leaderboard ranking-policy evaluation, React leaderboard page and entry-list UI components, Storybook for constitution-required frontend component documentation
-- 028-elo-matchmaking: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, ranked matchmaking service, account/profile rating retrieval service, session/token validation utilities, match session creation service, real-time notification transport for queue and assignment updates, React queue-status and matchmaking feedback components, Storybook for constitution-required frontend component documentation
 
 
 <!-- MANUAL ADDITIONS START -->

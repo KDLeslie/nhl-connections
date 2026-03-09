@@ -1517,6 +1517,91 @@ Result: **Pass** for a standard PR review gate.
 
 Reason: The UC-35 spec and supporting contract were tightened to explicitly define evidence-reference detail, exclusion boundaries for non-qualifying overlap, safe canonical identity resolution, temporary-unavailable semantics, retry-after-recovery behavior, participant versus admin evidence-review scope, and authoritative real-time result convergence. Both UC-35 checklist files are now fully satisfied.
 
+## UC-36
+
+**Q1. What should be the primary focus of this checklist for UC-36 requirements quality?**
+A) End-to-end requirements quality across spec, plan, and contract docs
+B) Spec-only requirements quality
+C) API and data-contract requirements quality
+D) Real-time and UX transparency requirements quality
+
+**Q2. How rigorous should this checklist be?**
+A) Lightweight author sanity check
+B) Standard PR review checklist
+C) Formal gate before implementation
+
+**Q3. Should the checklist explicitly include cross-document consistency checks between `spec.md`, `plan.md`, and `contracts/connection-metadata-api.md`, or stay centered on the spec itself?**
+A) Include cross-document consistency checks
+B) Stay centered on `spec.md` only
+C) Include spec + plan, but not contracts
+
+#### My response: A, B, A
+
+### UC-36 Checked Checklist (requirements.md)
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+#### Summary: 16/16 items checked complete.
+
+### UC-36 Checked Checklist (cross-doc.md)
+
+- [x] CHK001 Are the full main-flow requirements documented from accepted validation through metadata retrieval, live display, and match-history storage? [Completeness, Spec §User Story 1, Spec §FR-001, Spec §FR-003]
+- [x] CHK002 Are requirements defined for all four scenario classes in scope: main success, alternate valid contexts, incomplete metadata, and post-turn history review? [Coverage, Spec §User Stories 1-4, Spec §CR-006]
+- [x] CHK003 Are audience-scope requirements documented for both live metadata visibility and later history review access? [Completeness, Spec §FR-002a, Spec §CR-003, Contract §1, Contract §3]
+- [x] CHK004 Does the requirements set define whether alternate valid contexts are review-only data versus part of the default accepted-turn presentation? [Completeness, Spec §FR-005, Spec §FR-006, Contract §2]
+- [x] CHK005 Are requirements specified for what must be stored in the authoritative metadata snapshot, beyond the high-level labels team, season, and game type? [Gap, Spec §FR-003, Data Model §AcceptedConnectionMetadataSnapshot]
+- [x] CHK006 Is "primary record" defined clearly enough to tell reviewers how it differs from alternate valid contexts and when it must remain stable? [Clarity, Spec §User Story 2, Spec §FR-005, Spec §FR-012]
+- [x] CHK007 Is "transparency notice" specified with enough precision to distinguish it from generic error or warning messaging? [Ambiguity, Spec §FR-009, Contract §1, Contract §3]
+- [x] CHK008 Are the terms "complete" and "incomplete" metadata explicitly tied to concrete required fields rather than left interpretive? [Clarity, Spec §Assumptions, Spec §FR-008-FR-010, Data Model §AcceptedConnectionMetadataSnapshot]
+- [x] CHK009 Is "additional valid contexts are accessible as configured" translated into explicit requirement language rather than relying on vague availability wording? [Ambiguity, AT-36-02, Spec §FR-006, Contract §2]
+- [x] CHK010 Is the phrase "quickly enough" fully quantified everywhere it appears, without leaving a softer duplicate interpretation elsewhere in the documents? [Clarity, Spec §FR-014, Spec §FR-014a, Plan §Performance Goals]
+- [x] CHK011 Do the spec, plan, and contract use the same canonical terms for the stored accepted metadata record (`primary metadata snapshot` / `accepted connection metadata snapshot`) without drift? [Consistency, Spec §Key Entities, Plan §Phase 1, Data Model §AcceptedConnectionMetadataSnapshot]
+- [x] CHK012 Are the visibility rules consistent between the clarification, functional requirements, security requirements, and live event contract? [Consistency, Spec §Clarifications, Spec §FR-002a, Spec §CR-003, Contract §1]
+- [x] CHK013 Do the incomplete-metadata requirements align across the spec, contract, and data model on three points: accepted result remains valid, transparency notice is shown, and a review flag is created? [Consistency, Spec §FR-008-FR-010, Contract §Policy Rules, Data Model §MetadataReviewFlag]
+- [x] CHK014 Are history-consistency requirements aligned across the spec, plan, contract, and data model on using the same stored snapshot rather than recomputing context later? [Consistency, Spec §FR-011-FR-012, Plan §Summary, Contract §3, Data Model §View lifecycle]
+- [x] CHK015 Does the contract’s inclusion of `other` and `unknown` game types conflict with the spec’s stated required explanatory metadata or imply unsupported business cases? [Conflict, Spec §Assumptions, Contract §1, Data Model §AcceptedConnectionMetadataSnapshot]
+- [x] CHK016 Are the measurable outcomes traceable to each user story and scenario class rather than clustered only around the main success path? [Acceptance Criteria, Spec §User Stories 1-4, Spec §SC-001-SC-005]
+- [x] CHK017 Can each success criterion be objectively verified without relying on unstated sampling conditions, environmental assumptions, or hidden measurement points? [Measurability, Spec §SC-001-SC-005, Plan §Technical Context]
+- [x] CHK018 Is the 1-second latency target framed consistently across spec, plan, and quickstart so reviewers can tell exactly when timing starts and which cases are excluded? [Consistency, Spec §FR-014a, Spec §SC-005, Plan §Performance Goals, Quickstart §6]
+- [x] CHK019 Are requirements documented for the full alternate-context flow, including default view, detail retrieval, and preservation of the accepted outcome? [Coverage, Spec §User Story 2, Spec §FR-005-FR-007, Contract §2]
+- [x] CHK020 Are recovery and continuity requirements defined for reconnect/resync and later-turn history replay, rather than only the initial live display moment? [Coverage, Spec §FR-012, Spec §Edge Cases, Plan §Constitution Check]
+- [x] CHK021 Do the requirements cover the case where no alternate valid contexts exist and make clear whether the detail-view request should be empty, hidden, or unavailable? [Gap, Contract §Error Semantics, Spec §User Story 2]
+- [x] CHK022 Are boundary requirements defined for partially missing metadata, including the case where only one required field is absent versus multiple missing fields? [Coverage, Spec §Edge Cases, Data Model §MetadataReviewFlag]
+- [x] CHK023 Does the spec define what happens if the primary context later becomes stale or corrected in source data after the match history snapshot has already been recorded? [Edge Case, Spec §Edge Cases, Plan §Research Decision 2]
+- [x] CHK024 Are requirements explicit about how the system should behave when players never open alternate contexts, so default transparency expectations are still testable? [Coverage, Spec §Edge Cases, Spec §FR-005-FR-006]
+- [x] CHK025 Are security requirements sufficiently specific about which actors may access live metadata, alternate contexts, historical metadata, and review paths? [Coverage, Spec §CR-003, Contract §Roles, Contract §2-§3]
+- [x] CHK026 Are real-time integrity requirements defined clearly enough to prohibit divergent client views when live metadata, reconnect/resync, and history replay all refer to the same accepted move? [Clarity, Spec §CR-004, Spec §CR-004a, Plan §Post-Design Constitution Re-check]
+- [x] CHK027 Are documentation and Storybook requirements stated as requirements-writing obligations for changed UI surfaces, not just implementation reminders? [Completeness, Spec §CR-007, Plan §Documentation Gate]
+- [x] CHK028 Are the dependency boundaries between accepted validation, metadata retrieval, history storage, and review retrieval explicitly documented so missing upstream guarantees are visible? [Dependency, Spec §Assumptions, Plan §Technical Context, Contract §Purpose]
+- [x] CHK029 Are assumptions about the existing accepted-validation flow and evidence availability documented clearly enough that reviewers can tell what UC-36 depends on versus what it newly requires? [Assumption, Spec §Assumptions, Plan §Summary]
+- [x] CHK030 Does the data model document whether season labels, team identifiers, and game-type values are canonical requirements or merely illustrative field choices? [Clarity, Data Model §AcceptedConnectionMetadataSnapshot, Data Model §AlternateEvidenceContext]
+- [x] CHK031 Is it explicit whether the same historical metadata access rules apply to both participants after a match ends, or only while the session remains active? [Ambiguity, Spec §CR-003, Contract §3]
+- [x] CHK032 Are there any unresolved wording conflicts between "all active match participants" for live visibility and "authorized match participants" for history retrieval that should be normalized in one glossary rule? [Consistency, Spec §Clarifications, Spec §CR-003, Contract §1, Contract §3]
+- [x] CHK033 Does the current requirement set establish enough traceability markers or IDs to let reviewers map each contract surface back to the exact functional requirements it serves? [Traceability, Spec §FR-001-FR-014, Contract §1-§3, Gap]
+
+#### Summary: 33/33 items checked complete.
+
+### UC-36 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: The UC-36 spec set was tightened to define the Accepted Connection Metadata Snapshot explicitly, quantify incomplete-metadata semantics, normalize live versus historical audience scope, state the no-alternate-context behavior, remove unsupported game-type drift from the contract/data model, and add direct FR traceability to each contract surface. Both UC-36 checklist files are now fully satisfied.
+
 ## UC-40
 
 **Q1. Which checklist focus should be mandatory for this UC-40 run?**

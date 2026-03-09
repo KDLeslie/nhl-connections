@@ -2641,6 +2641,134 @@ Primarily setup/foundational/polish tasks not tied to a single requirement key (
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-36
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| I1 | Inconsistency | HIGH | `specs/036-display-connection-metadata/tasks.md` `Phase Dependencies`; `specs/036-display-connection-metadata/tasks.md` `User Story Dependencies` | `tasks.md` originally said all user stories could proceed after Foundational, then separately said US2, US3, and US4 depended on US1. That created contradictory execution guidance. | Pick one dependency model and restate it consistently in both dependency sections. |
+| D1 | Duplication | MEDIUM | `specs/036-display-connection-metadata/tasks.md` `T001-T003` | Setup tasks overlapped: `T001` and `T002` created feature entry files while `T003` separately recreated the same frontend scaffolding intent. | Merge or narrow the scaffolding task so it no longer duplicates file-creation work. |
+| C1 | Coverage Gap | MEDIUM | `specs/036-display-connection-metadata/spec.md` `CR-002`; `specs/036-display-connection-metadata/tasks.md` all phases | The constitution-driven data-boundary requirement (`SQLite` unchanged, `Neo4j` unchanged) had no explicit implementation-task coverage. | Add one explicit task to verify unchanged storage ownership boundaries during implementation. |
+| C2 | Coverage Gap | MEDIUM | `specs/036-display-connection-metadata/spec.md` `FR-009a`; `specs/036-display-connection-metadata/tasks.md` `T030-T036` | `FR-009a` required the transparency notice to avoid implying player error, but the task set only covered missing-field display and non-fabrication at the time of analysis. | Add explicit implementation or test coverage for player-safe transparency wording. |
+| U1 | Underspecification | MEDIUM | `specs/036-display-connection-metadata/tasks.md` `T044`; `specs/036-display-connection-metadata/spec.md` | `T044` originally added observability work, but observability was not defined in `spec.md` as a feature requirement. | Either add an explicit observability requirement or repurpose the task to a mapped requirement. |
+| U2 | Underspecification | LOW | `specs/036-display-connection-metadata/tasks.md` `T048`; `specs/036-display-connection-metadata/quickstart.md` | `T048` originally said to record quickstart validation results in `quickstart.md`, but the design docs did not establish `quickstart.md` as the results ledger. | Clarify whether `quickstart.md` is only a scenario guide or also a validation-results artifact. |
+| I2 | Inconsistency | LOW | `specs/036-display-connection-metadata/plan.md` `Project Structure`; `specs/036-display-connection-metadata/tasks.md` `T041-T043` | `plan.md` described the component folder incompletely while `tasks.md` introduced `ConnectionMetadataHistory.tsx` and its tests. | Update the plan structure example so it matches the files introduced by the task plan. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| retrieve-primary-metadata-before-display | Yes | `T016`, `T017` | `FR-001` |
+| display-primary-team-season-game-type | Yes | `T017`, `T019`, `T020` | `FR-002` |
+| show-live-primary-metadata-to-all-active-participants | Yes | `T017`, `T019`, `T021` | `FR-002a` |
+| store-accepted-metadata-in-history | Yes | `T016`, `T018` | `FR-003` |
+| persist-accepted-connection-metadata-snapshot-fields | Yes | `T005`, `T016` | `FR-003a` |
+| make-stored-metadata-available-for-history-review | Yes | `T018`, `T039`, `T041`, `T043` | `FR-004` |
+| select-one-primary-record-for-default-display | Yes | `T016`, `T025` | `FR-005` |
+| preserve-primary-snapshot-across-replay | Yes | `T025`, `T039` | `FR-005a` |
+| allow-review-of-additional-valid-contexts | Yes | `T023`, `T024`, `T026`, `T027` | `FR-006` |
+| handle-no-additional-contexts-with-empty-result-or-no-affordance | Yes | `T024`, `T028` | `FR-006a` |
+| show-team-season-game-type-for-each-additional-context | Yes | `T026`, `T027`, `T028` | `FR-007` |
+| flag-incomplete-primary-record-for-review | Yes | `T030`, `T031`, `T032`, `T033` | `FR-008` |
+| define-incomplete-metadata-by-missing-required-fields | Yes | `T030`, `T032`, `T035` | `FR-008a` |
+| show-transparency-notice-when-metadata-incomplete | Yes | `T030`, `T031`, `T034`, `T035` | `FR-009` |
+| state-accepted-and-identify-missing-fields-without-player-blame | Partial | `T030`, `T034`, `T035` | `FR-009a`; wording-safety coverage was incomplete at the time of analysis. |
+| never-fabricate-missing-metadata | Yes | `T030`, `T031`, `T032`, `T035` | `FR-010` |
+| history-matches-live-snapshot | Yes | `T014`, `T015`, `T037`, `T038`, `T039`, `T042` | `FR-011` |
+| preserve-same-primary-context-live-reconnect-history | Yes | `T015`, `T038`, `T039`, `T041` | `FR-012` |
+| distinguish-primary-vs-additional-contexts | Yes | `T024`, `T027`, `T029`, `T041`, `T042` | `FR-013` |
+| allow-authorized-post-match-history-and-admin-review | Yes | `T037`, `T040`, `T041`, `T043` | `FR-013a` |
+| present-primary-metadata-within-timely-bound | Yes | `T013`, `T045` | `FR-014` |
+| meet-95-percent-within-1-second-after-acceptance | Yes | `T013`, `T045` | `FR-014a` |
+| preserve-frontend-backend-boundaries-and-mvc | Yes | `T001`, `T002`, `T009`, `T017`, `T018`, `T026` | `CR-001` |
+| preserve-sqlite-neo4j-data-boundaries | No | — | `CR-002` had no explicit task at the time of analysis. |
+| enforce-session-and-rbac-for-live-history-review | Yes | `T008`, `T040` | `CR-003` |
+| keep-live-and-replay-metadata-server-authoritative | Yes | `T009`, `T010`, `T017`, `T039` | `CR-004`, `CR-004a` |
+| include-integration-and-contract-tests | Yes | `T013-T015`, `T023-T024`, `T030-T031`, `T037-T038`, `T045` | `CR-005` |
+| maintain-traceability-to-uc-sc-at | Yes | `T012`, `T046` | `CR-006` |
+| document-player-facing-and-storybook-updates | Yes | `T022`, `T029`, `T036`, `T047` | `CR-007` |
+
+**Constitution Alignment Issues:** None detected at CRITICAL severity in the original analysis. The main constitution-related issue was medium severity: `CR-002` lacked explicit task coverage.
+
+**Unmapped Tasks:** The original analysis treated `T003`, `T004`, `T044`, and `T048` as not clearly mapped to a requirement or story.
+
+**Metrics:**
+- Total Requirements: **29**
+- Total Tasks: **48**
+- Coverage % (requirements with >=1 task): **96.6%** (28/29)
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No CRITICAL issues blocked progress outright, but the HIGH and MEDIUM issues should have been resolved before implementation.
+- Best next step from the original analysis: refine `tasks.md` to remove the dependency contradiction, eliminate duplicate scaffolding intent, add explicit `CR-002` coverage, and map the remaining unmapped polish tasks to real requirements.
+- Suggested commands from the original analysis:
+  - Manually edit `specs/036-display-connection-metadata/tasks.md` to resolve dependency/order conflicts
+  - Manually refine `specs/036-display-connection-metadata/tasks.md` to add explicit `CR-002` and `FR-009a` wording coverage
+  - Manually update `specs/036-display-connection-metadata/plan.md` to align the structure example with the task plan
+  - Re-run `/speckit.analyze` after those edits
+
+Would you like me to suggest concrete remediation edits for the top 4 issues?
+
+#### My actions:
+
+Validation decision after remediation: **Pass for progression to implementation**.
+
+Chosen actions executed:
+
+1. **Updated `/specs/036-display-connection-metadata/tasks.md`**
+	- Rewrote `T003` so it no longer duplicates file scaffolding already covered by `T001` and `T002`; it now covers the component barrel export and shared component scaffolding in `frontend/src/components/gameplay/ConnectionMetadata/index.ts`.
+	- Corrected the **Phase Dependencies** section so it matches the **User Story Dependencies** section:
+	  - US1 depends on Foundational.
+	  - US2 and US3 depend on US1 and can proceed in parallel after it.
+	  - US4 depends on US1 and follows US2/US3 when replayed outputs are needed.
+	- Repurposed `T044` to explicitly verify unchanged SQLite and Neo4j ownership boundaries, closing the `CR-002` coverage gap.
+	- Refined `T035` so the US3 test coverage now explicitly includes **player-safe transparency notice wording**, closing the `FR-009a` wording gap.
+	- Replaced the ambiguous quickstart-results wording:
+	  - `T046` now updates quickstart traceability references and verification notes.
+	  - `T048` now runs the UC-36 quickstart validation steps instead of implying `quickstart.md` is the results ledger.
+
+2. **Updated `/specs/036-display-connection-metadata/plan.md`**
+	- Expanded the frontend component folder example to explicitly include `ConnectionMetadataHistory.tsx` and `ConnectionMetadataHistory.test.tsx`, aligning the design plan with `T041-T043`.
+
+3. **Issue closure summary**
+	- **I1** resolved: dependency guidance in `tasks.md` is now internally consistent.
+	- **D1** resolved: setup scaffolding duplication was removed by narrowing `T003`.
+	- **C1** resolved: `CR-002` now has explicit implementation-task coverage via `T044`.
+	- **C2** resolved: US3 task coverage now explicitly validates player-safe transparency wording via `T035`.
+	- **U1** resolved: the previously unmapped observability task was replaced with a requirement-mapped data-boundary verification task.
+	- **U2** resolved: quickstart tasks no longer imply `quickstart.md` is a validation-results ledger.
+	- **I2** resolved: `plan.md` now matches the frontend history component files planned in `tasks.md`.
+
+------------------------------------------------
+
+After applying the remediation changes, the following metrics were found for UC-36:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily setup or documentation tasks not tied to a single requirement key (expected and acceptable when tracked as scaffolding, traceability, or validation work):
+- `T003`, `T004`, `T046`, `T047`, `T048`
+
+### Metrics
+- Total Requirements: **29**
+- Total Tasks: **48**
+- Coverage % (requirements with >=1 mapped task): **100%** (29/29)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-36 analysis report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
 # UC-40
 
 ## Specification Analysis Report
