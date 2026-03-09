@@ -627,6 +627,36 @@ The success criteria are not direct restatements from UC-37/SC-37/AT-37, but the
 
 Validation result: pass for UC-37 under the updated criterion (clarification changes allowed).
 
+## UC-38
+
+Minor wording updates were made so the spec explicitly repeats the UC-38 preconditions that valid source access credentials and an operational ingestion/update pipeline exist when the scheduled refresh begins.
+
+User story 1 (Publish a Fresh Daily Dataset) is from the summary of UC-38, and is consistent with SC-38 main success scenario narrative.
+Main acceptance scenario is repeated from AT-38-01.
+Main flow outcome (the scheduler triggers the daily refresh job, the system fetches new or changed records since the last successful update, validates and normalizes the data, applies updates to relationship storage, runs data quality and integrity checks, publishes a new dataset version for live validation use, and records completion time and status) is repeated from UC-38 main flow, SC-38 main narrative, and AT-38-01 expected results.
+The no-change refresh outcome is a clarification-derived addition that does not conflict with UC-38 and stays within the daily refresh scope.
+
+User story 2 (Keep the Last Safe Dataset During Refresh Failures) is from the summary of UC-38 extension behavior, and is consistent with SC-38 alternative scenario narratives.
+Side flow is repeated from UC-38 extension 2a and SC-38 Alternative Scenario 2a.
+Side flow is repeated from AT-38-02.
+Side flow is repeated from UC-38 extension 5a and SC-38 Alternative Scenario 5a.
+Side flow is repeated from AT-38-03.
+
+User story 3 (Preserve Match Consistency During Overlapping Updates) is from the summary of UC-38 extension 4a, and is consistent with SC-38 Alternative Scenario 4a.
+Side flow is repeated from UC-38 extension 4a and SC-38 Alternative Scenario 4a.
+Side flow is repeated from AT-38-04.
+The versioned-read consistency outcome for active matches is repeated by the overlap acceptance scenarios and functional requirements.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-016 map directly to UC-38/SC-38/AT-38 flow behavior for scheduled triggering, fetching changed records, validation and normalization, relationship-data update application, integrity gating, successful publication, completion-status recording, fetch retry and alert handling, failed-publication fallback, partial-update blocking, overlap consistency, active-version visibility, and daily readiness.
+FR-002a, FR-006a, FR-014a, and FR-016a come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities (Daily Refresh Run, Candidate Dataset Version, Published Dataset Version, Last Known Good Dataset, Match Validation Context, Refresh Failure Alert), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-38/SC-38/AT-38, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-38 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.

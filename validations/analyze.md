@@ -2893,6 +2893,115 @@ Primarily setup or cross-cutting validation tasks not tied to a single semantic 
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-38
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md`, `tasks.md` | Constitution V requires purpose headers and function-level documentation for touched source files. `tasks.md` initially only added file-purpose headers for a few index files and did not include an explicit task covering function-level docs across implemented backend files. | Add an explicit cross-cutting documentation task for touched backend source files to maintain purpose headers and non-trivial function docs. |
+| G1 | Coverage Gap | HIGH | `spec.md` (`FR-014a`, `FR-016`, `FR-016a`), `tasks.md` | Freshness/performance requirements were stated in the spec, but no task explicitly implemented staleness tracking or operational evaluation for the 24-hour freshness window and 30-minute publication target. | Add a task for dataset freshness calculation/monitoring and publication-timing metric evaluation. |
+| G2 | Coverage Gap | HIGH | `spec.md` (`FR-001a`), `tasks.md` | `FR-001a` requires approved manual recovery refresh runs, but `tasks.md` did not call this out explicitly. The closest task was the general refresh start endpoint, which could omit the manual-recovery branch without violating the task text. | Add or refine a task so manual recovery refresh initiation semantics are explicitly implemented and tested. |
+| I1 | Inconsistency | MEDIUM | `plan.md`, `tasks.md` | `plan.md` says top-level `tests/` owns shared integration and contract coverage, but there was no explicit task tying story completion to the planned CI-quality gate (`npm test && npm run lint`). | Add a final validation/CI task that runs the planned test and lint commands and records pass/fail evidence. |
+| U1 | Underspecification | MEDIUM | `spec.md` (`FR-014b`), `tasks.md` | User Story 2 tasks covered retries, failures, and alerts, but none explicitly mentioned the operator-visible active dataset fields required by `FR-014b`; coverage was only implied via generic “status mapping” and “audit service” wording. | Make one US2 task explicitly implement operator-visible active dataset fields: version ID, publication time, source cutoff, fallback/newly-published state, and confirming refresh run. |
+| U2 | Unmapped Task | LOW | `tasks.md` | `T035` and `T036` initially modified design docs after planning was complete and were not tied to a direct functional requirement. They read more like artifact maintenance than implementation work. | Keep them only if they remain concrete implementation-documentation tasks; otherwise convert or remove them before implementation. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| scheduled-daily-refresh-window | Yes | T015, T017, T018 | Core scheduled flow covered. |
+| manual-recovery-refresh | Partial | T017, T010 | Initially covered only implicitly. |
+| fetch-eligible-source-changes | Yes | T012, T015 | Cutoff handling explicit. |
+| validate-normalize-source-data | Yes | T013, T014 | Includes malformed-source path via later tasks. |
+| fail-unsafe-candidate-before-publication | Yes | T021, T023, T025 | US2 coverage present. |
+| apply-validated-refresh-results | Yes | T014, T016 | Publication flow covered. |
+| quality-integrity-gating | Yes | T014, T021, T025 | Clear implementation/test coverage. |
+| no-change-success-without-new-version | Yes | T011, T016 | Explicitly covered. |
+| record-refresh-run-metadata | Yes | T019, T026, T027 | Metadata/audit tasks present. |
+| source-fetch-retry-and-failure | Yes | T020, T022, T025 | Retry/failure path covered. |
+| block-publication-on-integrity-failure | Yes | T021, T023, T025 | Clear US2 coverage. |
+| never-expose-partial-dataset | Yes | T021, T023, T025 | Covered through unsafe candidate/fallback flow. |
+| preserve-match-dataset-binding | Yes | T028, T029, T030, T031, T034 | Strong US3 coverage. |
+| new-match-adopts-newest-published-dataset | Yes | T028, T029, T031, T032, T033 | Covered. |
+| operator-visible-active-dataset-state | Partial | T019, T026, T033 | Initially implied rather than explicit. |
+| freshness-within-24-hours | Partial | T019, T027 | Initially no explicit enforcement/measurement task. |
+| publish-within-30-minutes | Partial | T015, T019 | Initially no explicit SLA measurement task. |
+
+### Constitution Alignment Issues
+
+- `C1`: Missing explicit task coverage for constitution-required function-level documentation on touched source files.
+- `I1`: No explicit task recorded the planned CI-quality gate evidence (`npm test && npm run lint`) before implementation readiness.
+
+### Unmapped Tasks
+
+- `T035`: quickstart documentation refresh
+- `T036`: plan/spec documentation refresh
+
+### Metrics
+
+- Total Requirements: **17**
+- Total Tasks: **38**
+- Coverage % (requirements with >=1 mapped task): **100%**
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **1**
+
+## Next Actions
+
+- Resolve `C1` before `/speckit.implement`.
+- Strongly consider resolving `G1` and `G2` before implementation so the task list fully covers the spec’s refined operational requirements.
+- Suggested commands:
+  - Manually edit `tasks.md` to add explicit coverage for manual recovery refresh, freshness/SLA enforcement, and source-file documentation discipline.
+  - Optionally rerun `/speckit.tasks` after refining the task decomposition if a regenerated task graph is preferred.
+
+Would you like me to suggest concrete remediation edits for the top 4 issues?
+
+#### My actions:
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Refined `tasks.md` to close the constitution and coverage gaps**
+	- **Why**:
+	  - Closed **C1** by adding an explicit cross-cutting documentation task for touched backend source files (`T039`).
+	  - Closed **G1** by adding an explicit freshness and publication-timing metrics task (`T035`) for the 24-hour staleness window and 30-minute publication target.
+	  - Closed **G2** by refining `T017` so the refresh start controller explicitly handles scheduled and manual-recovery triggers.
+	  - Closed **U1** by refining `T026` and `T027` so operator-visible active dataset fields are explicitly implemented rather than implied.
+	  - Closed **I1** by adding an explicit CI-validation task that runs `npm test && npm run lint` and records UC-38 evidence (`T040`).
+	  - Closed **U2** by rewriting the polish tasks so they are concrete implementation-documentation/validation work rather than vague artifact maintenance.
+	- **Expected/achieved outcome**: `tasks.md` now explicitly covers constitution-required documentation discipline, manual recovery semantics, operator-visible active dataset reporting, SLA/freshness measurement, and CI gate evidence.
+
+Go/no-go recommendation:
+- **Go**. The previously reported critical and high-severity blockers have been addressed in the task list.
+
+------------------------------------------------
+
+After applying the task refinements to close the above issues, the following metrics were found:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily scaffolding and cross-cutting work not expected to map to a single requirement key:
+- T001, T002, T003, T004, T005, T006, T007, T008, T036, T037, T038, T039, T040
+
+### Metrics
+- Total Requirements: **17**
+- Total Tasks: **40**
+- Coverage % (requirements with >=1 mapped task): **100%**
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-38 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
 # UC-40
 
 ## Specification Analysis Report

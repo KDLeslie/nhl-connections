@@ -1670,6 +1670,61 @@ Result: **Pass** for a standard PR review gate.
 
 Reason: The UC-37 spec package was tightened to define normalized ingestion inputs, explicit create-versus-update behavior, duplicate-evidence consolidation, stale-relationship retention semantics, batch-status meanings, indexing-lag thresholds, observability signals, retry versus manual-intervention boundaries, mixed-readiness validation behavior, and direct FR-to-artifact traceability. Both UC-37 checklist files are now fully satisfied.
 
+## UC-38
+
+### UC-38 Checked Checklist (refresh-review.md)
+
+- [x] CHK001 Are all main success-flow stages from scheduled trigger through completion recording explicitly represented in the requirements set? [Completeness, Spec §User Story 1, Spec §FR-001-FR-007]
+- [x] CHK002 Are the no-change refresh requirements fully specified, including success status, unchanged publication state, and recorded outcome? [Completeness, Spec §Clarifications, Spec §User Story 1, Spec §FR-006a]
+- [x] CHK003 Are both failure classes from UC-38, source-fetch failure and integrity-check failure, each given distinct requirement coverage rather than being merged into one vague failure path? [Completeness, Spec §User Story 2, Spec §FR-008-FR-010]
+- [x] CHK004 Are overlap-handling requirements defined for both already active matches and newly eligible validation contexts after publication? [Completeness, Spec §User Story 3, Spec §FR-012-FR-013]
+- [x] CHK005 Does the spec define the operator-visible information required to understand which dataset remains authoritative after success, no-change, or failure outcomes? [Completeness, Spec §FR-007, Spec §FR-014-FR-015, Plan §Phase 1]
+- [x] CHK006 Is the phrase "new or changed NHL source records" bounded clearly enough to avoid ambiguity about whether deletions, corrections, and roster removals belong to the refresh scope? [Clarity, Ambiguity, Spec §FR-002, Spec §FR-004]
+- [x] CHK007 Is the exact same-day cutoff rule stated consistently and unambiguously wherever source eligibility is referenced? [Clarity, Spec §Clarifications, Spec §Assumptions, Spec §FR-002a, Contract §Start Daily Refresh Run]
+- [x] CHK008 Is "last known good dataset" defined precisely enough to distinguish it from merely "previously published" or "most recent attempted" dataset states? [Clarity, Spec §User Story 2, Spec §Key Entities, Data Model §PublishedDatasetVersion]
+- [x] CHK009 Is "validation context ends" explicit enough to let reviewers determine when an active match may release its dataset binding? [Clarity, Ambiguity, Spec §User Story 3, Spec §FR-012, Data Model §MatchValidationBinding]
+- [x] CHK010 Is "in time for the next scheduled day of gameplay validation" narrowed sufficiently by measurable criteria, without leaving an extra undefined timing interpretation? [Clarity, Spec §FR-016-FR-016a]
+- [x] CHK011 Do the user stories, functional requirements, and success criteria all agree that a no-change run is successful and does not create a replacement published dataset version? [Consistency, Spec §User Story 1, Spec §Assumptions, Spec §FR-006a, Spec §SC-001]
+- [x] CHK012 Are the active-match overlap rules consistent between the specification, data model, and contract language about version binding and new-match adoption? [Consistency, Spec §FR-012-FR-013, Data Model §MatchValidationBinding, Contract §Get Active Validation Dataset]
+- [x] CHK013 Do failure-handling requirements align across the spec and design artifacts on whether failed or partial candidate datasets can ever become authoritative? [Consistency, Spec §FR-010-FR-011, Data Model §CandidateDatasetVersion, Contract §Behavioral Guarantees]
+- [x] CHK014 Are freshness requirements consistent between the 24-hour staleness rule in the spec and the published-dataset lifecycle described in the data model? [Consistency, Spec §FR-014a, Spec §SC-006, Data Model §PublishedDatasetVersion]
+- [x] CHK015 Are the measurable outcomes specific enough that a reviewer can distinguish requirement quality issues from implementation test procedures? [Acceptance Criteria, Measurability, Spec §Success Criteria]
+- [x] CHK016 Do the success criteria cover all three prioritized scenario classes: successful publication, failure fallback, and overlap consistency? [Coverage, Acceptance Criteria, Spec §SC-001-SC-006]
+- [x] CHK017 Is the 30-minute publication target tied clearly to successful runs only, without creating ambiguity about how failed or no-change runs should be evaluated? [Clarity, Acceptance Criteria, Spec §FR-016a, Spec §SC-005]
+- [x] CHK018 Are primary, alternate, exception, and recovery-style requirement scenarios all represented, including retry exhaustion and safe continuation on the last known good dataset? [Coverage, Spec §User Stories, Spec §Edge Cases, Spec §FR-008-FR-015]
+- [x] CHK019 Does the spec clearly distinguish refresh-run completion recording from successful publication so reviewers can assess no-change and failed-run outcomes separately? [Coverage, Clarity, Spec §User Story 1, Spec §User Story 2, Spec §FR-007, Spec §FR-015]
+- [x] CHK020 Are scenario requirements defined for refreshes that begin after a previous day failed, including whether the system resumes normal attempt behavior without manual state cleanup? [Coverage, Edge Case, Spec §Edge Cases]
+- [x] CHK021 Are requirements explicit for candidate datasets that partially apply updates before failure, including the prohibition on exposing partial authoritative state? [Edge Case, Spec §Edge Cases, Spec §FR-011]
+- [x] CHK022 Does the spec define what should happen if the source is reachable but returns malformed or normalization-breaking data, beyond simply failing integrity review? [Gap, Edge Case, Spec §Edge Cases, Spec §FR-003-FR-005]
+- [x] CHK023 Are requirements present for the boundary case where publication occurs while multiple active matches are at different lifecycle stages? [Coverage, Edge Case, Spec §Edge Cases, Spec §FR-012-FR-013]
+- [x] CHK024 Are reliability requirements specified for retry behavior, alert visibility, and fallback continuity in a way that is reviewable without inventing implementation details? [Non-Functional, Spec §FR-008-FR-010, Plan §Technical Context]
+- [x] CHK025 Are observability requirements defined clearly enough to know which run metadata, active dataset identity, and failure reasons must be visible to operators? [Non-Functional, Completeness, Spec §FR-007, Spec §FR-014-FR-015, Data Model §RefreshFailureAlert]
+- [x] CHK026 Are security and access-boundary requirements sufficiently specified for privileged refresh controls and operator visibility, while keeping normal gameplay roles out of scope? [Non-Functional, Security, Spec §CR-003, Contract §Roles]
+- [x] CHK027 Are performance and freshness requirements measurable and scoped to the user-facing outcome, rather than relying on unbounded operational language such as "safe" or "current"? [Measurability, Spec §FR-014a, Spec §FR-016a, Spec §SC-005-SC-006]
+- [x] CHK028 Are assumptions about valid source credentials, operational ingestion pipeline, and scheduler availability clearly separated from guaranteed system behavior? [Assumption, Spec §Assumptions]
+- [x] CHK029 Does the spec document the dependency on NHL source availability and distinguish dependency failure requirements from ordinary business-rule failure requirements? [Dependency, Spec §Assumptions, Spec §FR-008-FR-009]
+- [x] CHK030 Are the unchanged SQLite and Neo4j ownership boundaries stated consistently enough that reviewers can confirm this feature does not silently expand data-domain scope? [Dependency, Consistency, Spec §CR-002, Plan §Technical Context]
+- [x] CHK031 Is there any unresolved ambiguity about whether "daily refresh" is a strict once-per-day requirement or a named cadence that still allows manual recovery runs? [Ambiguity, Spec §FR-001, Plan §Research Decision 1, Contract §Start Daily Refresh Run]
+- [x] CHK032 Do any sections conflict on whether operators need only passive visibility or also an approved manual recovery trigger path? [Conflict, Plan §Summary, Plan §Phase 0, Contract §Roles]
+- [x] CHK033 Are terms such as "active dataset", "published dataset", "last known good dataset", and "candidate dataset" used consistently enough to avoid reviewer confusion across spec, plan, and data model? [Consistency, Traceability, Spec §Key Entities, Plan §Summary, Data Model §Entities]
+
+#### Summary: 33/33 items checked complete.
+
+### UC-38 validation outcome (refresh-review.md)
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All checklist items are now satisfied after tightening the requirement package around source-change scope, malformed-source handling, operator-visible refresh outcome metadata, explicit match-binding end conditions, no-change run success semantics, and the distinction between required scheduled daily refreshes and approved manual recovery refreshes.
+
+### Specification corrections made
+
+- Added explicit requirement language that "new or changed" source records include additions, corrections, and removals that affect authoritative teammate-validation data.
+- Defined the `last known good dataset` more precisely and aligned that definition across the spec and data model.
+- Clarified that a match validation context ends only when the match concludes, is abandoned, or otherwise stops accepting authoritative validation requests.
+- Added malformed-source handling requirements so unsafe candidate datasets fail before publication and cannot become authoritative.
+- Expanded refresh outcome visibility requirements so operators can identify publication changes, fallback state, source cutoff, and the run that established the active dataset.
+- Clarified that the scheduled daily refresh cadence is mandatory, while approved `admin` or backend manual recovery runs are supplemental and do not replace the daily schedule.
+
 ## UC-40
 
 **Q1. Which checklist focus should be mandatory for this UC-40 run?**

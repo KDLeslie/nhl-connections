@@ -538,6 +538,55 @@ I also checked the parallel markers and polish tasks for hidden blockers:
 
 So, there are no invalid blocking dependencies in the UC-37 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-38
+
+There was one real task-sequencing inconsistency in `specs/038-daily-connection-refresh/tasks.md`, and it has been fixed.
+
+The implementation phases themselves were mostly sound: Setup precedes Foundational, Foundational blocks all story work, and each user story preserves a coherent internal order with tests before implementation. The real issue was in the execution-order notes and the parallel team guidance.
+
+The prior task file said:
+
+- US2 depends functionally on US1 refresh orchestration surfaces
+- US3 depends functionally on US1 publication surfaces and foundational dataset-binding infrastructure
+
+But it also said:
+
+- user stories can proceed in parallel after Foundational
+- the parallel team strategy could assign Developer B to US2 and Developer C to US3 immediately after Foundational
+
+That was inconsistent. It did not create a circular dependency, but it did create an unsafe execution model because US2 and US3 both extend shared US1 publication surfaces. As written, the dependency notes and team strategy could cause premature parallel work on shared files before US1 stabilized them.
+
+### Actions Taken
+
+I updated `specs/038-daily-connection-refresh/tasks.md` to make the real sequencing explicit:
+
+- The phase dependency section now states that US1 starts first as the MVP slice.
+- It explicitly states that US2 depends on US1 refresh orchestration/publication surfaces.
+- It explicitly states that US3 depends on US1 publication surfaces and foundational dataset-binding infrastructure.
+- It clarifies that US2 and US3 may overlap only after the shared US1 surfaces they extend are stable enough to avoid blocking file contention.
+- The `Parallel Opportunities` section now includes a shared-surface note explaining that US2 and US3 are not fully parallel story tracks until US1 stabilizes the shared files.
+- The `Parallel Team Strategy` section now sequences the team correctly: finish Setup + Foundational, implement US1 first, then branch US2 and US3 after US1 shared publication surfaces stabilize.
+
+### Post-Fix Assessment
+
+After that refinement, there are no invalid blocking dependencies in the UC-38 task sequence.
+
+The remaining dependencies are intentional and valid:
+
+- Setup first, then Foundational work, is correct.
+- Phase 2 is appropriately blocking because shared models, repositories, authorization, response mapping, traceability support, and authoritative dataset binding are common prerequisites.
+- US1 is correctly first because it establishes the refresh and publication surfaces extended later by US2 and US3.
+- US2 extends the failure/fallback path on top of the same refresh lifecycle established in US1.
+- US3 extends overlap-safe dataset binding after the publication lifecycle and binding infrastructure are established.
+- Phase 6 validation and documentation tasks remain correctly placed after implementation work.
+
+### Validation Result
+
+- Status: Pass after task-sequencing refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/038-daily-connection-refresh/tasks.md`
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).

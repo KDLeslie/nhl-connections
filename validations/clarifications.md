@@ -843,6 +843,38 @@ Options
 #### My response: B
 ----------------------------------------
 
+## UC-38
+
+## Question 1: What source-data cutoff should the daily refresh use for same-day changes?
+Options
+- A: Include all source changes available up to the exact refresh start time
+- B: Include only changes available at least 1 hour before refresh start; newer changes wait for the next daily run
+- C: Include only changes available by the end of the previous day; all same-day changes wait for the next run
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 2: What is the maximum acceptable dataset staleness after the last successful published refresh?
+Options
+- A: Maximum acceptable staleness is 12 hours from the last successful published refresh
+- B: Maximum acceptable staleness is 24 hours from the last successful published refresh
+- C: Maximum acceptable staleness is 48 hours from the last successful published refresh
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 3: What should happen when a daily refresh finds no qualifying source changes?
+Options
+- A: Publish a new dataset version every day, even when the underlying NHL relationship data is unchanged
+- B: Keep the current published dataset when no qualifying changes exist, but record the refresh run as successful with no publication change
+- C: Mark the refresh as skipped when no qualifying changes exist, with no success record unless an operator reviews it
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?

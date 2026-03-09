@@ -1121,6 +1121,61 @@ Overall validation result: **pass after refinement**.
 
 Conclusion: UC-37 `plan.md` now matches the constitution’s architectural intent, and `data-model.md` plus `contracts/player-relationship-graph-api.md` are congruent with the current functional requirements in `spec.md`.
 
+## UC-38
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps SQLite ownership unchanged for identity/social/leaderboard scope, keeps Neo4j ownership unchanged for NHL relationship-validation data, preserves backend ownership for scheduled refresh orchestration and dataset-version routing, and keeps MVC separation explicit.
+
+Architecture decisions were close to constitutional intent, but one structural refinement was needed before pass: the planned source tree still implied nested `frontend/tests` and `backend/tests` directories instead of emphasizing the constitution’s frontend component-folder discipline and the project’s shared top-level contract/integration test ownership.
+
+Refinement applied:
+- Removed nested `frontend/tests` and `backend/tests` from the planned source tree.
+- Updated the structure decision so shared integration/contract coverage is explicitly owned by top-level `tests/`, while any future frontend work must stay in per-component folders with code, tests, and Storybook files.
+
+After refinement, `plan.md` is aligned with the constitution and the intended project architecture.
+
+### data_model.md check
+
+The data model covers the feature’s core FR set:
+- scheduled and manual-recovery refresh initiation semantics
+- source cutoff and publication-change tracking
+- candidate dataset validation/integrity gating
+- published dataset freshness and last-known-good fallback semantics
+- active match dataset bindings during overlap
+- operator-visible refresh failure alerts
+
+Congruence refinements were needed:
+- `data-model.md` still had duplicate `Description` lines for `DailyRefreshRun` and `PublishedDatasetVersion`.
+- Traceability references lagged the refined FR set and did not explicitly cover `FR-001a`, `FR-003a`, `FR-007a`, or `FR-014b`.
+- `DailyRefreshRun` did not yet model the spec-required distinction between a newly published active dataset and a last-known-good active dataset after the run.
+
+Refinement applied:
+- Removed the duplicated description remnants and kept the refined canonical descriptions.
+- Expanded traceability references to cover the newer FRs added during clarification and checklist refinement.
+- Added `activeDatasetStateAfterRun` to `DailyRefreshRun` with validation rules that distinguish `newly_published` from `last_known_good`.
+
+After refinement, `data-model.md` is congruent with the current FR set in `spec.md`.
+
+### contracts interfaces check
+
+The contract is now congruent with the current functional requirements:
+- `Start Daily Refresh Run` covers scheduled cadence, approved manual recovery runs, exact cutoff policy, no-change behavior, and eligible source-change scope.
+- `Get Daily Refresh Run Status` covers publication change visibility, failure outcomes, and authoritative post-run dataset state.
+- `Get Active Validation Dataset` covers active-match binding preservation, new-match adoption, and authoritative published-dataset-only routing.
+
+Congruence refinements were needed:
+- Contract traceability annotations lagged the refined FR set and did not explicitly reference `FR-001a`, `FR-003a`, `FR-006a`, `FR-007a`, or `FR-014b`.
+- The status response exposed the post-run active dataset version but did not explicitly expose whether that active dataset was newly published or last-known-good, which the refined spec now requires for operator visibility.
+
+Refinement applied:
+- Expanded contract traceability annotations to cover the refined FR set.
+- Added `activeDatasetStateAfterRun` to the refresh-run status response schema.
+
+Overall validation result: **pass after refinement**. The architectural decisions and tech stack in `plan.md` now match the constitutional intent, and `data-model.md` plus `contracts/daily-connection-refresh-api.md` are congruent with the current functional requirements in `spec.md`.
+
 ## UC-40
 
 ### plan.md check
