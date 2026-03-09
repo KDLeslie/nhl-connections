@@ -259,6 +259,17 @@ The contract is congruent with the current functional requirements:
 Congruence refinement was needed:
 - FR traceability annotations in the contract lagged the newer FR IDs (`FR-002a`, `FR-005a`, `FR-006a`) even though the interface semantics already supported them.
 
+Refinement applied:
+- Updated contract FR traceability annotations to explicitly map `FR-002a`, `FR-005a`, and `FR-006a`.
+
+After refinement, the interface contract is congruent with the current functional requirements in `spec.md`.
+
+### UC-13 validation outcome
+
+Result: **Pass** after minor refinement.
+
+Reason: Plan architecture and tech-stack decisions already matched the constitution. One small cross-artifact drift remained between the participant-visible listing contract and the data model, plus lagging FR traceability annotations in the contract. Those issues are now corrected, and the plan/design package is congruent with the current UC-13 functional requirements.
+
 ## UC-14
 
 ### plan.md check
@@ -313,17 +324,6 @@ Refinement applied:
 - Added explicit behavioral guarantee that every `rolled_back_after_failure` outcome creates a recovery incident and dispatches an operator-visible alert outside the participant gameplay interface.
 
 Overall validation result: **pass after refinement**. The architectural decisions and tech stack in `plan.md` now match the constitutional intent, and `data-model.md` plus `contracts/powerup-consumption-finalization-api.md` are congruent with the current functional requirements in `spec.md`.
-
-Refinement applied:
-- Updated contract FR traceability annotations to explicitly map `FR-002a`, `FR-005a`, and `FR-006a`.
-
-After refinement, the interface contract is congruent with the current functional requirements in `spec.md`.
-
-### UC-13 validation outcome
-
-Result: **Pass** after minor refinement.
-
-Reason: Plan architecture and tech-stack decisions already matched the constitution. One small cross-artifact drift remained between the participant-visible listing contract and the data model, plus lagging FR traceability annotations in the contract. Those issues are now corrected, and the plan/design package is congruent with the current UC-13 functional requirements.
 
 ## UC-15
 
@@ -1464,7 +1464,7 @@ Congruence gaps remain against current `spec.md` FR details:
 
 Overall validation result: **did not pass yet**. The branch is close, but not fully congruent with all current FR details in `spec.md`. Rerun/refine plan generation so `data-model.md` and `contracts/invalid-player-errors-api.md` explicitly encode FR-017, FR-018, FR-019, and FR-020 semantics.
 
-## UC-44 rerun/refinement
+### UC-44 rerun/refinement
 
 ### plan.md check
 
