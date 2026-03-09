@@ -3002,6 +3002,119 @@ Primarily scaffolding and cross-cutting work not expected to map to a single req
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-39 Analyze Validation
+
+**Feature**: `039-explain-valid-connection`  
+**Date**: 2026-03-09  
+**Artifacts Reviewed**:
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/039-explain-valid-connection/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/039-explain-valid-connection/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/039-explain-valid-connection/tasks.md`
+
+## Previous `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| I1 | Inconsistency | HIGH | `specs/039-explain-valid-connection/tasks.md` `T026`, `specs/039-explain-valid-connection/spec.md` `FR-005`-`FR-006`, `specs/039-explain-valid-connection/contracts/connection-explanation-api.md` `Policy Rules` | `T026` implied adding invalid-result handling to the explanation history API, but the spec and contract state rejected submissions must never use the accepted-explanation interface. | Re-scope `T026` to rejection feedback wiring outside the accepted-explanation history API, or remove it if US2 is already covered by service/UI suppression tasks. |
+| I2 | Inconsistency | MEDIUM | `specs/039-explain-valid-connection/plan.md` `Project Structure`, `specs/039-explain-valid-connection/tasks.md` `Path Conventions`, `T004`, `T013`-`T046` | The plan’s source tree showed `backend/tests/` and `frontend/tests/`, while tasks consistently placed contract/integration tests in top-level `tests/`. | Normalize the intended test location in `plan.md` and `tasks.md` to one convention. |
+| C1 | Coverage Gap | MEDIUM | `specs/039-explain-valid-connection/plan.md` `Testing`, `specs/039-explain-valid-connection/spec.md` `SC-007`, `specs/039-explain-valid-connection/tasks.md` `T046` | The plan’s testing summary named latency verification for `SC-006` but not `SC-007`, even though the spec and tasks included retrieval-latency requirements. | Update plan testing language to explicitly include `SC-007` retrieval-latency validation. |
+| C2 | Coverage Gap | MEDIUM | `specs/039-explain-valid-connection/spec.md` `User Story 4`, `specs/039-explain-valid-connection/tasks.md` `User Story Dependencies` | `tasks.md` made US4 depend on US3, but US4’s independent test only needs accepted explanation, warning generation, and history replay, which are rooted in US1 plus US4 tasks. | Remove the US4→US3 dependency unless shared implementation is intentionally required and documented in the spec/plan. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| accepted-explanation-on-valid-move | Yes | T013-T022 | Live explanation event, UI, history |
+| explanation-derived-from-supporting-evidence | Yes | T016, T017, T039-T040 | Backend service and warning handling |
+| retrieve-supporting-evidence-after-acceptance | Yes | T016 | Explicit service task |
+| format-explanation-before-display-or-history | Yes | T016, T017, T018 | Service + live/history surfaces |
+| present-explanation-in-live-turn-result | Yes | T017, T019-T021 | Event + frontend live view |
+| preserve-explanation-for-history-review | Yes | T014, T018, T021, T043-T044 | History endpoint and UI |
+| include-key-supporting-context | Yes | T016, T019-T020 | Team/season/game type rendering |
+| key-context-is-team-season-game-type | Yes | T016, T019-T020 | Same coverage as above |
+| missing-fields-use-failure-behavior | Yes | T037-T044 | Warning flows cover incomplete/unavailable cases |
+| warning-distinguishes-incomplete-vs-unavailable | Yes | T037-T044 | Contract/integration/component coverage |
+| invalid-submissions-show-rejection-feedback | Yes | T023-T029 | One task conflicted on API placement before remediation |
+| rejected-moves-never-show-explanation | Yes | T023-T029 | Suppression and UI separation |
+| show-one-primary-explanation-by-default | Yes | T030-T036 | Supporting-record review flow |
+| allow-review-of-additional-supporting-records | Yes | T030-T036 | Retrieval endpoint + UI |
+| additional-records-must-match-accepted-move | Yes | T032-T033 | Service ordering and endpoint behavior |
+| all-active-participants-can-review-live-records | Yes | T031-T035 | Integration + UI visibility |
+| explicit-empty-result-when-no-additional-records | Yes | T030-T035 | Empty-result contract and UI |
+| supporting-record-review-must-not-revalidate | Yes | T032-T033 | Service and endpoint logic |
+| keep-move-accepted-on-post-validation-failure | Yes | T037-T044 | Warning flow coverage |
+| show-transparency-warning-on-failure | Yes | T037-T044 | Contract + integration + UI |
+| record-issue-for-correction | Yes | T039-T040 | Repository + service |
+| preserve-single-authoritative-outcome | Yes | T015-T017, T025 | Acceptance flow and rejection suppression |
+| history-must-match-live-explanation-context | Yes | T014-T018, T043-T044 | History replay tasks |
+| history-must-replay-warning-context | Yes | T037, T039, T043-T044 | Explicit warning replay |
+| live-explanation-latency-target | Yes | T015, T046, T050 | Integration timing + quickstart validation |
+| live-explanation-p95-within-1s | Yes | T015, T046, T050 | Same as above |
+| retrieval-latency-target | Yes | T030, T037, T046, T050 | Plan wording lagged before remediation |
+| next-turn-progression-after-explanation | Yes | T015-T017 | Data model/contract/task coverage present |
+| architecture-boundary-preservation | Yes | T001-T012, T045 | Backend/frontend split maintained |
+| data-ownership-boundaries | Yes | T045 | SQLite/Neo4j verification explicit |
+| security-rbac-boundaries | Yes | T008, T033, T043 | Live/history/supporting-record access |
+| real-time-server-authoritative-integrity | Yes | T009-T010, T015, T040 | Authoritative orchestration and warning behavior |
+| test-and-ci-obligations | Yes | T013-T015, T023-T024, T030-T031, T037-T038, T046, T050 | Integration + contract coverage present |
+| traceability-to-uc-sc-at | Yes | T012, T047 | Traceability comments and quickstart refs |
+| documentation-and-storybook-obligations | Yes | T022, T029, T036, T048-T049 | Storybook and docs tasks present |
+
+### Constitution Alignment Issues
+- None found at `CRITICAL` severity.
+- The artifacts generally respected frontend/backend separation, RBAC, server-authoritative multiplayer behavior, testing gates, and documentation obligations.
+
+### Unmapped Tasks
+- `T026` was only partially mapped and conflicted with the spec/contract boundary for rejected submissions.
+- All other tasks had at least one plausible requirement or constitution mapping.
+
+### Metrics
+- Total Requirements: `35`
+- Total Tasks: `50`
+- Coverage % (requirements with >=1 task): `100%`
+- Ambiguity Count: `0`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/039-explain-valid-connection/tasks.md` to remove the rejected-history API contradiction:
+   - Re-scoped `T026` from backend history-API mapping to frontend invalid-result feedback state mapping in `frontend/src/services/connectionExplanationClient.ts`.
+   - This keeps rejected submissions out of the accepted-explanation history interface, matching `FR-005`, `FR-006`, and the contract policy rules.
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/039-explain-valid-connection/plan.md` to normalize the test-location convention:
+   - Removed `backend/tests/` and `frontend/tests/` from the source-tree illustration.
+   - Clarified that shared contract and integration coverage is owned by top-level `tests/`.
+
+3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/039-explain-valid-connection/plan.md` to align testing scope with the spec and tasks:
+   - Expanded the testing summary to include latency verification for both `SC-006` and `SC-007`.
+
+4. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/039-explain-valid-connection/tasks.md` to preserve user-story independence:
+   - Removed the hard US4 dependency on US3 from the phase and user-story dependency sections.
+   - Clarified that US4 may reuse shared review/history surfaces if US3 is already complete, but remains independently deliverable after US1.
+
+## Post-Remediation Status
+
+| Finding ID | Outcome |
+|------------|---------|
+| I1 | Resolved |
+| I2 | Resolved |
+| C1 | Resolved |
+| C2 | Resolved |
+
+Updated metrics after remediation:
+- Total Requirements: `35`
+- Total Tasks: `50`
+- Coverage %: `100%`
+- Ambiguity Count: `0`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+
+Recommendation after remediation:
+- UC-39 is ready to proceed to implementation from the perspective of cross-artifact consistency, coverage, and constitution alignment.
+
 # UC-40
 
 ## Specification Analysis Report

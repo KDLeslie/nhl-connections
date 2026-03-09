@@ -1176,6 +1176,54 @@ Refinement applied:
 
 Overall validation result: **pass after refinement**. The architectural decisions and tech stack in `plan.md` now match the constitutional intent, and `data-model.md` plus `contracts/daily-connection-refresh-api.md` are congruent with the current functional requirements in `spec.md`.
 
+## UC-39
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check looks good. The plan uses the constitution-required React frontend + Node.js backend split, keeps SQLite ownership unchanged for identity/profile/social/leaderboard scope, keeps Neo4j ownership unchanged for NHL relationship-validation data, preserves backend ownership for authoritative explanation generation and history retrieval, and keeps MVC separation explicit.
+
+Architecture decisions were largely aligned with constitutional intent on the first pass:
+- frontend/backend remain separated at the top level
+- explanation generation and supporting-record selection stay backend-owned
+- frontend work is scoped to per-component folders with tests and Storybook
+- RBAC, real-time integrity, quality, and traceability gates are explicit
+
+No constitution violations were found in `plan.md`.
+
+### data_model.md check
+
+The data model covers the feature’s core FR set:
+- accepted explanation snapshot persistence
+- supporting evidence and supporting-record review data
+- post-validation warning records
+- authoritative live accepted-result payload state
+- history replay state for accepted explanations
+
+Congruence refinement was needed:
+- `LiveAcceptedExplanationResult` did not yet encode the `nextTurnReady` guarantee that appears in the contract and is required by `FR-015`.
+
+Refinement applied:
+- Added `nextTurnReady` to `LiveAcceptedExplanationResult` with a validation rule that confirms explanation publication does not block authoritative next-turn progression.
+
+After refinement, `data-model.md` is congruent with the current FR set in `spec.md`.
+
+### contracts interfaces check
+
+The contract is now congruent with the current functional requirements:
+- the live accepted-explanation event covers accepted explanation delivery, warning semantics, and next-turn readiness
+- the supporting-record retrieval interface covers participant-scoped review of additional supporting records and explicit empty-result behavior
+- the history retrieval interface covers replay of the accepted explanation snapshot and warning context
+
+Congruence refinements were needed:
+- Contract traceability annotations lagged the refined FR set and did not explicitly reference `FR-001b`, `FR-001c`, `FR-004c`, `FR-008c`, `FR-008d`, `FR-013a`, or `FR-014b`.
+
+Refinement applied:
+- Expanded contract support annotations on the live event, supporting-record retrieval, and historical explanation retrieval interfaces to cover the current FR set.
+
+Overall validation result: **pass after refinement**. The architectural decisions and tech stack in `plan.md` match the constitutional intent, and `data-model.md` plus `contracts/connection-explanation-api.md` are congruent with the current functional requirements in `spec.md`.
+
 ## UC-40
 
 ### plan.md check

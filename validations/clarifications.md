@@ -875,6 +875,28 @@ Options
 #### My response: B
 ----------------------------------------
 
+## UC-39
+
+## Question 1: What supporting context must every accepted-connection explanation include?
+Options
+- A: The explanation must name the shared team, season, and game type used to justify the accepted connection.
+- B: The explanation must name only the shared team.
+- C: The explanation can use any brief evidence summary, with no fixed required fields.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
+## Question 2: Who can review additional supporting records for an accepted connection during the live match?
+Options
+- A: All active match participants can review additional supporting records for an accepted connection.
+- B: Only the submitting player can review additional supporting records during the live match.
+- C: No one can review them live; they are history/admin only.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?

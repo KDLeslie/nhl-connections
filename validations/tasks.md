@@ -587,6 +587,35 @@ The remaining dependencies are intentional and valid:
 - Files updated during remediation:
   - `specs/038-daily-connection-refresh/tasks.md`
 
+## UC-39
+
+There are phase-level blocking dependencies in `specs/039-explain-valid-connection/tasks.md`, but they are intentional and valid rather than problematic blockers.
+
+The sequence is coherent and non-circular:
+
+- Phase 1 setup creates the backend, frontend, client, and test scaffolding needed by all later work.
+- Phase 2 is correctly blocking because the shared explanation models, repository helpers, access helpers, orchestration service, realtime channel, and frontend payload adapters are common prerequisites for every user story.
+- User Story 1 is correctly first because it establishes the accepted-explanation lifecycle, live publication path, and history retrieval surfaces reused by the later stories.
+- User Story 2 validly depends on User Story 1 because rejection suppression is defined relative to the accepted-explanation interfaces established there.
+- User Story 3 validly depends on User Story 1 because additional supporting-record review extends the accepted explanation snapshot and live-display pipeline rather than introducing a separate workflow.
+- User Story 4 validly depends on User Story 1 and no longer has a hidden dependency on User Story 3; its warning and history-replay behavior can be implemented after the accepted-explanation lifecycle exists.
+
+I also checked the task list for hidden blockers caused by file contention or contradictory sequencing notes:
+
+- The tests-first tasks in each story are intentionally front-loaded and do not create deadlocks; they are expected to fail before implementation.
+- Tasks marked `[P]` that run in the same phase write to different files or to shared scaffolds that are already created earlier in the sequence.
+- The polish tasks are closure tasks only. They do not ask for later-phase evidence to exist before the sequence produces it, and they do not create a backward dependency into earlier phases.
+- The dependency notes and parallel-opportunity guidance are internally consistent with the current US4 dependency wording.
+
+So, there are no invalid blocking dependencies in the UC-39 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Validation Result
+
+- Status: Pass
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - None
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).

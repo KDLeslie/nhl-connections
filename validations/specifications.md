@@ -657,6 +657,37 @@ The success criteria are not direct restatements from UC-38/SC-38/AT-38, but the
 
 Validation result: pass for UC-38 under the updated criterion (clarification changes allowed).
 
+## UC-39
+
+Minor wording updates were made so the spec explicitly repeats the UC-39 continue-to-next-turn outcome after the accepted explanation is shown.
+
+User story 1 (Show a Clear Validity Explanation) is from the summary of UC-39, and is consistent with SC-39 main scenario narrative.
+Main acceptance scenario is repeated from AT-39-01.
+Main flow outcome (player submits a connection during their turn, the system validates it against teammate data, retrieves supporting evidence, formats a human-readable explanation including key metadata, displays the explanation in the turn result and match history, and players proceed to the next turn using the clarified result) is now repeated explicitly from UC-39 main flow, SC-39 main narrative, and AT-39-01 expected results.
+
+User story 2 (Show Rejection Feedback Instead of a Validity Explanation) is from the summary of UC-39 extension 2a, and is consistent with SC-39 Alternative Scenario 2a.
+Side flow is repeated from UC-39 extension 2a and SC-39 Alternative Scenario 2a.
+Side flow is repeated from AT-39-02.
+
+User story 3 (Review Additional Supporting Records) is from the summary of UC-39 extension 3a, and is consistent with SC-39 Alternative Scenario 3a.
+Side flow is repeated from UC-39 extension 3a and SC-39 Alternative Scenario 3a.
+Side flow is repeated from AT-39-03.
+The clarification-derived rule that all active match participants may review additional supporting records narrows visibility behavior but remains congruent with the use-case goal of minimizing disputes through transparent evidence review.
+
+User story 4 (Stay Transparent When Explanation Retrieval Fails) is from the summary of UC-39 extension 3b, and is consistent with SC-39 Alternative Scenario 3b.
+Side flow is repeated from UC-39 extension 3b and SC-39 Alternative Scenario 3b.
+Side flow is repeated from AT-39-04.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-015 map directly to UC-39/SC-39/AT-39 flow behavior for accepted-connection explanation generation, live turn-result display, history preservation, key-metadata explanation content, invalid-submission rejection feedback, multiple-supporting-record handling, post-validation explanation-failure handling, authoritative single-outcome enforcement, and next-turn progression after explanation display.
+FR-004a, FR-004b, and FR-008b come from the clarification session as the explicit shared team/season/game-type explanation content rule, missing-field fallback behavior, and live-match additional-record visibility rule, and are valid additions under the updated validation criterion.
+
+Key entities (Accepted Connection Explanation, Supporting Record, Explanation Context, Explanation Warning, Match History Explanation Entry), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-39/SC-39/AT-39, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-39 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.
