@@ -459,6 +459,31 @@ The dependency declarations in the execution-order section are internally consis
 
 So, there are no invalid blocking dependencies in the UC-34 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-35
+
+There was one real blocking dependency in `specs/035-real-game-validation/tasks.md`, and it has been fixed.
+
+The original Phase 6 order placed `T048` before `T056`. That was backwards for UC-35 because `T048` runs the contract and integration suites and records execution notes, while `T056` adds the authoritative latency instrumentation explicitly required to support `FR-014a` and the `T017` timing-validation path. In that order, the final validation step could have run before the measurement support it depends on existed.
+
+I fixed this by reordering the Phase 6 tasks so `T056` now comes before `T048`.
+
+After that correction, the remaining dependencies are intentional and valid:
+
+- Setup first, then foundational work, is correct.
+- Phase 2 is explicitly blocking before all user stories, and that is appropriate because schema definitions, auth/session guards, identity resolution, evidence lookup, evidence persistence, real-time publishing, and shared frontend state/client scaffolding are common prerequisites.
+- Within each user story, tests still come first, then backend implementation, then frontend integration, which is coherent and non-circular.
+- US2 and US3 remain valid after Phase 2 because they extend the shared validation pipeline without depending on future-phase artifacts.
+- The added UC-35 remediation tasks (`T049`-`T056`) now fit the declared execution model: evidence-review access and convergence tests sit inside their owning story phases, and the latency instrumentation now precedes final suite execution.
+
+So, there are no remaining invalid blocking dependencies in the UC-35 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Validation Result
+
+- Status: Pass after minor task-sequencing refinement
+- Remaining invalid blockers: 0
+- Files updated during remediation:
+  - `specs/035-real-game-validation/tasks.md`
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).

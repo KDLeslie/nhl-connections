@@ -756,6 +756,28 @@ Options
 #### My response: B
 ----------------------------------------
 
+## UC-35
+
+## Question 1: What counts as qualifying teammate overlap for validation?
+Options
+- A: Count a connection only if both players appeared in the same NHL game for the same team
+- B: Count a connection if both players were on the same NHL team roster in the same season, even without appearing in the same game
+- C: Count a connection if they were teammates in any professional game context linked to the NHL organization, including non-NHL call-up contexts
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
+## Question 2: Which NHL game types count for validation?
+Options
+- A: Count only regular season and playoff NHL games
+- B: Count regular season, playoffs, and preseason NHL games
+- C: Count any officially recorded NHL game type, including special-event formats
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?

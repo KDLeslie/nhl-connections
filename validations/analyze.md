@@ -2513,6 +2513,134 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-35
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| C1 | Coverage Gap | HIGH | `specs/035-real-game-validation/spec.md` `FR-004b`, `specs/035-real-game-validation/tasks.md` Phase 3 | The spec requires the submitting participant to be able to view the evidence reference, but tasks only created the review endpoint and store fetch flow; no explicit UI/view task or independent test verified the participant-facing explanation path. | Add a user-facing evidence-reference display task and at least one contract/integration test covering participant access and displayed evidence details. |
+| C2 | Coverage Gap | HIGH | `specs/035-real-game-validation/spec.md` `FR-004b`, `CR-003`, `specs/035-real-game-validation/tasks.md` Phase 2 and Phase 3 | The spec/contract allow limited `admin` operational review of evidence references, but no task explicitly implemented or tested the admin review authorization boundary. | Add backend authz tasks and contract tests for participant-vs-admin evidence-reference access rules. |
+| C3 | Coverage Gap | MEDIUM | `specs/035-real-game-validation/spec.md` `CR-004a`, `specs/035-real-game-validation/tasks.md` T022, T033, T042 | Real-time convergence is required for active participants, but tasks only published events; no explicit integration test checked recipient scope or same-outcome convergence across clients. | Add an integration test for authoritative validation-result delivery to all active participants and unchanged convergence on non-accepted outcomes. |
+| A1 | Ambiguity | MEDIUM | `specs/035-real-game-validation/spec.md` `FR-004b` | “Approved explanation or review flow” was underspecified. It was not clear whether this was a gameplay UI affordance, a post-submission modal, or API-only support. | Clarify the intended participant-facing flow in the spec so tasks can target the right UI and test shape. |
+| U1 | Underspecification | MEDIUM | `specs/035-real-game-validation/tasks.md` T017, `specs/035-real-game-validation/spec.md` `FR-014a` | Latency verification was tasked, but there was no explicit task to establish the authoritative timing capture basis defined in FR-014a; the test could end up measuring a different boundary. | Add a task to instrument or expose authoritative receipt-to-final-outcome timing consistently with FR-014a. |
+| I1 | Inconsistency | MEDIUM | `specs/035-real-game-validation/spec.md` US1 independent test, `specs/035-real-game-validation/tasks.md` Phase 3 | US1’s independent test in the spec included evidence recording, but tasks expanded the story to include evidence review access without updating the story’s independent validation target. | Either narrow US1 tasks to match the current independent test, or update the story test criterion to include participant evidence-reference viewing. |
+| D1 | Duplication | LOW | `specs/035-real-game-validation/tasks.md` T018, T029, T039 | Three separate tasks updated the same component test file across three story phases. This was workable but created avoidable overlap and weakened the value of `[P]` as a planning signal. | Consolidate into one evolving component-test task per story file set, or split into story-specific test files to avoid repeated edits to the same file. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| validate-submission-against-real-nhl-evidence | Yes | T011, T019, T020 | Core validation flow covered. |
+| retrieve-candidate-evidence-and-check-records | Yes | T008, T011, T019 | Evidence lookup and orchestration are covered. |
+| enforce-qualifying-overlap-and-exclusions | Yes | T008, T019, T030 | Includes no-evidence and exclusion handling. |
+| advance-chain-on-accepted-submission | Yes | T016, T019, T020 | Acceptance path covered. |
+| record-evidence-reference-details | Yes | T009, T015, T019, T021 | Recording covered. |
+| expose-evidence-reference-to-participant | Partial | T021, T025 | Backend/API/store work existed; no explicit UI/test coverage at the time of analysis. |
+| limit-evidence-review-to-approved-admin-paths | Partial | T006 | Generic auth middleware existed, but no explicit admin review task/test. |
+| reject-unsupported-connections-with-guidance | Yes | T026, T028, T030, T032, T034, T035 | Covered. |
+| resolve-or-block-ambiguous-identities | Yes | T027, T028, T031, T032, T033 | Covered. |
+| fail-closed-on-validation-unavailability | Yes | T036, T038, T040, T041 | Covered. |
+| preserve-stable-authoritative-state | Yes | T028, T038, T040, T044 | Covered for rejection/unavailable flows. |
+| allow-resubmission-after-recovery | Yes | T038, T043, T044 | Covered, though retry boundary instrumentation was implicit at the time of analysis. |
+| prevent-contradictory-outcomes | Yes | T011, T019, T030, T040 | Covered through orchestration tasks. |
+| apply-consistent-teammate-rules-match-wide | Yes | T011, T019, T030, T040 | Covered through shared validation service. |
+| meet-latency-target-with-authoritative-boundary | Partial | T017, T048 | Test existed, but authoritative measurement support was underspecified. |
+| preserve-architecture-and-data-boundaries | Yes | T001, T002, T005-T013 | Consistent with plan. |
+| enforce-auth-and-rbac | Partial | T006 | Generic guard existed; evidence-review boundary coverage was incomplete. |
+| deliver-authoritative-results-to-active-participants | Partial | T010, T022, T033, T042 | Publishing covered; recipient/convergence testing missing. |
+| maintain-traceability | Yes | T014, T047 | Covered. |
+| maintain-documentation-discipline | Yes | T045, T046, T047 | Covered. |
+
+**Constitution Alignment Issues:** None detected at CRITICAL severity. The plan matched the constitution after the earlier component-folder refinement. The remaining issues were coverage and clarity problems in spec/tasks, not constitution violations.
+
+**Unmapped Tasks:** None clearly unmapped. All tasks plausibly mapped to at least one story, requirement, or constitutional cross-cutting obligation.
+
+**Metrics:**
+- Total Requirements: **36**
+- Total Tasks: **48**
+- Coverage % (requirements with >=1 task): **100% if partial mappings count; 86% fully covered without partials**
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No CRITICAL issues blocked progress outright, but the HIGH issues should have been resolved before `/speckit.implement`.
+- Best next step from the original analysis: refine `tasks.md` (and possibly `spec.md` for FR-004b wording) to cover participant evidence-reference viewing, admin review authorization/testing, and real-time convergence validation.
+- Suggested commands from the original analysis:
+  - Manually edit `tasks.md` to add missing coverage for `FR-004b`, `CR-003`, and `CR-004a`
+  - Manually edit `spec.md` to clarify “approved explanation or review flow” if tighter task targeting was needed
+  - Re-run `/speckit.analyze` after those edits
+  - Proceed to `/speckit.implement` only if comfortable carrying those gaps into implementation
+
+Would you like me to suggest concrete remediation edits for the top 4 issues?
+
+#### My actions:
+
+Validation decision after remediation: **Pass for progression to implementation**.
+
+Chosen actions executed:
+
+1. **Updated `/specs/035-real-game-validation/spec.md`**
+	- Refined **US1 Independent Test** so it explicitly includes the participant evidence-review flow for an accepted move.
+	- Rewrote **FR-004b** to explicitly require a **player-facing evidence-review view** showing the supporting NHL game, team, and game type, while preserving restricted `admin` operational review access.
+
+2. **Updated `/specs/035-real-game-validation/tasks.md`**
+	- Added explicit participant/admin evidence-reference access coverage:
+	  - `T049` contract test for participant/admin access rules
+	  - `T052` backend authorization checks in `evidenceReferenceController.js`
+	- Added explicit participant-facing evidence-review implementation/testing:
+	  - `T050` integration test for evidence-review display flow
+	  - `T053` implementation task for `ValidationEvidencePanel.tsx`
+	  - `T054` Storybook task for the evidence-review panel
+	- Added explicit real-time convergence coverage:
+	  - `T051` accepted multi-client convergence integration test
+	  - `T055` unavailable multi-client convergence integration test
+	- Added explicit authoritative latency instrumentation coverage for **FR-014a**:
+	  - `T056` `validationLatencyMetricsService.js`
+	- Updated the **Phase 3 independent test** so it now includes participant access to the evidence-review view, matching the spec-level story contract.
+	- Removed the repeated single test-file pattern flagged in `D1` by splitting component tests into:
+	  - `ValidationFeedback.accepted.test.tsx`
+	  - `ValidationFeedback.rejected.test.tsx`
+	  - `ValidationFeedback.unavailable.test.tsx`
+	- Updated the cross-cutting frontend documentation task to reference the split test files and the new `ValidationEvidencePanel` artifacts instead of the old consolidated `ValidationFeedback.test.tsx` path.
+
+3. **Issue closure summary**
+	- **C1** resolved: participant evidence-reference viewing now has explicit UI, test, and contract coverage.
+	- **C2** resolved: participant-vs-admin evidence-reference authorization now has explicit backend and contract-test coverage.
+	- **C3** resolved: authoritative multi-client convergence now has explicit integration-test coverage.
+	- **A1** resolved: the “approved explanation or review flow” ambiguity is now explicit in FR-004b.
+	- **U1** resolved: authoritative timing instrumentation is now explicitly tasked via `T056`.
+	- **I1** resolved: both the spec and `tasks.md` now include the evidence-review step in the US1 independent test, so the story contract matches the planned work.
+	- **D1** resolved: repeated edits to one component test file were split into story-specific test files, and downstream polish/docs work now targets those split files consistently.
+
+------------------------------------------------
+
+After applying the remediation changes, the following metrics were found for UC-35:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily setup/foundational/polish tasks not tied to a single requirement key (expected and acceptable when tracked as scaffolding/documentation/validation work):
+- T001, T002, T003, T004, T005, T006, T007, T008, T010, T012, T013, T014, T045, T046, T047, T048, T056
+
+### Metrics
+- Total Requirements: **36**
+- Total Tasks: **56**
+- Coverage % (requirements with >=1 mapped task): **100%**
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-35 analysis report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
 # UC-40
 
 ## Specification Analysis Report

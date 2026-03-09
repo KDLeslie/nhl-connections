@@ -540,6 +540,35 @@ The success criteria are not direct restatements from UC-34/SC-34/AT-34, but the
 
 Validation result: pass for UC-34 under the updated criterion (clarification changes allowed).
 
+## UC-35
+
+Minor wording updates were made so the spec explicitly repeats the UC-35 retrieve-candidate-evidence step and NHL-record-check step in the main success flow before acceptance.
+
+User story 1 (Accept Evidence-Backed Connections) is from the summary of UC-35, and is consistent with SC-35 main scenario narrative.
+Main acceptance scenario is repeated from AT-35-01.
+Main flow outcome (player submits the next player in the chain, the system retrieves candidate teammate evidence, checks NHL game records, accepts the connection only when qualifying overlap exists, records the evidence reference, and gameplay advances) is now repeated explicitly from UC-35 main flow, SC-35 main narrative, and AT-35-01 expected results.
+
+User story 2 (Reject Unsupported or Unresolved Connections) combines the two non-success validation branches and is consistent with SC-35 alternative scenario narratives.
+Side flow is repeated from UC-35 extension 3a and SC-35 Alternative Scenario 3a.
+Side flow is repeated from AT-35-02.
+Side flow is repeated from UC-35 extension 2a and SC-35 Alternative Scenario 2a.
+Side flow is repeated from AT-35-03.
+The clarification-derived teammate-overlap rule narrows the UC-35 open issue, but it remains congruent with the use-case intent that acceptance must be grounded in real NHL game participation.
+
+User story 3 (Handle Validation Unavailability Without Corrupting Match Flow) is from the summary of UC-35 extension 2b and is consistent with SC-35 Alternative Scenario 2b.
+Side flow is repeated from UC-35 extension 2b and SC-35 Alternative Scenario 2b.
+Side flow is repeated from AT-35-04.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-014 map directly to UC-35/SC-35/AT-35 flow behavior for submission-time evidence validation, candidate evidence retrieval, NHL-record checking, evidence-backed acceptance, evidence-reference recording, unsupported-connection rejection, canonical identity resolution or blocking, temporary-unavailable handling, stable match progression, and consistent validation rule application.
+FR-002a comes from the clarification session as the explicit qualifying-teammate rule, and is a valid addition under the updated validation criterion.
+
+Key entities (Connection Submission, Canonical Player Identity, Validation Evidence Reference, Validation Outcome), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-35/SC-35/AT-35, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-35 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.

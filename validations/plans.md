@@ -975,6 +975,54 @@ Gap closure check:
 
 Conclusion: previously reported UC-34 congruence gaps are fixed; `plan.md`, `research.md`, `data-model.md`, `contracts/optimal-solution-api.md`, and `quickstart.md` are now congruent with current FR-001c and FR-015 details in `spec.md`.
 
+## UC-35
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check is aligned with the intended stack and architecture: the plan uses the required React frontend + Node.js backend split, keeps SQLite ownership unchanged for identity/social/leaderboard data, keeps Neo4j ownership unchanged for NHL graph gameplay validation, and treats match validation state as session-domain runtime data.
+
+Architecture refinement was needed before pass:
+- The original source-structure example did not make the constitution’s frontend per-component subfolder rule concrete enough. `plan.md` was refined to show a gameplay component folder that includes component code, tests, and Storybook files, and the structure decision now explicitly restates MVC separation across backend `api`, `services`, and `models`.
+
+After refinement, the architectural decisions and tech stack match constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is explicit
+- RBAC roles (`registered_user`, `guest_user`, `admin`) are preserved
+- server-authoritative real-time validation remains explicit
+- documentation/testing gates remain aligned with the constitution
+
+No constitution violations remain for UC-35.
+
+### data_model.md check
+
+`data-model.md` is congruent with the current functional requirements in `spec.md`:
+- `ConnectionSubmission`, `ValidationOutcome`, and `MatchProgressSnapshot` align with FR-003, FR-005, FR-011a, and FR-012 for authoritative acceptance/rejection/unavailable state handling.
+- `CanonicalPlayerResolution` aligns with FR-007, FR-007a, FR-008, FR-009, and FR-009a for ambiguity resolution and blocking behavior.
+- `TeammateEvidenceCandidate` and `ValidationEvidenceReference` align with FR-001a, FR-001b, FR-002, FR-002a, FR-002b, FR-004, FR-004a, and FR-005a for evidence retrieval, qualifying overlap, exclusion boundaries, and evidence-reference detail.
+- `ValidationUnavailableRecord` aligns with FR-010, FR-010a, FR-011, and FR-011b for fail-closed temporary-unavailable behavior and resubmission-after-recovery semantics.
+
+No data-model anomalies remain that conflict with the UC-35 functional requirements.
+
+### contracts interfaces check
+
+`contracts/real-game-validation-api.md` is congruent with the current functional requirements:
+- submit interface covers accepted, no-evidence rejection, ambiguous-identity block, and temporary-unavailable outcomes in line with FR-001 through FR-012
+- accepted response includes required evidence-reference detail for FR-004 and FR-004a
+- evidence-review interface matches FR-004b participant/admin visibility boundaries
+- real-time validation-result event matches CR-004a by making authoritative outcome delivery to active match participants explicit
+- unavailable response now matches FR-011b by stating the player may resubmit after recovery, without implying a retry-status or retry-window interface the spec does not require
+
+One contract refinement was applied before pass:
+- The ambiguous-identity response previously exposed optional `candidatePlayerIds`, which the spec did not require. That disclosure was removed to keep the contract strictly within the current requirement set.
+
+No contract anomalies remain after refinement.
+
+Overall validation result: **pass after refinement**.
+
+Conclusion: UC-35 `plan.md` now matches the constitution’s architectural intent, and `data-model.md` plus `contracts/real-game-validation-api.md` are congruent with the current functional requirements in `spec.md`.
+
 ## UC-40
 
 ### plan.md check
