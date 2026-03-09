@@ -1602,6 +1602,74 @@ Result: **Pass** for a standard PR review gate.
 
 Reason: The UC-36 spec set was tightened to define the Accepted Connection Metadata Snapshot explicitly, quantify incomplete-metadata semantics, normalize live versus historical audience scope, state the no-alternate-context behavior, remove unsupported game-type drift from the contract/data model, and add direct FR traceability to each contract surface. Both UC-36 checklist files are now fully satisfied.
 
+## UC-37
+
+### UC-37 Checked Checklist (requirements.md)
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+#### Summary: 16/16 items checked complete.
+
+### UC-37 Checked Checklist (spec-review.md)
+
+- [x] CHK001 Are the required inputs for normalized player records and relationship evidence documented with enough detail to distinguish mandatory versus optional source fields? [Completeness, Spec §FR-001, Contract §1 Submit Relationship Update Batch]
+- [x] CHK002 Are requirements defined for both creation and update behavior of canonical player nodes and teammate relationships, rather than implying updates by shorthand? [Completeness, Spec §User Story 1, Spec §FR-002, Spec §FR-003]
+- [x] CHK003 Are the conditions for removing a previously active relationship from authoritative query use fully specified, including when removal should occur during update processing? [Completeness, Spec §FR-006a, Data Model §TeammateRelationshipRecord]
+- [x] CHK004 Are requirements documented for what batch-level status values mean and when each status must be used? [Completeness, Spec §FR-009 through §FR-015, Data Model §RelationshipUpdateBatch]
+- [x] CHK005 Does the requirements set define whether unsupported relationships remain audit-visible after removal from active use, or is that lifecycle expectation only implied in design artifacts? [Gap, Spec §FR-006a, Data Model §TeammateRelationshipRecord]
+- [x] CHK006 Is the term "normalized NHL player and game records" defined precisely enough to avoid multiple interpretations of acceptable ingestion input? [Clarity, Ambiguity, Spec §FR-001, Spec §Assumptions]
+- [x] CHK007 Is "relevant evidence metadata" described with specific required fields instead of relying on a generic phrase? [Clarity, Ambiguity, Spec §User Story 1 Scenario 2, Spec §FR-004]
+- [x] CHK008 Is the operational threshold for indexing lag explicitly defined or referenced, rather than left as an unspecified "configured threshold"? [Clarity, Ambiguity, Spec §FR-013, Spec §FR-014]
+- [x] CHK009 Is "next scheduled validation cycle" concrete enough to be objectively interpreted by reviewers and implementers? [Clarity, Ambiguity, Spec §FR-017]
+- [x] CHK010 Are the differences between "active query use," "query-ready," and "currently available graph data" explained clearly enough to prevent inconsistent interpretation? [Clarity, Spec §FR-005, Spec §FR-006a, Spec §FR-012, Data Model §IndexingLagIncident]
+- [x] CHK011 Do the stale-relationship removal requirements align across the spec, data model, and contract without conflicting expectations about deletion versus inactive retention? [Consistency, Spec §FR-006a, Data Model §TeammateRelationshipRecord, Contract §Policy Rules]
+- [x] CHK012 Are identity-conflict handling requirements consistent between the spec’s isolation behavior and the contract’s accepted batch-processing semantics? [Consistency, Spec §FR-007, Spec §FR-007a, Contract §1 Submit Relationship Update Batch]
+- [x] CHK013 Do the indexing-lag rules consistently state that validation reads the last fully query-ready graph state and never partially indexed data? [Consistency, Spec §FR-014a, Spec §Edge Cases, Plan §Technical Context, Contract §4 Validation-Safe Relationship Query]
+- [x] CHK014 Are the performance requirements in the spec and plan aligned on what is being measured for query readiness and validation-query latency? [Consistency, Spec §SC-006, Plan §Performance Goals]
+- [x] CHK015 Is the stated backend-only scope consistent with all generated artifacts, without implying unintended frontend deliverables? [Consistency, Spec §CR-001, Plan §Structure Decision, Plan §Documentation Gate]
+- [x] CHK016 Are the success criteria measurable without relying on implementation-specific instrumentation that the requirements never define? [Measurability, Spec §SC-001 through §SC-006]
+- [x] CHK017 Do the success criteria cover all three priority user stories, including conflict handling and degradation/recovery behavior, rather than only the happy path? [Coverage, Spec §User Stories, Spec §SC-001 through §SC-006]
+- [x] CHK018 Can reviewers objectively determine what counts as a "successful relationship update" for the 95% query-readiness target? [Measurability, Ambiguity, Spec §FR-017a, Spec §SC-006]
+- [x] CHK019 Are the primary flow requirements explicit for every main UC-37 step: data receipt, player-node updates, teammate-edge updates, indexing, and validation query usage? [Coverage, Spec §User Story 1, UCs/UC-37.md Main Success Scenario]
+- [x] CHK020 Are alternate-flow requirements complete for duplicate/conflicting identities, including both successful resolution and isolation of unresolved records? [Coverage, Spec §User Story 2, Spec §FR-007, Spec §FR-007a, SCs/SC-37.md Alternative Scenario 2a]
+- [x] CHK021 Are recovery-flow requirements complete for partial write failures, including retry outcomes and operator visibility when retry still fails? [Coverage, Spec §User Story 3, Spec §FR-009 through §FR-011, Spec §Edge Cases]
+- [x] CHK022 Are degraded-mode requirements complete for indexing lag, including entry conditions, validation-read behavior, alerting, and return to normal operation? [Coverage, Spec §FR-013 through §FR-015, SCs/SC-37.md Alternative Scenario 4a]
+- [x] CHK023 Are requirements explicit about how duplicate evidence records for the same player pair should be consolidated without losing required evidence context? [Edge Case, Spec §Edge Cases, Data Model §TeammateRelationshipRecord]
+- [x] CHK024 Are requirements defined for the case where recovery retries repeatedly fail across multiple attempts, including when manual intervention becomes mandatory? [Edge Case, Gap, Spec §FR-011, Data Model §FailedRelationshipRecord]
+- [x] CHK025 Are requirements defined for validation behavior when a queried relationship depends on records from both a fully indexed batch and a currently degraded batch? [Edge Case, Gap, Spec §FR-014a, Contract §4 Validation-Safe Relationship Query]
+- [x] CHK026 Are security requirements sufficiently specific about which graph-maintenance operations require `admin` versus internal service access? [Non-Functional, Security, Spec §CR-003, Contract §Roles]
+- [x] CHK027 Are observability requirements defined beyond generic "alerts" so reviewers can tell what signals must exist for failures and indexing lag? [Non-Functional, Gap, Spec §FR-010, Spec §FR-014, Plan §Technical Context]
+- [x] CHK028 Are non-functional reliability requirements stated for recovery completeness and degraded operation duration, or are those expectations still implicit? [Non-Functional, Gap, Spec §SC-004, Spec §SC-005]
+- [x] CHK029 Are assumptions about canonical identity rules, normalized source quality, and operational monitoring explicitly validated as dependencies rather than hidden prerequisites? [Dependencies, Assumption, Spec §Assumptions]
+- [x] CHK030 Are the boundaries between Neo4j-owned graph data and unchanged SQLite-owned data documented consistently enough to avoid future scope creep? [Dependencies, Consistency, Spec §CR-002, Plan §Technical Context]
+- [x] CHK031 Does the specification define whether validation services may depend on internal status interfaces during degradation, or is that dependency left implicit? [Dependency, Gap, Contract §2 Get Relationship Update Batch Status, Contract §4 Validation-Safe Relationship Query]
+- [x] CHK032 Is the distinction between "remove from active query use" and physical deletion defined clearly enough to prevent conflicting implementations? [Ambiguity, Conflict, Spec §FR-006a, Data Model §TeammateRelationshipRecord]
+- [x] CHK033 Are the terms "recovery processing," "retry," and "manual intervention" differentiated clearly enough to support consistent acceptance criteria and task decomposition? [Ambiguity, Spec §FR-011, Data Model §FailedRelationshipRecord]
+- [x] CHK034 Is there a traceable requirement or identifier scheme linking FRs, scenarios, contracts, and data model entities strongly enough for PR review? [Traceability, Spec §CR-006, Plan §Traceability Gate]
+
+#### Summary: 34/34 items checked complete.
+
+### UC-37 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: The UC-37 spec package was tightened to define normalized ingestion inputs, explicit create-versus-update behavior, duplicate-evidence consolidation, stale-relationship retention semantics, batch-status meanings, indexing-lag thresholds, observability signals, retry versus manual-intervention boundaries, mixed-readiness validation behavior, and direct FR-to-artifact traceability. Both UC-37 checklist files are now fully satisfied.
+
 ## UC-40
 
 **Q1. Which checklist focus should be mandatory for this UC-40 run?**

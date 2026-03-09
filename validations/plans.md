@@ -1072,6 +1072,55 @@ Overall validation result: **pass after refinement**.
 
 Conclusion: UC-36 `plan.md` now matches the constitution’s architectural intent, and `data-model.md` plus `contracts/connection-metadata-api.md` are congruent with the current functional requirements in `spec.md`.
 
+## UC-37
+
+### plan.md check
+
+Technical context looks plausible.
+
+Constitution check is aligned with the intended stack and architecture: the plan uses the required React frontend + Node.js backend split, preserves SQLite ownership for identity/social/leaderboards, keeps Neo4j as the owner of NHL player-graph gameplay data, and keeps graph-maintenance behavior in backend-owned services.
+
+One architectural refinement was needed before pass:
+- `plan.md` claimed secrets handling was documented, but the technical context did not explicitly state the constitution-required `.env` or managed secret-store rule. The constraints section was updated to make secret handling for graph credentials, session validation, and operational alerts explicit.
+
+After refinement, the architectural decisions and tech stack match constitutional intent:
+- frontend/backend remain in separate top-level folders
+- MVC separation is explicit through backend `api`/`services`/`graph`/`jobs` and no unnecessary frontend feature work is introduced
+- SQLite/Neo4j ownership boundaries remain consistent with the constitution
+- privileged graph-ingestion and recovery operations are RBAC-scoped to approved backend services and `admin`
+- server-authoritative validation behavior is preserved during indexing lag and recovery
+- testing, traceability, and documentation gates remain aligned with the constitution
+
+No constitution violations remain for UC-37.
+
+### data_model.md check
+
+`data-model.md` is congruent with the current functional requirements in `spec.md`:
+- `NormalizedPlayerRecord` and `NormalizedRelationshipEvidenceRecord` align with FR-001a, FR-003a, and FR-004a by defining the required ingestion inputs and evidence fields.
+- `CanonicalPlayerRecord` aligns with FR-002, FR-002a, FR-007, and FR-008 for canonical node creation/update and duplicate-identity prevention.
+- `TeammateRelationshipRecord` aligns with FR-003, FR-003a, FR-004, FR-005, FR-006, and FR-006b for qualifying same-game relationships, duplicate-evidence consolidation, active-query semantics, and audit-visible inactive relationships.
+- `RelationshipUpdateBatch` aligns with FR-009, FR-009a, FR-013, FR-013a, FR-015, and FR-017a for batch status semantics, query-ready timing thresholds, and degraded indexing handling.
+- `FailedRelationshipRecord` aligns with FR-010, FR-010a, FR-011, and FR-011a for diagnostics, retry state, and manual-intervention visibility.
+- `IndexingLagIncident` aligns with FR-014a, FR-014b, FR-014c, and FR-015a for degraded validation-read mode, lag observability, mixed-readiness query handling, and recovery timing.
+
+No data-model anomalies remain that conflict with the UC-37 functional requirements.
+
+### contracts interfaces check
+
+`contracts/player-relationship-graph-api.md` is congruent with the current functional requirements:
+- the batch-submission interface covers FR-001 through FR-009a, including normalized input requirements, qualifying teammate-evidence constraints, stale-relationship reconciliation, conflict isolation, and duplicate-evidence consolidation
+- the batch-status interface covers FR-009a, FR-010, FR-010a, FR-013, FR-014, and FR-014b by surfacing lifecycle status, failed-record diagnostics, lag visibility, and validation read mode
+- the retry interface covers FR-011 and FR-011a by making retry behavior and unresolved-record visibility explicit
+- the validation-safe query interface covers FR-005, FR-006a, FR-006b, FR-012, FR-014a, FR-014c, and FR-015 by restricting results to active relationships from the correct query-ready state and excluding stale or partially indexed data
+- role boundaries in the contract remain consistent with CR-003 and the constitution’s RBAC requirements
+- contract traceability annotations map the interfaces back to the corresponding FR groups in the spec
+
+No contract anomalies remain for UC-37.
+
+Overall validation result: **pass after refinement**.
+
+Conclusion: UC-37 `plan.md` now matches the constitution’s architectural intent, and `data-model.md` plus `contracts/player-relationship-graph-api.md` are congruent with the current functional requirements in `spec.md`.
+
 ## UC-40
 
 ### plan.md check

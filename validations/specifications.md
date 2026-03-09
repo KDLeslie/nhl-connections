@@ -599,6 +599,34 @@ The success criteria are not direct restatements from UC-36/SC-36/AT-36, but the
 
 Validation result: pass for UC-36 under the updated criterion (clarification changes allowed).
 
+## UC-37
+
+Minor wording updates were made so the spec explicitly repeats the UC-37 receive-data/create-nodes/create-edges/index/query sequence in the main success flow before validation use.
+
+User story 1 (Publish Query-Ready Relationship Data) is from the summary of UC-37, and is consistent with SC-37 main success scenario narrative.
+Main acceptance scenario is repeated from AT-37-01.
+Main flow outcome (the ingestion pipeline receives normalized NHL player and game data, the system creates or updates player graph nodes, creates or updates teammate edges with evidence metadata, indexes the updated graph data, and the validation service queries that graph data for gameplay validation) is now repeated explicitly from UC-37 main flow, SC-37 main narrative, and AT-37-01 expected results.
+
+User story 2 (Prevent Identity Conflicts from Polluting the Graph) is from the summary of UC-37 extension 2a, and is consistent with SC-37 Alternative Scenario 2a.
+Side flow is repeated from UC-37 extension 2a and SC-37 Alternative Scenario 2a.
+Side flow is repeated from AT-37-02.
+
+User story 3 (Recover Safely from Partial Write or Indexing Problems) combines the remaining UC-37 extension behavior and is consistent with SC-37 alternative scenario narratives.
+Side flow is repeated from UC-37 extension 3a and SC-37 Alternative Scenario 3a.
+Side flow is repeated from AT-37-03.
+Side flow is repeated from UC-37 extension 4a and SC-37 Alternative Scenario 4a.
+Side flow is repeated from AT-37-04.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-017 map directly to UC-37/SC-37/AT-37 flow behavior for normalized-data ingestion, canonical player-node updates, teammate-edge creation with evidence metadata, indexed query readiness, validation-query use, canonical identity conflict handling, partial-write recovery, indexing-lag degradation, and post-recovery consistency.
+FR-003 (regular season/playoff same-game teammate rule), FR-006a (latest-source removal of unsupported active relationships), FR-007a (continue unaffected records while isolating conflicted ones), FR-010 (failed-record diagnostics), and FR-014a (validation uses last fully query-ready graph state during indexing lag) come from the clarification session and are valid additions under the updated validation criterion.
+
+Key entities (Canonical Player Record, Teammate Relationship Record, Relationship Update Batch, Failed Relationship Record, Indexing Lag Incident), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-37/SC-37/AT-37, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-37 under the updated criterion (clarification changes allowed).
+
 ## UC-40
 
 User story is from the summary of UC-40, and is consistent with SC-40 main scenario narrative.

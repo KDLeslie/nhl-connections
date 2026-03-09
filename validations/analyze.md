@@ -2769,6 +2769,130 @@ Primarily setup or documentation tasks not tied to a single requirement key (exp
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-37
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| A1 | Ambiguity | MEDIUM | `specs/037-player-relationship-graph/spec.md` `FR-017`, `FR-017a`, `SC-006` | `FR-017` mixed query-readiness timing with validation-query latency expectations, while `FR-017a` and `SC-006` only partially quantified the boundary. | Split readiness from query-latency expectations or bind them explicitly through separate measurable requirements. |
+| C1 | Inconsistency | MEDIUM | `specs/037-player-relationship-graph/spec.md` `TR-003`, `TR-004`; `specs/037-player-relationship-graph/data-model.md`; `specs/037-player-relationship-graph/contracts/player-relationship-graph-api.md` | Traceability was directionally correct but not normalized. `data-model.md` omitted `FR-017`, and contract traceability omitted some threshold and recovery references that the interfaces clearly supported. | Normalize traceability references so `spec.md`, `data-model.md`, and `contracts/` cite the same FR set for each behavior cluster. |
+| G1 | Coverage Gap | MEDIUM | `specs/037-player-relationship-graph/tasks.md` `T030`, `T031`; `specs/037-player-relationship-graph/spec.md` `CR-007` | `CR-007` required backend documentation of ingestion, recovery, and indexing-lag operations, but the task list only covered inline comments and quickstart replay. | Add or widen a task to update a concrete backend operations/documentation artifact. |
+| D1 | Duplication | LOW | `specs/037-player-relationship-graph/spec.md` `CR-006`, `TR-001` to `TR-004` | Traceability intent appeared both as constitutional mapping and as traceability notes. | Keep one normative mapping block and reduce the other to a concise cross-reference summary. |
+| U1 | Underspecification | LOW | `specs/037-player-relationship-graph/tasks.md` `User Story Dependencies`, `Implementation Strategy` | US2 and US3 were described as independently testable even though both explicitly depended on the shared ingestion path from US1. | Rephrase dependency wording to say independently verifiable after shared foundations exist. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| `accept-normalized-ingestion-inputs` | Yes | `T005`, `T010`, `T013`, `T015` | Input shape and request validation covered. |
+| `upsert-canonical-player-records` | Yes | `T006`, `T007`, `T014` | Node create/update behavior covered. |
+| `upsert-qualified-teammate-relationships` | Yes | `T006`, `T007`, `T014` | Same-game/team/game-type rules covered. |
+| `retain-relationship-evidence-metadata` | Yes | `T005`, `T006`, `T010`, `T014`, `T011` | Covered through model, validator, repository, and contract test work. |
+| `publish-query-ready-validation-reads` | Yes | `T007`, `T013`, `T016`, `T017`, `T011`, `T012` | Strong happy-path ingestion/query coverage. |
+| `reconcile-existing-and-stale-relationships` | Yes | `T007`, `T014`, `T023` | Explicit stale-relationship reconciliation exists. |
+| `isolate-conflicting-identities` | Yes | `T005`, `T020`, `T021`, `T018`, `T019` | Conflict isolation is covered. |
+| `preserve-successful-writes-and-log-failures` | Yes | `T004`, `T005`, `T013`, `T026`, `T024`, `T025` | Batch and failed-record handling covered. |
+| `retry-failures-and-surface-manual-intervention` | Yes | `T005`, `T026`, `T028`, `T024`, `T025` | Recovery flow and unresolved outcomes covered. |
+| `detect-and-alert-on-indexing-lag` | Yes | `T004`, `T008`, `T027`, `T028`, `T029`, `T024`, `T025` | Lag detection and observability covered. |
+| `enforce-last-query-ready-read-mode` | Yes | `T007`, `T016`, `T027`, `T024`, `T025` | Query-read mode behavior explicitly covered. |
+| `restore-normal-processing-after-lag` | Yes | `T017`, `T027`, `T028`, `T029`, `T025`, `T032` | Covered, though the timing target needed clearer requirement wording. |
+| `preserve-rbac-secrets-and-documentation-gates` | Yes | `T003`, `T009`, `T010`, `T030`, `T032` | Constitution coverage existed, but documentation coverage was thin at the time of analysis. |
+
+### Constitution Alignment Issues
+
+- None at `CRITICAL` severity in the original analysis. The plan and task set already preserved backend/frontend boundaries, data ownership, MVC separation, RBAC roles, and secret-loading constraints.
+
+### Unmapped Tasks
+
+The original analysis treated these as cross-cutting rather than requirement-specific:
+- `T001`
+- `T002`
+- `T030`
+- `T031`
+- `T032`
+
+### Metrics
+
+- Total Requirements: **13** semantic requirement clusters
+- Total Tasks: **32**
+- Coverage % (requirements with >=1 mapped task): **100%**
+- Ambiguity Count: **1**
+- Duplication Count: **1**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No critical blockers were found in the original analysis.
+- The medium issues were worth tightening before implementation to reduce review churn and traceability drift.
+- Original recommended follow-up:
+  - Refine `FR-017` / `SC-006` so readiness and query latency are separated
+  - Normalize traceability references across `spec.md`, `data-model.md`, and `contracts/`
+  - Add an explicit backend documentation/runbook task for `CR-007`
+
+Would you like me to suggest concrete remediation edits for the top 3 issues?
+
+#### My actions:
+
+Validation decision after remediation: **Pass for progression to implementation**.
+
+Chosen actions executed:
+
+1. **Updated `/specs/037-player-relationship-graph/spec.md`**
+	- Split the previously blended readiness/latency requirement into:
+	  - `FR-017`: query-ready eligibility for authoritative validation
+	  - `FR-017a`: measurable 5-minute readiness target for successful updates
+	  - `FR-017b`: measurable 1-second validation-query latency target
+	- Expanded `TR-004` so the traceability note now covers the full validation-readiness cluster through `FR-017b` and references the relevant data-model and contract artifacts.
+
+2. **Updated `/specs/037-player-relationship-graph/data-model.md`**
+	- Added `FR-017` to `RelationshipUpdateBatch` traceability.
+	- Added `FR-017b` to `IndexingLagIncident` traceability so readiness and validation-latency expectations are reflected in the design artifact.
+
+3. **Updated `/specs/037-player-relationship-graph/contracts/player-relationship-graph-api.md`**
+	- Normalized interface traceability so batch-status and validation-query interfaces now reference the full requirement sets they support, including threshold, readiness, and latency behavior.
+
+4. **Updated `/specs/037-player-relationship-graph/tasks.md`**
+	- Broadened `T031` to require an explicit backend operations guide at `backend/docs/graph-maintenance-operations.md` in addition to running UC-37 quickstart scenarios, closing the `CR-007` documentation-task gap.
+	- Reworded US2 and US3 dependency notes from “independently testable” to “independently verifiable after the shared ingestion/query path exists,” removing the dependency-language mismatch.
+
+5. **Issue closure summary**
+	- **A1** resolved: readiness and validation latency are now distinct, measurable requirements.
+	- **C1** resolved: traceability references are normalized across spec, data model, and contract artifacts.
+	- **G1** resolved: the task list now includes an explicit backend operations documentation deliverable.
+	- **D1** reduced to acceptable residual duplication: constitutional mapping and traceability notes remain separate on purpose, but their scopes no longer drift.
+	- **U1** resolved: task dependency wording now matches the actual execution model.
+
+------------------------------------------------
+
+After applying the remediation changes, the following metrics were found for UC-37:
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily setup or cross-cutting validation tasks not tied to a single semantic requirement cluster:
+- `T001`
+- `T002`
+- `T030`
+- `T031`
+- `T032`
+
+### Metrics
+- Total Requirements: **14** semantic requirement clusters
+- Total Tasks: **32**
+- Coverage % (requirements with >=1 mapped task): **100%**
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the previous UC-37 analysis report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
 # UC-40
 
 ## Specification Analysis Report

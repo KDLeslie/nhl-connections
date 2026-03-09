@@ -791,6 +791,58 @@ Options
 #### My response: A
 ----------------------------------------
 
+## UC-37
+
+## Question 1: Which teammate evidence should the graph store as valid relationship data for UC-37?
+Options
+- A: Store teammate relationships only for regular season and playoff NHL game overlap.
+- B: Store teammate relationships for all NHL game types, including preseason.
+- C: Store teammate relationships for any shared NHL team roster membership, even without same-game overlap.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
+## Question 2: How should the graph handle relationships that are no longer supported by the latest canonical source data?
+Options
+- A: Latest source is authoritative; unsupported relationships are removed from active query use.
+- B: Keep old and new relationships active together if either was ever supported.
+- C: Keep unsupported relationships only for audit, but exclude them from active validation queries.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+----------------------------------------
+
+## Question 3: During indexing lag, what relationship data should validation queries use?
+Options
+- A: Stop all validation queries until indexing fully catches up.
+- B: Allow validation to query partially indexed fresh writes even if results may be incomplete.
+- C: Continue validation on the last fully query-ready graph state until newer updates become query-ready.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: C
+----------------------------------------
+
+## Question 4: When identity conflicts are detected in a batch, should unaffected records continue processing?
+Options
+- A: Pause the entire ingestion batch until all identity conflicts are resolved.
+- B: Continue the batch for unaffected records, and isolate only conflicted records for resolution.
+- C: Write conflicted records with a provisional identity and reconcile later.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+
+## Question 5: What diagnostic details should be retained for each failed relationship record?
+Options
+- A: Log only a generic failure count per batch.
+- B: Log batch ID, affected player identities, failure reason, and retry status for each failed record.
+- C: Log full raw source payloads for every failed record.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+----------------------------------------
+
 ## UC-40
 
 ## Question 1: What disconnection timeout should trigger automatic player removal from an active match?

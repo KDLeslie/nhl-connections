@@ -517,6 +517,27 @@ So, there are no remaining invalid blocking dependencies in the UC-36 task seque
 - Files updated during remediation:
   - `specs/036-display-connection-metadata/tasks.md`
 
+## UC-37
+
+There are phase-level blocking dependencies in `specs/037-player-relationship-graph/tasks.md`, but they are intentional and valid rather than problematic blockers.
+
+Setup first, then Foundational work, is correct. Phase 2 is explicitly marked as blocking before all user-story implementation, and that is appropriate because shared batch-state enums, graph repository primitives, request validation, RBAC-protected route shells, and observability helpers are common prerequisites for every story.
+
+After Phase 2, the task sequence remains coherent and non-circular:
+
+- US1 establishes the base ingestion, graph upsert, batch submission, validation-query, and query-ready timing flow.
+- US2 depends on US1's ingestion path, and that dependency is explicitly declared in both the phase dependency notes and the user-story dependency notes.
+- US3 depends on US1's ingestion/query path, and that dependency is also explicitly declared rather than hidden.
+
+I also checked the parallel markers and polish tasks for hidden blockers:
+
+- `T003`, `T005`, `T006`, `T008`, and `T009` are safe `[P]` tasks because they target different files after the required setup step.
+- The test-first tasks in each story phase are intentionally front-loaded and do not create deadlocks; they are expected to fail before implementation.
+- Phase 6 does not introduce a blocking loop. `T030` and `T031` can run after implementation completes, and `T032` correctly sits at the end as the full-suite validation step.
+- The earlier dependency wording for US2 and US3 already matches the real execution model: both are independently verifiable after the shared ingestion/query path exists.
+
+So, there are no invalid blocking dependencies in the UC-37 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ## UC-40
 
 There are phase-level blocking dependencies in `specs/040-update-match-realtime/tasks.md`, but they are intentional and valid (not problematic blockers).
