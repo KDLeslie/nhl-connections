@@ -193,6 +193,19 @@ Options
 #### My response: B; full profile shows all history
 ----------------------------------------
 
+## UC-05
+
+## Question 1: What timeout should define “no suitable match found” for Random Match?
+Options
+- A: 30 seconds
+- B: 60 seconds
+- C: 120 seconds
+- D: 300 seconds
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
 ## UC-12
 
 ## Question 1: What should happen if a player reaches match start without confirming a pre-match loadout?

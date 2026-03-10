@@ -111,6 +111,32 @@ The success criteria are not direct restatements from UC-04/SC-04/AT-04, but the
 
 Validation result: pass for UC-04 under the updated criterion (clarification changes allowed).
 
+## UC-05
+
+User story is from the summary of UC-05, and is consistent with SC-05 main scenario narrative.
+Main acceptance scenario is repeated from AT-05-01.
+Main flow outcome (player is connected to a live game session, assigned a seat/slot, and sees the game state including players, rules, and current turn status) is repeated from SC-05 main narrative and AT-05-01 expected results.
+Side flow is repeated from UC-05 extension 4a and SC-05 Alternative Path 4a.
+Side flow is repeated from AT-05-03.
+Side flow is repeated from UC-05 extension 4b and SC-05 Alternative Path 4b.
+Side flow is repeated from AT-05-04.
+Side flow is repeated from UC-05 extension 5a and SC-05 Alternative Path 5a.
+Side flow is repeated from AT-05-05.
+Side flow is repeated from UC-05 extension 6a and SC-05 Alternative Path 6a.
+Side flow is repeated from AT-05-06.
+Side flow is repeated from UC-05 extension 8a and SC-05 Alternative Path 8a.
+Side flow is repeated from AT-05-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-05/SC-05/AT-05 flow behavior.
+FR-010 timeout duration comes from the clarification session and is a valid addition per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-05/SC-05/AT-05, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-05 under the updated criterion (clarification changes allowed).
+
 ## UC-12
 
 Minor wording updates were made so the spec explicitly repeats the UC-12 lobby or matchmaking precondition and the main and alternative flow outcomes from the supporting scenario artifacts.

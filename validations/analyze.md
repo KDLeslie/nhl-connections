@@ -588,6 +588,65 @@ Primarily scaffolding/polish tasks not tied to a single requirement key (expecte
 Suggested commands:
 - `Run /speckit.implement`
 
+# UC-05
+
+I followed a strict read-only analysis. I did **not** modify files, except to place this report in `validations/analyze.md` per your request.
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| G1 | Coverage Gap | MEDIUM | spec.md:SC-004, tasks.md | SC-004 requires zero duplicate slot assignments in production telemetry over a rolling 30-day window, but tasks only add an integration/performance verification test. | Add a telemetry/observability task that defines how SC-004 will be measured in production (or revise SC-004 to a testable pre‑prod metric). |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| fr-001-join-match-entry | Yes | T025, T026, T029, T030, T031 | Controller/route + UI flow |
+| fr-002-validate-lobby-code | Yes | T023, T017 | Validation + failure tests |
+| fr-003-communicate-session-type | Yes | T034 | UI display task |
+| fr-004-single-slot-assignment | Yes | T024, T015, T016 | Placement + integration tests |
+| fr-005-sync-match-state | Yes | T027, T032 | Realtime events + client sync |
+| fr-006-waiting-vs-in-progress | Yes | T031 | Join outcome messaging |
+| fr-007-invalid-code-message | Yes | T017, T031 | Failure test + UI |
+| fr-008-full-lobby-alternatives | Yes | T017, T031 | Failure test + UI |
+| fr-009-connection-error-retry | Yes | T017, T031 | Failure test + UI |
+| fr-010-timeout-60s-options | Yes | T006, T017 | Timeout config + failure test |
+| fr-011-late-join-disallowed | Yes | T023, T017 | Validation + failure test |
+| fr-012-duplicate-join-suppression | Yes | T028 | Dedup service |
+| sc-001-95pct-join-in-10s | Yes | T038 | Metrics verification task |
+| sc-002-99pct-failure-feedback-in-3s | Yes | T038 | Metrics verification task |
+| sc-003-90pct-first-attempt-success | Yes | T038 | Metrics verification task |
+| sc-004-zero-duplicate-slots-30d-telemetry | No (explicit) | — | Requires production telemetry definition |
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (expected but should be intentional):
+- T001, T002, T003, T004, T005, T007, T008, T009, T010, T011, T012, T035, T036, T037, T039
+
+### Metrics
+
+- Total Requirements: **16** (12 FR + 4 SC)
+- Total Tasks: **39**
+- Coverage % (requirements with >=1 mapped task): **93.8%** (15/16)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- You may proceed to implementation, but consider addressing SC-004 telemetry definition to avoid an untestable production metric.
+- If you want to close the gap, add a telemetry/observability task and re-run analysis.
+
+Suggested commands:
+- `Run /speckit.tasks` (add SC-004 telemetry measurement task)
+
+Would you like me to suggest concrete remediation edits for the SC-004 telemetry gap?
+
 # UC-12
 
 ## Specification Analysis Report
@@ -4302,3 +4361,4 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 
 Suggested commands:
 - `Run /speckit.implement`
+

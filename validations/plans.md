@@ -167,6 +167,34 @@ No major contract congruence gaps found for UC-04 FR details.
 
 Overall validation result: **pass**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/profile-summary-api.md` are congruent with the current UC-04 functional requirements in `spec.md`.
 
+
+## UC-05
+
+### plan.md check
+
+Technical context matches the constitution (React frontend + Node.js backend, SQLite for identity/profile/leaderboards, Neo4j unchanged for gameplay graph). Security/RBAC, real-time integrity, testing, traceability, and documentation gates are present and marked as passed.
+
+Architecture and structure decisions are consistent with the web-app split. The plan calls for `backend/` and `frontend/` roots, which matches the tasks and constitution.
+
+No constitution violations caught in `plan.md`.
+
+### data-model.md check
+
+Entities (MatchSession, Lobby, JoinRequest, PlayerSlot, SessionStateSnapshot) align with UC-05 requirements and edge cases. Validation rules capture lobby code validity, capacity, late-join policy, and single-slot assignment; state transitions cover join request lifecycle and match/lobby status.
+
+Congruence gap: data model does not explicitly encode the 60-second Random Match timeout (FR-010) or the requirement to communicate session type (FR-003). If these are treated as runtime/UX concerns only, this is acceptable; otherwise add explicit attributes or rules to make them visible in the model.
+
+### contracts interfaces check
+
+`contracts/join-match.openapi.yaml` covers join request/accept/reject flows and enumerates rejection reasons that map to FR-007..FR-011. `contracts/realtime-events.md` defines accepted/rejected and state-sync events congruent with FR-005 and FR-006.
+
+Congruence gaps remain:
+- The 60-second Random Match timeout threshold (FR-010) is not stated in contract payloads or policy notes.
+- Session type (guest vs registered) is not explicitly represented in join responses, even though FR-003 requires communicating it to the player.
+- Error/alternative messaging requirements (FR-007..FR-011) are captured only as a free-form `message` string; no explicit minimum content or alternative actions are defined in the contract.
+
+Overall validation result: **did not pass yet**. The plan is aligned with the constitution, but the contracts (and optionally the data model) do not fully encode FR-003 and FR-010, and the FR-007..FR-011 messaging/alternatives constraints are not represented. Update contracts (and optionally data-model.md) or clarify that these are UX-only requirements handled outside the API payload.
+
 ## UC-12
 
 ### plan.md check
@@ -1593,3 +1621,4 @@ Gap closure check:
 - Quickstart now includes explicit FR-007 verification flow for <=2000 ms timeout-result delivery latency.
 
 Conclusion: previously reported UC-46 congruence gaps are fixed; `plan.md`, `data-model.md`, and `contracts/disconnect-handling-api.md` are now congruent with FR-007 timing semantics in `spec.md`.
+
