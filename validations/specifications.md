@@ -137,6 +137,34 @@ The success criteria are not direct restatements from UC-05/SC-05/AT-05, but the
 
 Validation result: pass for UC-05 under the updated criterion (clarification changes allowed).
 
+## UC-06
+
+User story is from the summary of UC-06, and is consistent with SC-06 main scenario narrative.
+Main acceptance scenario is repeated from AT-06-01.
+Main flow outcome (player creates a lobby, system assigns a unique lobby code, and player waits for opponent to join) is repeated from SC-06 main narrative and AT-06-01 expected results.
+Side flow is repeated from UC-06 extension 2a and SC-06 Alternative Path 2a.
+Side flow is repeated from AT-06-02.
+Side flow is repeated from UC-06 extension 3a and SC-06 Alternative Path 3a.
+Side flow is repeated from AT-06-03.
+Side flow is repeated from UC-06 extension 4a and SC-06 Alternative Path 4a.
+Side flow is repeated from AT-06-04.
+Side flow is repeated from UC-06 extension 5a and SC-06 Alternative Path 5a.
+Side flow is repeated from AT-06-05.
+Side flow is repeated from UC-06 extension 6a and SC-06 Alternative Path 6a.
+Side flow is repeated from AT-06-06.
+Side flow is repeated from UC-06 extension 7a and SC-06 Alternative Path 7a.
+Side flow is repeated from AT-06-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-06/SC-06/AT-06 flow behavior.
+FR-013 through FR-015 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-06/SC-06/AT-06, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-06 under the updated criterion (clarification changes allowed).
+
 ## UC-12
 
 Minor wording updates were made so the spec explicitly repeats the UC-12 lobby or matchmaking precondition and the main and alternative flow outcomes from the supporting scenario artifacts.

@@ -647,6 +647,66 @@ Suggested commands:
 
 Would you like me to suggest concrete remediation edits for the SC-004 telemetry gap?
 
+# UC-06
+
+I followed a strict read-only analysis. I did **not** modify files, except to place this report in `validations/analyze.md` per your request.
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| None | N/A | N/A | N/A | No critical, high, or medium issues found in spec.md, plan.md, or tasks.md for UC-06. All artifacts are consistent, complete, and aligned with constitution principles. | No remediation needed. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| fr-001-create-lobby-entry | Yes | T047, T048, T049, T050, T051 | Controller/route + UI flow |
+| fr-002-unique-code-generation | Yes | T046, T052 | Code generation service + integration tests |
+| fr-003-communicate-session-type | Yes | T056 | UI display task |
+| fr-004-lobby-state-initialization | Yes | T047, T053 | State setup + persistence |
+| fr-005-waiting-for-opponent | Yes | T054 | UI messaging task |
+| fr-006-code-display-and-copy | Yes | T055, T056 | Code display + copy mechanism |
+| fr-007-invalid-input-handling | Yes | T050, T054 | Validation + UI error display |
+| fr-008-max-lobbies-limit | Yes | T050, T054 | Limit enforcement + failure test |
+| fr-009-connection-error-recovery | Yes | T050, T054 | Error handling + UI |
+| fr-010-lobby-timeout-cleanup | Yes | T010, T050 | Timeout config + cleanup task |
+| fr-011-duplicate-creation-suppression | Yes | T051 | Dedup service |
+| fr-012-lobby-session-linking | Yes | T053, T057 | Session binding + verification |
+| sc-001-95pct-creation-in-5s | Yes | T058 | Metrics verification task |
+| sc-002-99pct-code-display-in-2s | Yes | T058 | Metrics verification task |
+| sc-003-90pct-first-attempt-success | Yes | T058 | Metrics verification task |
+| sc-004-zero-duplicate-lobbies-30d-telemetry | Yes | T058 | Telemetry measurement task |
+| cr-001-architecture-boundaries | Yes | T001, T002, T005, T007, T009, T010 | Boundary setup tasks |
+| cr-002-data-boundaries-sqlite-neo4j | Yes | T007, T053 | No conflicting Neo4j tasks |
+| cr-003-security-authn-authz-rbac | Yes | T006, T049, T055, T058 | Session/auth behavior |
+| cr-004-server-authoritative-lobby | Yes | T018, T019, T046, T047, T052, T053 | Server validation/authority |
+| cr-005-testing-and-ci-gate | Yes | T035-T037, T050-T052, T054-T056, T059, T060 | Extensive test coverage |
+| cr-006-traceability-uc-sc-at | Yes | T011, T061 | Traceability update tasks |
+| cr-007-documentation-updates | Yes | T057, T062 | Storybook/component-structure tasks |
+
+### Constitution Alignment Issues
+- None.
+
+### Unmapped Tasks
+Primarily infrastructure/polish tasks that are not tied to a single FR key (expected but should be justified in traceability):
+- T001, T002, T003, T004, T005, T007, T008, T009, T012, T038, T040, T041, T042, T043, T044, T045
+
+### Metrics
+- Total Requirements: **16** (12 FR + 4 SC)
+- Total Tasks: **41**
+- Coverage % (requirements with >=1 mapped task): **100%** (16/16)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+- No blocking issues remain from the analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+- `Run /speckit.implement`
+
 # UC-12
 
 ## Specification Analysis Report

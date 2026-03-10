@@ -206,6 +206,28 @@ Options
 #### My response: B
 ----------------------------------------
 
+## UC-06
+
+## Question 1: When teammate validation is unavailable, what should happen to submissions during the player’s turn?
+Options
+- A: Allow submission but mark it provisional until validation returns
+- B: Block submissions and keep player on turn until validation recovers
+- C: Auto-pass/skip the player’s turn when validation is unavailable
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
+## Question 2: What should the system do when a duplicate player is submitted?
+Options
+- A: Reject and allow immediate resubmit without showing prior occurrence
+- B: Reject and show the earlier occurrence reference; player stays on turn
+- C: Auto-skip the player’s turn on duplicate submission
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+----------------------------------------
+
 ## UC-12
 
 ## Question 1: What should happen if a player reaches match start without confirming a pre-match loadout?

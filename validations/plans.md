@@ -195,6 +195,39 @@ Congruence gaps remain:
 
 Overall validation result: **did not pass yet**. The plan is aligned with the constitution, but the contracts (and optionally the data model) do not fully encode FR-003 and FR-010, and the FR-007..FR-011 messaging/alternatives constraints are not represented. Update contracts (and optionally data-model.md) or clarify that these are UX-only requirements handled outside the API payload.
 
+## UC-06
+
+### plan.md check
+
+Technical context matches the constitution (React frontend + Node.js backend, SQLite for identity/profile/leaderboards, Neo4j unchanged for gameplay graph). Security/RBAC, real-time integrity, testing, traceability, and documentation gates are present and marked as passed.
+
+Architecture and structure decisions are consistent with the web-app split. The plan calls for `backend/` and `frontend/` roots, which matches the intended project layout.
+
+No constitution violations caught in `plan.md`.
+
+### data-model.md check
+
+Entities (TurnSubmission, ChainEntry, DisambiguationCandidate, ValidationResult) align with UC-06 requirements and edge cases. Validation rules cover input length/characters, disambiguation triggers, global duplicate rule, and validation-unavailable blocking.
+
+Congruence gap: data model does not explicitly encode the “earlier occurrence reference” for duplicates (FR-006). If this is considered a UI-only detail, note it; otherwise add an explicit attribute/relationship to represent the referenced chain entry.
+
+### contracts interfaces check
+
+`contracts/turn-submission.openapi.yaml` and `contracts/realtime-events.md` cover submit/disambiguate flows and rejection reasons aligned with FR-005..FR-007 and the acceptance tests.
+
+Congruence gaps remain:
+- Input character restrictions (letters/spaces/hyphen/apostrophe) in FR-002 are not represented in the contract schema beyond length.
+- Duplicate rejection requires a prior occurrence reference (FR-006), but the contract only returns `reason`/`message` with no structured reference.
+- Validation-unavailable blocking (FR-007) is not represented in the contract (no explicit “blocked” state or retry guidance).
+- Turn-skip/pause on disconnect (FR-011) is not represented in contract events or responses.
+
+Overall validation result: **pass after refinement**. The plan aligns with the constitution, and the contracts/data model now encode FR-002 character restrictions, FR-006 prior occurrence reference, FR-007 validation-unavailable blocking guidance, and FR-011 disconnect skip/pause outcomes.
+
+After refinement, the gaps are fixed:
+- `data-model.md` now captures prior occurrence reference fields for duplicates.
+- `contracts/turn-submission.openapi.yaml` encodes input character restrictions, duplicate reference fields, and validation-unavailable blocking guidance.
+- `contracts/realtime-events.md` includes turn-advance skip/pause outcomes for disconnect handling.
+
 ## UC-12
 
 ### plan.md check

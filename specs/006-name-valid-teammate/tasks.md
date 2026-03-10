@@ -1,0 +1,155 @@
+# Tasks: Take Turn Naming Valid Teammate
+
+**Input**: Design documents from `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\specs\006-name-valid-teammate\`
+**Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/
+
+**Tests**: Tests are REQUIRED. Each user story MUST include integration tests, and contract tests are REQUIRED when API/WebSocket contracts change.
+
+**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
+- Include exact file paths in descriptions
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Project initialization and basic structure
+
+- [ ] T001 Create backend/frontend directory structure per plan with placeholders in `backend/src/.gitkeep` and `frontend/src/.gitkeep`
+- [ ] T002 [P] Add base test folders with placeholders in `backend/tests/contract/.gitkeep` and `backend/tests/integration/.gitkeep`
+- [ ] T003 [P] Add baseline frontend test folder placeholder in `frontend/tests/.gitkeep`
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
+
+- [ ] T004 Create shared validation error schema for turn submissions in `backend/src/api/errors/turnSubmissionErrors.ts`
+- [ ] T005 [P] Implement session credential validation middleware in `backend/src/middleware/sessionAuth.ts`
+- [ ] T006 [P] Add environment/config loader for validation timeouts and realtime endpoints in `backend/src/config/env.ts`
+- [ ] T007 [P] Implement logging helpers for turn submission events in `backend/src/observability/logger.ts`
+- [ ] T008 Create turn submission routing module in `backend/src/api/routes/turnRoutes.ts`
+- [ ] T009 Create realtime turn channel handler scaffold in `backend/src/realtime/turnChannel.ts`
+- [ ] T010 [P] Define frontend turn-submission service interface in `frontend/src/services/turnSubmission.ts`
+- [ ] T011 [P] Create shared UI error/notice copy constants in `frontend/src/constants/turnCopy.ts`
+- [ ] T012 Define traceability mapping note in `backend/src/docs/traceability.md` referencing `UCs/UC-06.md`, `SCs/SC-06.md`, `ATs/AT-06.md`
+
+**Checkpoint**: Foundation ready - user story implementation can now begin
+
+---
+
+## Phase 3: User Story 1 - Submit A Valid Teammate (Priority: P1) MVP
+
+**Goal**: Player can submit a valid teammate name, extend the chain, and advance the turn with clear rejection outcomes and real-time updates.
+
+**Independent Test**: Execute valid, ambiguous, invalid, non-teammate, duplicate, unavailable, and disconnect-on-advance flows and verify chain state, turn progression, and rejection reasons.
+
+### Tests for User Story 1 (REQUIRED)
+
+- [ ] T013 [P] [US1] Contract test for submit endpoint in `backend/tests/contract/turnSubmission.openapi.test.ts`
+- [ ] T014 [P] [US1] Contract test for disambiguation endpoint in `backend/tests/contract/turnDisambiguate.openapi.test.ts`
+- [ ] T015 [P] [US1] Contract test for realtime turn events in `backend/tests/contract/turnRealtimeEvents.test.ts`
+- [ ] T016 [P] [US1] Integration test for valid submission and turn advance in `backend/tests/integration/turnSubmitValid.test.ts`
+- [ ] T017 [P] [US1] Integration test for ambiguous name flow in `backend/tests/integration/turnSubmitAmbiguous.test.ts`
+- [ ] T018 [P] [US1] Integration test for invalid input and no-link rejection in `backend/tests/integration/turnSubmitInvalid.test.ts`
+- [ ] T019 [P] [US1] Integration test for duplicate rejection with prior occurrence reference in `backend/tests/integration/turnSubmitDuplicate.test.ts`
+- [ ] T020 [P] [US1] Integration test for validation-unavailable blocking in `backend/tests/integration/turnSubmitUnavailable.test.ts`
+- [ ] T021 [P] [US1] Integration test for disconnect-on-advance handling in `backend/tests/integration/turnAdvanceDisconnect.test.ts`
+
+### Implementation for User Story 1
+
+- [ ] T022 [P] [US1] Create TurnSubmission model/type in `backend/src/models/TurnSubmission.ts`
+- [ ] T023 [P] [US1] Create ChainEntry model/type in `backend/src/models/ChainEntry.ts`
+- [ ] T024 [P] [US1] Create ValidationResult model/type in `backend/src/models/ValidationResult.ts`
+- [ ] T025 [P] [US1] Create DisambiguationCandidate model/type in `backend/src/models/DisambiguationCandidate.ts`
+- [ ] T026 [US1] Implement input validation and disambiguation service in `backend/src/services/turnInputService.ts`
+- [ ] T027 [US1] Implement teammate validation service wrapper in `backend/src/services/teammateValidationService.ts`
+- [ ] T028 [US1] Implement duplicate detection service in `backend/src/services/turnDuplicateService.ts`
+- [ ] T029 [US1] Implement validation-unavailable blocking logic in `backend/src/services/turnAvailabilityService.ts`
+- [ ] T030 [US1] Implement turn submission controller for `/matches/{matchId}/turns/submit` in `backend/src/api/controllers/turnSubmissionController.ts`
+- [ ] T031 [US1] Implement disambiguation controller for `/matches/{matchId}/turns/disambiguate` in `backend/src/api/controllers/turnDisambiguateController.ts`
+- [ ] T032 [US1] Wire turn routes to controllers in `backend/src/api/routes/turnRoutes.ts`
+- [ ] T033 [US1] Emit realtime events (`match.turn.accepted`, `match.turn.rejected`, `match.turn.state`, `match.turn.advance`) in `backend/src/realtime/turnChannel.ts`
+- [ ] T034 [US1] Append chain entry and record move metadata in `backend/src/services/chainService.ts`
+- [ ] T035 [US1] Implement turn advancement with disconnect handling in `backend/src/services/turnAdvanceService.ts`
+- [ ] T036 [US1] Implement frontend turn submission UI (input, disambiguation, status) in `frontend/src/components/TurnSubmissionPanel/TurnSubmissionPanel.tsx`
+- [ ] T037 [US1] Add client service calls for submit/disambiguate in `frontend/src/services/turnSubmission.ts`
+- [ ] T038 [US1] Render rejection reasons and prior occurrence reference in `frontend/src/components/TurnSubmissionPanel/TurnSubmissionPanel.tsx`
+- [ ] T039 [US1] Add realtime turn state sync handling in `frontend/src/services/turnRealtimeSync.ts`
+
+**Checkpoint**: User Story 1 is fully functional and testable independently
+
+---
+
+## Phase 4: Polish & Cross-Cutting Concerns
+
+**Purpose**: Improvements that affect multiple tasks in this story
+
+- [ ] T040 [P] Add Storybook coverage for turn submission UI component in `frontend/src/components/TurnSubmissionPanel/TurnSubmissionPanel.stories.tsx`
+- [ ] T041 [P] Add component tests for turn submission UI in `frontend/src/components/TurnSubmissionPanel/TurnSubmissionPanel.test.tsx`
+- [ ] T042 [P] Update turn flow documentation in `frontend/src/docs/turn-flow.md`
+- [ ] T043 Add CI workflow updates to run contract + integration tests on push/PR in `.github/workflows/ci.yml`
+- [ ] T044 Add performance verification for SC-001/SC-002 thresholds in `backend/tests/integration/turnPerformance.test.ts`
+- [ ] T045 Run quickstart validation steps and record notes in `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\specs\006-name-valid-teammate\quickstart.md`
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: No dependencies - can start immediately
+- **Foundational (Phase 2)**: Depends on Setup completion - BLOCKS all user stories
+- **User Story 1 (Phase 3)**: Depends on Foundational phase completion
+- **Polish (Phase 4)**: Depends on User Story 1 completion
+
+### User Story Dependencies
+
+- **User Story 1 (P1)**: Can start after Foundational (Phase 2) - no dependencies on other stories
+
+### Parallel Opportunities
+
+- Phase 1 tasks T002 and T003 can run in parallel with T001
+- Phase 2 tasks marked [P] can run in parallel after T001
+- Phase 3 tests (T013–T021) can run in parallel
+- Phase 3 model/type tasks (T022–T025) can run in parallel
+
+---
+
+## Parallel Example: User Story 1
+
+```bash
+Task: "Contract test for submit endpoint in backend/tests/contract/turnSubmission.openapi.test.ts"
+Task: "Contract test for disambiguation endpoint in backend/tests/contract/turnDisambiguate.openapi.test.ts"
+Task: "Contract test for realtime turn events in backend/tests/contract/turnRealtimeEvents.test.ts"
+Task: "Integration test for valid submission and turn advance in backend/tests/integration/turnSubmitValid.test.ts"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 Only)
+
+1. Complete Phase 1: Setup
+2. Complete Phase 2: Foundational
+3. Complete Phase 3: User Story 1
+4. **STOP and VALIDATE**: Run contract + integration tests for UC-06
+
+### Incremental Delivery
+
+1. Setup + Foundational -> Foundation ready
+2. User Story 1 -> Test independently -> Demo turn submission flow
+3. Polish -> Validate documentation and Storybook
+
+---
+
+## Notes
+
+- [P] tasks = different files, no dependencies
+- [US1] label maps task to User Story 1 for traceability
+- Contract tests are required because new API/realtime contracts were created
+- Follow `style_guides/google_js_style_guide.md` and `style_guides/react_style_guide.md`

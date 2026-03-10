@@ -1,0 +1,147 @@
+openapi: 3.0.3
+info:
+  title: Turn Submission API
+  version: 1.0.0
+  description: Contracts for submitting a teammate name on a player's turn.
+paths:
+  /matches/{matchId}/turns/submit:
+    post:
+      summary: Submit a teammate name for the current turn
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnSubmissionRequest'
+      responses:
+        '200':
+          description: Submission accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnSubmissionAccepted'
+        '400':
+          description: Submission rejected (format/duplicate/no-link/ambiguous)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnSubmissionRejected'
+        '503':
+          description: Validation unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnSubmissionRejected'
+  /matches/{matchId}/turns/disambiguate:
+    post:
+      summary: Resolve an ambiguous player name selection
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisambiguationRequest'
+      responses:
+        '200':
+          description: Disambiguation accepted and validated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnSubmissionAccepted'
+        '400':
+          description: Disambiguation rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnSubmissionRejected'
+components:
+  schemas:
+    TurnSubmissionRequest:
+      type: object
+      required: [inputText]
+      properties:
+        inputText:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: "^[A-Za-z' -]+$"
+    DisambiguationRequest:
+      type: object
+      required: [candidateId]
+      properties:
+        candidateId:
+          type: string
+    TurnSubmissionAccepted:
+      type: object
+      required: [status, matchId, chainEntryId, nextPlayerId]
+      properties:
+        status:
+          type: string
+          enum: [accepted]
+        matchId:
+          type: string
+        chainEntryId:
+          type: string
+        nextPlayerId:
+          type: string
+    TurnSubmissionRejected:
+      type: object
+      required: [status, reason]
+      properties:
+        status:
+          type: string
+          enum: [rejected]
+        reason:
+          type: string
+          enum:
+            - invalid_format
+            - ambiguous_name
+            - not_teammate
+            - duplicate
+            - validation_unavailable
+        message:
+          type: string
+        disambiguationOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DisambiguationCandidate'
+        priorChainEntryId:
+          type: string
+          description: Chain entry referenced when duplicate is rejected.
+        priorOrderIndex:
+          type: integer
+          description: Chain position referenced when duplicate is rejected.
+        blocked:
+          type: boolean
+          description: True when validation is unavailable and submissions are blocked.
+        retryAfterSeconds:
+          type: integer
+          description: Optional guidance for when to retry after validation-unavailable.
+    DisambiguationCandidate:
+      type: object
+      required: [candidateId, displayName, team, season, position, birthYear]
+      properties:
+        candidateId:
+          type: string
+        displayName:
+          type: string
+        team:
+          type: string
+        season:
+          type: string
+        position:
+          type: string
+        birthYear:
+          type: integer

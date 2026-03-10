@@ -481,6 +481,47 @@ Options
 - [ ] CHK023 Are guest vs registered join-flow differences explicitly defined (permissions, limits, messaging)? [Ambiguity, Gap, Spec §FR-003, Spec §Assumptions]
 - [x] CHK024 Is spectate behavior explicitly out of scope beyond suggestion language? [Consistency, Spec §Out of Scope, Spec §FR-011]
 
+
+## UC-06
+
+**Q1. Which checklist focus should be primary for UC‑06?**
+Options
+- A: UX/flow requirements quality
+- B: API/contract requirements quality
+- C: Security/auth requirements quality
+- D: Performance/latency requirements quality
+
+#### My response: A
+
+### UC-06 Checked Checklist (ux.md)
+
+- [x] CHK001 Are requirements specified for turn highlight and most-recent player display? [Completeness, Spec §FR-001]
+- [x] CHK002 Are input-format validation rules fully specified (length and allowed characters)? [Completeness, Spec §FR-002]
+- [x] CHK003 Are disambiguation requirements defined, including which identifiers are presented? [Completeness, Spec §FR-003]
+- [x] CHK004 Are teammate-validation requirements explicit before acceptance? [Completeness, Spec §FR-004]
+- [x] CHK005 Are rejection reasons defined for non-teammate, duplicate, ambiguous, invalid-format, and validation-unavailable outcomes? [Completeness, Spec §FR-005..FR-007, Spec §User Scenarios & Testing]
+- [x] CHK006 Are chain-append and move-metadata recording requirements explicit? [Completeness, Spec §FR-008]
+- [x] CHK007 Are broadcast and turn-advance requirements explicit for successful submissions? [Completeness, Spec §FR-009..FR-010]
+- [x] CHK008 Are disconnected-player handling and pause rules specified? [Completeness, Spec §FR-011]
+- [x] CHK009 Are on-turn persistence rules explicit for invalid/duplicate/unavailable outcomes? [Completeness, Spec §FR-012]
+- [ ] CHK010 Is “highlight the current player’s turn” described with clear UX expectations? [Clarity, Spec §FR-001]
+- [ ] CHK011 Is “clear reason” for rejections defined with objective content requirements? [Clarity, Ambiguity, Spec §User Scenarios & Testing]
+- [ ] CHK012 Is “block further submissions until validation recovers” unambiguous about what user actions are allowed during the block? [Clarity, Spec §FR-007]
+- [ ] CHK013 Is “earlier occurrence reference” defined with specific details (e.g., chain position or player)? [Clarity, Spec §FR-006]
+- [x] CHK014 Do duplicate-handling requirements align between FR-006, edge cases, and acceptance scenario 5? [Consistency, Spec §FR-006, Spec §Edge Cases, Spec §User Scenarios & Testing]
+- [x] CHK015 Do validation-unavailable requirements align between FR-007 and acceptance scenario 6? [Consistency, Spec §FR-007, Spec §User Scenarios & Testing]
+- [x] CHK016 Do turn-advance rules align between FR-010, FR-011, and acceptance scenario 7? [Consistency, Spec §FR-010..FR-011, Spec §User Scenarios & Testing]
+- [x] CHK017 Are acceptance scenarios written with objective pass/fail outcomes and no subjective wording? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK018 Are success criteria measurable and directly tied to turn-submission outcomes? [Acceptance Criteria, Spec §Success Criteria]
+- [ ] CHK019 Are primary, alternate, exception, and recovery scenarios covered by explicit requirements? [Coverage, Spec §User Scenarios & Testing, Spec §FR-001..FR-012]
+- [x] CHK020 Are disambiguation, duplicate, and validation-unavailable flows each fully represented in requirements and scenarios? [Coverage, Spec §User Scenarios & Testing, Spec §FR-003/FR-006/FR-007]
+- [x] CHK021 Are concurrent duplicate submissions during the same turn explicitly addressed? [Edge Case, Spec §Edge Cases]
+- [ ] CHK022 Are boundary conditions for ambiguous name resolution (no option selected) specified or explicitly out of scope? [Edge Case, Gap]
+- [x] CHK023 Are latency targets in SC-001/SC-002 measurable and aligned with the turn flow? [Non-Functional, Spec §Success Criteria]
+- [ ] CHK024 Are reliability expectations for validation-unavailable handling specified or intentionally excluded? [Gap, Non-Functional]
+- [x] CHK025 Are assumptions about global duplicate rule and authoritative dataset explicitly documented and validated as dependencies? [Assumption, Spec §Assumptions, Spec §Dependencies]
+- [ ] CHK026 Are any terms (e.g., “clear reason,” “highlight,” “pause match”) defined to avoid conflicting interpretations? [Ambiguity, Spec §FR-001, Spec §FR-011, Spec §User Scenarios & Testing]
+
 ## UC-12
 
 No additional checklist-scope questions were needed because the UC-12 spec, use case, scenarios, acceptance tests, and planning artifacts already made the review scope precise enough for a standard reviewer-oriented pass.
@@ -2732,3 +2773,4 @@ Suggested rerun:
 - [x] CHK024 Is requirement traceability explicit enough for reviewers to map major disconnect policies to UC/SC/AT artifacts end-to-end? [Traceability, Spec §CR-006, Quickstart §Traceability]
 
 #### Summary: 24/24 items checked complete.
+

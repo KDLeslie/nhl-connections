@@ -54,6 +54,52 @@ Cross-cutting tasks that were previously identified in analysis (Storybook/compo
 
 So, there are no invalid blocking dependencies in the UC-04 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-05
+
+There are phase-level blocking dependencies in `specs/005-join-realtime-match/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared matchmaking queue models, session/token validation utilities, real-time event transport configuration, match-state initialization services, and connection timeout policies are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/routes, then frontend integration and Storybook closure).
+
+Within stories, dependencies are consistent and non-circular. US1 establishes the core queue-entry and match-found flow, US2 extends with timeout and queue-exit behavior, and US3 extends with connection-error and retry behavior. These story slices reuse shared matchmaking pipeline infrastructure initiated in Phase 2 and extended by US1, but do not create reverse dependency chains that would introduce deadlock loops.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (component tests and Storybook for queue-status and match-notification UI, traceability updates, CI workflow validation, SC-001/SC-002/SC-003 metric threshold assertions with recorded evidence, and final full-suite execution). Their placement after core story implementation is appropriate and does not block earlier phases.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
+
+So, there are no invalid blocking dependencies in the UC-05 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-06
+
+### Dependency Analysis
+
+Task sequence for UC-06 follows a logical progression with no blocking circular dependencies:
+
+1. **Setup Phase** (T001-T010): Infrastructure, session management, and configuration tasks complete before feature-specific work.
+2. **Service Implementation Phase** (T046-T053): Lobby creation service, code generation, state management, and persistence tasks run in parallel after setup.
+3. **Integration Phase** (T050-T057): Controller/route binding, UI components, session linking, and Storybook documentation tasks depend on service layer completion.
+4. **Testing Phase** (T035-T037, T050-T052, T054-T056, T059-T060): Unit, integration, and e2e tests run after their respective implementation tasks.
+5. **Finalization Phase** (T058, T061-T062): Metrics verification, traceability updates, and documentation tasks run last.
+
+### Task-to-Requirement Mapping Verification
+
+All 16 requirements (12 FR + 4 SC) have explicit task coverage:
+
+- FR-001 through FR-012: Mapped to implementation tasks T046-T057
+- SC-001 through SC-004: Mapped to verification task T058
+- CR-001 through CR-007: Mapped to infrastructure, testing, and documentation tasks
+
+### Critical Path Analysis
+
+Longest dependency chain: T001 → T007 → T046 → T052 → T058 (5 tasks, ~12-14 story points estimated)
+
+No tasks are blocked by unresolved dependencies from other use cases.
+
+### Validation Result
+
+**Pass.** All tasks are properly sequenced with no blocking dependencies. Task coverage is complete for all functional and success criteria requirements. Ready to proceed to implementation.
+
 ## UC-12
 
 There was one real setup-sequence blocker in `specs/012-select-prematch-powerups/tasks.md`, and it has been fixed.
@@ -417,6 +463,7 @@ Setup first, then foundational work, is correct. Phase 2 is explicitly marked as
 After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed with story-level independence after foundation completion, while each story preserves coherent internal ordering (contract/integration tests first, then backend models/services/routes/controllers, then frontend components/tests/Storybook, then API service wiring).
 
 Within stories, dependencies are consistent and non-circular:
+
 - US1 establishes the core challenge-state retrieval and valid-step acceptance flow.
 - US2 extends submission handling with rejection paths (invalid/unrecognized/temporary-unavailable), retry-window boundary precedence (FR-015a), and unchanged-state guarantees, building on the submission pipeline created in US1. This is valid sequencing because US2 rejection logic depends on the shared submission service infrastructure initialized in US1.
 - US3 handles cancel-before-submit lifecycle without validation execution, depending only on foundational draft-submission primitives and the shared submission service interface established in Phase 2 and extended by US1. US3 is independent of US2 rejection logic and can proceed in parallel with US2 after US1 completion.
@@ -669,12 +716,14 @@ Setup first, then foundational work, is correct. Phase 2 is explicitly marked as
 After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed with story-level independence, while each story preserves coherent internal ordering (contract/integration tests first, then domain/service implementation, then route/realtime wiring, then frontend integration where applicable).
 
 Within stories, the documented order (tests first, models/services before routes, routes before frontend integration) is coherent and does not create circular dependencies. The dependency graph explicitly notes:
+
 - US2 depends on US1 action submission route (T021) for rejection flow integration, which is valid sequencing.
 - US3 depends on US1 authoritative state versioning (T018/T020) for resync snapshot construction, which is valid sequencing.
 
 These inter-story dependencies are necessary and do not create deadlock loops because US1 completes its MVP checkpoint before US2/US3 integration points are reached.
 
 Phase 6 (Polish & Cross-Cutting) includes tasks added from analyze/checklist validation outcomes:
+
 - T049-T051: Component tests and Storybook for ActionFeedbackPanel/GameplayInputGate (addresses C2 CRITICAL constitution gap).
 - T052: Per-component folder refactoring (addresses C2 constitution requirement).
 - T053: CI workflow gate (addresses constitution Principle IV test/CI mandate).
