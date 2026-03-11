@@ -1837,6 +1837,67 @@ Suggested commands:
 
 Would you like me to suggest concrete remediation edits for the top issues?
 
+# UC-18
+
+## Specification Analysis Report
+
+| ID  | Category     | Severity | Location(s)                                                                         | Summary                                                                                                                                                             | Recommendation                                                                           |
+| --- | ------------ | -------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| G1  | Coverage Gap | MEDIUM   | `specs/018-join-public-lobby/spec.md:92-94`, `specs/018-join-public-lobby/tasks.md` | Performance success criteria (SC-001 join within 5s, SC-003 sync within 2s) require explicit measurement; tasks now include a dedicated performance assertion test. | Ensure the performance test captures timing thresholds and fails when exceeded.          |
+| G2  | Coverage Gap | MEDIUM   | `specs/018-join-public-lobby/spec.md:85-86`, `specs/018-join-public-lobby/tasks.md` | Dependency failure behavior requires explicit verification; tasks now include a dependency-failure retry integration test.                                          | Ensure the dependency-failure test asserts retryable response and retry option presence. |
+
+### Coverage Summary Table
+
+| Requirement Key                  | Has Task? | Task IDs         | Notes                                   |
+| -------------------------------- | --------- | ---------------- | --------------------------------------- |
+| fr-001-initiate-matchmaking      | Yes       | T020, T022, T025 | Endpoint + UI flow                      |
+| fr-002-search-compatible-lobby   | Yes       | T018, T020       | Matchmaking filter + handler            |
+| fr-002a-compatibility-rules      | Yes       | T018             | Explicit matching rules                 |
+| fr-003-sync-lobby-state          | Yes       | T020, T021, T022 | Handler + events + client               |
+| fr-003a-sync-failure-unassigned  | Yes       | T020             | Handler error path                      |
+| fr-004-no-lobby-options          | Yes       | T020, T023, T025 | Response + UI choices                   |
+| fr-004a-explicit-confirm-create  | Yes       | T023, T025       | UI confirmation + routing               |
+| fr-005-full-lobby-retry          | Yes       | T018, T020       | Retry behavior                          |
+| fr-006-no-ghost-participants     | Yes       | T019, T015       | Dedup service + integration test        |
+| fr-007-auth-failure-deny         | Yes       | T005, T020, T015 | Auth guard + handler + test             |
+| fr-008-late-join-denied          | Yes       | T018, T020       | Matchmaking + handler                   |
+| fr-009/009a-idempotency-30s      | Yes       | T019, T002       | Dedup service + config                  |
+| sc-001-join-within-5s            | Yes       | T017             | Performance assertion test              |
+| sc-002-no-ghost-participants     | Yes       | T015             | Integration test asserts no ghost state |
+| sc-003-sync-within-2s            | Yes       | T017             | Performance assertion test              |
+| sc-004-auth-failure-blocks-entry | Yes       | T005, T020, T015 | Auth guard + handler + test             |
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+Primarily setup/polish or cross-cutting tasks not tied to a single requirement key (acceptable but should be tracked explicitly):
+
+- T001, T002, T003, T004, T007, T008, T009, T010, T011, T012, T026, T027, T028, T029, T030
+
+### Metrics
+
+- Total Requirements: **17** (13 FR incl. FR-002a/003a/004a/009a + 4 SC)
+- Total Tasks: **30**
+- Coverage % (requirements with >=1 mapped task): **100%** (17/17)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking issues remain from the UC-18 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+
+- `Run /speckit.implement`
+
+Would you like me to suggest concrete remediation edits for any remaining medium issues?
+
+
 # UC-25 Analyze Validation
 
 **Feature**: `025-maintain-player-elo`  

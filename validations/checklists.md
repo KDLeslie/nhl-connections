@@ -1099,6 +1099,134 @@ Not ready to implement. Update `specs/017-private-lobby/spec.md` (and related co
 
 Result: **Pass** for a standard PR review gate.
 
+## UC-18
+
+```
+**Q1. Primary checklist focus for UC-18?**
+A) API/contract requirements
+B) UX/flow requirements
+C) Security/access control
+D) Balanced (API + UX + NFR)
+Answer: D (recommended)
+
+**Q2. Checklist depth level?**
+A) Lightweight
+B) Standard
+C) Release gate
+Answer: B (recommended)
+
+**Q3. Intended audience?**
+A) Author
+B) Reviewer (PR)
+C) QA/Release
+Answer: B (recommended)
+```
+
+### UC-18 checklist output
+
+Checklist created: `specs\018-join-public-lobby\checklists\balanced.md` (22 items, unchecked).
+
+### UC-18 checked checklist results
+
+- [x] CHK001 Are requirements defined for initiating public matchmaking from the main menu? [Completeness, Spec FR-001]
+- [ ] CHK002 Are compatibility criteria for lobby selection explicitly defined (region, settings, capacity)? [Completeness, Spec FR-002, Spec Assumptions]
+- [x] CHK003 Are requirements defined for lobby state synchronization fields (participants, settings, ready status)? [Completeness, Spec FR-003]
+- [x] CHK004 Are no-lobby outcome options explicitly enumerated in requirements (continue search, create new lobby, return)? [Completeness, Spec FR-004]
+- [ ] CHK005 Is the "short window" for duplicate join requests quantified with a specific duration? [Clarity, Gap, Spec FR-009]
+- [ ] CHK006 Are "compatible settings" criteria defined with explicit matching rules beyond the assumption statement? [Clarity, Gap, Spec FR-002]
+- [x] CHK007 Do authentication failure handling requirements align with guest continuation assumptions? [Consistency, Spec FR-007, Spec Assumptions]
+- [x] CHK008 Do late-join requirements align with the stated out-of-scope policy for in-progress lobbies? [Consistency, Spec FR-008, Spec Assumptions, Spec Out of Scope]
+- [x] CHK009 Are success criteria measurable and mapped to join and sync outcomes (SC-001 to SC-004)? [Measurability, Spec Success Criteria]
+- [x] CHK010 Are alternate and exception flows covered by explicit requirements, not only user scenarios? [Coverage, Spec FR-004 to FR-008]
+- [x] CHK011 Are full-lobby race conditions explicitly handled with deterministic retry outcomes? [Coverage, Spec FR-005, Spec User Scenarios]
+- [ ] CHK012 Are duplicate join retry behaviors specified with idempotency semantics? [Edge Case, Spec FR-009]
+- [ ] CHK013 Are mismatched settings rejections specified in requirements rather than only in edge cases? [Edge Case, Gap, Spec Edge Cases]
+- [ ] CHK014 Are network interruptions during lobby sync handled with explicit requirements? [Edge Case, Gap, Spec Edge Cases]
+- [x] CHK015 Are performance targets defined for join latency and state synchronization? [Non-Functional, Spec SC-001, Spec SC-003]
+- [x] CHK016 Are reliability requirements defined to prevent ghost participants on connection failures? [Non-Functional, Spec FR-006, Spec SC-002]
+- [x] CHK017 Are security and role-based access expectations for join actions explicit? [Non-Functional, Spec CR-003]
+- [ ] CHK018 Are external service dependencies documented with failure expectations or retry behavior? [Dependency, Gap, Spec Dependencies]
+- [ ] CHK019 Are assumptions about explicit confirmation for creating new public lobbies promoted to requirements if behavior-critical? [Assumption, Gap, Spec Assumptions]
+- [x] CHK020 Are there any ambiguous terms (for example "quickly") left without measurable thresholds? [Ambiguity, Gap, Spec FR-001]
+- [x] CHK021 Are out-of-scope statements consistent with matchmaking assumptions (no cross-region overrides, no spectators)? [Consistency, Spec Out of Scope, Spec Assumptions]
+- [ ] CHK022 Is requirement traceability to UC/SC/AT artifacts explicitly documented beyond the constitutional statement? [Traceability, Gap, Spec CR-006]
+
+#### Summary: 13/22 items checked complete.
+
+## Validation
+
+### UC-18 validation outcome
+
+Result: **Did not pass** for a standard PR review gate.
+
+### UC-18 recommendation
+
+Add the missing artifacts and clarifications in `specs/018-join-public-lobby/`.
+
+### UC-18 recommendation status
+
+- Applied: Yes. Missing artifacts and clarifications were added in `specs/018-join-public-lobby/`.
+- Remaining items: None.
+
+### UC-18 recheck (balanced.md)
+
+- [x] CHK001 Are requirements defined for initiating public matchmaking from the main menu? [Completeness, Spec FR-001]
+- [x] CHK002 Are compatibility criteria for lobby selection explicitly defined (region, settings, capacity)? [Completeness, Spec FR-002, Spec Assumptions]
+- [x] CHK003 Are requirements defined for lobby state synchronization fields (participants, settings, ready status)? [Completeness, Spec FR-003]
+- [x] CHK004 Are no-lobby outcome options explicitly enumerated in requirements (continue search, create new lobby, return)? [Completeness, Spec FR-004]
+- [x] CHK005 Is the "short window" for duplicate join requests quantified with a specific duration? [Clarity, Gap, Spec FR-009]
+- [x] CHK006 Are "compatible settings" criteria defined with explicit matching rules beyond the assumption statement? [Clarity, Gap, Spec FR-002]
+- [x] CHK007 Do authentication failure handling requirements align with guest continuation assumptions? [Consistency, Spec FR-007, Spec Assumptions]
+- [x] CHK008 Do late-join requirements align with the stated out-of-scope policy for in-progress lobbies? [Consistency, Spec FR-008, Spec Assumptions, Spec Out of Scope]
+- [x] CHK009 Are success criteria measurable and mapped to join and sync outcomes (SC-001 to SC-004)? [Measurability, Spec Success Criteria]
+- [x] CHK010 Are alternate and exception flows covered by explicit requirements, not only user scenarios? [Coverage, Spec FR-004 to FR-008]
+- [x] CHK011 Are full-lobby race conditions explicitly handled with deterministic retry outcomes? [Coverage, Spec FR-005, Spec User Scenarios]
+- [x] CHK012 Are duplicate join retry behaviors specified with idempotency semantics? [Edge Case, Spec FR-009]
+- [x] CHK013 Are mismatched settings rejections specified in requirements rather than only in edge cases? [Edge Case, Gap, Spec Edge Cases]
+- [x] CHK014 Are network interruptions during lobby sync handled with explicit requirements? [Edge Case, Gap, Spec Edge Cases]
+- [x] CHK015 Are performance targets defined for join latency and state synchronization? [Non-Functional, Spec SC-001, Spec SC-003]
+- [x] CHK016 Are reliability requirements defined to prevent ghost participants on connection failures? [Non-Functional, Spec FR-006, Spec SC-002]
+- [x] CHK017 Are security and role-based access expectations for join actions explicit? [Non-Functional, Spec CR-003]
+- [x] CHK018 Are external service dependencies documented with failure expectations or retry behavior? [Dependency, Gap, Spec Dependencies]
+- [x] CHK019 Are assumptions about explicit confirmation for creating new public lobbies promoted to requirements if behavior-critical? [Assumption, Gap, Spec Assumptions]
+- [x] CHK020 Are there any ambiguous terms (for example "quickly") left without measurable thresholds? [Ambiguity, Gap, Spec FR-001]
+- [x] CHK021 Are out-of-scope statements consistent with matchmaking assumptions (no cross-region overrides, no spectators)? [Consistency, Spec Out of Scope, Spec Assumptions]
+- [x] CHK022 Is requirement traceability to UC/SC/AT artifacts explicitly documented beyond the constitutional statement? [Traceability, Gap, Spec CR-006]
+
+#### Summary: 22/22 items checked complete.
+
+### UC-18 recheck validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: Several checklist items remain incomplete and are required for deterministic implementation and contract/test generation. Missing items include explicit matchmaking selection criteria, quantified duplicate-join/idempotency windows, a dedicated data-model artifact, machine-readable contracts, realtime event shapes, explicit network-sync recovery requirements, and external-service failure/retry expectations.
+
+### Incomplete items and necessity for the app
+
+- **CHK002 (compatibility criteria for lobby selection)** — Necessary = Yes. Matchmaking rules (region, settings, capacity) must be machine-checkable to avoid mismatched lobbies and nondeterministic server behavior.
+- **CHK005 (duplicate-join short window quantified)** — Necessary = Yes. A numeric idempotency/duplicate window is required to implement duplicate suppression and to write reliable tests that assert no duplicate assignments occur.
+- **CHK006 (explicit matching rules for compatible settings)** — Necessary = Yes. Without precise matching rules clients and servers will differ on which lobbies are considered compatible, causing flaky matchmaking and UX surprises.
+- **CHK012 (duplicate join idempotency semantics)** — Necessary = Yes. Idempotency semantics (same-session vs same-account, time window) are required to prevent ghost participants and duplicate assignments.
+- **CHK013 (mismatched settings rejections as requirements)** — Necessary = Medium. Explicit rejection rules reduce client/server indeterminacy and improve error messaging and testability.
+- **CHK014 (network interruptions during lobby sync)** — Necessary = Yes. Recovery requirements prevent ghost participants and define client retry UX; without them implementations may leak state.
+- **CHK018 (external service failure/retry expectations)** — Necessary = Yes. Matchmaking/lobby/realtime SLAs and retry guidance are essential for deterministic fallback behavior and test scenarios.
+- **CHK019 (promote explicit-create assumption to requirement)** — Necessary = Medium. If new-lobby creation behavior is critical to UX, the assumption must be normative to avoid divergent implementations.
+- **CHK021 (ambiguous terms like "quickly")** — Necessary = Yes. Ambiguous timing must map to measurable thresholds for performance tests and SLAs.
+- **CHK022 (traceability to UC/SC/AT artifacts)** — Necessary = Yes. Traceability is required by the constitution and for PR reviewers to map FRs to tests and acceptance artifacts.
+
+### Recommendation
+
+Add the missing artifacts and clarifications in `specs/018-join-public-lobby/`:
+
+- `data-model.md` describing `PublicLobby`, `MatchmakingRequest`, `LobbyAssignment`, and `LobbyStateSnapshot` with required fields.
+- `contracts/` (OpenAPI) describing matchmaking and lobby endpoints with 2xx/4xx/429 shapes and clear error codes for no-available-lobby, auth failures, and retry guidance.
+- `realtime-events.md` documenting lobby join/leave/state-sync events and a `recoverable` flag for transient sync errors.
+- Quantify idempotency/duplicate-window and any timing words in `spec.md` (e.g., replace "quickly" with `<= 5s` or similar SC target).
+- Define explicit matchmaking compatibility rules (region/ELO/settings precedence), duplicate-join semantics, and network-sync recovery flows.
+- Document external-service retry/fallback expectations (timeouts, retry attempts, graceful degrade behavior).
+
+After those edits, re-run the checklist validation. With the above changes the UC-18 checklist should pass the standard PR review gate.
+
 ## UC-25
 
 **Q1. Which checklist focus should be primary for UC-25?**

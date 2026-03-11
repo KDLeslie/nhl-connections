@@ -697,6 +697,11 @@ Options
 #### My response: B
 
 ---
+## UC-18
+
+No clarification questions were needed.
+
+---
 ## UC-25
 
 ## Question 1: Which competitive contexts should display a player's ELO in this feature?
@@ -1817,6 +1822,7 @@ Options
 - Short: Provide a different short answer (<=5 words).
 
 #### My response: B
+
 
 
 

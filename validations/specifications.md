@@ -474,6 +474,35 @@ The success criteria are not direct restatements from UC-17/SC-17/AT-17, but the
 
 Validation result: pass for UC-17 under the updated criterion (clarification changes allowed).
 
+## UC-18
+
+I inspected the use case file at `UCs/UC-18.md` (Join Public Lobby). There is no corresponding spec directory under `specs/` (e.g. `specs/018-*/spec.md`) to validate against the use-case artifact.
+
+Because the formal `spec.md` for UC-18 is missing, I cannot confirm that the spec repeats the UC flows nor verify functional-requirement congruence against an official spec document.
+
+Suggested minimum spec contents to author before a full validation can pass:
+
+- A `spec.md` that restates the main success flow (matchmaking request, lobby selection, realtime connect, auth, slot assignment, lobby-state sync) and the listed extensions (no-lobby found, lobby became full, realtime/auth failures, late-join policy).
+- Explicit functional requirements (FRs) covering: matchmaking request/criteria, lobby selection rules (capacity/region/ELO), realtime connection and authentication flows, slot assignment semantics, lobby-state synchronization payloads, late-join policy, and retry/auto-create behavior when no lobby exists.
+- Data model describing `PublicLobby`, `MatchmakingRequest`, `LobbySlot`, and `LobbyState` with required fields used by contracts and realtime sync.
+- OpenAPI contracts for the matchmaking/lobby endpoints and schema for success/error responses (including 429/retry and clear error codes for no-available-lobby and auth failures).
+- Realtime event shape docs for lobby join/left/state-sync and `recoverable` flags for transient errors.
+  OpenAPI contracts for the matchmaking/lobby endpoints and schema for success/error responses (including 429/retry and clear error codes for no-available-lobby and auth failures) are recommended.
+
+I located `specs/018-join-public-lobby/spec.md` and compared it to the use case at `UCs/UC-18.md`.
+
+- The spec restates the main success scenario (matchmaking request, lobby selection, realtime connect, auth, slot assignment, lobby-state sync) and enumerates the extensions (no-lobby found, lobby became full, realtime/auth failures, late-join policy). The acceptance scenarios align with the UC flows.
+- The spec contains explicit functional requirements (`FR-001`..`FR-009`) that map to the use case flows and edge cases; these FRs are congruent with the UC-18 behavior.
+- The spec includes a minimal data model and success criteria (`SC-001`..`SC-004`) suitable for acceptance verification and performance targets.
+
+Minor recommendations (non-blocking):
+
+- Add machine-readable OpenAPI contracts in `specs/018-join-public-lobby/contracts/` for the matchmaking and lobby endpoints so consumers and contract tests can be generated.
+- Add a `realtime-events.md` describing lobby join/leave/state-sync event shapes and a `recoverable` flag for transient sync errors.
+- Verify that `ATs/AT-18.md` and `SCs/SC-18.md` are present and referenced by the spec (CR-006 maps to those artifacts); if missing, add traceability links.
+
+Validation result: pass for UC-18 under the updated criterion (clarification changes allowed). The spec repeats the UC flows and the FRs are congruent; implement the minor recommendations before running automated contract/test generation.
+
 ## UC-25
 
 Minor wording updates were made so the spec explicitly repeats both UC-25 trigger paths (first ranked entry and competitive profile view) and the temporary-storage extension behavior without losing the clarification-derived ranked-entry blocking rule.

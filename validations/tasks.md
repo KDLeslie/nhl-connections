@@ -350,6 +350,38 @@ Findings:
   - Run `/speckit.specify` to update `specs/017-private-lobby/data-model.md` and `specs/017-private-lobby/contracts/private-lobby.openapi.yaml` per analyze recommendations.
   - Run `/speckit.tasks` to add contract/integration tests that assert the new fields and error codes before implementing the business logic.
 
+## UC-18
+
+### Dependency Analysis
+
+I reviewed `specs/018-join-public-lobby/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The task list follows the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (blocking) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 is explicitly marked as CRITICAL and blocks all user-story work, which is appropriate because core models, idempotency/dedupe service, and realtime event interfaces are required before implementing join flows.
+- Parallel markers (`[P]`) are used conservatively for tasks that target different files (for example `T002` vs `T003`, `T004/T005/T006/T011/T012` in Phase 2, and `T013`–`T017` in tests). I found no `[P]` tasks that indicate concurrent writes to the same file paths.
+- Phase 3 implementation tasks are mostly parallelizable after foundation, with `T020` (join endpoint handler) and `T025` (frontend routing) intentionally sequenced without `[P]` to reflect integration order. This ordering avoids race conditions between API wiring and frontend integration.
+- The task list includes required contract and realtime contract tests (`T013`, `T014`) and integration tests (`T015`–`T017`) which are appropriately placed to run in parallel before implementation verification.
+- There is a related specification-level gap (idempotency matching keys and realtime `recoverable` flags) identified in `validations/analyze.md`; that is a spec/contract issue, not a task-sequencing blocker. Add tasks to implement contract normalization if you decide to standardize header names or extend realtime payloads.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- All functional requirements FR-001..FR-009a are represented by tasks across phases. FR-003a and FR-009a (realtime sync failure semantics and idempotency key semantics) are covered by tasks that implement services and tests, but the spec-level underspecification means contract tests may need a follow-up edit to assert exact shapes/keys.
+- Critical path (intentional): T001 → Phase 2 set (T004..T010) → contract/integration tests (T013..T017) → implementation tasks (T018..T025) → polish (T026..T030).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-18 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with execution order.
+
+### Observations & Recommended Next Steps
+
+- Although sequencing is valid, address the spec/contract clarifications from `validations/analyze.md` (idempotency key canonical fields, normalize `Idempotency-Key` header name, and add `recoverable`/`retryable` indicators on realtime events). These are small, low-risk edits but should be reflected in contracts and contract tests (`T013`, `T014`, `T029`).
+- Suggested actions:
+  - Run `/speckit.specify` to enumerate idempotency key fields and realtime recovery semantics.
+  - Run `/speckit.tasks` to add/update small tasks to normalize headers and extend realtime payloads (e.g., update `specs/018-join-public-lobby/contracts/*` and corresponding contract tests in `backend/tests/contract/`).
+
+Would you like me to apply those contract/contract-test edits now, or produce the patches for review?
+
 ## UC-25
 
 There were two real task-sequencing issues in `specs/025-maintain-player-elo/tasks.md`, and both have been fixed.

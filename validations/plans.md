@@ -675,6 +675,37 @@ Gap closure check:
 
 After making these targeted contract and model edits, re-run this validation pass. Once the contracts include the enumerated fields/responses and the data model captures idempotency/expiry semantics, the branch should pass plan-level congruence and be ready to proceed to implementation and contract tests.
 
+## UC-18
+
+### plan.md check
+
+Technical context looks plausible. `plan.md` uses the constitution-prescribed stack (React frontend + Node.js 20 LTS backend), documents realtime transport, session/token utilities, and correctly separates runtime lobby state from durable identity/profile ownership (SQLite) and gameplay validation (Neo4j). Performance goals in the plan (95% join ≤ 5s, 95% sync ≤ 2s) align with the spec success criteria (SC-001/SC-003). Idempotency/duplicate-join window (30s) is documented in `plan.md` and matches the data-model guidance.
+
+Constitution gates present: Architecture, Security, Real-Time Integrity, Quality, Traceability, Documentation. No high-level constitution violations were found in `plan.md`.
+
+### data_model.md check
+
+`data-model.md` defines the required entities (`PublicLobby`, `MatchmakingRequest`, `LobbyAssignment`, `LobbyStateSnapshot`, `JoinAttempt`) and includes validation rules and state transitions that directly map to the functional requirements in `spec.md` (assignment only when `currentPlayers < maxPlayers`, single active `pending` request per player, `JoinAttempt` guarding duplicate submissions within 30s). Ownership & storage notes correctly treat lobby runtime data as session-domain state while keeping identity/profile in SQLite and gameplay validation in Neo4j.
+
+No major data-model congruence gaps found. Minor suggestion: document the canonical field names used by contracts (for example, `idempotencyWindowSeconds` and `attemptKey`) in a short mapping table so implementers and contract generators share exact names.
+
+### contracts interfaces check
+
+`contracts/public-lobby.openapi.yaml` and `contracts/realtime-events.md` are present and generally congruent with `spec.md`:
+
+- `POST /lobbies/public/join` supports an idempotency header and models 200/400/401/403/409/429/503 responses.
+- The response shapes include `JoinAssignment`, `LobbyStateSnapshot`, `idempotencyWindowSeconds`, and structured `LobbyError` with `errorCode` enum and `retryable` fields, which map to the spec's error and retry semantics.
+- `realtime-events.md` declares `public_lobby.assigned`, `public_lobby.no_lobby`, `public_lobby.retrying`, `public_lobby.connection_failed`, and `public_lobby.state_sync` events with payloads that support client UX flows.
+
+Minor recommendations (non-blocking):
+
+- Standardize the idempotency header name across docs (`Idempotency-Key` vs `X-Idempotency-Key`) and call out the exact header to be used by clients and server middleware.
+- Add a short traceability note in the contract files linking to `UCs/UC-18.md`, `SCs/SC-18.md`, and `ATs/AT-18.md` so CR-006 traceability is explicit for reviewers and automated tooling.
+
+### overall validation result
+
+Result: **Pass (minor recommendations)** — `plan.md`, `data-model.md`, and `contracts/` are congruent with `spec.md` for UC-18 and the constitutional intent. Implement the minor standardization and traceability notes before running automated contract generation and integration tests.
+
 ## UC-25
 
 ### plan.md check
