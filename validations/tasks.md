@@ -320,6 +320,36 @@ I also checked the previous analyze-driven fixes for hidden blockers:
 
 So, there are no invalid blocking dependencies in the UC-16 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-17
+
+### Dependency Analysis
+
+I reviewed `specs/017-private-lobby/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between the documented phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The task list uses the canonical pattern: Phase 1 Setup → Phase 2 Foundational (blocking) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 correctly blocks story work and includes middleware/services that must exist before story-level APIs are implemented.
+- Foundation tasks (idempotency middleware, rate-limit middleware, invite-code and lobby-id services, realtime events publisher, and lobby repository) are appropriately marked and intentionally block story-level implementation;
+- Parallel markers `[P]` are used for many setup/foundational tasks, but I found no `[P]` tasks that write the same file paths concurrently — they target separate files and can safely run in parallel.
+- Within User Story 1 the test-first constraint is present (contract tests marked `[P]`), and implementation sequence enforces models → services → API handlers → frontend wiring. No reversed dependencies or circular chains were identified.
+- Polish/documentation tasks that append quickstart notes are correctly sequenced after User Story 1 completion.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- All functional requirements expressed in `specs/017-private-lobby/spec.md` have mapped tasks in `specs/017-private-lobby/tasks.md` (invite creation, validation, regen invite, remove participant, connection/retry, grace-window expiry, idempotency tests).
+- Critical path: Setup (T001..T004) → Foundation (T005..T014) → Contract/Integration tests (T015..T026) → Implementation (T027..T037) → Frontend wiring & component tests (T038..T052) → Polish (T053..T054).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-17 task sequence. The existing blocking dependencies are intentional and appropriate (Foundation blocks stories; tests before implementation; models before services; backend before frontend wiring).
+
+### Observations & Next Steps
+
+- Although task sequencing is sound, the analyze pass identified cross-artifact specification gaps (contract and data-model omissions: `inviteExpiresAt`, `inviteCode` constraints, idempotency header semantics, `429`/rate-limit responses). These are spec/contract defects that do not introduce task deadlocks but should be remedied before `/speckit.implement` to ensure contract tests and implementation have machine-readable expectations.
+- Recommended actions:
+  - Run `/speckit.specify` to update `specs/017-private-lobby/data-model.md` and `specs/017-private-lobby/contracts/private-lobby.openapi.yaml` per analyze recommendations.
+  - Run `/speckit.tasks` to add contract/integration tests that assert the new fields and error codes before implementing the business logic.
+
 ## UC-25
 
 There were two real task-sequencing issues in `specs/025-maintain-player-elo/tasks.md`, and both have been fixed.

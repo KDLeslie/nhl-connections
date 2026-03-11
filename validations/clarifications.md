@@ -631,6 +631,72 @@ Options
 
 ---
 
+## UC-17
+
+## Question 1: Who can create private lobbies?
+
+Options
+----------------------------------------
+- A: Guests and registered users can create private lobbies
+- B: Only registered users can create private lobbies
+- C: Only registered users can create; guests can only join via invite
+- D: Only invited users (no guests at all)
+
+#### My response: B
+
+---
+
+## Question 2: What should happen if the host disconnects before the match starts?
+
+Options
+----------------------------------------
+- A: Immediately close the lobby if the host disconnects
+- B: Keep the lobby for a short grace window, then expire if host doesn’t return
+- C: Keep the lobby indefinitely until the host returns or manually closes it
+- D: Transfer host to another participant if the host disconnects
+
+#### My response: B
+
+---
+
+## Question 3: What is the maximum lobby size for private lobbies?
+
+Options
+----------------------------------------
+- A: 2 players max
+- B: 4 players max
+- C: 6 players max
+- D: 8 players max
+
+#### My response: B
+
+---
+
+## Question 4: What host removal permissions apply before match start?
+
+Options
+----------------------------------------
+- A: Host can’t remove anyone
+- B: Host can remove participants before match start only
+- C: Host can remove participants any time, including during match
+- D: Host removal requires admin approval
+
+#### My response: B
+
+---
+
+## Question 5: What invite regeneration policy applies before match start?
+
+Options
+----------------------------------------
+- A: Invite code/link cannot be regenerated
+- B: Host can regenerate invite code/link before match start
+- C: Host can regenerate invite code/link any time, including during match
+- D: Only admins can regenerate invite code/link
+
+#### My response: B
+
+---
 ## UC-25
 
 ## Question 1: Which competitive contexts should display a player's ELO in this feature?
@@ -1751,3 +1817,9 @@ Options
 - Short: Provide a different short answer (<=5 words).
 
 #### My response: B
+
+
+
+
+
+

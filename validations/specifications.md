@@ -451,6 +451,29 @@ The success criteria are not direct restatements from UC-16/SC-16/AT-16, but the
 
 Validation result: pass for UC-16 under the updated criterion (clarification changes allowed).
 
+## UC-17
+
+User story is from the summary of UC-17, and is consistent with SC-17 main scenario narrative.
+Main acceptance scenario is repeated from AT-17-01.
+Main flow outcome (eligible registered user creates a private lobby, a unique lobby ID and secure invite code/link are generated, the creator is assigned as host, and the lobby is not publicly listed) is repeated from SC-17 main narrative and AT-17-01 expected results.
+Side flow is repeated from UC-17 extension 2a and SC-17 Alternative Path 2a.
+Side flow is repeated from AT-17-02.
+Side flow is repeated from UC-17 extension 3a and SC-17 Alternative Path 3a.
+Side flow is repeated from AT-17-03.
+Side flow is repeated from UC-17 extension 4a and SC-17 Alternative Path 4a.
+Side flow is repeated from AT-17-04.
+Side flow is repeated from UC-17 extension 5a and SC-17 Alternative Path 5a.
+Side flow is repeated from AT-17-05.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-17/SC-17/AT-17 flow behavior.
+
+Key entities (PrivateLobby, LobbySettings, InviteCredential, LobbyParticipant), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-17/SC-17/AT-17, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-17 under the updated criterion (clarification changes allowed).
+
 ## UC-25
 
 Minor wording updates were made so the spec explicitly repeats both UC-25 trigger paths (first ranked entry and competitive profile view) and the temporary-storage extension behavior without losing the clarification-derived ranked-entry blocking rule.

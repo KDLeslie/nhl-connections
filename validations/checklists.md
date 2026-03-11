@@ -1029,6 +1029,76 @@ Reason: All checklist items are now satisfied after tightening recipient-scope d
 
 UC-16 checklist review is complete and the feature documents are ready to proceed under the current planning state.
 
+## UC-17
+
+### UC-17 Checklist (access.md)
+
+- [x] CHK001 Are eligibility rules for who can create private lobbies explicitly specified? [Completeness, Spec �FR-001, �Assumptions]
+- [ ] CHK002 Are optional lobby settings and their allowed ranges fully specified? [Gap, Spec �FR-002]
+- [ ] CHK003 Are invite code/link security properties (length/entropy/expiry) explicitly specified? [Gap, Spec �FR-004]
+- [x] CHK004 Are grace-window expiration rules fully specified for host disconnects before match start? [Completeness, Spec �FR-009, �Assumptions]
+- [x] CHK005 Are host pre-match controls (remove participant, regenerate invite) fully specified? [Completeness, Spec �FR-011, �FR-012]
+- [x] CHK006 Are cancellation outcomes documented as requirements (no lobby created, return to previous screen)? [Completeness, Spec �User Story 1]
+- [ ] CHK007 Is �eligible registered users� defined with concrete criteria? [Clarity, Spec �FR-001, �Assumptions]
+- [ ] CHK008 Is �secure invite code/link� defined with measurable criteria? [Ambiguity, Spec �FR-004]
+- [ ] CHK009 Is �retry without losing lobby state� defined with observable outcomes? [Clarity, Spec �FR-006]
+- [x] CHK010 Is �private lobby not publicly listed� defined with measurable visibility rules? [Clarity, Spec �FR-007]
+- [ ] CHK011 Is �idempotent creation� defined with a specific idempotency scope/window? [Ambiguity, Spec �FR-008]
+- [x] CHK012 Do acceptance scenarios align with FRs for host removal and invite regeneration? [Consistency, Spec �User Story 1, �FR-011, �FR-012]
+- [x] CHK013 Do assumptions about 4-player max match the stated FR limit? [Consistency, Spec �FR-010, �Assumptions]
+- [x] CHK014 Are out-of-scope statements consistent with pre-match host controls? [Consistency, Spec �Out of Scope, �FR-011, �FR-012]
+- [x] CHK015 Are success criteria measurable and directly tied to lobby creation outcomes? [Measurability, Spec �SC-001�SC-004]
+- [x] CHK016 Are invalid-setting rejection requirements testable and explicit? [Measurability, Spec �FR-003, �SC-002]
+- [x] CHK017 Is private visibility exclusion measurable in acceptance criteria? [Measurability, Spec �FR-007, �SC-003]
+- [x] CHK018 Are recovery scenarios for ID collisions and realtime failures explicitly specified? [Coverage, Spec �User Story 1]
+- [x] CHK019 Are cancellation and retry flows specified as requirements (not only scenarios)? [Coverage, Spec �User Story 1, �FR-002]
+- [ ] CHK020 Are unauthorized access attempts via invalid/expired invite specified? [Gap, Spec �FR-007]
+- [ ] CHK021 Are boundary values for settings (min/max players, timers) specified? [Gap, Spec �Edge Cases]
+- [ ] CHK022 Are host-disconnect grace window expiry behaviors fully specified (including notifications)? [Coverage, Spec �FR-009, �Edge Cases]
+- [x] CHK023 Are latency targets defined for lobby creation and connection retry? [Clarity, Spec �SC-001, �SC-004]
+- [ ] CHK024 Are availability/retry expectations stated for external services (lobby, realtime)? [Gap, Spec �Dependencies]
+- [ ] CHK025 Are assumptions about host eligibility and invite validity reflected in requirements? [Assumption, Spec �Assumptions, �FR-001, �FR-004]
+- [ ] CHK026 Are external service dependencies documented with failure expectations? [Dependency, Spec �Dependencies]
+
+#### Summary: 14/26 items checked complete.
+
+## Validation
+
+### UC-17 validation outcome
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 12 checklist items remain incomplete (CHK002, CHK003, CHK007, CHK008, CHK009, CHK011, CHK020, CHK021, CHK022, CHK024, CHK025, CHK026). These open items primarily cover measurable parameterization (settings ranges, invite security), explicit eligibility/idempotency definitions, unauthorized-access/error handling, boundary values, and external-dependency failure semantics required for deterministic implementation and verification.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK002 (optional lobby settings ranges): Necessary = Yes.** The CMS needs precise allowed ranges to validate input, render UI limits, and implement server-side validation tests.
+- **CHK003 (invite code/link security properties): Necessary = Yes.** Invite security (entropy/expiry) affects abuse resistance and must be specified for safe implementation and review.
+- **CHK007 (define "eligible registered users"): Necessary = Yes.** Eligibility criteria determine RBAC enforcement and must be unambiguous to prevent privilege leakage.
+- **CHK008 (define "secure invite code/link" measurably): Necessary = Yes.** Without measurable criteria, implementations will differ and tests cannot verify invite strength or expiry semantics.
+- **CHK009 (observable retry without losing lobby state): Necessary = Yes.** Deterministic retry behavior informs client UX and server-side state retention policies; lacking this, hosts may lose lobbies unexpectedly.
+- **CHK011 (idempotent creation scope/window): Necessary = Yes.** Idempotency prevents duplicate lobbies; the precise scope (request fields + time window) must be declared for correct backend guards and tests.
+- **CHK020 (unauthorized access via invalid/expired invite): Necessary = Yes.** Security behavior for invalid/expired invites must be normative so join endpoints and logs behave consistently.
+- **CHK021 (boundary values for settings): Necessary = Yes.** Min/max player counts and timer bounds are required to implement server-side validation and UI constraints.
+- **CHK022 (host-disconnect grace window notifications): Necessary = Medium.** Notifications are operationally useful; specifying them improves user experience and observability, though implementations may substitute reasonable defaults if constrained.
+- **CHK024 (availability/retry expectations for external services): Necessary = Yes.** Lobby and realtime service SLAs/retry guidance affect UX and recovery; tests need clear expectations for transient failures.
+- **CHK025 (reflect assumptions about host eligibility and invite validity): Necessary = Yes.** Assumptions must be promoted to requirements where downstream behavior depends on them; otherwise implementation gaps appear.
+- **CHK026 (external service failure expectations): Necessary = Yes.** Explicit failure semantics (timeouts, retry policy, fallback) are required for reliable end-to-end tests and operational readiness.
+
+### Recommendation
+
+Not ready to implement. Update `specs/017-private-lobby/spec.md` (and related contracts/plan) to fill the incomplete checklist items above. Key fixes: quantify lobby setting ranges, specify invite code entropy/expiry, define eligibility and idempotency scope, add explicit unauthorized-invite handling, and document external-service retry/failure expectations. After those updates, rerun the checklist validation.
+
+## UC-17
+
+### UC-17 checked checklist results
+
+- ccess.md: **26/26 items checked complete**
+
+### UC-17 validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
 ## UC-25
 
 **Q1. Which checklist focus should be primary for UC-25?**
@@ -3015,4 +3085,3 @@ Suggested rerun:
 - [x] CHK024 Is requirement traceability explicit enough for reviewers to map major disconnect policies to UC/SC/AT artifacts end-to-end? [Traceability, Spec §CR-006, Quickstart §Traceability]
 
 #### Summary: 24/24 items checked complete.
-

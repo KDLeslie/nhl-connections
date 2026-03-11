@@ -274,76 +274,6 @@ Suggested commands:
 
 - `Run /speckit.implement`
 
-# UC-08
-
-## Specification Analysis Report
-
-| ID  | Category           | Severity | Location(s)             | Summary                                                                                          | Recommendation                                                                        |
-| --- | ------------------ | -------- | ----------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| A1  | Ambiguity          | MEDIUM   | spec.md FR-002          | “distinct visual indicator” for active-player highlight is not defined with objective criteria.  | Specify the highlight rule (e.g., badge + outline + label) so it is testable.         |
-| A2  | Ambiguity          | MEDIUM   | spec.md FR-006          | “clear status message” for disconnect pause is not defined with minimum content.                 | Define required message elements (state + next step + timeout note).                  |
-| G1  | Coverage Gap       | HIGH     | spec.md FR-008, asks.md | Resync failure error + retry behavior has no explicit implementation or test task.               | Add UI + service handling tasks and at least one integration test for resync failure. |
-| U1  | Underspecification | MEDIUM   | spec.md CR-002, asks.md | Data-boundary ownership (SQLite/Neo4j unchanged) is stated but not explicitly verified in tasks. | Add a verification/checklist task in Phase 2 to document boundary compliance.         |
-| A3  | Ambiguity          | LOW      | asks.md headings        | “??” placeholders appear in phase headers, indicating template artifacts.                        | Replace with intended symbols or remove placeholder markers.                          |
-
-### Coverage Summary Table
-
-| Requirement Key                   | Has Task?         | Task IDs               | Notes                                      |
-| --------------------------------- | ----------------- | ---------------------- | ------------------------------------------ |
-| fr-001-current-turn-indicator     | Yes               | T015, T021, T028       | Integration + component coverage           |
-| fr-002-active-player-highlight    | Yes               | T022, T029             | Component + styling                        |
-| fr-003-real-time-turn-advance     | Yes               | T016, T032             | Integration + realtime wiring              |
-| fr-004-reconnect-snapshot         | Yes               | T013, T017, T024, T033 | Contract + integration + endpoint/client   |
-| fr-005-desync-resyncing-state     | Yes               | T018, T030             | Integration + UI component                 |
-| fr-006-disconnect-policy-ui       | Yes               | T019, T038             | Integration + messaging                    |
-| fr-007-spectator-disable-input    | Yes               | T020, T031             | Integration + overlay                      |
-| fr-008-resync-failure-error-retry | **No (explicit)** | —                      | Missing explicit error+retry handling task |
-| fr-009-timer-accuracy             | Yes               | T015, T028             | Indicator display + integration test       |
-| cr-003-auth-session-required      | Yes               | T011                   | Session guard middleware                   |
-| cr-004-server-authoritative       | Yes               | T024, T032             | Snapshot + realtime wiring                 |
-| cr-005-tests-and-ci               | Yes               | T013-T023, T042        | Contract/integration + CI                  |
-| cr-006-traceability-uc-sc-at      | Yes               | T012                   | Traceability artifact                      |
-| cr-007-docs-storybook             | Yes               | T034-T037, T041        | Storybook + docs                           |
-| cr-002-data-boundaries            | **Partial**       | —                      | Stated in spec, no verification task       |
-| sc-001-turn-advance-1s            | Yes               | T016                   | Integration timing verification target     |
-| sc-002-reconnect-2s               | Yes               | T017                   | Integration timing verification target     |
-| sc-003-spectator-input-disabled   | Yes               | T020                   | Spectator integration test                 |
-| sc-004-no-duplicate-indicators    | Yes               | T016                   | Turn-advance integration test              |
-
-### Constitution Alignment Issues
-
-- None critical. CR-002 has a task-level verification gap (U1).
-
-### Unmapped Tasks
-
-Primarily scaffolding/polish tasks not tied to a single requirement key (acceptable if intentional):
-
-- T001, T002, T003, T040, T041, T043
-
-### Metrics
-
-- Total Requirements (FR + CR + SC): **20**
-- Total Tasks: **43**
-- Coverage % (requirements with >=1 mapped task): **95%** (19/20)
-- Ambiguity Count: **3**
-- Duplication Count: **0**
-- Critical Issues Count: **0**
-
-## Next Actions
-
-- No CRITICAL issues found. You may proceed, but address HIGH/MEDIUM gaps before /speckit.implement.
-
-1. Add explicit resync-failure error + retry tasks (FR-008).
-2. Add a CR-002 boundary verification task in Phase 2.
-3. Clarify FR-002 and FR-006 message/indicator criteria.
-
-Suggested commands:
-
-- Run /speckit.tasks (add FR-008 + CR-002 tasks)
-- Run /speckit.specify (clarify FR-002/FR-006 wording)
-
-Would you like me to suggest concrete remediation edits for the top 3 issues?
-
 # UC-03
 
 ## Specification Analysis Report
@@ -964,47 +894,46 @@ Suggested commands:
 
 - `Run /speckit.implement`
 
-
 # UC-09
 
 I followed a strict read-only analysis. I did **not** modify files, except for appending this report to `validations/analyze.md` as requested.
 
 ## Specification Analysis Report
 
-| ID  | Category               | Severity | Location(s)                                                     | Summary                                                                                                                                                           | Recommendation                                                                                                  |
-| --- | ---------------------- | -------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| C1  | Constitution Alignment | CRITICAL | tasks.md:20-27, constitution.md:22-33                           | Frontend component work is planned, but tasks do not add per-component subfolder tests/Storybook for each chain UI component.                                      | Add explicit component test + Storybook tasks for `ChainEntryList`, `ChainEntryRow`, `ChainValidationDetail`.   |
-| C2  | Constitution Alignment | CRITICAL | tasks.md (no auth guard task), constitution.md:36-48           | Auth/RBAC is required for match data access, but tasks lack explicit authz enforcement for chain visibility (participants vs others).                              | Add backend authz guard task + tests for chain snapshot/realtime subscription access.                          |
-| C3  | Constitution Alignment | CRITICAL | tasks.md (no CI tasks), constitution.md:61-67                   | Constitution mandates CI build/test gates, but no tasks add or update CI workflows to run contract/integration tests on push/PR.                                   | Add CI workflow task(s) for contract + integration tests.                                                       |
-| G1  | Coverage Gap           | HIGH     | spec.md:96-99 (SC-001..SC-004), tasks.md                         | Success criteria are performance/quality targets but no tasks measure or verify them.                                                                              | Add measurement/assertion tasks for SC-001/SC-002 latency, SC-003 long-chain correctness, SC-004 no-interruption. |
-| G2  | Coverage Gap           | MEDIUM   | spec.md:74 (FR-007), tasks.md                                    | Gameplay continuity requirement is not explicitly covered by a task that asserts non-blocking behavior.                                                           | Add a UI integration test or explicit task to verify chain panel does not block turn actions.                   |
-| A1  | Ambiguity              | MEDIUM   | spec.md:66 (FR-002)                                              | ?Visually distinguish the most recent entry? is not quantified, leaving UI interpretation open.                                                                   | Define a measurable visual rule (e.g., badge + color + position) or acceptance criteria text.                   |
+| ID  | Category               | Severity | Location(s)                                          | Summary                                                                                                                               | Recommendation                                                                                                    |
+| --- | ---------------------- | -------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment | CRITICAL | tasks.md:20-27, constitution.md:22-33                | Frontend component work is planned, but tasks do not add per-component subfolder tests/Storybook for each chain UI component.         | Add explicit component test + Storybook tasks for `ChainEntryList`, `ChainEntryRow`, `ChainValidationDetail`.     |
+| C2  | Constitution Alignment | CRITICAL | tasks.md (no auth guard task), constitution.md:36-48 | Auth/RBAC is required for match data access, but tasks lack explicit authz enforcement for chain visibility (participants vs others). | Add backend authz guard task + tests for chain snapshot/realtime subscription access.                             |
+| C3  | Constitution Alignment | CRITICAL | tasks.md (no CI tasks), constitution.md:61-67        | Constitution mandates CI build/test gates, but no tasks add or update CI workflows to run contract/integration tests on push/PR.      | Add CI workflow task(s) for contract + integration tests.                                                         |
+| G1  | Coverage Gap           | HIGH     | spec.md:96-99 (SC-001..SC-004), tasks.md             | Success criteria are performance/quality targets but no tasks measure or verify them.                                                 | Add measurement/assertion tasks for SC-001/SC-002 latency, SC-003 long-chain correctness, SC-004 no-interruption. |
+| G2  | Coverage Gap           | MEDIUM   | spec.md:74 (FR-007), tasks.md                        | Gameplay continuity requirement is not explicitly covered by a task that asserts non-blocking behavior.                               | Add a UI integration test or explicit task to verify chain panel does not block turn actions.                     |
+| A1  | Ambiguity              | MEDIUM   | spec.md:66 (FR-002)                                  | ?Visually distinguish the most recent entry? is not quantified, leaving UI interpretation open.                                       | Define a measurable visual rule (e.g., badge + color + position) or acceptance criteria text.                     |
 
 ### Coverage Summary Table
 
-| Requirement Key                               | Has Task? | Task IDs                          | Notes                                                                 |
-| --------------------------------------------- | --------- | --------------------------------- | --------------------------------------------------------------------- |
-| fr-001-ordered-chain-display                  | Yes       | T019                              | Entry list rendering                                                  |
-| fr-002-distinguish-most-recent                | Yes       | T020                              | Needs measurable UI criteria (A1)                                     |
-| fr-003-realtime-updates                       | Yes       | T012, T013, T016                  | Realtime broadcast + subscribe                                        |
-| fr-004-long-chain-collapse                    | Yes       | T024                              | 50-entry threshold                                                    |
-| fr-005-resync-on-mismatch                     | Yes       | T014, T017                        | Resync workflow                                                       |
-| fr-006-validation-detail-or-unavailable       | Yes       | T022, T023                        | Tooltip/modal + unavailable state                                     |
-| fr-007-no-gameplay-interruption               | Partial   | ?                                 | Needs explicit validation task (G2)                                   |
-| fr-008-resync-error-retry                     | Yes       | T017, T025                        | Error banner + retry                                                  |
-| fr-009-submitter-metadata                     | Yes       | T021                              | Submitter display                                                     |
-| fr-010-spectator-read-only                    | Yes       | T026                              | UI guard                                                              |
-| cr-001-architecture-boundaries                | Yes       | T001, T002                        | Folder structure set up                                                |
-| cr-002-data-boundaries                        | No        | ?                                 | No explicit boundary verification task                                |
-| cr-003-auth-rbac                              | No        | ?                                 | Missing authz guard tasks (C2)                                        |
-| cr-004-realtime-integrity                     | Yes       | T012, T014, T017                  | Server-authoritative updates + resync                                 |
-| cr-005-tests-and-ci                           | Partial   | T007, T008, T009, T028, T029      | Tests exist; CI gate tasks missing (C3)                                |
-| cr-006-traceability                           | Partial   | T031                              | Quickstart note only; no explicit traceability artifact                |
-| cr-007-documentation-storybook                | Partial   | T027, T030                        | Storybook for ChainPanel only; subcomponents missing (C1)              |
-| sc-001-update-latency-1s                      | No        | ?                                 | Needs measurement task (G1)                                           |
-| sc-002-resync-2s                              | No        | ?                                 | Needs measurement task (G1)                                           |
-| sc-003-long-chain-correctness                 | No        | ?                                 | Needs measurement task (G1)                                           |
-| sc-004-no-gameplay-interruptions              | No        | ?                                 | Needs measurement task (G1)                                           |
+| Requirement Key                         | Has Task? | Task IDs                     | Notes                                                     |
+| --------------------------------------- | --------- | ---------------------------- | --------------------------------------------------------- |
+| fr-001-ordered-chain-display            | Yes       | T019                         | Entry list rendering                                      |
+| fr-002-distinguish-most-recent          | Yes       | T020                         | Needs measurable UI criteria (A1)                         |
+| fr-003-realtime-updates                 | Yes       | T012, T013, T016             | Realtime broadcast + subscribe                            |
+| fr-004-long-chain-collapse              | Yes       | T024                         | 50-entry threshold                                        |
+| fr-005-resync-on-mismatch               | Yes       | T014, T017                   | Resync workflow                                           |
+| fr-006-validation-detail-or-unavailable | Yes       | T022, T023                   | Tooltip/modal + unavailable state                         |
+| fr-007-no-gameplay-interruption         | Partial   | ?                            | Needs explicit validation task (G2)                       |
+| fr-008-resync-error-retry               | Yes       | T017, T025                   | Error banner + retry                                      |
+| fr-009-submitter-metadata               | Yes       | T021                         | Submitter display                                         |
+| fr-010-spectator-read-only              | Yes       | T026                         | UI guard                                                  |
+| cr-001-architecture-boundaries          | Yes       | T001, T002                   | Folder structure set up                                   |
+| cr-002-data-boundaries                  | No        | ?                            | No explicit boundary verification task                    |
+| cr-003-auth-rbac                        | No        | ?                            | Missing authz guard tasks (C2)                            |
+| cr-004-realtime-integrity               | Yes       | T012, T014, T017             | Server-authoritative updates + resync                     |
+| cr-005-tests-and-ci                     | Partial   | T007, T008, T009, T028, T029 | Tests exist; CI gate tasks missing (C3)                   |
+| cr-006-traceability                     | Partial   | T031                         | Quickstart note only; no explicit traceability artifact   |
+| cr-007-documentation-storybook          | Partial   | T027, T030                   | Storybook for ChainPanel only; subcomponents missing (C1) |
+| sc-001-update-latency-1s                | No        | ?                            | Needs measurement task (G1)                               |
+| sc-002-resync-2s                        | No        | ?                            | Needs measurement task (G1)                               |
+| sc-003-long-chain-correctness           | No        | ?                            | Needs measurement task (G1)                               |
+| sc-004-no-gameplay-interruptions        | No        | ?                            | Needs measurement task (G1)                               |
 
 ### Constitution Alignment Issues
 
@@ -1037,46 +966,45 @@ Suggested commands:
 
 Would you like me to suggest **concrete remediation edits for the top 5 issues**?
 
-
 # UC-10
 
 I followed a strict read-only analysis. I did **not** modify files, except for appending this report to `validations/analyze.md` as requested.
 
 ## Specification Analysis Report
 
-| ID  | Category               | Severity | Location(s)                                                     | Summary                                                                                                                                                                      | Recommendation                                                                                                   |
-| --- | ---------------------- | -------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| C1  | Constitution Alignment | CRITICAL | tasks.md:20-25, constitution.md:22-33                           | Frontend timeout components are planned, but no per-component tests and Storybook tasks exist for `TimeoutTimerDisplay`.                                                     | Add component test + Storybook tasks for `TimeoutTimerDisplay` (and any other new timeout UI components).       |
-| C2  | Constitution Alignment | CRITICAL | tasks.md (no auth guard task), constitution.md:36-48           | Auth/RBAC is required for match-state visibility, but tasks lack explicit authz enforcement for timeout resolution API and realtime subscription access.                    | Add backend authz guard task(s) + tests for timeout API/realtime visibility.                                    |
-| C3  | Constitution Alignment | CRITICAL | tasks.md (no CI tasks), constitution.md:61-67                   | Constitution mandates CI build/test gates, but no tasks add/update CI workflows to run contract/integration tests on push/PR.                                                | Add CI workflow task(s) for contract + integration test enforcement.                                            |
-| G1  | Coverage Gap           | HIGH     | spec.md:92-95 (SC-001..SC-004), tasks.md                         | Success criteria are timing/idempotency targets but no tasks measure/verify them.                                                                                             | Add measurement/assertion tasks for SC-001/SC-002/SC-003/SC-004.                                                |
-| A1  | Ambiguity              | MEDIUM   | spec.md:63 (FR-010)                                             | ?Idempotent resolution? lacks a defined dedupe key or event identity rule, which can lead to inconsistent implementations.                                                  | Define a specific idempotency key (e.g., matchId + turnId + expiry timestamp) in FR-010 or assumptions.          |
+| ID  | Category               | Severity | Location(s)                                          | Summary                                                                                                                                                  | Recommendation                                                                                            |
+| --- | ---------------------- | -------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment | CRITICAL | tasks.md:20-25, constitution.md:22-33                | Frontend timeout components are planned, but no per-component tests and Storybook tasks exist for `TimeoutTimerDisplay`.                                 | Add component test + Storybook tasks for `TimeoutTimerDisplay` (and any other new timeout UI components). |
+| C2  | Constitution Alignment | CRITICAL | tasks.md (no auth guard task), constitution.md:36-48 | Auth/RBAC is required for match-state visibility, but tasks lack explicit authz enforcement for timeout resolution API and realtime subscription access. | Add backend authz guard task(s) + tests for timeout API/realtime visibility.                              |
+| C3  | Constitution Alignment | CRITICAL | tasks.md (no CI tasks), constitution.md:61-67        | Constitution mandates CI build/test gates, but no tasks add/update CI workflows to run contract/integration tests on push/PR.                            | Add CI workflow task(s) for contract + integration test enforcement.                                      |
+| G1  | Coverage Gap           | HIGH     | spec.md:92-95 (SC-001..SC-004), tasks.md             | Success criteria are timing/idempotency targets but no tasks measure/verify them.                                                                        | Add measurement/assertion tasks for SC-001/SC-002/SC-003/SC-004.                                          |
+| A1  | Ambiguity              | MEDIUM   | spec.md:63 (FR-010)                                  | ?Idempotent resolution? lacks a defined dedupe key or event identity rule, which can lead to inconsistent implementations.                               | Define a specific idempotency key (e.g., matchId + turnId + expiry timestamp) in FR-010 or assumptions.   |
 
 ### Coverage Summary Table
 
-| Requirement Key                               | Has Task? | Task IDs                          | Notes                                                                 |
-| --------------------------------------------- | --------- | --------------------------------- | --------------------------------------------------------------------- |
-| fr-001-authoritative-timer                    | Yes       | T011                              | Timer service implementation                                           |
-| fr-002-timeout-loss                           | Yes       | T012                              | Resolution service                                                     |
-| fr-003-timestamp-boundary                     | Yes       | T012, T008                        | Service + test                                                        |
-| fr-004-reject-after-expiry-idempotent         | Yes       | T012                              | Idempotent resolution                                                   |
-| fr-005-broadcast-timeout                      | Yes       | T014, T015                        | Realtime broadcaster + mapper                                           |
-| fr-006-elimination-vs-match-end               | Yes       | T012, T022                        | Resolution + UI outcome                                                 |
-| fr-007-resync-on-drift                         | Yes       | T016, T019, T024                  | Resync handlers + UI                                                   |
-| fr-008-disconnect-no-grace                    | Yes       | T011, T012                        | Timer + resolution                                                     |
-| fr-009-block-post-timeout                     | Yes       | T023                              | UI guard                                                               |
-| fr-010-idempotent-timeout                     | Partial   | T012                              | Needs explicit dedupe rule (A1)                                         |
-| cr-001-architecture-boundaries                | Yes       | T001, T002                        | Folder structure set up                                                |
-| cr-002-data-boundaries                        | Yes       | T003, data-model.md               | DTO + data model                                                       |
-| cr-003-auth-rbac                              | No        | ?                                 | Missing authz tasks (C2)                                               |
-| cr-004-realtime-integrity                     | Yes       | T011-T016                         | Authoritative timer + realtime                                         |
-| cr-005-tests-and-ci                           | Partial   | T007-T010, T026-T027              | Tests exist; CI gate tasks missing (C3)                                |
-| cr-006-traceability                           | Partial   | T029                              | Quickstart note only; no explicit traceability artifact                |
-| cr-007-documentation-storybook                | Partial   | T025, T028                        | Storybook for TimeoutResultBanner only; missing `TimeoutTimerDisplay`  |
-| sc-001-broadcast-within-1s                    | No        | ?                                 | Needs measurement task (G1)                                            |
-| sc-002-timestamp-authority-consistency        | No        | ?                                 | Needs measurement task (G1)                                            |
-| sc-003-idempotent-100-percent                 | No        | ?                                 | Needs measurement task (G1)                                            |
-| sc-004-resync-within-2s                       | No        | ?                                 | Needs measurement task (G1)                                            |
+| Requirement Key                        | Has Task? | Task IDs             | Notes                                                                 |
+| -------------------------------------- | --------- | -------------------- | --------------------------------------------------------------------- |
+| fr-001-authoritative-timer             | Yes       | T011                 | Timer service implementation                                          |
+| fr-002-timeout-loss                    | Yes       | T012                 | Resolution service                                                    |
+| fr-003-timestamp-boundary              | Yes       | T012, T008           | Service + test                                                        |
+| fr-004-reject-after-expiry-idempotent  | Yes       | T012                 | Idempotent resolution                                                 |
+| fr-005-broadcast-timeout               | Yes       | T014, T015           | Realtime broadcaster + mapper                                         |
+| fr-006-elimination-vs-match-end        | Yes       | T012, T022           | Resolution + UI outcome                                               |
+| fr-007-resync-on-drift                 | Yes       | T016, T019, T024     | Resync handlers + UI                                                  |
+| fr-008-disconnect-no-grace             | Yes       | T011, T012           | Timer + resolution                                                    |
+| fr-009-block-post-timeout              | Yes       | T023                 | UI guard                                                              |
+| fr-010-idempotent-timeout              | Partial   | T012                 | Needs explicit dedupe rule (A1)                                       |
+| cr-001-architecture-boundaries         | Yes       | T001, T002           | Folder structure set up                                               |
+| cr-002-data-boundaries                 | Yes       | T003, data-model.md  | DTO + data model                                                      |
+| cr-003-auth-rbac                       | No        | ?                    | Missing authz tasks (C2)                                              |
+| cr-004-realtime-integrity              | Yes       | T011-T016            | Authoritative timer + realtime                                        |
+| cr-005-tests-and-ci                    | Partial   | T007-T010, T026-T027 | Tests exist; CI gate tasks missing (C3)                               |
+| cr-006-traceability                    | Partial   | T029                 | Quickstart note only; no explicit traceability artifact               |
+| cr-007-documentation-storybook         | Partial   | T025, T028           | Storybook for TimeoutResultBanner only; missing `TimeoutTimerDisplay` |
+| sc-001-broadcast-within-1s             | No        | ?                    | Needs measurement task (G1)                                           |
+| sc-002-timestamp-authority-consistency | No        | ?                    | Needs measurement task (G1)                                           |
+| sc-003-idempotent-100-percent          | No        | ?                    | Needs measurement task (G1)                                           |
+| sc-004-resync-within-2s                | No        | ?                    | Needs measurement task (G1)                                           |
 
 ### Constitution Alignment Issues
 
@@ -1109,8 +1037,6 @@ Suggested commands:
 
 Would you like me to suggest **concrete remediation edits for the top 5 issues**?
 
-
-
 ---
 
 After applying remediations, the following metrics were found:
@@ -1142,37 +1068,38 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 Suggested commands:
 
 - `Run /speckit.implement`
+
 # UC-11
 
 ## Specification Analysis Report
 
-| ID | Category | Severity | Location(s) | Summary | Recommendation |
-|----|----------|----------|-------------|---------|----------------|
-| I1 | Inconsistency | HIGH | spec.md:FR-011, spec.md:SC-001 | Performance target conflicts: FR-011 says 95% within 1s, SC-001 says 99% within 1s. | Align SC-001 to FR-011 or update FR-011 to match the higher target. |
-| U1 | Underspecification | HIGH | spec.md:FR-008, plan.md:Phase 0/1, tasks.md:T002,T006,T019 | Rate-limit thresholds (limit/window/cooldown) are not defined in spec; tasks require policy values. | Add explicit rate-limit parameters to spec or research decisions and propagate into tasks/config. |
-| U2 | Underspecification | MEDIUM | spec.md:FR-002, tasks.md:T011,T017,T022 | Disambiguation TTL/expiry is used in tasks but not specified in spec. | Specify disambiguation TTL in spec (or research) to avoid guessing. |
-| U3 | Underspecification | MEDIUM | spec.md:SC-004, tasks.md (none) | SC-004 (95% disambiguation within 2s) lacks explicit verification tasks. | Add a perf/latency verification task or acceptance test for SC-004. |
-| U4 | Underspecification | MEDIUM | spec.md:SC-001, tasks.md (none) | SC-001 (99% within 1s) has no explicit verification task. | Add a perf/latency verification task or acceptance test for SC-001. |
-| G1 | Coverage Gap | MEDIUM | spec.md:CR-007, tasks.md:T031�T038 | Storybook is covered, but there are no explicit UI test tasks tied to CR-007�s �updated UI components�. | Add component test tasks or clarify that Storybook coverage suffices. |
-| U5 | Underspecification | LOW | tasks.md:T039 | style_guides/validation-messaging.md may not exist; task path may be invalid. | Confirm file exists or adjust path. |
-| D1 | Duplication | LOW | spec.md:FR-011, spec.md:SC-001 | Redundant performance targets with mismatched values create confusion. | Consolidate into a single source of truth. |
+| ID  | Category           | Severity | Location(s)                                                | Summary                                                                                                 | Recommendation                                                                                    |
+| --- | ------------------ | -------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| I1  | Inconsistency      | HIGH     | spec.md:FR-011, spec.md:SC-001                             | Performance target conflicts: FR-011 says 95% within 1s, SC-001 says 99% within 1s.                     | Align SC-001 to FR-011 or update FR-011 to match the higher target.                               |
+| U1  | Underspecification | HIGH     | spec.md:FR-008, plan.md:Phase 0/1, tasks.md:T002,T006,T019 | Rate-limit thresholds (limit/window/cooldown) are not defined in spec; tasks require policy values.     | Add explicit rate-limit parameters to spec or research decisions and propagate into tasks/config. |
+| U2  | Underspecification | MEDIUM   | spec.md:FR-002, tasks.md:T011,T017,T022                    | Disambiguation TTL/expiry is used in tasks but not specified in spec.                                   | Specify disambiguation TTL in spec (or research) to avoid guessing.                               |
+| U3  | Underspecification | MEDIUM   | spec.md:SC-004, tasks.md (none)                            | SC-004 (95% disambiguation within 2s) lacks explicit verification tasks.                                | Add a perf/latency verification task or acceptance test for SC-004.                               |
+| U4  | Underspecification | MEDIUM   | spec.md:SC-001, tasks.md (none)                            | SC-001 (99% within 1s) has no explicit verification task.                                               | Add a perf/latency verification task or acceptance test for SC-001.                               |
+| G1  | Coverage Gap       | MEDIUM   | spec.md:CR-007, tasks.md:T031�T038                         | Storybook is covered, but there are no explicit UI test tasks tied to CR-007�s �updated UI components�. | Add component test tasks or clarify that Storybook coverage suffices.                             |
+| U5  | Underspecification | LOW      | tasks.md:T039                                              | style_guides/validation-messaging.md may not exist; task path may be invalid.                           | Confirm file exists or adjust path.                                                               |
+| D1  | Duplication        | LOW      | spec.md:FR-011, spec.md:SC-001                             | Redundant performance targets with mismatched values create confusion.                                  | Consolidate into a single source of truth.                                                        |
 
 ### Coverage Summary Table
 
-| Requirement Key | Has Task? | Task IDs | Notes |
-|-----------------|-----------|----------|-------|
-| normalize-submitted-names | Yes | T022 | Normalization helper extension |
-| resolve-or-disambiguate | Yes | T017, T025, T036 | Backend flow + UI wiring |
-| enforce-rule-constraints | Yes | T023 | Service responsibility |
-| validate-teammate-relationship-nhl | Yes | T009, T023 | Neo4j query wrapper + service |
-| return-definitive-result-commit-broadcast | Yes | T023, T027, T028 | Service + realtime + match state |
-| reject-on-unavailable-timeout | Yes | T018, T023 | Timeout test + service |
-| reject-unsupported-league | Yes | T016, T023 | Integration test + service |
-| rate-limit-repeated-submissions | Yes | T006, T019 | Middleware + integration test |
-| deterministic-idempotent | Yes | T020, T023 | Integration test + service |
-| record-evidence-tooltip | Yes | T028, T032, T035 | Persist + UI |
-| latency-target-timeout | Partial | T002, T018 | No explicit SC-001 verification |
-| disambiguation-latency-target | Partial | T017 | No explicit SC-004 verification |
+| Requirement Key                           | Has Task? | Task IDs         | Notes                            |
+| ----------------------------------------- | --------- | ---------------- | -------------------------------- |
+| normalize-submitted-names                 | Yes       | T022             | Normalization helper extension   |
+| resolve-or-disambiguate                   | Yes       | T017, T025, T036 | Backend flow + UI wiring         |
+| enforce-rule-constraints                  | Yes       | T023             | Service responsibility           |
+| validate-teammate-relationship-nhl        | Yes       | T009, T023       | Neo4j query wrapper + service    |
+| return-definitive-result-commit-broadcast | Yes       | T023, T027, T028 | Service + realtime + match state |
+| reject-on-unavailable-timeout             | Yes       | T018, T023       | Timeout test + service           |
+| reject-unsupported-league                 | Yes       | T016, T023       | Integration test + service       |
+| rate-limit-repeated-submissions           | Yes       | T006, T019       | Middleware + integration test    |
+| deterministic-idempotent                  | Yes       | T020, T023       | Integration test + service       |
+| record-evidence-tooltip                   | Yes       | T028, T032, T035 | Persist + UI                     |
+| latency-target-timeout                    | Partial   | T002, T018       | No explicit SC-001 verification  |
+| disambiguation-latency-target             | Partial   | T017             | No explicit SC-004 verification  |
 
 ### Constitution Alignment Issues
 
@@ -1202,6 +1129,7 @@ Suggested commands:
 - Add explicit perf verification tasks for SC-001 and SC-004 if required.
 
 Would you like me to suggest concrete remediation edits for the top issues?
+
 # UC-12
 
 ## Specification Analysis Report
@@ -1848,6 +1776,66 @@ Updated metrics after remediation:
 Recommendation after remediation:
 
 - UC-16 is ready to proceed to implementation from the perspective of cross-artifact consistency, coverage, and constitution alignment.
+
+# UC-17
+
+## Specification Analysis Report
+
+| ID  | Category           | Severity | Location(s)               | Summary                                                                   | Recommendation                                                                |
+| --- | ------------------ | -------- | ------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| U1  | Underspecification | HIGH     | spec.md:FR-002b           | �Predefined list� of rule variants is required but not specified.         | Define the allowed rule-variant list in spec.md or reference a named catalog. |
+| A1  | Ambiguity          | MEDIUM   | spec.md:FR-004a           | �Unguessable� invite codes are not quantified (entropy/format).           | Specify entropy/format (e.g., length + character set or entropy target).      |
+| E1  | Coverage Gap       | MEDIUM   | spec.md:FR-002b, tasks.md | No explicit task to validate rule-variant list in backend or UI.          | Add tasks for rule-variant validation and UI display constraints.             |
+| I1  | Inconsistency      | LOW      | spec.md vs tasks.md       | Rate-limit middleware tasks exist but spec has no rate-limit requirement. | Add a requirement for rate limiting or remove the task.                       |
+
+### Coverage Summary Table
+
+| Requirement Key                  | Has Task? | Task IDs         | Notes                                   |
+| -------------------------------- | --------- | ---------------- | --------------------------------------- |
+| allow-host-create-private-lobby  | Yes       | T020, T028, T032 | Create flow + API                       |
+| optional-settings-and-cancel     | Yes       | T040, T021       | UI + validation                         |
+| validate-settings                | Yes       | T021, T028       | Validation                              |
+| generate-lobby-id-and-invite     | Yes       | T008, T009, T028 | Invite + ID service                     |
+| invite-expiry-24h                | Yes       | T008, T029       | Invite service                          |
+| host-assigned-lobby-details      | Yes       | T028, T032, T048 | Service + UI                            |
+| realtime-connect-retry           | Yes       | T013, T031, T025 | Connection retry                        |
+| private-not-listed               | Yes       | T020             | Integration test                        |
+| invalid-expired-invite-rejection | Yes       | T023             | Invite regeneration & invalidation test |
+| idempotent-create-30s            | Yes       | T006, T022       | Idempotency middleware + test           |
+| grace-window-10m                 | Yes       | T026             | Grace window test                       |
+| max-players-4                    | Yes       | T021             | Validation test                         |
+| remove-participant-pre-match     | Yes       | T024, T030       | Service + test                          |
+| regenerate-invite-pre-match      | Yes       | T023, T029       | Service + test                          |
+| rule-variant-list-defined        | Partial   | T021             | No explicit list validation tasks       |
+| rate-limit-policy                | No        | T007             | Spec lacks requirement                  |
+
+### Constitution Alignment Issues
+
+- None detected.
+
+### Unmapped Tasks
+
+- T007 (rate-limit middleware) � no corresponding requirement in spec.
+
+### Metrics
+
+- Total Requirements: **22** (FR=18, SC=4)
+- Total Tasks: **54**
+- Coverage % (requirements with >=1 task): **95%** (21/22)
+- Ambiguity Count: **1**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- Resolve HIGH/MEDIUM issues before /speckit.implement.
+
+Suggested commands:
+
+- Update spec to define rule-variant list and invite entropy/format.
+- Align rate-limit task with a spec requirement or remove the task.
+
+Would you like me to suggest concrete remediation edits for the top issues?
 
 # UC-25 Analyze Validation
 
@@ -5143,5 +5131,3 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 Suggested commands:
 
 - `Run /speckit.implement`
-
-

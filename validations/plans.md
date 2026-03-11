@@ -613,6 +613,68 @@ After refinement, `contracts/opponent-powerup-usage-sync-api.md` is congruent wi
 
 Overall validation result: **pass after refinement**. Plan architecture/tech-stack decisions align with constitutional intent, and `data-model.md` plus `contracts/opponent-powerup-usage-sync-api.md` are now congruent with the current UC-16 functional requirements in `spec.md`.
 
+## UC-17
+
+### plan.md check
+
+Technical context looks plausible. The plan preserves the frontend/backend boundaries (React + Node.js), declares storage and session-domain ownership, and calls out realtime and identity dependencies. Performance and success criteria in `spec.md` (SC-001: 95% within 5s) are reflected in the plan's performance goals.
+
+Constitution gates are present in the plan: Architecture, Security, Real-Time Integrity, Quality, Traceability, Documentation. No high-level constitution violations were detected in `plan.md`.
+
+### data_model.md check
+
+The `data-model.md` defines the expected entities: `PrivateLobby`, `LobbySettings`, `LobbyParticipant`, `InviteCredential`, and `LobbyConnectionAttempt`. Validation rules capture maxPlayers bounds, invite regeneration semantics, and the host-disconnect grace window.
+
+Congruence gaps found:
+
+- `InviteCredential` does not include a concrete expiry timestamp (`expiresAt`) even though FR-004a requires invite expiry (24 hours) — add `expiresAt` to the model.
+- The model does not explicitly document an idempotency key or creation-attempt correlation entity used to prevent duplicate lobbies (FR-008/FR-008a). Add `CreationAttempt` or document idempotency semantics in the model.
+- Connection retry state (`LobbyConnectionAttempt`) exists but does not record whether a retry reuses the same lobby or returns a new invite link in all failure modes; the spec expects reuse for retryable realtime failures (FR-006a). Make this explicit in the model.
+
+### contracts interfaces check
+
+The OpenAPI contract `private-lobby.openapi.yaml` covers the primary endpoints (`POST /lobbies/private`, invite regenerate, remove participant, connect). Schemas for `PrivateLobbyCreated`, `InviteRegenerated`, `LobbyConnected`, and `LobbyError` exist.
+
+Congruence gaps found:
+
+- Invite credential constraints are underspecified: `inviteCode` is `type: string` with no `minLength`/entropy guidance and no `expiresAt` in `PrivateLobbyCreated`/`InviteRegenerated`. FR-004a requires at least 8 characters and 24-hour expiry.
+- Idempotency is not modeled: there is no header or request-scoped idempotency key described for `POST /lobbies/private` and no explicit 409 semantics for duplicate requests vs lobby-ID collisions. FR-008a requires idempotency for identical submissions within a 30-second window.
+- Rate-limiting and retry guidance are missing: the contract does not define `429` responses or a `retryAfterSeconds` field for transient throttling (spec notes retry windows for dependent services). Add `429` + structured `rateLimit` payload where applicable.
+- Error semantics conflate distinct failure modes into `409` or generic `LobbyError`: `409` is used for "Lobby ID collision or duplicate request", and `404`/`401`/`403` are used in other places, but there is no normalized `errorCode` enum to distinguish `LOBBY_COLLISION`, `DUPLICATE_REQUEST`, `INVALID_INVITE`, `INVITE_EXPIRED`, or `REALTIME_CONNECT_FAILED` programmatically. Add `errorCode` enums and normative `retryable` semantics per error.
+- Realtime connect endpoint returns `503` for connection failure but does not provide structured retry semantics for the client to reuse the same lobby (e.g., `lobbyId` + `recoverable: true`). Align the `LobbyConnected`/`LobbyError` shapes with FR-006a (recoverable pending state) and `lobby.created`/`lobby.connection_failed` events.
+
+### overall validation result
+
+Result: **Did not pass yet**.
+
+Reason: `plan.md` and `data-model.md` are mostly aligned with constitutional intent, but the API contracts omit several machine-readable guarantees required by `spec.md` (invite expiry, invite strength constraints, idempotency semantics, explicit rate-limit responses, and clearer error-code semantics). These omissions prevent deterministic implementation and automated contract testing.
+
+### Recommendation (what to change before implementation)
+
+- Update `specs/017-private-lobby/data-model.md` to add `InviteCredential.expiresAt`, an explicit `CreationAttempt`/`idempotencyKey` model (30-second window semantics), and a flag on `LobbyConnectionAttempt` that documents reuse semantics for retryable connection failures.
+- Update `specs/017-private-lobby/contracts/private-lobby.openapi.yaml`:
+  - Add `minLength: 8` for `inviteCode` and document entropy/unguessable requirement in schema description.
+
+### UC-17 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+
+- `InviteCredential.expiresAt` and invite expiry semantics are now explicit in the data model.
+- Idempotency is modeled via `LobbyCreationAttempt` with a 30-second window and contract-level `Idempotency-Key` support.
+- Contracts now encode invite strength (`minLength: 8`) and `inviteExpiresAt` fields for create/regenerate responses.
+- `429` rate-limit responses and `retryAfterSeconds` are now explicit across endpoints.
+- `LobbyError.errorCode` is normalized with explicit enums for collision, duplicates, invalid invites, and realtime failures.
+  - Include `inviteExpiresAt` (ISO date-time) in `PrivateLobbyCreated` and `InviteRegenerated` responses.
+  - Model an `X-Idempotency-Key` header for `POST /lobbies/private` and document the 30-second idempotency semantics; return a clear `409` with `errorCode: DUPLICATE_REQUEST` when a request is a duplicate beyond idempotency semantics, and `409` with `errorCode: LOBBY_COLLISION` for a generated ID collision requiring regeneration.
+  - Add `429` responses where applicable with a structured body `{ errorCode, message, retryAfterSeconds }` and mark `retryable: true` when clients should back off.
+  - Normalize `LobbyError.errorCode` with an enum that includes `INVALID_INVITE`, `INVITE_EXPIRED`, `LOBBY_COLLISION`, `DUPLICATE_REQUEST`, `REALTIME_CONNECT_FAILED`, `SERVICE_UNAVAILABLE`, etc., and use `retryable` booleans consistently.
+  - Make `InviteRegenerated` include `invalidatedPreviousAt` and `inviteExpiresAt` to support client UX and verification tests.
+  - Update `realtime-events.md` payloads to include `inviteExpiresAt` and `recoverable` flags in `lobby.connection_failed` so clients can deterministically retry without re-creation.
+
+After making these targeted contract and model edits, re-run this validation pass. Once the contracts include the enumerated fields/responses and the data model captures idempotency/expiry semantics, the branch should pass plan-level congruence and be ready to proceed to implementation and contract tests.
+
 ## UC-25
 
 ### plan.md check
