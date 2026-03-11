@@ -128,6 +128,22 @@ The dependency declarations in the execution-order section are internally consis
 
 So, there are no invalid blocking dependencies in the UC-08 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-09
+
+There are phase-level blocking dependencies in `specs/009-custom-matchmaking/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared custom matchmaking queue models, custom rule validation services, session/token validation utilities, real-time event transport configuration, match-state initialization services, and connection timeout policies are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/routes, then frontend integration and Storybook closure).
+
+Within stories, dependencies are consistent and non-circular. US1 establishes the core queue-entry and custom rule-based match-found flow, US2 extends with timeout and queue-exit behavior, and US3 extends with connection-error and retry behavior. These story slices reuse shared custom matchmaking pipeline infrastructure initiated in Phase 2 and extended by US1, but do not create reverse dependency chains that would introduce deadlock loops.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (component tests and Storybook for queue-status and match-notification UI, traceability updates, CI workflow validation, SC-001/SC-002/SC-003 metric threshold assertions with recorded evidence, and final full-suite execution). Their placement after core story implementation is appropriate and does not block earlier phases.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
+
+So, there are no invalid blocking dependencies in the UC-09 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
 ### Validation Result
 
 **Pass.** All tasks are properly sequenced with no blocking dependencies. Task coverage is complete for all functional and success criteria requirements. Ready to proceed to implementation.

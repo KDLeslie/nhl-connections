@@ -250,6 +250,14 @@ Data model in data_model.md and interfaces in ./contracts/ are congruent to func
 
 Validation result: Pass.
 
+## UC-09
+
+Architectural decisions and tech stack in plan.md match the constitution intent: JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, session/token validation utilities, custom matchmaking service, custom rule matching service.
+
+Data model in data_model.md and interfaces in ./contracts/ are congruent to functional requirements in spec.md: Custom matchmaking involves session-domain runtime data for matchmaking queue state and custom rule-based opponent matching, with SQLite ownership unchanged for identity/profile; no Neo4j impact on gameplay graph.
+
+Validation result: Pass.
+
 ## UC-12
 
 ### plan.md check

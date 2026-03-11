@@ -579,6 +579,61 @@ C) QA/testers
 
 #### Summary: 28/29 items checked complete.
 
+## UC-09
+
+**Q1. Checklist focus areas for UC-09?**
+A) UX clarity + accessibility
+B) Realtime correctness + resync/edge cases
+C) Security/RBAC visibility
+D) Performance & scale
+E) Balanced across all above
+
+**Q2. Depth of checklist?**
+A) Lightweight sanity
+B) Standard reviewer depth
+C) Release-gate rigor
+
+**Q3. Primary audience for the checklist?**
+A) Author (self-check)
+B) Reviewer (PR)
+C) QA / release
+
+#### My response: B, B, B
+
+### UC-09 Checklist (realtime.md)
+
+- [x] CHK001 Are ordered-chain display requirements fully specified for first-to-most-recent ordering? [Completeness, Spec §FR-001]
+- [x] CHK002 Are most-recent-entry emphasis requirements explicitly stated? [Completeness, Spec §FR-002]
+- [x] CHK003 Are realtime chain update requirements specified for all participants? [Completeness, Spec §FR-003, Spec §FR-010]
+- [x] CHK004 Are long-chain collapse/pagination requirements specified with the 50-entry threshold? [Completeness, Spec §FR-004, Spec §Clarifications]
+- [x] CHK005 Are resync-on-mismatch requirements explicitly defined? [Completeness, Spec §FR-005]
+- [x] CHK006 Are optional validation-detail and “details unavailable” requirements explicitly defined? [Completeness, Spec §FR-006]
+- [x] CHK007 Are resync failure error + retry requirements explicitly defined? [Completeness, Spec §FR-008]
+- [x] CHK008 Are submitter-metadata display requirements specified when available? [Completeness, Spec §FR-009]
+- [x] CHK009 Are spectator read-only viewing requirements explicitly defined? [Completeness, Spec §FR-010]
+- [x] CHK010 Is “real time” defined with measurable timing expectations rather than a qualitative term? [Clarity, Spec §FR-003, Spec §SC-001]
+- [ ] CHK011 Is “visually distinguish the most recent entry” defined with measurable or objective UI criteria? [Clarity, Ambiguity, Spec §FR-002]
+- [x] CHK012 Is the collapse/pagination behavior defined clearly enough to avoid multiple interpretations? [Clarity, Spec §FR-004, Spec §Edge Cases]
+- [x] CHK013 Is the “details unavailable” message requirement unambiguous in when it should appear? [Clarity, Spec §FR-006]
+- [x] CHK014 Do acceptance scenarios align with FR-001 through FR-010 without conflicting outcomes? [Consistency, Spec §Acceptance Scenarios, Spec §FR-001..FR-010]
+- [x] CHK015 Do edge cases align with mismatch/resync and error requirements? [Consistency, Spec §Edge Cases, Spec §FR-005/FR-008]
+- [x] CHK016 Do assumptions remain consistent with the 50-entry threshold and optional validation detail availability? [Consistency, Spec §Assumptions, Spec §FR-004/FR-006]
+- [x] CHK017 Are spectator visibility requirements consistent between CR-003 and FR-010? [Consistency, Spec §CR-003, Spec §FR-010]
+- [x] CHK018 Are success criteria measurable and technology-agnostic? [Measurability, Spec §SC-001..SC-004]
+- [x] CHK019 Do SC-001 and SC-002 objectively measure realtime update and resync expectations? [Measurability, Spec §SC-001/SC-002, Spec §FR-003/FR-005]
+- [x] CHK020 Are resync mismatch scenarios explicitly covered by acceptance scenarios? [Coverage, Spec §Acceptance Scenario 4, Spec §FR-005]
+- [x] CHK021 Are long-chain scenarios explicitly covered by acceptance scenarios? [Coverage, Spec §Acceptance Scenario 3, Spec §FR-004]
+- [x] CHK022 Are validation-detail request scenarios explicitly covered by acceptance scenarios? [Coverage, Spec §Acceptance Scenario 5, Spec §FR-006]
+- [x] CHK023 Are gameplay-continuity scenarios explicitly covered by acceptance scenarios? [Coverage, Spec §Acceptance Scenario 6, Spec §FR-007]
+- [x] CHK024 Are out-of-order update cases addressed with explicit requirement behavior? [Edge Case, Spec §Edge Cases]
+- [x] CHK025 Are resync failure cases addressed with explicit user-visible outcomes? [Edge Case, Spec §Edge Cases, Spec §FR-008]
+- [x] CHK026 Are performance targets for update and resync behavior measurable and user-facing? [Non-Functional, Spec §SC-001/SC-002]
+- [x] CHK027 Are long-chain reliability targets defined to prevent missing or duplicated entries? [Non-Functional, Spec §SC-003]
+- [x] CHK028 Are realtime update and snapshot dependencies explicitly documented? [Dependency, Spec §Dependencies]
+- [x] CHK029 Are data-ownership boundaries for chain state and validation detail explicitly documented? [Dependency, Spec §CR-002]
+
+#### Summary: 28/29 items checked complete.
+
 ## UC-12
 
 No additional checklist-scope questions were needed because the UC-12 spec, use case, scenarios, acceptance tests, and planning artifacts already made the review scope precise enough for a standard reviewer-oriented pass.

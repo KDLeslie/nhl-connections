@@ -964,6 +964,79 @@ Suggested commands:
 
 - `Run /speckit.implement`
 
+
+# UC-09
+
+I followed a strict read-only analysis. I did **not** modify files, except for appending this report to `validations/analyze.md` as requested.
+
+## Specification Analysis Report
+
+| ID  | Category               | Severity | Location(s)                                                     | Summary                                                                                                                                                           | Recommendation                                                                                                  |
+| --- | ---------------------- | -------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment | CRITICAL | tasks.md:20-27, constitution.md:22-33                           | Frontend component work is planned, but tasks do not add per-component subfolder tests/Storybook for each chain UI component.                                      | Add explicit component test + Storybook tasks for `ChainEntryList`, `ChainEntryRow`, `ChainValidationDetail`.   |
+| C2  | Constitution Alignment | CRITICAL | tasks.md (no auth guard task), constitution.md:36-48           | Auth/RBAC is required for match data access, but tasks lack explicit authz enforcement for chain visibility (participants vs others).                              | Add backend authz guard task + tests for chain snapshot/realtime subscription access.                          |
+| C3  | Constitution Alignment | CRITICAL | tasks.md (no CI tasks), constitution.md:61-67                   | Constitution mandates CI build/test gates, but no tasks add or update CI workflows to run contract/integration tests on push/PR.                                   | Add CI workflow task(s) for contract + integration tests.                                                       |
+| G1  | Coverage Gap           | HIGH     | spec.md:96-99 (SC-001..SC-004), tasks.md                         | Success criteria are performance/quality targets but no tasks measure or verify them.                                                                              | Add measurement/assertion tasks for SC-001/SC-002 latency, SC-003 long-chain correctness, SC-004 no-interruption. |
+| G2  | Coverage Gap           | MEDIUM   | spec.md:74 (FR-007), tasks.md                                    | Gameplay continuity requirement is not explicitly covered by a task that asserts non-blocking behavior.                                                           | Add a UI integration test or explicit task to verify chain panel does not block turn actions.                   |
+| A1  | Ambiguity              | MEDIUM   | spec.md:66 (FR-002)                                              | ?Visually distinguish the most recent entry? is not quantified, leaving UI interpretation open.                                                                   | Define a measurable visual rule (e.g., badge + color + position) or acceptance criteria text.                   |
+
+### Coverage Summary Table
+
+| Requirement Key                               | Has Task? | Task IDs                          | Notes                                                                 |
+| --------------------------------------------- | --------- | --------------------------------- | --------------------------------------------------------------------- |
+| fr-001-ordered-chain-display                  | Yes       | T019                              | Entry list rendering                                                  |
+| fr-002-distinguish-most-recent                | Yes       | T020                              | Needs measurable UI criteria (A1)                                     |
+| fr-003-realtime-updates                       | Yes       | T012, T013, T016                  | Realtime broadcast + subscribe                                        |
+| fr-004-long-chain-collapse                    | Yes       | T024                              | 50-entry threshold                                                    |
+| fr-005-resync-on-mismatch                     | Yes       | T014, T017                        | Resync workflow                                                       |
+| fr-006-validation-detail-or-unavailable       | Yes       | T022, T023                        | Tooltip/modal + unavailable state                                     |
+| fr-007-no-gameplay-interruption               | Partial   | ?                                 | Needs explicit validation task (G2)                                   |
+| fr-008-resync-error-retry                     | Yes       | T017, T025                        | Error banner + retry                                                  |
+| fr-009-submitter-metadata                     | Yes       | T021                              | Submitter display                                                     |
+| fr-010-spectator-read-only                    | Yes       | T026                              | UI guard                                                              |
+| cr-001-architecture-boundaries                | Yes       | T001, T002                        | Folder structure set up                                                |
+| cr-002-data-boundaries                        | No        | ?                                 | No explicit boundary verification task                                |
+| cr-003-auth-rbac                              | No        | ?                                 | Missing authz guard tasks (C2)                                        |
+| cr-004-realtime-integrity                     | Yes       | T012, T014, T017                  | Server-authoritative updates + resync                                 |
+| cr-005-tests-and-ci                           | Partial   | T007, T008, T009, T028, T029      | Tests exist; CI gate tasks missing (C3)                                |
+| cr-006-traceability                           | Partial   | T031                              | Quickstart note only; no explicit traceability artifact                |
+| cr-007-documentation-storybook                | Partial   | T027, T030                        | Storybook for ChainPanel only; subcomponents missing (C1)              |
+| sc-001-update-latency-1s                      | No        | ?                                 | Needs measurement task (G1)                                           |
+| sc-002-resync-2s                              | No        | ?                                 | Needs measurement task (G1)                                           |
+| sc-003-long-chain-correctness                 | No        | ?                                 | Needs measurement task (G1)                                           |
+| sc-004-no-gameplay-interruptions              | No        | ?                                 | Needs measurement task (G1)                                           |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Missing per-component tests/Storybook tasks for chain UI components.
+- **C2 (CRITICAL)**: Missing authz guard tasks for chain access boundaries.
+- **C3 (CRITICAL)**: Missing CI gate tasks for contract/integration test enforcement.
+
+### Unmapped Tasks
+
+- T001, T002 are scaffolding/setup tasks (expected).
+- T032?T034 are parallelization examples (not tied to requirements).
+
+### Metrics
+
+- Total Requirements (FR + CR + SC): **21** (10 FR + 7 CR + 4 SC)
+- Total Tasks: **34**
+- Coverage % (requirements with >=1 mapped task): **71.4%** (15/21 explicit)
+- Ambiguity Count: **1**
+- Duplication Count: **0**
+- Critical Issues Count: **3**
+
+## Next Actions
+
+- Because **CRITICAL** issues exist, resolve them before `/speckit.implement`.
+
+Suggested commands:
+
+- `Run /speckit.tasks` (add authz guard, CI gate, SC measurement tasks, per-component tests/Storybook)
+- `Run /speckit.specify` (quantify FR-002 visual distinction if desired)
+
+Would you like me to suggest **concrete remediation edits for the top 5 issues**?
+
 # UC-12
 
 ## Specification Analysis Report

@@ -1,0 +1,63 @@
+﻿openapi: 3.0.3
+info:
+  title: Chain History API
+  version: 1.0.0
+paths:
+  /matches/{matchId}/chain:
+    get:
+      summary: Get authoritative chain snapshot
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Chain snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChainState"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Match or chain not found
+components:
+  schemas:
+    ChainState:
+      type: object
+      required: [matchId, entries, version, lastUpdatedAt]
+      properties:
+        matchId:
+          type: string
+        version:
+          type: integer
+        lastUpdatedAt:
+          type: string
+          format: date-time
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChainEntry"
+    ChainEntry:
+      type: object
+      required: [entryId, orderIndex, playerId, displayName, submittedAt]
+      properties:
+        entryId:
+          type: string
+        orderIndex:
+          type: integer
+        playerId:
+          type: string
+        displayName:
+          type: string
+        submittedByParticipantId:
+          type: string
+          nullable: true
+        submittedAt:
+          type: string
+          format: date-time
+        validationDetailId:
+          type: string
+          nullable: true

@@ -332,6 +332,36 @@ Options
 
 ---
 
+## UC-09
+
+## Question 1: Maximum Chain Display Threshold
+
+Options
+
+- A: 30 entries
+- B: 50 entries
+- C: 100 entries
+- D: No fixed threshold (always show full chain)
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
+## Question 2: Who can view the chain history during a match?
+
+Options
+
+- A: All match participants, including spectators
+- B: Only active players (no spectators)
+- C: Only the current-turn player
+- D: Admins only
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+
+---
+
 ## UC-12
 
 ## Question 1: What should happen if a player reaches match start without confirming a pre-match loadout?
