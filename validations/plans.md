@@ -706,6 +706,44 @@ Minor recommendations (non-blocking):
 
 Result: **Pass (minor recommendations)** — `plan.md`, `data-model.md`, and `contracts/` are congruent with `spec.md` for UC-18 and the constitutional intent. Implement the minor standardization and traceability notes before running automated contract generation and integration tests.
 
+## UC-19
+
+### plan.md check
+
+Technical context in `specs/019-invite-friends/plan.md` matches the constitution: React frontend + Node.js 20 LTS backend, SQLite for identity/profile ownership, Neo4j unchanged for gameplay graph validation, and session-domain runtime state for invites and reservations. Storage and ownership boundaries are correctly declared and align with CR-002.
+
+Architecture decisions (separate `backend/` and `frontend/` layout, server-authoritative realtime join behavior, RBAC checks for invite creation) are explicit and consistent with constitutional intent. The plan's performance goals (95% delivery/5s, 95% acceptance/5s) are stated and traceable to the spec success criteria.
+
+Constitution gates (Architecture, Security, Real-Time Integrity, Quality, Traceability, Documentation) are present and marked as passed in the plan.
+
+No constitution violations caught.
+
+### data_model.md check
+
+`specs/019-invite-friends/data-model.md` contains canonical entities (`LobbyInvite`, `InviteDelivery`, `FriendPresence`) with validation rules that map to FR-001..FR-015 (invite expiry = 24h, reservationExpiresAt = acceptedAt + 2m, single active pending invite per friend/lobby). State transitions and delivery attempt semantics are explicit and congruent with functional requirements.
+
+Minor gap: delivery retry/backoff policy (max attempts, exponential backoff or jitter) is not specified in the data model or plan; while `InviteDelivery.attemptCount` is present, the deterministic retry strategy and operational thresholds belong in `plan.md` or an ops/ops-notes doc.
+
+### contracts/interfaces check
+
+Machine-readable OpenAPI contract `specs/019-invite-friends/contracts/lobby-invite.openapi.yaml` and realtime event doc `realtime-events.md` are present and align with `spec.md` FRs: endpoints for creating invites and accepting invites, error shapes (`InviteError`, `RateLimitError`), success payloads (`InviteResponse`, `InviteAcceptResponse`), and realtime events with `retryable` flags.
+
+Congruence gaps: the contract includes `retryable` and `retryAfterSeconds` fields, but the plan/data model do not prescribe the operational retry/backoff policy or explicit observability metrics. Also, offline-queue TTL is implied by `expiresAt` but not called out as a policy in `plan.md` (should confirm queue behavior aligns with `expiresAt`).
+
+### overall verdict
+
+Result: **Pass** for plan-level validation (architectural and tech-stack decisions match the constitution; data model and contracts are congruent to `spec.md`).
+
+Reason: The plan clearly documents architecture, security, realtime integrity, and traceability. The data model and contracts implement the FRs and success criteria. Remaining items are operational refinements (retry/backoff policy, offline-queue TTL, and observability metrics) that are non-blocking for plan approval but recommended before creating CI contract-tests that assert runtime behavior.
+
+### Recommended remediation (non-blocking)
+
+- Add explicit delivery retry/backoff strategy (max attempts, backoff timings or jitter policy) to `plan.md` and reference it in `data-model.md` under `InviteDelivery` semantics.
+- Document offline-queue TTL and queuing behavior (whether queued invites consume reservation slots and how queued invites interact with `expiresAt`).
+- Add observability metrics to `plan.md` (invite_delivery_success_rate, invite_queue_depth, reservation_expiry_count, invite_retry_count) and include guidance for CI or runtime alerts.
+
+After these small plan/ops additions, the plan validation should be re-run only if you want the operational items verified in `validations/plans.md`.
+
 ## UC-25
 
 ### plan.md check

@@ -1897,6 +1897,110 @@ Suggested commands:
 
 Would you like me to suggest concrete remediation edits for any remaining medium issues?
 
+# UC-19
+
+## Specification Analysis Report
+
+| ID  | Category               | Severity | Location(s)                                                                            | Summary                                                                                                                                                                     | Recommendation                                                                                                                             |
+| --- | ---------------------- | -------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| G1  | Coverage Gap           | MEDIUM   | `specs/019-invite-friends/spec.md: Dependencies`, `specs/019-invite-friends/tasks.md`  | Dependencies are listed but failure expectations are not specified in requirements, and tasks do not include explicit tests for dependency failure behavior.                | Add requirement-level failure/timeout behaviors and a test task that asserts retryable failure handling for friends/notification services. |
+| G2  | Coverage Gap           | MEDIUM   | `specs/019-invite-friends/spec.md: SC-001/SC-002`, `specs/019-invite-friends/tasks.md` | Performance success criteria are defined, but no task explicitly measures SC-001/SC-002 timing thresholds.                                                                  | Add integration/performance assertion tasks for SC-001/SC-002 thresholds.                                                                  |
+| U1  | Underspecification     | MEDIUM   | `specs/019-invite-friends/spec.md: FR-010/FR-011`                                      | Realtime failure handling says no ghost participants and retry allowed, but does not state whether partially accepted invites are rolled back or how long retry is allowed. | Add explicit retry window behavior or refer to reservation window in requirements.                                                         |
+| C1  | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:61-63`, `specs/019-invite-friends/tasks.md`           | Constitution mandates CI enforcement; tasks include a CI task but no explicit requirement to run contract + integration suites on push/PR outcomes.                         | Expand CI task to specify contract + integration suites in `.github/workflows/ci.yml`.                                                     |
+
+### Coverage Summary Table
+
+| Requirement Key                    | Has Task?     | Task IDs         | Notes                                    |
+| ---------------------------------- | ------------- | ---------------- | ---------------------------------------- |
+| fr-001-invite-flow-entry           | Yes           | T024, T026       | UI + routing                             |
+| fr-002-friends-list-presence       | Yes           | T008, T024       | Presence adapter + UI                    |
+| fr-003-select-and-confirm          | Yes           | T024, T026       | UI selection + routing                   |
+| fr-004-send-invites                | Yes           | T018, T019, T021 | Service + delivery + endpoint            |
+| fr-005-prevent-duplicates          | Yes           | T018, T016       | Service + integration tests              |
+| fr-006-retry-without-duplicates    | Yes           | T019, T016       | Delivery retry + test                    |
+| fr-007-capacity-check              | Yes           | T020, T017       | Service + integration test               |
+| fr-008-late-join-policy            | Yes           | T020, T017       | Service + integration test               |
+| fr-009-realtime-connect-before-add | Yes           | T020, T017       | Service + integration test               |
+| fr-010-no-ghost-participants       | Yes           | T017             | Integration test coverage                |
+| fr-011-retry-after-rt-failure      | Partial       | T017             | Needs explicit retry-window rule tasking |
+| fr-012-invite-expiry-24h           | Yes           | T002, T018       | Config + service                         |
+| fr-013/013a-invite-permissions     | Yes           | T005, T021       | Auth guard + endpoint                    |
+| fr-014-notification-channels       | Yes           | T019             | Delivery channel service                 |
+| fr-015-2m-reservation              | Yes           | T002, T020       | Config + service                         |
+| sc-001-invite-delivery-5s          | No (explicit) | —                | Needs measurement task                   |
+| sc-002-acceptance-5s               | No (explicit) | —                | Needs measurement task                   |
+| sc-003-no-duplicates               | Yes           | T016             | Integration test coverage                |
+| sc-004-unauthorized-rejected       | Yes           | T005, T013       | Auth guard + contract test               |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: CI workflow task needs explicit contract + integration suite enforcement language.
+
+### Unmapped Tasks
+
+Primarily setup/polish tasks not tied to a single requirement key (acceptable but should be tracked explicitly):
+
+- T001, T002, T003, T004, T009, T010, T011, T012, T027, T028, T029, T030, T031
+
+### Metrics
+
+- Total Requirements: **19** (15 FR incl. FR-013a/014/015 + 4 SC)
+- Total Tasks: **31**
+- Coverage % (requirements with >=1 mapped task): **89.5%** (17/19)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **1**
+
+## Next Actions
+
+- Because CRITICAL issues exist, resolve them before `/speckit.implement`.
+
+1. Expand CI task to specify contract + integration suites in `.github/workflows/ci.yml`.
+2. Add explicit performance assertion tasks for SC-001 and SC-002.
+3. Clarify retry window behavior for realtime failure (link to reservation window) and add corresponding task/test.
+4. Add dependency failure behavior requirements/tests for friends/notification services.
+
+Suggested commands:
+
+- `Run /speckit.specify` (clarify realtime retry window and dependency failure behavior)
+- `Run /speckit.tasks` (add CI suite enforcement and performance measurement tasks)
+
+Would you like me to suggest concrete remediation edits for the top 4 issues?
+
+#### Remediation Applied (UC-19)
+
+Updates applied to `specs/019-invite-friends/spec.md` and `specs/019-invite-friends/tasks.md`:
+
+- Added FR-011a to tie realtime retry eligibility to the 2-minute reservation window.
+- Added FR-016 and dependency failure requirement in Dependencies (retryable error within 5 seconds, no duplicate invites).
+- Expanded CI task to run contract + integration suites on push/PR in `.github/workflows/ci.yml`.
+- Added performance assertion tests for SC-001 and SC-002.
+- Added integration test for friends/notification dependency failure retry behavior.
+
+### Post-Remediation Summary
+
+**Constitution Alignment Issues:** None.
+
+**Unmapped Tasks:** Setup/polish tasks not tied to a single requirement key (acceptable):
+T001, T002, T003, T004, T009, T010, T011, T012, T029, T030, T031, T032, T033
+
+**Metrics:**
+
+- Total Requirements: **20** (16 FR incl. FR-011a/013a/014/015/016 + 4 SC)
+- Total Tasks: **33**
+- Coverage % (requirements with >=1 mapped task): **100%** (20/20)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking issues remain from the UC-19 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+
+- `Run /speckit.implement`
 
 # UC-25 Analyze Validation
 

@@ -635,8 +635,8 @@ Options
 
 ## Question 1: Who can create private lobbies?
 
-Options
-----------------------------------------
+## Options
+
 - A: Guests and registered users can create private lobbies
 - B: Only registered users can create private lobbies
 - C: Only registered users can create; guests can only join via invite
@@ -648,10 +648,10 @@ Options
 
 ## Question 2: What should happen if the host disconnects before the match starts?
 
-Options
-----------------------------------------
+## Options
+
 - A: Immediately close the lobby if the host disconnects
-- B: Keep the lobby for a short grace window, then expire if host doesn’t return
+- B: Keep the lobby for a short grace window, then expire if host doesnï¿½t return
 - C: Keep the lobby indefinitely until the host returns or manually closes it
 - D: Transfer host to another participant if the host disconnects
 
@@ -661,8 +661,8 @@ Options
 
 ## Question 3: What is the maximum lobby size for private lobbies?
 
-Options
-----------------------------------------
+## Options
+
 - A: 2 players max
 - B: 4 players max
 - C: 6 players max
@@ -674,9 +674,9 @@ Options
 
 ## Question 4: What host removal permissions apply before match start?
 
-Options
-----------------------------------------
-- A: Host can’t remove anyone
+## Options
+
+- A: Host canï¿½t remove anyone
 - B: Host can remove participants before match start only
 - C: Host can remove participants any time, including during match
 - D: Host removal requires admin approval
@@ -687,8 +687,8 @@ Options
 
 ## Question 5: What invite regeneration policy applies before match start?
 
-Options
-----------------------------------------
+## Options
+
 - A: Invite code/link cannot be regenerated
 - B: Host can regenerate invite code/link before match start
 - C: Host can regenerate invite code/link any time, including during match
@@ -697,11 +697,54 @@ Options
 #### My response: B
 
 ---
+
 ## UC-18
 
 No clarification questions were needed.
 
 ---
+
+## UC-19
+
+## Question 1: Who can send lobby invites?
+
+## Options
+
+- A: Only the lobby host can invite
+- B: Host and members with invite permission can invite
+- C: All lobby members can invite
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
+## Question 2: Should invite acceptance reserve a lobby slot?
+
+## Options
+
+- A: No reservation; capacity checked only at join time
+- B: Reserve a slot for 2 minutes after invite acceptance
+- C: Reserve a slot when invite is sent (expires in 10 minutes)
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
+## Question 3: Which notification channels are required for invites?
+
+## Options
+
+- A: In-app only
+- B: In-app and push notifications
+- C: In-app, push, and email
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
 ## UC-25
 
 ## Question 1: Which competitive contexts should display a player's ELO in this feature?
@@ -1822,10 +1865,3 @@ Options
 - Short: Provide a different short answer (<=5 words).
 
 #### My response: B
-
-
-
-
-
-
-

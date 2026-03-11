@@ -1227,6 +1227,83 @@ Add the missing artifacts and clarifications in `specs/018-join-public-lobby/`:
 
 After those edits, re-run the checklist validation. With the above changes the UC-18 checklist should pass the standard PR review gate.
 
+## UC-19
+
+**Q1. Scope for this checklist?**
+A) Spec only
+B) Spec + Plan
+C) Spec + Plan + Contracts + Data Model
+
+**Q2. Depth level?**
+A) Lightweight
+B) Standard
+C) Formal gate
+
+**Q3. Mandatory risk focus?**
+A) UX flow clarity
+B) Security + delivery/retry + realtime failure
+C) Performance metrics
+D) Balanced mix
+
+#### My response: C, B, B
+
+### UC-19 Checklist (balanced.md)
+
+Checklist created: `specs9-invite-friends\checklistsalanced.md`
+
+## UC-19
+
+**Q1. Which scope should this checklist evaluate for UC-19?**
+A) Spec-only (`spec.md`)
+B) Spec + Plan
+C) Spec + Plan + Contracts + Data Model
+
+**Q2. What rigor level should this checklist target?**
+A) Lightweight author self-check
+B) Standard PR reviewer gate
+C) Release-readiness gate
+
+**Q3. Who is the primary consumer of this checklist?**
+A) Spec author
+B) PR reviewer
+C) QA/validation team
+
+#### My response: C, B, B
+
+### UC-19 Checked Checklist (invite-friends.md)
+
+- [x] CHK001 Does the spec restate the UC-19 main success flow and extensions (duplicate invites, offline/queued invites, expiration, capacity/permission denial, realtime/auth failures)? [Completeness, Spec §User Scenarios & Testing]
+- [x] CHK002 Are functional requirements present mapping to invite creation, delivery, duplicate prevention, acceptance, join reservation, and retry behavior? [Completeness, Spec §FR-001..FR-015]
+- [x] CHK003 Is invite authorization and RBAC explicit (who may create invites, 401/403 behaviors)? [Consistency, Spec §FR-013, Contract §Responses]
+- [x] CHK004 Are data model entities defined (LobbyInvite, InviteStatus, InviteDelivery, FriendPresence) and linked to FRs? [Data Model, Spec §Key Entities, data-model.md]
+- [x] CHK005 Are machine-readable OpenAPI contracts present for invite creation and acceptance endpoints? [Contracts, specs/019-invite-friends/contracts/lobby-invite.openapi.yaml]
+- [x] CHK006 Do contracts include clear 4xx and 429 shapes and errorCode enums for common failure modes (invite expired, lobby full, realtime failure, delivery failure)? [Contracts, specs/019-invite-friends/contracts/lobby-invite.openapi.yaml]
+- [x] CHK007 Are realtime event shapes documented for invite lifecycle events (`lobby_invite.sent`, `lobby_invite.delivered`, `lobby_invite.failed`, `lobby_invite.accepted`, `lobby_invite.join_failed`)? [Realtime, specs/019-invite-friends/contracts/realtime-events.md]
+- [x] CHK008 Do realtime events include a retryable/recoverable indicator for transient delivery/join failures? [Reliability, realtime-events.md]
+- [x] CHK009 Is invite expiration and reservation semantics described in both spec and contract (expiresAt / reservationExpiresAt)? [Consistency, Spec §FR-012/FR-015, Contract §InviteStatus/InviteAcceptResponse]
+- [ ] CHK010 Are delivery retry/backoff policies (max attempts, backoff strategy, observable retry metrics) specified clearly in the spec or operational notes? [Gap, Observability/Operations]
+- [x] CHK011 Are notification channels and deliveryChannel semantics documented (in-app, push)? [Completeness, Spec §Clarifications, Contract §InviteStatus.deliveryChannel]
+- [x] CHK012 Is duplicate-invite prevention behavior defined and enforced by contract-level error responses (409 / FRIEND_ALREADY_INVITED / FRIEND_ALREADY_IN_LOBBY)? [Consistency, Contract §InviteError]
+- [ ] CHK013 Are offline-queue semantics (delivery queuing, queue TTL, retry on login) specified with determinism and observable outcomes? [Partial, Spec assumes queued invites; contract supports pending status but operational TTL not explicit]
+- [ ] CHK014 Are observability and logging requirements (metrics for invite delivery success, queued invites, reservation expiries, and retry counts) defined? [Gap, Non-Functional]
+- [x] CHK015 Are traceability expectations present (mapping to `ATs/AT-19.md`, `SCs/SC-19.md`) and CR-006 references included in the spec? [Traceability, Spec §CR-006]
+
+#### Summary: 11/15 items checked complete.
+
+### UC-19 validation outcome
+
+Result: **Pass** for a standard PR review gate (minor operational/observability gaps remain).
+
+Reason: The spec, data model, and machine-readable contracts are present and largely congruent with the use case and FRs. The remaining gaps are operational: explicit delivery retry/backoff policy, offline-queue TTL/behavior clarity, and defined observability/metrics for invite flows. These are recommended to be added to `specs/019-invite-friends/plan.md` or `research.md` and referenced from the spec before automated contract-test/CI runs that assert runtime behavior.
+
+### Recommended remediation (non-blocking, actionable)
+
+- Add explicit retry/backoff policy and max-attempts for invite delivery in `specs/019-invite-friends/spec.md` or `plan.md`.
+- Document offline-queue TTL and queuing policy (confirm queue window aligns with `FR-012` invite expiry).
+- Add observability metrics (invite_delivery_success_rate, invite_queue_depth, reservation_expiry_count, invite_retry_count) to `plan.md` and CI/ops guidance.
+
+Will update checklist re-run if you want me to apply those spec/plan edits.
+
 ## UC-25
 
 **Q1. Which checklist focus should be primary for UC-25?**

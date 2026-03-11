@@ -503,6 +503,22 @@ Minor recommendations (non-blocking):
 
 Validation result: pass for UC-18 under the updated criterion (clarification changes allowed). The spec repeats the UC flows and the FRs are congruent; implement the minor recommendations before running automated contract/test generation.
 
+## UC-19
+
+I located `specs/019-invite-friends/spec.md` and compared it to the use case at `UCs/UC-19.md`.
+
+- The spec restates the main success scenario (inviter selects friends, sends invites, invitee receives notification, accepts and joins the lobby via realtime connect) and enumerates the extensions (duplicate/in-flight invites, offline queued invites, invite expiration, capacity/permission denial, realtime/auth failures). Acceptance tests align to the UC flows.
+- Functional requirements FR-001..FR-010 (invite UI, friend list/selection, duplicate-prevention, notification delivery, capacity/permission checks, accept+join flow, queued offline invites, expiration/reservation semantics, inviter authorization, recovery/retry paths) are present and map to the UC flows.
+- Data model entries (Invitation, InviteStatus/expiration, LobbySlot, InviteeDecision) and key entities are present and traceable to the FRs.
+
+Minor recommendations (non-blocking):
+
+- Add machine-readable OpenAPI contracts under `specs/019-invite-friends/contracts/` for invite endpoints and clear 4xx/429 responses.
+- Add `realtime-events.md` describing invite/accept/join event shapes and a `recoverable` flag for transient failures.
+- Verify traceability links from ATs/SCs to the spec (if missing).
+
+Validation result: pass for UC-19 (spec repeats UC flows and FRs are congruent; implement minor recommendations before automated contract/test generation).
+
 ## UC-25
 
 Minor wording updates were made so the spec explicitly repeats both UC-25 trigger paths (first ranked entry and competitive profile view) and the temporary-storage extension behavior without losing the clarification-derived ranked-entry blocking rule.

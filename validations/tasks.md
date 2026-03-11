@@ -382,6 +382,36 @@ Findings:
 
 Would you like me to apply those contract/contract-test edits now, or produce the patches for review?
 
+## UC-19
+
+### Dependency Analysis
+
+I reviewed `specs/019-invite-friends/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that write the same files, ordering contradictions between the phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The task list follows the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (marked CRITICAL and blocking) → Phase 3 User Story 1 (invite flow) → Phase 4 Polish. Phase 2 correctly blocks story-level implementation because shared models, auth/RBAC guards, delivery service interface, and realtime event emitter must be present before story work begins.
+- Parallel markers (`[P]`) are used for tasks that target distinct files (for example `T002` vs `T003`, `T011/T012` in foundational). I found no `[P]` tasks that write the same file paths concurrently.
+- User Story 1 implementation and test tasks are parallelizable after foundational completion, with tests front-loaded and implementation tasks following the expected models→services→routes→frontend wiring order.
+- Tasks cover delivery orchestration and retry (`T021`) and a performance assertion (`T019`), but the plan-level policy for deterministic retry/backoff and observability metrics is not present as a documented operational policy. This is an operational gap (not a task-sequencing blocker) and should be added as tasks to capture policy-to-implementation traceability.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- Core FRs for invite creation, acceptance, duplicate prevention, reservation, realtime events, and error shapes are represented by tasks across phases (T020..T028). Contract and realtime tests are present (T013..T015).
+- Critical path is intentional: Setup (T001..T003) → Foundation (T004..T011) → contract/integration tests (T013..T019) → implementation (T020..T028) → polish (T029..T033).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-19 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Recommended follow-ups (non-blocking)
+
+1. Add an explicit task to codify the deterministic delivery retry/backoff policy (max attempts, backoff timings/jitter) and link it to `T021` (delivery orchestration) so contract/tests can assert behavior.
+2. Add tasks to capture observability metrics and verification (invite_delivery_success_rate, invite_queue_depth, invite_retry_count, reservation_expiry_count) and include a contract/integration assertion task that checks emitted metrics/log events.
+3. Optionally add a small ops/quickstart note task that confirms offline-queue TTL aligns with `expiresAt` semantics.
+
+Would you like me to add those tasks now to `specs/019-invite-friends/tasks.md` (I can propose T034..T036), or leave them as recommendations?
+
 ## UC-25
 
 There were two real task-sequencing issues in `specs/025-maintain-player-elo/tasks.md`, and both have been fixed.
