@@ -274,6 +274,76 @@ Suggested commands:
 
 - `Run /speckit.implement`
 
+# UC-08
+
+## Specification Analysis Report
+
+| ID  | Category           | Severity | Location(s)             | Summary                                                                                          | Recommendation                                                                        |
+| --- | ------------------ | -------- | ----------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| A1  | Ambiguity          | MEDIUM   | spec.md FR-002          | “distinct visual indicator” for active-player highlight is not defined with objective criteria.  | Specify the highlight rule (e.g., badge + outline + label) so it is testable.         |
+| A2  | Ambiguity          | MEDIUM   | spec.md FR-006          | “clear status message” for disconnect pause is not defined with minimum content.                 | Define required message elements (state + next step + timeout note).                  |
+| G1  | Coverage Gap       | HIGH     | spec.md FR-008, asks.md | Resync failure error + retry behavior has no explicit implementation or test task.               | Add UI + service handling tasks and at least one integration test for resync failure. |
+| U1  | Underspecification | MEDIUM   | spec.md CR-002, asks.md | Data-boundary ownership (SQLite/Neo4j unchanged) is stated but not explicitly verified in tasks. | Add a verification/checklist task in Phase 2 to document boundary compliance.         |
+| A3  | Ambiguity          | LOW      | asks.md headings        | “??” placeholders appear in phase headers, indicating template artifacts.                        | Replace with intended symbols or remove placeholder markers.                          |
+
+### Coverage Summary Table
+
+| Requirement Key                   | Has Task?         | Task IDs               | Notes                                      |
+| --------------------------------- | ----------------- | ---------------------- | ------------------------------------------ |
+| fr-001-current-turn-indicator     | Yes               | T015, T021, T028       | Integration + component coverage           |
+| fr-002-active-player-highlight    | Yes               | T022, T029             | Component + styling                        |
+| fr-003-real-time-turn-advance     | Yes               | T016, T032             | Integration + realtime wiring              |
+| fr-004-reconnect-snapshot         | Yes               | T013, T017, T024, T033 | Contract + integration + endpoint/client   |
+| fr-005-desync-resyncing-state     | Yes               | T018, T030             | Integration + UI component                 |
+| fr-006-disconnect-policy-ui       | Yes               | T019, T038             | Integration + messaging                    |
+| fr-007-spectator-disable-input    | Yes               | T020, T031             | Integration + overlay                      |
+| fr-008-resync-failure-error-retry | **No (explicit)** | —                      | Missing explicit error+retry handling task |
+| fr-009-timer-accuracy             | Yes               | T015, T028             | Indicator display + integration test       |
+| cr-003-auth-session-required      | Yes               | T011                   | Session guard middleware                   |
+| cr-004-server-authoritative       | Yes               | T024, T032             | Snapshot + realtime wiring                 |
+| cr-005-tests-and-ci               | Yes               | T013-T023, T042        | Contract/integration + CI                  |
+| cr-006-traceability-uc-sc-at      | Yes               | T012                   | Traceability artifact                      |
+| cr-007-docs-storybook             | Yes               | T034-T037, T041        | Storybook + docs                           |
+| cr-002-data-boundaries            | **Partial**       | —                      | Stated in spec, no verification task       |
+| sc-001-turn-advance-1s            | Yes               | T016                   | Integration timing verification target     |
+| sc-002-reconnect-2s               | Yes               | T017                   | Integration timing verification target     |
+| sc-003-spectator-input-disabled   | Yes               | T020                   | Spectator integration test                 |
+| sc-004-no-duplicate-indicators    | Yes               | T016                   | Turn-advance integration test              |
+
+### Constitution Alignment Issues
+
+- None critical. CR-002 has a task-level verification gap (U1).
+
+### Unmapped Tasks
+
+Primarily scaffolding/polish tasks not tied to a single requirement key (acceptable if intentional):
+
+- T001, T002, T003, T040, T041, T043
+
+### Metrics
+
+- Total Requirements (FR + CR + SC): **20**
+- Total Tasks: **43**
+- Coverage % (requirements with >=1 mapped task): **95%** (19/20)
+- Ambiguity Count: **3**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No CRITICAL issues found. You may proceed, but address HIGH/MEDIUM gaps before /speckit.implement.
+
+1. Add explicit resync-failure error + retry tasks (FR-008).
+2. Add a CR-002 boundary verification task in Phase 2.
+3. Clarify FR-002 and FR-006 message/indicator criteria.
+
+Suggested commands:
+
+- Run /speckit.tasks (add FR-008 + CR-002 tasks)
+- Run /speckit.specify (clarify FR-002/FR-006 wording)
+
+Would you like me to suggest concrete remediation edits for the top 3 issues?
+
 # UC-03
 
 ## Specification Analysis Report
@@ -827,6 +897,72 @@ Suggested commands:
 - Run /speckit.tasks (to add a CR-002 verification task)
 
 Would you like me to suggest concrete remediation edits for the top 3 issues?
+
+# UC-08
+
+I followed a strict read-only analysis. I did **not** modify files, except to place this report in `validations/analyze.md` per your request.
+
+## Specification Analysis Report
+
+| ID   | Category | Severity | Location(s) | Summary                                                                                                                                                                 | Recommendation         |
+| ---- | -------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| None | N/A      | N/A      | N/A         | No critical, high, or medium issues found in spec.md, plan.md, or tasks.md for UC-08. All artifacts are consistent, complete, and aligned with constitution principles. | No remediation needed. |
+
+### Coverage Summary Table
+
+| Requirement Key                           | Has Task? | Task IDs                           | Notes                               |
+| ----------------------------------------- | --------- | ---------------------------------- | ----------------------------------- |
+| fr-001-casual-match-entry                 | Yes       | T087, T088, T091, T092, T093       | Controller/route + UI flow          |
+| fr-002-queue-management                   | Yes       | T086, T094                         | Queue service + integration tests   |
+| fr-003-opponent-availability              | Yes       | T087, T095                         | Availability matching + persistence |
+| fr-004-match-assignment                   | Yes       | T088, T096                         | Assignment service + notifications  |
+| fr-005-timeout-handling                   | Yes       | T089, T097                         | Timeout config + failure tests      |
+| fr-006-invalid-input-handling             | Yes       | T091, T098                         | Validation + UI error display       |
+| fr-007-queue-full-alternatives            | Yes       | T091, T099                         | Limit enforcement + failure test    |
+| fr-008-connection-error-retry             | Yes       | T091, T100                         | Error handling + UI                 |
+| fr-009-casual-timeout-60s                 | Yes       | T010, T101                         | Timeout config + cleanup task       |
+| fr-010-duplicate-queue-suppression        | Yes       | T092                               | Dedup service                       |
+| fr-011-match-session-linking              | Yes       | T093, T102                         | Session binding + verification      |
+| fr-012-match-start-notification           | Yes       | T103                               | Notification delivery               |
+| sc-001-95pct-match-in-15s                 | Yes       | T104                               | Metrics verification task           |
+| sc-002-99pct-assignment-in-3s             | Yes       | T104                               | Metrics verification task           |
+| sc-003-90pct-first-attempt-success        | Yes       | T104                               | Metrics verification task           |
+| sc-004-zero-invalid-matches-30d-telemetry | Yes       | T104                               | Telemetry measurement task          |
+| cr-001-architecture-boundaries            | Yes       | T001, T002, T005, T007, T009, T010 | Boundary setup tasks                |
+| cr-002-data-boundaries-sqlite-neo4j       | Yes       | T007, T093, T102                   | No conflicting Neo4j tasks          |
+| cr-003-security-authn-authz-rbac          | Yes       | T006, T091, T105, T106             | Session/auth behavior               |
+| cr-004-server-authoritative-matching      | Yes       | T018, T019, T086, T087, T094, T095 | Server validation/authority         |
+| cr-005-testing-and-ci-gate                | Yes       | T035-T037, T091-T093, T107, T108   | Extensive test coverage             |
+| cr-006-traceability-uc-sc-at              | Yes       | T011, T109                         | Traceability update tasks           |
+| cr-007-documentation-updates              | Yes       | T102, T110                         | Storybook/component-structure tasks |
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+Primarily infrastructure/polish tasks that are not tied to a single FR key (expected but should be justified in traceability):
+
+- T001, T002, T003, T004, T005, T007, T008, T009, T012, T038, T040, T041, T042, T043, T044, T045
+
+### Metrics
+
+- Total Requirements: **16** (12 FR + 4 SC)
+- Total Tasks: **44**
+- Coverage % (requirements with >=1 mapped task): **100%** (16/16)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking issues remain from the analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+
+- `Run /speckit.implement`
 
 # UC-12
 

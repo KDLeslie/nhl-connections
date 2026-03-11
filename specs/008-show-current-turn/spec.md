@@ -3,7 +3,12 @@
 **Feature Branch**: `008-show-current-turn`  
 **Created**: 2026-03-11  
 **Status**: Draft  
-**Input**: User description: "Each feature should come from a single user story. Each feature should have its own Git branch, following the naming convention as follows: `XXX-description-of-branch`, where XXX is the use case number. For each use case provided in the folders, please create the specification from the Use Case (in `UCs`) and the acceptance tests (in `ATs`). Please do this for UC-08."
+## Clarifications
+
+### Session 2026-03-11
+
+- Q: When the active player disconnects during their turn, should the UI pause or skip? → A: Pause the turn until reconnect or timeout with a clear waiting message.
+- Q: During desync, should the UI show a resyncing state? → A: Yes, show a visible resyncing state until the snapshot arrives.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -38,8 +43,8 @@ A player wants to clearly see whose turn it is and how much time remains, with u
 - **FR-002**: System MUST highlight the active player in the participant list using a distinct visual indicator.
 - **FR-003**: System MUST update the Current Turn indicator and highlight for all participants when the server advances the turn, without duplicate active indicators.
 - **FR-004**: System MUST synchronize turn state on reconnect/join by requesting and applying an authoritative snapshot immediately.
-- **FR-005**: System MUST detect desynchronization and replace local turn state with the authoritative snapshot.
-- **FR-006**: System MUST reflect the server-applied disconnect policy (paused/skip) in the UI, including timer behavior and a clear status message.
+- **FR-005**: System MUST detect desynchronization, show a visible resyncing state, and replace local turn state with the authoritative snapshot.
+- **FR-006**: System MUST reflect the server-applied disconnect policy. When the active player disconnects, the UI pauses the turn, shows a waiting-for-reconnect message, and resumes or times out based on the server rule.
 - **FR-007**: System MUST allow spectators to view the Current Turn indicator and timer while disabling gameplay input.
 - **FR-008**: System MUST show an error and retry option when a turn-state resync fails instead of leaving stale state visible.
 - **FR-009**: System MUST display timer values that match the authoritative remaining time from the server.
