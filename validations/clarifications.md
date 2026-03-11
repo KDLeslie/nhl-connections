@@ -362,6 +362,34 @@ Options
 
 ---
 
+## UC-10
+
+## Question 1: Timeout Rule When Timer Expires
+
+Options
+
+- A: Eliminate timed-out player and continue match; end only if winner determined
+- B: End the match immediately on any timeout
+- C: Pause and require manual adjudication
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+
+---
+
+## Question 2: Disconnect Grace Period Policy
+
+Options
+
+- A: No grace period; timer continues normally
+- B: Fixed grace period (e.g., 15 seconds) pauses timeout
+- C: Grace period only for first disconnect in a match
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+
+---
+
 ## UC-12
 
 ## Question 1: What should happen if a player reaches match start without confirming a pre-match loadout?

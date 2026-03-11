@@ -634,6 +634,62 @@ C) QA / release
 
 #### Summary: 28/29 items checked complete.
 
+## UC-10
+
+**Q1. What should the UC-10 checklist prioritize?**
+A) UX clarity + messaging
+B) Real-time determinism + race handling
+C) Security/RBAC visibility
+D) Performance + resync timing
+
+**Q2. What depth should this checklist target?**
+A) Lightweight sanity
+B) Standard reviewer depth
+C) Release-gate rigor
+
+**Q3. Primary audience for the checklist?**
+A) Author (self-check)
+B) Reviewer (PR)
+C) QA / release
+
+#### My response: B, B, B
+
+### UC-10 Checklist (realtime.md)
+
+- [x] CHK001 Are authoritative timer requirements defined for turn start and expiry tracking? [Completeness, Spec §FR-001]
+- [x] CHK002 Are timeout-loss application requirements explicitly defined when no valid move occurs? [Completeness, Spec §FR-002]
+- [x] CHK003 Are timestamp boundary rules for near-deadline submissions explicitly defined? [Completeness, Spec §FR-003]
+- [x] CHK004 Are post-expiry rejection and single-timeout enforcement requirements explicitly defined? [Completeness, Spec §FR-004, Spec §FR-010]
+- [x] CHK005 Are timeout result broadcast requirements defined with required fields? [Completeness, Spec §FR-005]
+- [x] CHK006 Are match-state update rules defined for elimination vs match end? [Completeness, Spec §FR-006, Spec §Clarifications]
+- [x] CHK007 Are authoritative timer resync requirements defined for client drift? [Completeness, Spec §FR-007]
+- [x] CHK008 Are disconnect timeout rules defined (no grace period) for active player? [Completeness, Spec §FR-008, Spec §Clarifications]
+- [x] CHK009 Are post-timeout submission blocking requirements defined? [Completeness, Spec §FR-009]
+- [x] CHK010 Is “valid move before expiry” defined with objective timing comparison (server timestamp)? [Clarity, Spec §FR-003]
+- [x] CHK011 Is “broadcast within 1 second” clearly tied to SC-001 without ambiguity? [Clarity, Spec §SC-001]
+- [x] CHK012 Is elimination vs match-end rule expressed without conflicting interpretations? [Clarity, Spec §FR-006, Spec §Assumptions]
+- [ ] CHK013 Is “idempotent resolution” defined with a clear dedupe expectation? [Clarity, Spec §FR-010]
+- [x] CHK014 Do acceptance scenarios align with FR-001..FR-010 without conflicting outcomes? [Consistency, Spec §Acceptance Scenarios]
+- [x] CHK015 Do edge cases align with timestamp and idempotency requirements? [Consistency, Spec §Edge Cases, Spec §FR-003/FR-010]
+- [x] CHK016 Are disconnect assumptions and FR-008 aligned (no grace period)? [Consistency, Spec §Assumptions, Spec §FR-008]
+- [x] CHK017 Are success criteria measurable and technology-agnostic? [Measurability, Spec §SC-001..SC-004]
+- [x] CHK018 Do SC-001 and SC-004 objectively measure broadcast and resync timing? [Measurability, Spec §SC-001/SC-004]
+- [x] CHK019 Do SC-002 and SC-003 objectively measure timestamp authority and idempotency? [Measurability, Spec §SC-002/SC-003]
+- [x] CHK020 Are near-deadline submission scenarios explicitly covered? [Coverage, Spec §Acceptance Scenarios 2-3]
+- [x] CHK021 Are client/server timer mismatch scenarios explicitly covered? [Coverage, Spec §Acceptance Scenario 4]
+- [x] CHK022 Are disconnect-during-turn scenarios explicitly covered? [Coverage, Spec §Acceptance Scenario 5]
+- [x] CHK023 Are match-end-on-timeout scenarios explicitly covered? [Coverage, Spec §Acceptance Scenario 6]
+- [x] CHK024 Are duplicate timeout event scenarios explicitly covered? [Coverage, Spec §Acceptance Scenario 7]
+- [x] CHK025 Are race conditions between submissions and timeout covered in edge cases? [Edge Case, Spec §Edge Cases]
+- [x] CHK026 Are client timer drift/resync cases covered in edge cases? [Edge Case, Spec §Edge Cases]
+- [x] CHK027 Are missed-broadcast recovery cases covered in edge cases? [Edge Case, Spec §Edge Cases]
+- [x] CHK028 Are broadcast latency and resync targets expressed in user-facing, measurable terms? [Non-Functional, Spec §SC-001/SC-004]
+- [x] CHK029 Are idempotency targets for timeout resolution measurable and testable? [Non-Functional, Spec §SC-003]
+- [x] CHK030 Are timer and match-state dependencies explicitly documented? [Dependency, Spec §Dependencies]
+- [x] CHK031 Are session-domain data boundaries for timeout results explicitly documented? [Dependency, Spec §CR-002]
+
+#### Summary: 30/31 items checked complete.
+
 ## UC-12
 
 No additional checklist-scope questions were needed because the UC-12 spec, use case, scenarios, acceptance tests, and planning artifacts already made the review scope precise enough for a standard reviewer-oriented pass.

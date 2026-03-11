@@ -1037,6 +1037,111 @@ Suggested commands:
 
 Would you like me to suggest **concrete remediation edits for the top 5 issues**?
 
+
+# UC-10
+
+I followed a strict read-only analysis. I did **not** modify files, except for appending this report to `validations/analyze.md` as requested.
+
+## Specification Analysis Report
+
+| ID  | Category               | Severity | Location(s)                                                     | Summary                                                                                                                                                                      | Recommendation                                                                                                   |
+| --- | ---------------------- | -------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment | CRITICAL | tasks.md:20-25, constitution.md:22-33                           | Frontend timeout components are planned, but no per-component tests and Storybook tasks exist for `TimeoutTimerDisplay`.                                                     | Add component test + Storybook tasks for `TimeoutTimerDisplay` (and any other new timeout UI components).       |
+| C2  | Constitution Alignment | CRITICAL | tasks.md (no auth guard task), constitution.md:36-48           | Auth/RBAC is required for match-state visibility, but tasks lack explicit authz enforcement for timeout resolution API and realtime subscription access.                    | Add backend authz guard task(s) + tests for timeout API/realtime visibility.                                    |
+| C3  | Constitution Alignment | CRITICAL | tasks.md (no CI tasks), constitution.md:61-67                   | Constitution mandates CI build/test gates, but no tasks add/update CI workflows to run contract/integration tests on push/PR.                                                | Add CI workflow task(s) for contract + integration test enforcement.                                            |
+| G1  | Coverage Gap           | HIGH     | spec.md:92-95 (SC-001..SC-004), tasks.md                         | Success criteria are timing/idempotency targets but no tasks measure/verify them.                                                                                             | Add measurement/assertion tasks for SC-001/SC-002/SC-003/SC-004.                                                |
+| A1  | Ambiguity              | MEDIUM   | spec.md:63 (FR-010)                                             | ?Idempotent resolution? lacks a defined dedupe key or event identity rule, which can lead to inconsistent implementations.                                                  | Define a specific idempotency key (e.g., matchId + turnId + expiry timestamp) in FR-010 or assumptions.          |
+
+### Coverage Summary Table
+
+| Requirement Key                               | Has Task? | Task IDs                          | Notes                                                                 |
+| --------------------------------------------- | --------- | --------------------------------- | --------------------------------------------------------------------- |
+| fr-001-authoritative-timer                    | Yes       | T011                              | Timer service implementation                                           |
+| fr-002-timeout-loss                           | Yes       | T012                              | Resolution service                                                     |
+| fr-003-timestamp-boundary                     | Yes       | T012, T008                        | Service + test                                                        |
+| fr-004-reject-after-expiry-idempotent         | Yes       | T012                              | Idempotent resolution                                                   |
+| fr-005-broadcast-timeout                      | Yes       | T014, T015                        | Realtime broadcaster + mapper                                           |
+| fr-006-elimination-vs-match-end               | Yes       | T012, T022                        | Resolution + UI outcome                                                 |
+| fr-007-resync-on-drift                         | Yes       | T016, T019, T024                  | Resync handlers + UI                                                   |
+| fr-008-disconnect-no-grace                    | Yes       | T011, T012                        | Timer + resolution                                                     |
+| fr-009-block-post-timeout                     | Yes       | T023                              | UI guard                                                               |
+| fr-010-idempotent-timeout                     | Partial   | T012                              | Needs explicit dedupe rule (A1)                                         |
+| cr-001-architecture-boundaries                | Yes       | T001, T002                        | Folder structure set up                                                |
+| cr-002-data-boundaries                        | Yes       | T003, data-model.md               | DTO + data model                                                       |
+| cr-003-auth-rbac                              | No        | ?                                 | Missing authz tasks (C2)                                               |
+| cr-004-realtime-integrity                     | Yes       | T011-T016                         | Authoritative timer + realtime                                         |
+| cr-005-tests-and-ci                           | Partial   | T007-T010, T026-T027              | Tests exist; CI gate tasks missing (C3)                                |
+| cr-006-traceability                           | Partial   | T029                              | Quickstart note only; no explicit traceability artifact                |
+| cr-007-documentation-storybook                | Partial   | T025, T028                        | Storybook for TimeoutResultBanner only; missing `TimeoutTimerDisplay`  |
+| sc-001-broadcast-within-1s                    | No        | ?                                 | Needs measurement task (G1)                                            |
+| sc-002-timestamp-authority-consistency        | No        | ?                                 | Needs measurement task (G1)                                            |
+| sc-003-idempotent-100-percent                 | No        | ?                                 | Needs measurement task (G1)                                            |
+| sc-004-resync-within-2s                       | No        | ?                                 | Needs measurement task (G1)                                            |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Missing per-component tests/Storybook tasks for `TimeoutTimerDisplay` and any other new timeout UI components.
+- **C2 (CRITICAL)**: Missing authz guard tasks for timeout API and realtime visibility.
+- **C3 (CRITICAL)**: Missing CI gate tasks for contract/integration test enforcement.
+
+### Unmapped Tasks
+
+- T001, T002 are scaffolding/setup tasks (expected).
+- T030?T032 are parallelization examples (not tied to requirements).
+
+### Metrics
+
+- Total Requirements (FR + CR + SC): **21** (10 FR + 7 CR + 4 SC)
+- Total Tasks: **32**
+- Coverage % (requirements with >=1 mapped task): **76.2%** (16/21 explicit)
+- Ambiguity Count: **1**
+- Duplication Count: **0**
+- Critical Issues Count: **3**
+
+## Next Actions
+
+- Because **CRITICAL** issues exist, resolve them before `/speckit.implement`.
+
+Suggested commands:
+
+- `Run /speckit.tasks` (add authz guard, CI gate, SC measurement tasks, per-component tests/Storybook)
+- `Run /speckit.specify` (define idempotency dedupe rule for FR-010 if desired)
+
+Would you like me to suggest **concrete remediation edits for the top 5 issues**?
+
+
+
+---
+
+After applying remediations, the following metrics were found:
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (expected and acceptable when tracked as setup/documentation/CI work):
+
+- T001, T002, T030, T031, T032, T033, T038, T039, T040, T041
+
+### Metrics
+
+- Total Requirements (FR + CR + SC): **21** (10 FR + 7 CR + 4 SC)
+- Total Tasks: **41**
+- Coverage % (requirements with >=1 mapped task): **100%** (21/21)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking issues remain from the previous UC-10 analyze report.
+- You can proceed to implementation.
+
+Suggested commands:
+
+- `Run /speckit.implement`
 # UC-12
 
 ## Specification Analysis Report
