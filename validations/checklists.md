@@ -114,7 +114,6 @@ Will rerun specify to fix these.
 
 ## UC-02
 
-
 **Q1. What source scope should the checklist evaluate?**
 A) Spec-only (`spec.md`)
 B) Spec + Plan
@@ -297,6 +296,7 @@ Reason: 3 checklist items remain incomplete (CHK009, CHK016, CHK018), and they a
 Not ready for the next step yet. Close CHK009, CHK016, and CHK018 first by clarifying scenario requirements and NFR scope in `specs/003-secure-login/spec.md` (and align contracts/plan wording if updated).
 
 Suggested rerun:
+
 - `Run /speckit.specify`
 - `Run /speckit.plan` (only if `/speckit.specify` changes scenario/NFR scope that should be reflected in planning artifacts)
 
@@ -400,6 +400,7 @@ Reason: 3 checklist items remain incomplete (CHK015, CHK017, CHK023), covering F
 Not ready for the next step yet. Close CHK015, CHK017, and CHK023 by adding explicit FR-to-acceptance traceability and a clear session-expiry-during-open-view rule in `specs/004-view-player-profile/spec.md`, then align contract/AT wording if needed.
 
 Suggested rerun:
+
 - `Run /speckit.specify`
 - `Run /speckit.plan` (if traceability or boundary-condition behavior updates require planning artifact alignment)
 
@@ -441,20 +442,11 @@ Suggested rerun:
 
 Result: **Pass** for standard PR review gate.
 
-Reason: All previously open checklist items were resolved by adding explicit FR-to-acceptance traceability, introducing a requirement and scenarios for in-view session expiry boundary handling, and adding a detailed traceability matrix.
+Reason: All previously open checklist items were reso### UC-05 Checked Checklist (ux.md)
 
-## UC-05
-
-**Q1. Which checklist focus should be primary for UC-05?**
-Options
-- A: API/contract requirements quality
-- B: UX/flow requirements quality
-- C: Security/auth requirements quality
-- D: Performance/timeout requirements quality
-
-#### My response: B
-
-### UC-05 Checked Checklist (ux.md)
+- [x] CHK001 Are requirements specified for both Random Match and Private Lobby join paths? [Completeness, Spec §User Scenarios & Testing, Spec §FR-001]
+- [x] CHK002 Are lobby code validation requirements fully specified (format, existence, capacity)? [Completeness, Spec §FR-002]
+- [x] CHK003 Are player-facing outcomes defined for all join rejection reasons (invalid code, full, connection failure, timeo## UC-06 Checked Checklist (ux.md)
 
 - [x] CHK001 Are requirements specified for both Random Match and Private Lobby join paths? [Completeness, Spec §User Scenarios & Testing, Spec §FR-001]
 - [x] CHK002 Are lobby code validation requirements fully specified (format, existence, capacity)? [Completeness, Spec §FR-002]
@@ -481,46 +473,57 @@ Options
 - [ ] CHK023 Are guest vs registered join-flow differences explicitly defined (permissions, limits, messaging)? [Ambiguity, Gap, Spec §FR-003, Spec §Assumptions]
 - [x] CHK024 Is spectate behavior explicitly out of scope beyond suggestion language? [Consistency, Spec §Out of Scope, Spec §FR-011]
 
+## UC-07
 
-## UC-06
+**Q1. Which focus area should the UC-07 requirements checklist prioritize?**
+A) Real-time integrity (timer continuity, expiry ordering, server authority)
+B) UX feedback (validating indicator, rejection messaging, compact warnings)
+C) Rate limiting and abuse controls
+D) Balanced mix of A + B + C
+E) Other (short answer <= 5 words)
 
-**Q1. Which checklist focus should be primary for UC‑06?**
-Options
-- A: UX/flow requirements quality
-- B: API/contract requirements quality
-- C: Security/auth requirements quality
-- D: Performance/latency requirements quality
+**Q2. What checklist depth should we target for UC-07?**
+A) Lightweight (10-15 items)
+B) Standard (20-30 items)
+C) Deep (35-45 items)
+D) Other (short answer <= 5 words)
 
-#### My response: A
+**Q3. Who is the primary audience for this checklist?**
+A) Feature author (self-check)
+B) PR reviewer (peer review)
+C) QA/tester
+D) Other (short answer <= 5 words)
 
-### UC-06 Checked Checklist (ux.md)
+#### My response: A, B, B
 
-- [x] CHK001 Are requirements specified for turn highlight and most-recent player display? [Completeness, Spec §FR-001]
-- [x] CHK002 Are input-format validation rules fully specified (length and allowed characters)? [Completeness, Spec §FR-002]
-- [x] CHK003 Are disambiguation requirements defined, including which identifiers are presented? [Completeness, Spec §FR-003]
-- [x] CHK004 Are teammate-validation requirements explicit before acceptance? [Completeness, Spec §FR-004]
-- [x] CHK005 Are rejection reasons defined for non-teammate, duplicate, ambiguous, invalid-format, and validation-unavailable outcomes? [Completeness, Spec §FR-005..FR-007, Spec §User Scenarios & Testing]
-- [x] CHK006 Are chain-append and move-metadata recording requirements explicit? [Completeness, Spec §FR-008]
-- [x] CHK007 Are broadcast and turn-advance requirements explicit for successful submissions? [Completeness, Spec §FR-009..FR-010]
-- [x] CHK008 Are disconnected-player handling and pause rules specified? [Completeness, Spec §FR-011]
-- [x] CHK009 Are on-turn persistence rules explicit for invalid/duplicate/unavailable outcomes? [Completeness, Spec §FR-012]
-- [ ] CHK010 Is “highlight the current player’s turn” described with clear UX expectations? [Clarity, Spec §FR-001]
-- [ ] CHK011 Is “clear reason” for rejections defined with objective content requirements? [Clarity, Ambiguity, Spec §User Scenarios & Testing]
-- [ ] CHK012 Is “block further submissions until validation recovers” unambiguous about what user actions are allowed during the block? [Clarity, Spec §FR-007]
-- [ ] CHK013 Is “earlier occurrence reference” defined with specific details (e.g., chain position or player)? [Clarity, Spec §FR-006]
-- [x] CHK014 Do duplicate-handling requirements align between FR-006, edge cases, and acceptance scenario 5? [Consistency, Spec §FR-006, Spec §Edge Cases, Spec §User Scenarios & Testing]
-- [x] CHK015 Do validation-unavailable requirements align between FR-007 and acceptance scenario 6? [Consistency, Spec §FR-007, Spec §User Scenarios & Testing]
-- [x] CHK016 Do turn-advance rules align between FR-010, FR-011, and acceptance scenario 7? [Consistency, Spec §FR-010..FR-011, Spec §User Scenarios & Testing]
-- [x] CHK017 Are acceptance scenarios written with objective pass/fail outcomes and no subjective wording? [Acceptance Criteria, Spec §User Scenarios & Testing]
-- [x] CHK018 Are success criteria measurable and directly tied to turn-submission outcomes? [Acceptance Criteria, Spec §Success Criteria]
-- [ ] CHK019 Are primary, alternate, exception, and recovery scenarios covered by explicit requirements? [Coverage, Spec §User Scenarios & Testing, Spec §FR-001..FR-012]
-- [x] CHK020 Are disambiguation, duplicate, and validation-unavailable flows each fully represented in requirements and scenarios? [Coverage, Spec §User Scenarios & Testing, Spec §FR-003/FR-006/FR-007]
-- [x] CHK021 Are concurrent duplicate submissions during the same turn explicitly addressed? [Edge Case, Spec §Edge Cases]
-- [ ] CHK022 Are boundary conditions for ambiguous name resolution (no option selected) specified or explicitly out of scope? [Edge Case, Gap]
-- [x] CHK023 Are latency targets in SC-001/SC-002 measurable and aligned with the turn flow? [Non-Functional, Spec §Success Criteria]
-- [ ] CHK024 Are reliability expectations for validation-unavailable handling specified or intentionally excluded? [Gap, Non-Functional]
-- [x] CHK025 Are assumptions about global duplicate rule and authoritative dataset explicitly documented and validated as dependencies? [Assumption, Spec §Assumptions, Spec §Dependencies]
-- [ ] CHK026 Are any terms (e.g., “clear reason,” “highlight,” “pause match”) defined to avoid conflicting interpretations? [Ambiguity, Spec §FR-001, Spec §FR-011, Spec §User Scenarios & Testing]
+### UC-07 Checklist (realtime.md)
+
+- [x] CHK001 Are requirements defined for unlimited submissions during an active turn without elimination? [Completeness, Spec �FR-001]
+- [x] CHK002 Are requirements defined to keep the turn timer running during invalid guesses and validation delays? [Completeness, Spec �FR-002]
+- [x] CHK003 Are requirements defined for the validating indicator threshold and behavior? [Completeness, Spec �FR-003, Spec �Clarifications]
+- [x] CHK004 Are rate-limit thresholds and cooldown duration explicitly specified? [Completeness, Spec �FR-006]
+- [x] CHK005 Are requirements defined for repeated invalid guess handling (full-screen vs compact warning)? [Completeness, Spec �FR-007]
+- [ ] CHK006 Is the phrase �clear reason� for rejection specified with objective expectations or examples? [Clarity, Spec �FR-004]
+- [ ] CHK007 Is �compact warning� defined with criteria distinguishing it from full-screen errors? [Clarity, Spec �FR-007, Spec �Acceptance Scenario 5]
+- [ ] CHK008 Is �server time wins� defined with explicit ordering rules at expiry boundaries? [Clarity, Spec �FR-008, Spec �Acceptance Scenario 6]
+- [x] CHK009 Is �short cooldown� unambiguous by referencing the explicit 2-second value? [Clarity, Spec �FR-006, Spec �Acceptance Scenario 4]
+- [x] CHK010 Do acceptance scenarios align with FR-001 through FR-008 without conflicting outcomes? [Consistency, Spec �Acceptance Scenarios, Spec �FR-001..FR-008]
+- [x] CHK011 Do edge cases align with functional requirements for timer continuity and late validation handling? [Consistency, Spec �Edge Cases, Spec �FR-002/FR-008]
+- [x] CHK012 Do timer-authority assumptions remain consistent with real-time integrity requirements? [Consistency, Spec �Assumptions, Spec �CR-004]
+- [x] CHK013 Are SC-001 and SC-002 measurable and clearly tied to invalid/valid submission behavior? [Measurability, Spec �SC-001/SC-002]
+- [x] CHK014 Is SC-003 measurable with a clear basis for rate-limit blocking? [Measurability, Spec �SC-003]
+- [x] CHK015 Is SC-004 objectively testable without implementation-specific interpretation? [Measurability, Spec �SC-004]
+- [x] CHK016 Are alternate and exception scenarios explicitly covered for rate limiting and repeated invalid guesses? [Coverage, Spec �Acceptance Scenarios 4-5]
+- [x] CHK017 Are boundary scenarios covered for near-expiry acceptance vs timeout outcomes? [Coverage, Spec �Acceptance Scenario 6]
+- [x] CHK018 Are recovery paths covered for cooldown expiry while the turn remains active? [Coverage, Spec �Edge Cases]
+- [x] CHK019 Are requirements explicit for validation responses arriving after timer expiry? [Edge Case, Spec �Edge Cases, Spec �FR-008]
+- [x] CHK020 Are repeated identical invalid guess suppression boundaries defined? [Edge Case, Spec �FR-007, Spec �Acceptance Scenario 5]
+- [ ] CHK021 Are observability/monitoring requirements for rate limiting and validation delay explicitly specified or intentionally excluded? [Gap, Non-Functional]
+- [x] CHK022 Are performance targets for validation feedback expressed in measurable, user-facing terms? [Non-Functional, Spec �SC-001/SC-002]
+- [x] CHK023 Are dependencies on the validation service and timer service documented as requirements? [Dependency, Spec �Dependencies]
+- [x] CHK024 Are data-ownership boundaries for runtime turn attempts and timer state documented? [Dependency, Spec �CR-002]
+
+#### Summary: 21/24 items checked complete.
 
 ## UC-12
 
@@ -618,6 +621,7 @@ Reason: All checklist items now pass. The specification update removed stack-spe
 ## UC-13
 
 Reviewed checklist files:
+
 - `specs/013-use-match-powerups/checklists/requirements.md`
 - `specs/013-use-match-powerups/checklists/realtime-powerups.md`
 
@@ -1107,6 +1111,7 @@ Reason: 8 checklist items remain incomplete (CHK004, CHK005, CHK010, CHK011, CHK
 Not ready for the next step yet. Close CHK004, CHK005, CHK010, CHK011, CHK012, CHK016, CHK017, and CHK019 in `specs/030-single-player-practice/spec.md` (and align contract/data-model wording where acceptance measurement or dependency-failure behavior is defined).
 
 Suggested rerun:
+
 - `Run /speckit.specify` (focus on objective wording, measurable SC definitions, and post-completion/dependency-failure boundaries)
 - `Run /speckit.plan` (if specify changes non-functional/dependency/traceability constraints)
 
@@ -1205,6 +1210,7 @@ Reason: 6 checklist items remain incomplete (CHK005, CHK012, CHK014, CHK019, CHK
 Not ready for the next step yet. Update `specs/031-view-solution-steps/spec.md` (and align `plan.md`/`quickstart.md`/contract traceability sections as needed) to close the 6 open checklist items above, then rerun checklist validation.
 
 Suggested rerun:
+
 - `Run /speckit.specify`
 - `Run /speckit.plan` (if the requirement updates change dependency wording, performance boundaries, or traceability mappings)
 
@@ -1304,6 +1310,7 @@ Reason: 6 checklist items remain incomplete (CHK005, CHK006, CHK008, CHK012, CHK
 ### Recommendation
 
 Not ready for the next step yet. Close CHK005, CHK006, CHK008, CHK012, CHK014, and CHK020 by:
+
 1. Adding explicit terminology definitions (match-rule-profile, recognized-player-identity, canonical outcome names)
 2. Clarifying 2-second retry window boundary semantics
 3. Adding explicit FR-to-SC traceability for high-risk requirements
@@ -1312,6 +1319,7 @@ Not ready for the next step yet. Close CHK005, CHK006, CHK008, CHK012, CHK014, a
 in `specs/032-validate-connection-steps/spec.md` and aligning contract/data-model/research wording accordingly.
 
 Suggested rerun:
+
 - `Run /speckit.specify` (to resolve terminology, boundary, and traceability gaps)
 - `Run /speckit.plan` (if spec updates affect planning context or constitutional alignment)
 
@@ -1413,6 +1421,7 @@ Reason: 3 checklist items remain incomplete (CHK004, CHK005, CHK011). These gaps
 Not ready for the next step yet. Close CHK004, CHK005, and CHK011 in `specs/033-view-connection-path/spec.md` by adding objective readability criteria, explicit temporary-failure classification rules, and a concrete SC-007 measurement context.
 
 Suggested rerun:
+
 - `Run /speckit.specify`
 - `Run /speckit.plan` (if the clarification updates modify requirement wording, measurement assumptions, or traceability language)
 
@@ -1518,6 +1527,7 @@ Reason: 3 checklist items remain incomplete (CHK007, CHK013, CHK021), covering r
 Not ready for the next step yet. Close CHK007, CHK013, and CHK021 in `specs/034-view-optimal-solution/spec.md`, then rerun checklist validation.
 
 Suggested rerun:
+
 - `Run /speckit.specify` (clarify temporary-recoverable failure classification, add explicit owner-denial acceptance scenario criteria, and state accessibility/localization inclusion/exclusion explicitly)
 - `Run /speckit.plan` (only if `/speckit.specify` changes scope/quality gates that should be reflected in planning artifacts)
 
@@ -1988,6 +1998,7 @@ Reason: 8 checklist items remain incomplete (CHK005, CHK006, CHK007, CHK018, CHK
 Not ready for the next step yet. Close CHK005, CHK006, CHK007, CHK018, CHK021, CHK022, CHK025, and CHK026 in `specs/040-update-match-realtime/spec.md` (and align acceptance-test traceability text for the FR-012 clarification supersession) before proceeding.
 
 Suggested rerun:
+
 - `Run /speckit.specify`
 - `Run /speckit.plan` (if clarification/traceability and NFR wording updates affect planning artifacts)
 
@@ -2112,6 +2123,7 @@ Reason: 12 checklist items remain incomplete (CHK005, CHK006, CHK007, CHK018, CH
 Not ready for the next step yet. Close CHK005, CHK006, CHK007, CHK018, CHK019, CHK020, CHK021, CHK022, CHK023, CHK025, CHK031, and CHK032 in `specs/041-concurrent-match-handling/spec.md` (and align related wording in `contracts/matchmaking-concurrency-api.md`, `data-model.md`, and `quickstart.md` where policy precedence/boundaries are expressed).
 
 Suggested rerun:
+
 - `Run /speckit.specify`
 - `Run /speckit.plan` (if /specify updates policy boundaries, measurable NFRs, dependencies, or precedence/traceability wording)
 
@@ -2230,6 +2242,7 @@ Reason: 7 checklist items remain incomplete (CHK006, CHK007, CHK008, CHK009, CHK
 ### Recommendation
 
 Not ready for the next step yet. Close the 7 incomplete checklist items by updating `specs/042-synchronize-turn-timers/spec.md` to add:
+
 1. Quantified display tolerance (CHK006) — e.g., "timer displays must be within N seconds of server state"
 2. Explicit recovery-window value and boundary conditions (CHK007) — clarify start/end and exact timeout duration
 3. Objective bounds for UI update latency (CHK008) — define what "immediately" means in milliseconds or render frames
@@ -2239,6 +2252,7 @@ Not ready for the next step yet. Close the 7 incomplete checklist items by updat
 7. Clear precedence rule for reconnect-timeout vs timer-loss outcome conflict (CHK026) — define which timeout wins and player state at conflict boundary
 
 Suggested rerun:
+
 - `Run /speckit.specify` with focus on clarifying timing boundaries, recovery-window values, and timeout precedence rules.
 - `Run /speckit.plan` only if dependency verification or design architecture changes arise from clarification.
 
@@ -2409,9 +2423,9 @@ Reason: 1 checklist item remains incomplete (CHK021), covering deterministic req
 Not ready for the next step yet. Add explicit requirement language to `specs/043-server-authoritative-state/spec.md` defining deterministic conflict resolution for simultaneous valid/invalid submission scenarios (e.g., prioritize first-arrival-wins, first-valid-wins, or explicit ordering rule). Then rerun validation.
 
 Suggested rerun:
+
 - `Run /speckit.specify` with focus on edge-case resolution order for concurrent submissions
 - `Run /speckit.plan` if edge-case clarification affects authorization/ordering dependencies in planning artifacts
-
 
 ### UC-43 Recheck (authoritative-security-pr.md)
 
@@ -2530,6 +2544,7 @@ Reason: 9 checklist items remain incomplete (CHK009, CHK016, CHK020, CHK021, CHK
 Not ready for the next step yet. Close CHK009, CHK016, CHK020, CHK021, CHK022, CHK026, CHK030, CHK031, and CHK032 in `specs/044-invalid-player-errors/spec.md` and align supporting traceability/contract wording where needed.
 
 Suggested rerun:
+
 - `Run /speckit.specify` (focus on message lifecycle precedence, boundary definitions, and reviewer-checkable wording)
 - `Run /speckit.plan` (if `/speckit.specify` updates observability/dependency/traceability obligations)
 
@@ -2638,6 +2653,7 @@ Reason: 6 checklist items remain incomplete (CHK004, CHK006, CHK011, CHK017, CHK
 Not ready for the next step yet. Close CHK004, CHK006, CHK011, CHK017, CHK021, and CHK024 in `specs/045-prevent-duplicate-submissions/spec.md` and align traceability/verification wording in `contracts/duplicate-player-submission-api.md`, `quickstart.md`, and `ATs/AT-45.md`.
 
 Suggested rerun:
+
 - `Run /speckit.specify` (focus on deterministic race-boundary semantics, temporary-unavailable guidance quality requirements, SC-006 measurement basis, and explicit dependency language)
 - `Run /speckit.plan` (if `/speckit.specify` updates dependencies, traceability structure, or measurable verification policy)
 
@@ -2742,6 +2758,7 @@ Reason: 3 checklist items remain incomplete (CHK006, CHK021, CHK024). These gaps
 Not ready for the next step yet. Close CHK006, CHK021, and CHK024 in `specs/046-graceful-disconnect-handling/spec.md` (and align corresponding traceability/messaging wording in `quickstart.md` and `contracts/disconnect-handling-api.md` if needed).
 
 Suggested rerun:
+
 - `Run /speckit.specify` (focus on timeout-result timing boundary wording, measurable status-message quality criteria, and explicit requirement-to-UC/SC/AT traceability mapping)
 - `Run /speckit.plan` (if `/speckit.specify` changes traceability structure or review-gate dependency wording)
 
@@ -2773,4 +2790,3 @@ Suggested rerun:
 - [x] CHK024 Is requirement traceability explicit enough for reviewers to map major disconnect policies to UC/SC/AT artifacts end-to-end? [Traceability, Spec §CR-006, Quickstart §Traceability]
 
 #### Summary: 24/24 items checked complete.
-

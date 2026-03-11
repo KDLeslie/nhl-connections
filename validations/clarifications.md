@@ -228,6 +228,18 @@ Options
 #### My response: B
 ----------------------------------------
 
+## UC-07
+
+## Question 1: Should the “validating…” indicator appear at 500 ms as written, or use a different threshold?
+Options
+- A: Keep 500 ms
+- B: 1 second
+- C: 250 ms
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+----------------------------------------
+
 ## UC-12
 
 ## Question 1: What should happen if a player reaches match start without confirming a pre-match loadout?

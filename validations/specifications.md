@@ -165,6 +165,34 @@ The success criteria are not direct restatements from UC-06/SC-06/AT-06, but the
 
 Validation result: pass for UC-06 under the updated criterion (clarification changes allowed).
 
+## UC-07
+
+User story is from the summary of UC-07, and is consistent with SC-07 main scenario narrative.
+Main acceptance scenario is repeated from AT-07-01.
+Main flow outcome (player selects a ranked match game mode, system matches with opponent of similar ELO, match session is created and players begin gameplay) is repeated from SC-07 main narrative and AT-07-01 expected results.
+Side flow is repeated from UC-07 extension 2a and SC-07 Alternative Path 2a.
+Side flow is repeated from AT-07-02.
+Side flow is repeated from UC-07 extension 3a and SC-07 Alternative Path 3a.
+Side flow is repeated from AT-07-03.
+Side flow is repeated from UC-07 extension 4a and SC-07 Alternative Path 4a.
+Side flow is repeated from AT-07-04.
+Side flow is repeated from UC-07 extension 5a and SC-07 Alternative Path 5a.
+Side flow is repeated from AT-07-05.
+Side flow is repeated from UC-07 extension 6a and SC-07 Alternative Path 6a.
+Side flow is repeated from AT-07-06.
+Side flow is repeated from UC-07 extension 7a and SC-07 Alternative Path 7a.
+Side flow is repeated from AT-07-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-07/SC-07/AT-07 flow behavior.
+FR-013 through FR-015 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-07/SC-07/AT-07, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-07 under the updated criterion (clarification changes allowed).
+
 ## UC-12
 
 Minor wording updates were made so the spec explicitly repeats the UC-12 lobby or matchmaking precondition and the main and alternative flow outcomes from the supporting scenario artifacts.
