@@ -390,6 +390,50 @@ Options
 
 ---
 
+## UC-11
+
+## Question 1: Teammate Criteria Scope
+
+Options
+
+- A: NHL-only roster overlap
+- B: NHL + AHL
+- C: NHL + international leagues
+- D: All leagues present in dataset
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: A
+
+---
+
+## Question 2: Evidence Stored and Displayed
+
+Options
+
+- A: Store team+season; display to players as tooltip
+- B: Store team+season; display only on demand (tooltip)
+- C: Store evidence but do not display to players
+- D: Do not store evidence (only valid/invalid)
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
+## Question 3: Validation Latency Target & Timeout
+
+Options
+
+- A: 95% within 500 ms; timeout 1s
+- B: 95% within 1s; timeout 2s
+- C: 95% within 2s; timeout 3s
+- D: No explicit latency target
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
 ## UC-12
 
 ## Question 1: What should happen if a player reaches match start without confirming a pre-match loadout?

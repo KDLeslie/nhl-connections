@@ -266,6 +266,38 @@ Data model in data_model.md and interfaces in ./contracts/ are congruent to func
 
 Validation result: Pass.
 
+## UC-11
+
+### plan.md check
+
+Technical context looks plausible. The plan specifies the expected Node.js backend + React frontend split, Neo4j for NHL graph validation, and SQLite ownership for identity/profile/leaderboards. Performance targets, rate‑limit constraints, and real‑time integrity obligations are clearly noted. All constitution gates (Architecture, Security, Real‑Time Integrity, Quality, Traceability, Documentation) are ticked in the plan, and no violations were detected.
+
+### data_model.md check
+
+Core entities (`ValidationRequest`, `ValidationResult`, `TeammateEvidence`) map directly to the FR set. The model captures normalized input, outcome status codes (including `ambiguous` and `unavailable`), and evidence metadata (team, season, league, data source) required by FR‑010. Idempotency and deterministic outcome notes are present. A minor gap: the model does not explicitly enumerate an `unsupported_league` reason code, relying instead on a generic `reason` string – this is acceptable because the FR does not mandate a separate field, but contracts should document the expected value.
+
+### contracts interfaces check
+
+The OpenAPI contract defines `POST /matches/{matchId}/validate-teammate` returning a `ValidationResult` object and realtime events for resolved/unavailable outcomes. Required fields such as `status`, `normalizedPlayerId`, and evidence metadata are present. However, several functional requirements are not fully reflected:
+
+- **FR‑002 (disambiguation list)** – the `ambiguous` status has no accompanying array of candidate identities. The contract should include a `candidates` list when `status` is `ambiguous`.
+- **FR‑007 (unsupported league)** – there is no explicit guidance on the `reason` string, nor an enum value; add documentation or schema enumeration for `unsupported_league` responses.
+- **FR‑008 (rate‑limit)** – rate‑limiting behavior and the associated response (e.g. 429 or a specific error reason) are not modeled.
+- **409 semantics** – the generic 409 response text currently reads “Validation unavailable or turn advanced,” which conflates two different error conditions; FR‑006 and FR‑009 require distinct handling. The contract should split these or clarify the semantics.
+
+Overall validation result: **did not pass yet**. The plan itself aligns with the constitution, but the data model and interfaces leave gaps around ambiguous responses, rate‑limiting, and error documentation. A refinement pass should update the contract (and optionally the data model) to address these missing requirements before moving to implementation.
+
+### UC-11 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+
+- Ambiguous responses now include a disambiguation session with candidate list and expiry in both `contracts/validation.openapi.yaml` and `contracts/realtime-events.md`.
+- Rate limiting behavior is explicit with `429` responses and structured `rateLimit` payloads, including `retryAfterSeconds`.
+- Error documentation is standardized via `errorCode`, `documentationId`, `retryable`, and `nextAction` fields across validation outcomes.
+- `409` turn-advanced errors are separated from validation-unavailable outcomes, removing prior conflation.
+
 ## UC-12
 
 ### plan.md check

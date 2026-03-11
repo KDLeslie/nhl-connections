@@ -277,6 +277,34 @@ The success criteria are not direct restatements from UC-10/SC-10/AT-10, but the
 
 Validation result: pass for UC-10 under the updated criterion (clarification changes allowed).
 
+## UC-11
+
+User story is from the summary of UC-11, and is consistent with SC-11 main scenario narrative.
+Main acceptance scenario is repeated from AT-11-01.
+Main flow outcome (player selects a private match game mode, system generates a private lobby code, player shares code with opponent, opponent joins using code, match session is created and players begin gameplay) is repeated from SC-11 main narrative and AT-11-01 expected results.
+Side flow is repeated from UC-11 extension 2a and SC-11 Alternative Path 2a.
+Side flow is repeated from AT-11-02.
+Side flow is repeated from UC-11 extension 3a and SC-11 Alternative Path 3a.
+Side flow is repeated from AT-11-03.
+Side flow is repeated from UC-11 extension 4a and SC-11 Alternative Path 4a.
+Side flow is repeated from AT-11-04.
+Side flow is repeated from UC-11 extension 5a and SC-11 Alternative Path 5a.
+Side flow is repeated from AT-11-05.
+Side flow is repeated from UC-11 extension 6a and SC-11 Alternative Path 6a.
+Side flow is repeated from AT-11-06.
+Side flow is repeated from UC-11 extension 7a and SC-11 Alternative Path 7a.
+Side flow is repeated from AT-11-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-11/SC-11/AT-11 flow behavior.
+FR-013 through FR-015 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-11/SC-11/AT-11, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-11 under the updated criterion (clarification changes allowed).
+
 ## UC-12
 
 Minor wording updates were made so the spec explicitly repeats the UC-12 lobby or matchmaking precondition and the main and alternative flow outcomes from the supporting scenario artifacts.

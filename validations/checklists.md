@@ -690,6 +690,66 @@ C) QA / release
 
 #### Summary: 30/31 items checked complete.
 
+## UC-11
+
+**Q1. Checklist focus for UC-11?**
+A) UX clarity + messaging
+B) Validation correctness + integrity
+C) Performance + latency targets
+D) Security/RBAC visibility
+
+**Q2. Depth level?**
+A) Lightweight sanity
+B) Standard reviewer depth
+C) Release-gate rigor
+
+**Q3. Primary audience?**
+A) Author (self-check)
+B) Reviewer (PR)
+C) QA / release
+
+#### My response: B, B, B
+
+### UC-11 Checklist (validation.md)
+
+- [x] CHK001 Are normalization requirements fully specified (trim, case fold, diacritics)? [Completeness, Spec Â§FR-001]
+- [x] CHK002 Are identity resolution/disambiguation requirements defined for ambiguous names? [Completeness, Spec Â§FR-002]
+- [x] CHK003 Are rule-constraint checks explicitly defined before teammate validation? [Completeness, Spec Â§FR-003]
+- [x] CHK004 Are NHL-only teammate criteria defined (team + season) for validation? [Completeness, Spec Â§FR-004]
+- [x] CHK005 Are valid/invalid outcomes and commit/broadcast rules explicitly defined? [Completeness, Spec Â§FR-005]
+- [x] CHK006 Are dataset-unavailable rejection rules defined with expected behavior? [Completeness, Spec Â§FR-006]
+- [x] CHK007 Are unsupported-league rejections defined? [Completeness, Spec Â§FR-007]
+- [x] CHK008 Are rate-limiting and suspicious-activity logging requirements defined? [Completeness, Spec Â§FR-008]
+- [x] CHK009 Are deterministic/idempotent validation requirements defined? [Completeness, Spec Â§FR-009]
+- [x] CHK010 Are evidence storage + tooltip exposure rules defined? [Completeness, Spec Â§FR-010]
+- [x] CHK011 Are latency target and timeout behavior requirements defined? [Completeness, Spec Â§FR-011]
+- [x] CHK012 Is the NHL-only scope expressed without conflicting interpretations? [Clarity, Spec Â§FR-004, Spec Â§Assumptions]
+- [x] CHK013 Are â€œvalidation unavailableâ€ cases unambiguous in when they occur? [Clarity, Spec Â§FR-006, Spec Â§FR-011]
+- [ ] CHK014 Is â€œdeterministic/idempotentâ€ defined with a clear idempotency key? [Clarity, Spec Â§FR-009, Research Â§Decision 4]
+- [x] CHK015 Is evidence tooltip behavior defined clearly enough for UX implementation? [Clarity, Spec Â§FR-010, Spec Â§Clarifications]
+- [x] CHK016 Do acceptance scenarios align with FR-001..FR-011 without conflicts? [Consistency, Spec Â§Acceptance Scenarios]
+- [x] CHK017 Do edge cases align with unavailable/timeout handling and normalization? [Consistency, Spec Â§Edge Cases, Spec Â§FR-001/FR-006]
+- [x] CHK018 Are assumptions consistent with NHL-only scope and disambiguation flow? [Consistency, Spec Â§Assumptions]
+- [x] CHK019 Are success criteria measurable and technology-agnostic? [Measurability, Spec Â§SC-001..SC-004]
+- [x] CHK020 Do SC-001 and SC-004 objectively measure latency/disambiguation targets? [Measurability, Spec Â§SC-001/SC-004]
+- [x] CHK021 Do SC-002 and SC-003 objectively measure state integrity and idempotency? [Measurability, Spec Â§SC-002/SC-003]
+- [x] CHK022 Are invalid-teammate scenarios explicitly covered? [Coverage, Spec Â§Acceptance Scenario 2]
+- [x] CHK023 Are ambiguous-name scenarios explicitly covered? [Coverage, Spec Â§Acceptance Scenario 3]
+- [x] CHK024 Are dataset-unavailable scenarios explicitly covered? [Coverage, Spec Â§Acceptance Scenario 4]
+- [x] CHK025 Are unsupported-league scenarios explicitly covered? [Coverage, Spec Â§Acceptance Scenario 5]
+- [x] CHK026 Are rate-limit abuse scenarios explicitly covered? [Coverage, Spec Â§Acceptance Scenario 6]
+- [x] CHK027 Are deterministic/idempotent scenarios explicitly covered? [Coverage, Spec Â§Acceptance Scenario 7]
+- [x] CHK028 Are rejection-no-state-change scenarios explicitly covered? [Coverage, Spec Â§Acceptance Scenario 8]
+- [x] CHK029 Are normalization-edge cases covered (case/diacritics)? [Edge Case, Spec Â§Edge Cases]
+- [x] CHK030 Are late/timeout validation results handled deterministically? [Edge Case, Spec Â§Edge Cases]
+- [x] CHK031 Are stale/partial dataset responses handled with â€œvalidation unavailableâ€? [Edge Case, Spec Â§Edge Cases]
+- [x] CHK032 Are latency targets measurable and user-facing? [Non-Functional, Spec Â§FR-011, Spec Â§SC-001]
+- [x] CHK033 Are integrity/anti-cheat logging requirements measurable or clearly scoped? [Non-Functional, Spec Â§FR-008]
+- [x] CHK034 Are teammate data service dependencies explicitly documented? [Dependency, Spec Â§Dependencies]
+- [x] CHK035 Are Neo4j data-boundary requirements explicitly documented? [Dependency, Spec Â§CR-002]
+
+#### Summary: 34/35 items checked complete.
+
 ## UC-12
 
 No additional checklist-scope questions were needed because the UC-12 spec, use case, scenarios, acceptance tests, and planning artifacts already made the review scope precise enough for a standard reviewer-oriented pass.
@@ -2955,3 +3015,4 @@ Suggested rerun:
 - [x] CHK024 Is requirement traceability explicit enough for reviewers to map major disconnect policies to UC/SC/AT artifacts end-to-end? [Traceability, Spec §CR-006, Quickstart §Traceability]
 
 #### Summary: 24/24 items checked complete.
+

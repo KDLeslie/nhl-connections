@@ -1142,6 +1142,66 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 Suggested commands:
 
 - `Run /speckit.implement`
+# UC-11
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| I1 | Inconsistency | HIGH | spec.md:FR-011, spec.md:SC-001 | Performance target conflicts: FR-011 says 95% within 1s, SC-001 says 99% within 1s. | Align SC-001 to FR-011 or update FR-011 to match the higher target. |
+| U1 | Underspecification | HIGH | spec.md:FR-008, plan.md:Phase 0/1, tasks.md:T002,T006,T019 | Rate-limit thresholds (limit/window/cooldown) are not defined in spec; tasks require policy values. | Add explicit rate-limit parameters to spec or research decisions and propagate into tasks/config. |
+| U2 | Underspecification | MEDIUM | spec.md:FR-002, tasks.md:T011,T017,T022 | Disambiguation TTL/expiry is used in tasks but not specified in spec. | Specify disambiguation TTL in spec (or research) to avoid guessing. |
+| U3 | Underspecification | MEDIUM | spec.md:SC-004, tasks.md (none) | SC-004 (95% disambiguation within 2s) lacks explicit verification tasks. | Add a perf/latency verification task or acceptance test for SC-004. |
+| U4 | Underspecification | MEDIUM | spec.md:SC-001, tasks.md (none) | SC-001 (99% within 1s) has no explicit verification task. | Add a perf/latency verification task or acceptance test for SC-001. |
+| G1 | Coverage Gap | MEDIUM | spec.md:CR-007, tasks.md:T031–T038 | Storybook is covered, but there are no explicit UI test tasks tied to CR-007’s “updated UI components”. | Add component test tasks or clarify that Storybook coverage suffices. |
+| U5 | Underspecification | LOW | tasks.md:T039 | style_guides/validation-messaging.md may not exist; task path may be invalid. | Confirm file exists or adjust path. |
+| D1 | Duplication | LOW | spec.md:FR-011, spec.md:SC-001 | Redundant performance targets with mismatched values create confusion. | Consolidate into a single source of truth. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| normalize-submitted-names | Yes | T022 | Normalization helper extension |
+| resolve-or-disambiguate | Yes | T017, T025, T036 | Backend flow + UI wiring |
+| enforce-rule-constraints | Yes | T023 | Service responsibility |
+| validate-teammate-relationship-nhl | Yes | T009, T023 | Neo4j query wrapper + service |
+| return-definitive-result-commit-broadcast | Yes | T023, T027, T028 | Service + realtime + match state |
+| reject-on-unavailable-timeout | Yes | T018, T023 | Timeout test + service |
+| reject-unsupported-league | Yes | T016, T023 | Integration test + service |
+| rate-limit-repeated-submissions | Yes | T006, T019 | Middleware + integration test |
+| deterministic-idempotent | Yes | T020, T023 | Integration test + service |
+| record-evidence-tooltip | Yes | T028, T032, T035 | Persist + UI |
+| latency-target-timeout | Partial | T002, T018 | No explicit SC-001 verification |
+| disambiguation-latency-target | Partial | T017 | No explicit SC-004 verification |
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+- None found.
+
+### Metrics
+
+- Total Requirements (FR): 11
+- Total Tasks: 41
+- Coverage % (FRs with >=1 task): 100%
+- Ambiguity Count: 0
+- Duplication Count: 1
+- Critical Issues Count: 0
+
+## Next Actions
+
+- No CRITICAL issues remain. Resolve HIGH issues before /speckit.implement.
+
+Suggested commands:
+
+- Update spec to resolve performance target inconsistency (FR-011 vs SC-001).
+- Add explicit rate-limit and disambiguation TTL parameters in spec or research and sync tasks.
+- Add explicit perf verification tasks for SC-001 and SC-004 if required.
+
+Would you like me to suggest concrete remediation edits for the top issues?
 # UC-12
 
 ## Specification Analysis Report
@@ -5083,3 +5143,5 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 Suggested commands:
 
 - `Run /speckit.implement`
+
+
