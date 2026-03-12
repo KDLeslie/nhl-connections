@@ -788,6 +788,32 @@ No clarification questions were needed.
 
 ---
 
+## UC-21
+
+## Options
+
+Q1. Should guest users be able to send/receive friend requests?
+A) Only registered users can send/receive (Recommended)
+B) Guest users can receive only
+C) Guest users can send and receive
+Answer: A
+
+Q2. What maximum friends list size should be enforced?
+A) 500 friends max (Recommended)
+B) 1,000 friends max
+C) 2,000 friends max
+D) No explicit cap
+Answer: A
+
+Q3. What is the friend request expiration window?
+A) 3 days
+B) 7 days (Recommended)
+C) 14 days
+D) No expiration
+Answer: B
+
+---
+
 ## UC-25
 
 ## Question 1: Which competitive contexts should display a player's ELO in this feature?

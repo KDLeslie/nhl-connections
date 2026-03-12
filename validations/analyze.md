@@ -2006,42 +2006,42 @@ Suggested commands:
 
 ## Specification Analysis Report
 
-| ID | Category | Severity | Location(s) | Summary | Recommendation |
-|----|----------|----------|-------------|---------|----------------|
-| ? | ? | ? | ? | No material inconsistencies, ambiguities, or coverage gaps detected across spec.md, plan.md, and tasks.md. | None required. |
+| ID  | Category | Severity | Location(s) | Summary                                                                                                    | Recommendation |
+| --- | -------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------- | -------------- |
+| ?   | ?        | ?        | ?           | No material inconsistencies, ambiguities, or coverage gaps detected across spec.md, plan.md, and tasks.md. | None required. |
 
 ### Coverage Summary Table
 
-| Requirement Key | Has Task? | Task IDs | Notes |
-|-----------------|-----------|----------|-------|
-| fr-001-open-invite-flow | Yes | T004, T028, T033 | RBAC + service + route |
-| fr-002-friends-list-status | Yes | T009, T039, T040, T041, T042 | Presence adapter + backend route + frontend binding |
-| fr-003-select-friends-confirm | Yes | T041, T042 | UI selection + binding |
-| fr-004-send-invite-record-status | Yes | T028, T033, T036, T008 | Service + route + notifier + persistence |
-| fr-005-prevent-duplicate-invites | Yes | T028, T020 | Service + integration test |
-| fr-006-retry-delivery-failure | Yes | T032, T018 | Retry policy + test |
-| fr-007-capacity-validation | Yes | T029, T016 | Acceptance service + test |
-| fr-008-match-end-validation | Yes | T029, T017 | Acceptance service + test |
-| fr-009-realtime-connect-before-role | Yes | T030, T019 | Join gating + test |
-| fr-010-sync-match-state | Yes | T030 | Join orchestration |
-| fr-011-block-spectator-inputs | Yes | T037, T024 | Guard + frontend test |
-| fr-012-no-ghost-spectators | Yes | T030, T019 | Join gating + failure test |
-| fr-013-retry-join-on-realtime-fail | Yes | T030, T019 | Join retry behavior |
-| fr-014-expire-invites-24h | Yes | T031, T015 | Queue worker + expiry test |
-| fr-015-permission-enforcement | Yes | T004, T021 | RBAC + unauthorized test |
-| fr-016-capacity-limit-10 | Yes | T029, T016 | Acceptance service + test |
-| fr-017-offline-queue-until-expiry | Yes | T031, T015 | Queue worker + test |
-| fr-018-match-state-only-visibility | Yes | T038, T024 | Backend filter + frontend test |
-| fr-019-in-app-and-push-delivery | Yes | T036 | Notifier supports multi-channel delivery |
-| fr-020-spectator-mode-enabled-only | Yes | T028, T029 | Invite creation/accept checks |
-| fr-021-invite-telemetry-recorded | Yes | T046 | Metrics hooks |
-| nfr-001-telemetry-metrics | Yes | T046 | Metrics hooks |
-| nfr-002-no-sensitive-logging | Yes | T046 | Logging constraints in metrics layer |
-| nfr-003-latency-targets-align | Yes | T022, T023 | Perf tests aligned with SC thresholds |
-| sc-001-delivery-within-5s | Yes | T022 | Delivery latency test |
-| sc-002-acceptance-within-5s | Yes | T023 | Acceptance latency test |
-| sc-003-zero-duplicate-invites | Yes | T020 | Duplicate invite test |
-| sc-004-unauthorized-rejected | Yes | T021 | Unauthorized invite test |
+| Requirement Key                     | Has Task? | Task IDs                     | Notes                                               |
+| ----------------------------------- | --------- | ---------------------------- | --------------------------------------------------- |
+| fr-001-open-invite-flow             | Yes       | T004, T028, T033             | RBAC + service + route                              |
+| fr-002-friends-list-status          | Yes       | T009, T039, T040, T041, T042 | Presence adapter + backend route + frontend binding |
+| fr-003-select-friends-confirm       | Yes       | T041, T042                   | UI selection + binding                              |
+| fr-004-send-invite-record-status    | Yes       | T028, T033, T036, T008       | Service + route + notifier + persistence            |
+| fr-005-prevent-duplicate-invites    | Yes       | T028, T020                   | Service + integration test                          |
+| fr-006-retry-delivery-failure       | Yes       | T032, T018                   | Retry policy + test                                 |
+| fr-007-capacity-validation          | Yes       | T029, T016                   | Acceptance service + test                           |
+| fr-008-match-end-validation         | Yes       | T029, T017                   | Acceptance service + test                           |
+| fr-009-realtime-connect-before-role | Yes       | T030, T019                   | Join gating + test                                  |
+| fr-010-sync-match-state             | Yes       | T030                         | Join orchestration                                  |
+| fr-011-block-spectator-inputs       | Yes       | T037, T024                   | Guard + frontend test                               |
+| fr-012-no-ghost-spectators          | Yes       | T030, T019                   | Join gating + failure test                          |
+| fr-013-retry-join-on-realtime-fail  | Yes       | T030, T019                   | Join retry behavior                                 |
+| fr-014-expire-invites-24h           | Yes       | T031, T015                   | Queue worker + expiry test                          |
+| fr-015-permission-enforcement       | Yes       | T004, T021                   | RBAC + unauthorized test                            |
+| fr-016-capacity-limit-10            | Yes       | T029, T016                   | Acceptance service + test                           |
+| fr-017-offline-queue-until-expiry   | Yes       | T031, T015                   | Queue worker + test                                 |
+| fr-018-match-state-only-visibility  | Yes       | T038, T024                   | Backend filter + frontend test                      |
+| fr-019-in-app-and-push-delivery     | Yes       | T036                         | Notifier supports multi-channel delivery            |
+| fr-020-spectator-mode-enabled-only  | Yes       | T028, T029                   | Invite creation/accept checks                       |
+| fr-021-invite-telemetry-recorded    | Yes       | T046                         | Metrics hooks                                       |
+| nfr-001-telemetry-metrics           | Yes       | T046                         | Metrics hooks                                       |
+| nfr-002-no-sensitive-logging        | Yes       | T046                         | Logging constraints in metrics layer                |
+| nfr-003-latency-targets-align       | Yes       | T022, T023                   | Perf tests aligned with SC thresholds               |
+| sc-001-delivery-within-5s           | Yes       | T022                         | Delivery latency test                               |
+| sc-002-acceptance-within-5s         | Yes       | T023                         | Acceptance latency test                             |
+| sc-003-zero-duplicate-invites       | Yes       | T020                         | Duplicate invite test                               |
+| sc-004-unauthorized-rejected        | Yes       | T021                         | Unauthorized invite test                            |
 
 ### Constitution Alignment Issues
 
@@ -2057,6 +2057,71 @@ None detected.
 - Total Requirements: **28** (21 FR + 3 NFR + 4 SC)
 - Total Tasks: **48**
 - Coverage % (requirements with >=1 mapped task): **100%** (28/28)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking issues. You may proceed to implementation.
+
+Suggested commands:
+
+- `Run /speckit.implement` (when ready)
+
+Would you like me to suggest any optional hardening improvements?
+
+# UC-21
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| ? | ? | ? | ? | No material inconsistencies, ambiguities, or coverage gaps detected across spec.md, plan.md, and tasks.md. | None required. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| fr-001-auth-required | Yes | T004 | RBAC guard |
+| fr-002-list-with-presence | Yes | T018, T031, T037, T043 | List + presence + privacy filter |
+| fr-003-search-users | Yes | T013, T032, T037 | Search contract + service + route |
+| fr-004-validate-user-exists | Yes | T020, T033 | Error handling + request service |
+| fr-005-prevent-self-add | Yes | T020, T033 | Error handling + request service |
+| fr-006-prevent-duplicates | Yes | T021, T033 | Duplicate prevention |
+| fr-007-notify-request | Yes | T006, T040 | Notification adapter |
+| fr-008-accept/decline | Yes | T015, T034 | Response service |
+| fr-009-add-both-lists | Yes | T019, T034 | Accept flow |
+| fr-010-sync-lists | Yes | T019, T039 | Sync + realtime |
+| fr-011-expire-requests | Yes | T022, T035 | Expiry worker + tests |
+| fr-012-remove-with-confirm | Yes | T023, T036 | Remove service |
+| fr-013-remove-both-lists | Yes | T023, T036 | Remove service |
+| fr-014-no-partial-state | Yes | T033, T034 | Service semantics |
+| fr-015-error-messages | Yes | T020, T023 | Error tests |
+| fr-016-registered-only | Yes | T004 | RBAC guard |
+| fr-017-max-500-friends | Yes | T041 | Cap enforcement |
+| fr-018-expire-7-days | Yes | T035 | Expiry worker |
+| nfr-001-response-privacy | Yes | T043 | Privacy filtering |
+| nfr-002-notification-privacy | Yes | T044 | Notification redaction |
+| sc-001-list<=2s | Yes | T025 | Perf test |
+| sc-002-request<=5s | Yes | T026 | Perf test |
+| sc-003-sync<=5s | Yes | T019 | Accept flow test |
+| sc-004-no-duplicates | Yes | T021 | Duplicate test |
+| sc-005-no-partial-state | Yes | T033, T034 | Service semantics |
+
+### Constitution Alignment Issues
+
+None detected.
+
+### Unmapped Tasks
+
+- T011 (traceability note), T052 (docs), T053 (quickstart validation) are cross-cutting and not tied to a single FR (expected).
+
+### Metrics
+
+- Total Requirements: **25** (18 FR + 2 NFR + 5 SC)
+- Total Tasks: **53**
+- Coverage % (requirements with >=1 mapped task): **100%** (25/25)
 - Ambiguity Count: **0**
 - Duplication Count: **0**
 - Critical Issues Count: **0**

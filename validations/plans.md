@@ -795,6 +795,57 @@ After the recommended ops clarifications, re-run the plan-level validations and 
 
 Status: **pass (plan, data-model, contracts) — minor recommendations**. The contracts exist and are congruent with `spec.md`; implement the minor idempotency and retry metadata clarifications described above to improve client determinism and CI contract-tests. I can either (A) add the idempotency header and retry metadata into the existing contract files (create/modify files), or (B) produce patch suggestions you can apply — which do you prefer?
 
+## UC-21
+
+### plan.md check
+
+I reviewed `specs/021-friends-list/plan.md` for architecture/tech-stack alignment with the constitution and for the plan's stated artifacts (data-model, contracts, quickstart, tasks).
+
+- Technical context: Node.js 20 LTS backend + React frontend; SQLite for identity/social data; Neo4j unchanged for gameplay graph — matches constitutional intent and repo-wide conventions.
+- Project structure and source split (separate `frontend/` and `backend/` directories) are explicitly called out and preserve the React/Node boundaries required by the constitution.
+- Performance goals and constraints (95% list views <= 2s, 95% request delivery <=5s, 100% accepted requests visible <=5s) are present and reasonable for SC verification.
+- Constitution gates (Architecture, Security, Real-Time Integrity, Quality, Traceability, Documentation) are ticked in the plan and appear satisfied at a design level.
+
+No constitution violations detected in `plan.md`.
+
+### data_model.md check
+
+I reviewed `specs/021-friends-list/data-model.md` and confirm it defines `FriendRequest`, `Friendship`, and `FriendPresence` with fields, validation rules (unique pending request, reject self-add), state transitions, and ownership/storage notes (SQLite for social data). The model includes expiry (7 days) and max friends cap (500), which map directly to FRs in `spec.md`.
+
+Congruence: PASS — the data model aligns with the functional requirements and includes the required validation and ownership statements.
+
+### contracts interfaces check
+
+I checked `specs/021-friends-list/contracts/` and located `friends.openapi.yaml`. I validated the OpenAPI contract against `spec.md` and `data-model.md`.
+
+- Result: `specs/021-friends-list/contracts/friends.openapi.yaml` is present and defines `GET /friends`, `GET /friends/search`, `POST /friends/requests`, `POST /friends/requests/{requestId}/accept`, `POST /friends/requests/{requestId}/decline`, and `DELETE /friends/{friendUserId}`. Schemas for `FriendRequest`, `Friendship`, `FriendSummary`, and error shapes are present and largely align with the data model and FRs.
+- Observations / minor gaps:
+  - The OpenAPI file does not define a global `securitySchemes` or apply `security` requirements to the paths — `FR-001` (auth required) is specified in `spec.md` but not encoded in the contract.
+  - `POST /friends/requests` uses a 200 response for creation instead of 201 `Created` (semantic, not blocking).
+  - No `Idempotency-Key` header or idempotency semantics are defined for request creation endpoints; adding this improves client determinism for duplicate retries.
+  - `realtime-events.md` is still missing: realtime event surface (presence, request lifecycle, expiry) is not machine-documented and must be added for deterministic client behavior and contract tests.
+
+Impact: **Partial Pass (contracts present, minor gaps)** — machine-readable contracts exist and are broadly congruent with `spec.md` and `data-model.md`, but a few contract-level clarifications are recommended before marking PR-ready: add a `securitySchemes` definition and attach `security` requirements to protected paths, add optional `Idempotency-Key` header for POSTs (or document idempotency in responses), optionally change create responses to 201, and add `realtime-events.md` documenting `friend_presence.updated`, `friend_request.sent`, `friend_request.accepted`, `friend_request.declined`, and `friend_request.expired`.
+
+### Recommendation
+
+- Add `specs/021-friends-list/contracts/friends.openapi.yaml` with at minimum: `GET /friends`, `POST /friends/requests`, `POST /friends/requests/{requestId}/accept`, `POST /friends/requests/{requestId}/decline`, `DELETE /friends/{friendId}` and error schemas (USER_NOT_FOUND, ALREADY_FRIENDS, DUPLICATE_REQUEST, SELF_ADD, REQUEST_EXPIRED, MAX_FRIENDS_REACHED) including `retryable`/`retryAfterSeconds` where appropriate.
+- Add `specs/021-friends-list/realtime-events.md` documenting presence updates (`friend_presence.updated`), friend request lifecycle events (`friend_request.sent`, `friend_request.accepted`, `friend_request.declined`, `friend_request.expired`), and any `retryable`/`recoverable` flags necessary for client behavior.
+- Add a short FR→AT traceability table in `specs/021-friends-list/checklists/requirements.md` or in `spec.md` to satisfy CR-006 automated checks.
+- Add observability notes to `plan.md` or `research.md` for measurable metrics (friends-list load latency, request delivery latency, sync success rate) and map them to SCs/ATs.
+
+Validation result: Plan/architecture and data-model: PASS. Contract-level: PARTIAL PASS — machine-readable OpenAPI contract `friends.openapi.yaml` is present and broadly congruent, but minor contract clarifications remain (add `securitySchemes` + `security` to protected paths, document or accept an `Idempotency-Key` for POSTs, consider using 201 for creates). `realtime-events.md` is still missing; add realtime docs and the FR→AT traceability fragment, then re-run plan validation to reach PR-readiness.
+
+## UC-21
+
+Plan/architecture: PASS
+Data-model: PASS
+Contract-level: PASS (added securitySchemes/security,  
+Idempotency-Key header support, 201 on create, and  
+realtime-events.md)
+Traceability: PASS (FR/AT/SC traceability fragment  
+added in plan)
+
 ## UC-25
 
 ### plan.md check
@@ -2034,3 +2085,15 @@ Gap closure check:
 - Quickstart now includes explicit FR-007 verification flow for <=2000 ms timeout-result delivery latency.
 
 Conclusion: previously reported UC-46 congruence gaps are fixed; `plan.md`, `data-model.md`, and `contracts/disconnect-handling-api.md` are now congruent with FR-007 timing semantics in `spec.md`.
+LTS backend + React frontend; SQLite for identity/social data; Neo4j unchanged for gameplay graph — matches constitutional intent and repo-wide conventions.
+
+- Project structure and source split (separate `frontend/` and `backend/` directories) are explicitly called out and preserve the React/Node boundaries required by the constitution.
+- Performance goals and constraints (95% list views <= 2s, 95% request delivery <=5s, 100% accepted requests visible <=5s) are present and reasonable for SC verification.
+- Constitution gates (Architecture, Secur
+
+## UC-21
+
+Plan/architecture: PASS
+Data-model: PASS
+Contract-level: PASS (added securitySchemes/security, Idempotency-Key header support, 201 on create, and realtime-events.md)
+Traceability: PASS (FR/AT/SC traceability fragment added in plan)

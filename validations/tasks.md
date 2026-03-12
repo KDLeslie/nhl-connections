@@ -440,6 +440,29 @@ Findings:
 
 Would you like me to add these tasks and apply the small OpenAPI contract patches now, or produce patches for review?
 
+## UC-21
+
+There are phase-level blocking dependencies in `specs/021-friends-list/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before user-story completion, and that is appropriate because RBAC guards, error-code mapping, notification adapters, realtime emitter helpers, and repository helpers are shared prerequisites required by all story-level behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1 (Maintain Friends List) can proceed in parallel at the story level after foundational completion, while preserving coherent internal ordering (tests first, models before services, services before endpoints, backend before frontend wiring).
+
+Specific notes from the task list:
+
+- The task list follows the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (BLOCKS stories) → Phase 3 User Story 1 → Phase 4 Polish.
+- Many Phase 2 items are marked `[P]` because they target different files and can safely run in parallel (for example repository helpers, presence adapter, notifier adapter). I found no `[P]` tasks that would write the same file paths concurrently.
+- User Story 1 explicitly requires contract and integration tests (T012..T027) to exist and be runnable; these tests are correctly placed so they can run in parallel before implementation verification.
+- Within User Story 1 the documented rule "Tests MUST be written and FAIL before implementation" plus "Models before services, services before endpoints" enforces a safe linear ordering inside each story and prevents circular dependencies.
+
+Minor documentation gap (non-blocking): the task list includes a contract test for realtime events (`T017`) and implementation tasks that emit realtime events (`T039`/`T043`), but `specs/021-friends-list/realtime-events.md` (the machine-readable realtime event surface) is not present in the repo. This is a spec/documentation omission and should be addressed, but it does not create a circular or blocking task dependency in the current sequence.
+
+So, there are no invalid blocking dependencies in the UC-21 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Validation Result
+
+**Pass.** Task sequencing is coherent and contains no invalid blockers. Proceed to implementation after resolving the small realtime-event documentation gap (optional but recommended to support contract/realtime tests).
+
 ## UC-25
 
 There were two real task-sequencing issues in `specs/025-maintain-player-elo/tasks.md`, and both have been fixed.

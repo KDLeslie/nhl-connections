@@ -536,6 +536,22 @@ Minor recommendations (non-blocking for spec-level; blocking for full contract v
 
 Validation result: pass for UC-20 at the specification level (spec repeats UC flows and FRs are congruent). Full contract-level validation is blocked because `specs/020-invite-spectate/contracts/` is missing; add contracts and realtime event docs, then re-run contract checks.
 
+## UC-21
+
+I located `specs/021-friends-list/spec.md` and compared it to the use case at `UCs/UC-21.md`.
+
+- The spec restates the main success scenario (player opens Friends, views list with username and presence, sends a friend request, recipient accepts, friendship is created and synchronized) and enumerates the extensions (user not found, duplicate-add, decline, expire, service unavailable, remove friend). Acceptance scenarios align with the UC flows and `ATs/AT-21.md`.
+- Functional requirements FR-001..FR-018 (authentication required, view/search/add/remove friends, validate existence, prevent add-self, prevent duplicates, send notifications, accept/decline flows, sync on acceptance, expire requests after 7 days, remove friend behavior, max friends size) are present and map directly to the use case steps.
+- Clarifications captured in the spec (only registered users may send/receive requests, maximum friends list size = 500, request expiry = 7 days) resolve open issues from the use case and are valid additions under the project's clarification policy.
+- Key entities (`FriendRequest`, `Friendship`, `FriendPresence`), assumptions (guest restriction, 500 max, 7-day expiry), and dependencies (Identity service, Friends service, Notification service, Realtime server) are declared and traceable to FRs and the UC flows.
+
+Minor recommendations (non-blocking):
+
+- Add explicit traceability links to `ATs/AT-21.md` and `SCs/SC-21.md` in the `spec.md` or `checklists/requirements.md` to satisfy CR-006 automated traceability checks.
+- Add performance/observability hooks (invite delivery latency, friends-list load latency, sync success) to support SC-001..SC-005 verification tasks.
+
+Validation result: pass for UC-21 at the specification level (spec repeats UC flows and FRs are congruent; clarifications are allowed and accepted).
+
 ## UC-25
 
 Minor wording updates were made so the spec explicitly repeats both UC-25 trigger paths (first ranked entry and competitive profile view) and the temporary-storage extension behavior without losing the clarification-derived ranked-entry blocking rule.

@@ -920,61 +920,6 @@ C) Formal review gate
 
 #### Summary: 16/16 items checked complete.
 
-## UC-20
-
-**Q1. Which focus should this requirements-quality checklist prioritize for UC-20?**
-A) Spec + Plan alignment
-B) Contracts & realtime event coverage
-C) Operational/observability specifics
-D) Balanced across all
-
-**Q2. What depth should this checklist target?**
-A) Lightweight author self-check
-B) Standard PR reviewer gate
-C) Release-readiness gate
-
-**Q3. Primary audience for this checklist?**
-A) Spec author
-B) PR reviewers
-C) QA/validation team
-
-#### My response: B, B, B
-
-### UC-20 Checked Checklist (spectate-invite.md)
-
-- [x] CHK001 Does `spec.md` restate the UC flows (main success + extensions) without unapproved changes? [Completeness, Spec §User Scenarios & Testing]
-- [x] CHK002 Are functional requirements FR-001..FR-018 present and congruent with the UC flows? [Completeness, Spec §Functional Requirements]
-- [ ] CHK003 Is a dedicated `data-model.md` present describing `SpectateInvite`, `SpectatorSession`, and `SpectatorPresence` with required fields and ownership? [Completeness, Data Model]
-- [ ] CHK004 Are machine-readable OpenAPI contracts present under `specs/020-invite-spectate/contracts/` covering invite creation, accept, and error responses (4xx/429)? [Contracts]
-- [ ] CHK005 Is `realtime-events.md` present documenting spectate-invite lifecycle events and `retryable`/`recoverable` flags? [Realtime Events]
-- [x] CHK006 Are offline-queue semantics and expiry (24h) explicitly stated in FRs? [Completeness, Spec §FR-014]
-- [x] CHK007 Is spectator capacity enforced at acceptance and documented (cap = 10)? [Completeness, Spec §FR-016]
-- [x] CHK008 Is permission gating (`spectate_invite`) defined and required for invite creation? [Security, Spec §FR-015]
-- [x] CHK009 Are spectator input-blocking and limited visibility requirements present (no private chat/validation details)? [Consistency, Spec §FR-011/FR-018]
-- [x] CHK010 Does the spec include duplicate-invite prevention semantics (no duplicate invites for same friend/spectator)? [Consistency, Spec §FR-005]
-- [ ] CHK011 Is a deterministic retry/backoff policy for notification delivery and join retries defined (counts, intervals, retryable error semantics)? [Operational]
-- [ ] CHK012 Are observability metrics and logging requirements defined (invite delivery rate, queued invites, capacity-rejections, expiry events)? [Operational, NFR]
-- [ ] CHK013 Is traceability to `ATs/AT-20.md` and `SCs/SC-20.md` shown (FR-to-AT mapping) as required by CR-006? [Traceability]
-
-#### Summary: 7/13 items checked complete.
-
-### UC-20 validation outcome
-
-Result: **Partial — spec-level pass, checklist incomplete for PR gate.**
-
-Reason: The `spec.md` restates the UC flows and FRs (spec-level pass). However, several checklist items required for a standard PR review are missing: machine-readable OpenAPI contracts (`contracts/`), `realtime-events.md`, explicit data-model artifact, retry/backoff policy, observability metrics, and traceability links. These are necessary to enable contract-generation, automated contract tests, operational readiness, and objective PR review.
-
-Incomplete items and necessity for the project CMS:
-
-- **CHK003 (data-model.md)**: Necessary = Yes. A formal data model is required so contracts and implementations can agree on field names, required/optional properties, and ownership.
-- **CHK004 (OpenAPI contracts)**: Necessary = Yes. Machine-readable contracts are required for client generation, contract tests, and CI validation.
-- **CHK005 (realtime-events.md)**: Necessary = Yes. Realtime event shapes and `retryable` semantics are needed for client behavior and for automated event contract validation.
-- **CHK011 (retry/backoff policy)**: Necessary = Yes. Deterministic retry/backoff prevents duplicate invite storms and supports consistent operational behavior.
-- **CHK012 (observability metrics)**: Necessary = Yes. Metrics are required to detect delivery regressions, capacity saturation, and queued-delivery backlogs in production.
-- **CHK013 (traceability to AT/SC)**: Necessary = Yes. CR-006 requires mapping to acceptance tests and scenarios for reviewability and test coverage.
-
-Recommendation: Add `specs/020-invite-spectate/contracts/lobby-spectate.openapi.yaml`, `specs/020-invite-spectate/realtime-events.md`, and `specs/020-invite-spectate/data-model.md`, update `plan.md`/`tasks.md` with retry/backoff and observability tasks, and then re-run the checklist validation.
-
 ### UC-14 Checked Checklist (consumption-review.md)
 
 - [x] CHK001 Are all six UC-14 main-flow steps explicitly represented in the written requirements set, including verification, effect application, decrement, match-log recording, and player-visible count update? [Completeness, Spec §User Story 1, Spec §Functional Requirements]
@@ -1418,6 +1363,199 @@ Checklist created: `specs/020-invite-spectate/checklists/balanced.md`
 - [ ] CHK027 Is requirement traceability explicitly mapped to UC/SC/AT artifacts beyond the constitutional statement? [Traceability, Spec ?CR-006]
 
 #### Summary: 23/27 items checked complete.
+
+## UC-20
+
+**Q1. Which focus should this requirements-quality checklist prioritize for UC-20?**
+A) Spec + Plan alignment
+B) Contracts & realtime event coverage
+C) Operational/observability specifics
+D) Balanced across all
+
+**Q2. What depth should this checklist target?**
+A) Lightweight author self-check
+B) Standard PR reviewer gate
+C) Release-readiness gate
+
+**Q3. Primary audience for this checklist?**
+A) Spec author
+B) PR reviewers
+C) QA/validation team
+
+#### My response: B, B, B
+
+### UC-20 Checked Checklist (spectate-invite.md)
+
+- [x] CHK001 Does `spec.md` restate the UC flows (main success + extensions) without unapproved changes? [Completeness, Spec §User Scenarios & Testing]
+- [x] CHK002 Are functional requirements FR-001..FR-018 present and congruent with the UC flows? [Completeness, Spec §Functional Requirements]
+- [ ] CHK003 Is a dedicated `data-model.md` present describing `SpectateInvite`, `SpectatorSession`, and `SpectatorPresence` with required fields and ownership? [Completeness, Data Model]
+- [ ] CHK004 Are machine-readable OpenAPI contracts present under `specs/020-invite-spectate/contracts/` covering invite creation, accept, and error responses (4xx/429)? [Contracts]
+- [ ] CHK005 Is `realtime-events.md` present documenting spectate-invite lifecycle events and `retryable`/`recoverable` flags? [Realtime Events]
+- [x] CHK006 Are offline-queue semantics and expiry (24h) explicitly stated in FRs? [Completeness, Spec §FR-014]
+- [x] CHK007 Is spectator capacity enforced at acceptance and documented (cap = 10)? [Completeness, Spec §FR-016]
+- [x] CHK008 Is permission gating (`spectate_invite`) defined and required for invite creation? [Security, Spec §FR-015]
+- [x] CHK009 Are spectator input-blocking and limited visibility requirements present (no private chat/validation details)? [Consistency, Spec §FR-011/FR-018]
+- [x] CHK010 Does the spec include duplicate-invite prevention semantics (no duplicate invites for same friend/spectator)? [Consistency, Spec §FR-005]
+- [ ] CHK011 Is a deterministic retry/backoff policy for notification delivery and join retries defined (counts, intervals, retryable error semantics)? [Operational]
+- [ ] CHK012 Are observability metrics and logging requirements defined (invite delivery rate, queued invites, capacity-rejections, expiry events)? [Operational, NFR]
+- [ ] CHK013 Is traceability to `ATs/AT-20.md` and `SCs/SC-20.md` shown (FR-to-AT mapping) as required by CR-006? [Traceability]
+
+#### Summary: 7/13 items checked complete.
+
+### UC-20 validation outcome
+
+Result: **Partial — spec-level pass, checklist incomplete for PR gate.**
+
+Reason: The `spec.md` restates the UC flows and FRs (spec-level pass). However, several checklist items required for a standard PR review are missing: machine-readable OpenAPI contracts (`contracts/`), `realtime-events.md`, explicit data-model artifact, retry/backoff policy, observability metrics, and traceability links. These are necessary to enable contract-generation, automated contract tests, operational readiness, and objective PR review.
+
+Incomplete items and necessity for the project CMS:
+
+- **CHK003 (data-model.md)**: Necessary = Yes. A formal data model is required so contracts and implementations can agree on field names, required/optional properties, and ownership.
+- **CHK004 (OpenAPI contracts)**: Necessary = Yes. Machine-readable contracts are required for client generation, contract tests, and CI validation.
+- **CHK005 (realtime-events.md)**: Necessary = Yes. Realtime event shapes and `retryable` semantics are needed for client behavior and for automated event contract validation.
+- **CHK011 (retry/backoff policy)**: Necessary = Yes. Deterministic retry/backoff prevents duplicate invite storms and supports consistent operational behavior.
+- **CHK012 (observability metrics)**: Necessary = Yes. Metrics are required to detect delivery regressions, capacity saturation, and queued-delivery backlogs in production.
+- **CHK013 (traceability to AT/SC)**: Necessary = Yes. CR-006 requires mapping to acceptance tests and scenarios for reviewability and test coverage.
+
+Recommendation: Add `specs/020-invite-spectate/contracts/lobby-spectate.openapi.yaml`, `specs/020-invite-spectate/realtime-events.md`, and `specs/020-invite-spectate/data-model.md`, update `plan.md`/`tasks.md` with retry/backoff and observability tasks, and then re-run the checklist validation.
+
+## UC-21
+
+**Q1. What scope should this checklist evaluate for UC-21?**
+A) Spec only
+B) Spec + Plan
+C) Spec + Plan + Contracts + Data Model
+
+**Q2. What rigor level should this checklist target?**
+A) Lightweight author self-check
+B) PR reviewer gate (standard)
+C) Release-readiness gate
+
+**Q3. Which risk focus must be mandatory for UC-21?**
+A) UX flow clarity
+B) Security/RBAC + data integrity
+C) Performance targets
+D) Balanced mix
+
+#### My response: C, B, B
+
+### UC-21 Checklist (security-integrity.md)
+
+Checklist created: `specs/021-friends-list/checklists/security-integrity.md`
+
+### UC-21 Checked Checklist (security-integrity.md)
+
+- [x] CHK001 Are authentication and eligibility requirements explicit for viewing, adding, and removing friends? [Completeness, Spec ?FR-001, Spec ?FR-016]
+- [x] CHK002 Are friend search and user-existence validation requirements fully documented? [Completeness, Spec ?FR-003..FR-004]
+- [x] CHK003 Are duplicate-prevention rules defined for existing friendships and pending requests? [Completeness, Spec ?FR-006]
+- [x] CHK004 Are request lifecycle requirements complete (request, accept, decline, expire)? [Completeness, Spec ?FR-007..FR-011]
+- [x] CHK005 Are remove-friend requirements complete with confirmation and bidirectional removal? [Completeness, Spec ?FR-012..FR-013]
+- [x] CHK006 Is the max friends list size stated with a clear numeric limit? [Clarity, Spec ?FR-017]
+- [x] CHK007 Is request expiration defined with a concrete time window? [Clarity, Spec ?FR-018]
+- [ ] CHK008 Is ?no partial/inconsistent state? defined clearly enough to avoid ambiguity? [Clarity, Spec ?FR-014]
+- [x] CHK009 Do assumptions about registered users only align with functional requirements? [Consistency, Spec ?FR-016, Spec ?Assumptions]
+- [x] CHK010 Do UC acceptance scenarios align with the friend request lifecycle requirements? [Consistency, Spec ?User Scenarios, Spec ?FR-007..FR-011]
+- [x] CHK011 Do contract error codes align with spec-defined error conditions? [Consistency, contracts/friends.openapi.yaml]
+- [x] CHK012 Are success criteria measurable for list load time, request delivery, and sync time? [Measurability, Spec ?SC-001..SC-003]
+- [x] CHK013 Is the ?no duplicate friendships? success criterion objectively verifiable? [Measurability, Spec ?SC-004]
+- [x] CHK014 Are primary and exception scenarios covered for add-friend errors (not found, already friends, self-add)? [Coverage, Spec ?User Scenarios, Spec ?FR-004..FR-006]
+- [x] CHK015 Are decline/expire scenarios covered with clear expected outcomes? [Coverage, Spec ?User Scenarios, Spec ?FR-011]
+- [x] CHK016 Are service-unavailable scenarios covered without partial data exposure? [Coverage, Spec ?User Scenarios, Spec ?FR-014]
+- [x] CHK017 Are edge cases defined for duplicate pending requests and remove-not-friends? [Edge Case, Spec ?Edge Cases]
+- [x] CHK018 Are performance requirements and thresholds explicitly stated and measurable? [Non-Functional, Spec ?SC-001..SC-003]
+- [ ] CHK019 Are security/privacy expectations for friend data exposure explicitly defined or intentionally excluded? [Gap, Non-Functional]
+- [x] CHK020 Are external dependencies documented with clear responsibilities (identity, friends, notification, realtime)? [Dependency, Spec ?Dependencies]
+- [x] CHK021 Are assumptions (guest access, privacy default, caps, expiry) validated or promoted to requirements? [Assumption, Spec ?Assumptions]
+- [ ] CHK022 Are any ambiguous terms (e.g., ?activity indicator when available?) clarified or bounded? [Ambiguity, Spec ?FR-002]
+- [ ] CHK023 Is traceability explicitly mapped to UC/SC/AT artifacts? [Traceability, Spec ?CR-006]
+
+#### Summary: 19/23 items checked complete.
+
+## UC-21
+
+**Q1. Which focus should this requirements-quality checklist prioritize for UC-21?**
+A) Spec + Plan alignment
+B) Contracts & realtime event coverage
+C) Privacy and consent controls
+D) Balanced across all
+
+**Q2. What depth should this checklist target?**
+A) Lightweight author self-check
+B) Standard PR reviewer gate
+C) Release-readiness gate
+
+**Q3. Primary audience for this checklist?**
+A) Spec author
+B) PR reviewers
+C) QA/validation team
+
+#### My response: A, B, B
+
+### UC-21 Checked Checklist (friends-list.md)
+
+- [x] CHK001 Does `spec.md` restate the UC flows (main success + extensions) without unapproved changes? [Completeness, Spec §User Scenarios & Testing]
+- [x] CHK002 Are functional requirements FR-001..FR-018 present and congruent with the UC flows? [Completeness, Spec §Functional Requirements]
+- [x] CHK003 Is `data-model.md` present and does it define `FriendRequest`, `Friendship`, and `FriendPresence` with validation rules and ownership? [Data Model, `specs/021-friends-list/data-model.md`]
+- [x] CHK004 Is `plan.md` present describing implementation approach, owners, and dependencies? [Plan, `specs/021-friends-list/plan.md`]
+- [x] CHK005 Is a local spec-level checklist present (`specs/021-friends-list/checklists/requirements.md`) and largely checked? [Author QA]
+- [ ] CHK006 Are machine-readable OpenAPI contracts present under `specs/021-friends-list/contracts/` for friend request creation/accept/remove and friend-list retrieval? [Contracts]
+- [ ] CHK007 Is a `realtime-events.md` present documenting presence updates and friend-request/accept events for realtime clients? [Realtime Events]
+- [ ] CHK008 Is FR-to-AT/SC traceability explicit (FR-to-AT mapping) as required by CR-006? [Traceability]
+- [ ] CHK009 Are observability/metrics requirements defined (friends-list load latency, request delivery latency, sync success) to support SC verification? [Operational/NFR]
+- [ ] CHK010 Are privacy/consent boundary items (who can send requests, guest behavior) explicitly authored or intentionally out-of-scope with justification? [Privacy]
+
+#### Summary: 5/10 items checked complete.
+
+### UC-21 validation outcome
+
+Result: **Partial — spec-level pass for functional congruence; checklist incomplete for standard PR gate.**
+
+Reason: `spec.md`, `data-model.md`, `plan.md`, and a local requirements checklist exist and align with UC flows and FRs. Missing items required for a PR review are: machine-readable contracts, realtime event docs, explicit FR→AT traceability, and operational observability metrics. Privacy/consent items are noted in the spec as open issues and must be resolved or intentionally scoped out.
+
+Incomplete items and necessity for the project CMS:
+
+- **CHK006 (OpenAPI contracts)**: Necessary = Yes. Contracts are required for client generation and contract tests; absent contracts prevent automated contract validation and clear API expectations.
+- **CHK007 (realtime-events.md)**: Necessary = Yes. Presence and friend-request lifecycle events affect client UI and sync behaviors; documenting event shapes and recoverable/retry semantics is required for deterministic clients and contract tests.
+- **CHK008 (FR→AT traceability)**: Necessary = Yes. CR-006 requires explicit mapping to acceptance tests for verification and PR review evidence.
+- **CHK009 (observability/metrics)**: Necessary = Yes. Metrics support SC verification and production monitoring (load latency, delivery/sync rates).
+- **CHK010 (privacy/consent scoping)**: Necessary = No (optional) — the spec currently documents guest restriction and leaves broader privacy settings out-of-scope; explicitly keeping this out-of-scope is acceptable if the team approves, otherwise it should be specified.
+
+Recommendation: Add `specs/021-friends-list/contracts/friends.openapi.yaml` (basic endpoints), `specs/021-friends-list/realtime-events.md` (presence/friend_request events), and a short FR→AT mapping in `specs/021-friends-list/checklists/requirements.md` or `spec.md`; add observability notes to `plan.md`. After those additions, re-run the checklist validation to reach PR-readiness.
+
+
+### UC-21 Recheck (security-integrity.md)
+
+- [x] CHK001 Are authentication and eligibility requirements explicit for viewing, adding, and removing friends? [Completeness, Spec ?FR-001, Spec ?FR-016]
+- [x] CHK002 Are friend search and user-existence validation requirements fully documented? [Completeness, Spec ?FR-003..FR-004]
+- [x] CHK003 Are duplicate-prevention rules defined for existing friendships and pending requests? [Completeness, Spec ?FR-006]
+- [x] CHK004 Are request lifecycle requirements complete (request, accept, decline, expire)? [Completeness, Spec ?FR-007..FR-011]
+- [x] CHK005 Are remove-friend requirements complete with confirmation and bidirectional removal? [Completeness, Spec ?FR-012..FR-013]
+- [x] CHK006 Is the max friends list size stated with a clear numeric limit? [Clarity, Spec ?FR-017]
+- [x] CHK007 Is request expiration defined with a concrete time window? [Clarity, Spec ?FR-018]
+- [x] CHK008 Is ?no partial/inconsistent state? defined clearly enough to avoid ambiguity? [Clarity, Spec ?FR-014]
+- [x] CHK009 Do assumptions about registered users only align with functional requirements? [Consistency, Spec ?FR-016, Spec ?Assumptions]
+- [x] CHK010 Do UC acceptance scenarios align with the friend request lifecycle requirements? [Consistency, Spec ?User Scenarios, Spec ?FR-007..FR-011]
+- [x] CHK011 Do contract error codes align with spec-defined error conditions? [Consistency, contracts/friends.openapi.yaml]
+- [x] CHK012 Are success criteria measurable for list load time, request delivery, and sync time? [Measurability, Spec ?SC-001..SC-003]
+- [x] CHK013 Is the ?no duplicate friendships? success criterion objectively verifiable? [Measurability, Spec ?SC-004]
+- [x] CHK014 Are primary and exception scenarios covered for add-friend errors (not found, already friends, self-add)? [Coverage, Spec ?User Scenarios, Spec ?FR-004..FR-006]
+- [x] CHK015 Are decline/expire scenarios covered with clear expected outcomes? [Coverage, Spec ?User Scenarios, Spec ?FR-011]
+- [x] CHK016 Are service-unavailable scenarios covered without partial data exposure? [Coverage, Spec ?User Scenarios, Spec ?FR-014]
+- [x] CHK017 Are edge cases defined for duplicate pending requests and remove-not-friends? [Edge Case, Spec ?Edge Cases]
+- [x] CHK018 Are performance requirements and thresholds explicitly stated and measurable? [Non-Functional, Spec ?SC-001..SC-003]
+- [x] CHK019 Are security/privacy expectations for friend data exposure explicitly defined or intentionally excluded? [Gap, Non-Functional]
+- [x] CHK020 Are external dependencies documented with clear responsibilities (identity, friends, notification, realtime)? [Dependency, Spec ?Dependencies]
+- [x] CHK021 Are assumptions (guest access, privacy default, caps, expiry) validated or promoted to requirements? [Assumption, Spec ?Assumptions]
+- [x] CHK022 Are any ambiguous terms (e.g., ?activity indicator when available?) clarified or bounded? [Ambiguity, Spec ?FR-002]
+- [x] CHK023 Is traceability explicitly mapped to UC/SC/AT artifacts? [Traceability, Spec ?CR-006]
+
+#### Summary: 23/23 items checked complete.
+
+### UC-21 recheck validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All previously open items (CHK008, CHK019, CHK022, CHK023) are now resolved via explicit consistency language for FR-014, non-functional privacy constraints, clarified activity indicator wording, and traceability mapping.
 
 ## UC-25
 
