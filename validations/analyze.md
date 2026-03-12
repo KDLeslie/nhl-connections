@@ -2352,29 +2352,28 @@ Updated rerun metrics:
 - Duplication Count: **0**
 - Critical Issues Count: **0**
 
-
 ## UC-23
 
 ## Specification Analysis Report
 
-| ID  | Category               | Severity | Location(s)                                                     | Summary                                                                                                      | Recommendation                                                                                     |
-| --- | ---------------------- | -------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| C1  | Constitution Alignment | CRITICAL | spec.md:CR-005, tasks.md:T012                                    | CI enforcement task listed but not implemented; CI must run contract+integration gates per constitution.     | Implement `T012` and ensure `.github/workflows/ci.yml` runs contract and integration suites on PRs.   |
-| U1  | Underspecification     | HIGH     | spec.md:FR-006, contracts/http.openapi.yaml:429 example         | Rate-limit shape exists, but the contract does not standardize `Retry-After` header usage for HTTP 429.      | Add explicit `Retry-After` header guidance and ensure contract tests assert the header and JSON fields. |
-| U2  | Underspecification     | HIGH     | spec.md:FR-012, contracts/ws.md                                   | Duplicate suppression/idempotency behavior is described but server-side dedupe acceptance criteria not declared.| Define exact dedupe semantics (time window, clientMessageId canonicalization) in spec/data-model.       |
-| G1  | Coverage Gap           | MEDIUM   | tasks.md:T014-T023, T036                                          | Contract and integration tests for HTTP/WS and observability tasks are listed but not yet created.           | Implement T014-T023 and T036 before implementation to satisfy CI and test gates.                     |
-| I1  | Inconsistency          | LOW      | spec.md:Success Criteria vs plan.md:performance targets          | SC timing targets are explicit but test tasks reference production-like thresholds; ensure test harness capability.| Confirm test environment and tooling for performance assertions or relax wording to match achievable CI. |
+| ID  | Category               | Severity | Location(s)                                             | Summary                                                                                                             | Recommendation                                                                                           |
+| --- | ---------------------- | -------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment | CRITICAL | spec.md:CR-005, tasks.md:T012                           | CI enforcement task listed but not implemented; CI must run contract+integration gates per constitution.            | Implement `T012` and ensure `.github/workflows/ci.yml` runs contract and integration suites on PRs.      |
+| U1  | Underspecification     | HIGH     | spec.md:FR-006, contracts/http.openapi.yaml:429 example | Rate-limit shape exists, but the contract does not standardize `Retry-After` header usage for HTTP 429.             | Add explicit `Retry-After` header guidance and ensure contract tests assert the header and JSON fields.  |
+| U2  | Underspecification     | HIGH     | spec.md:FR-012, contracts/ws.md                         | Duplicate suppression/idempotency behavior is described but server-side dedupe acceptance criteria not declared.    | Define exact dedupe semantics (time window, clientMessageId canonicalization) in spec/data-model.        |
+| G1  | Coverage Gap           | MEDIUM   | tasks.md:T014-T023, T036                                | Contract and integration tests for HTTP/WS and observability tasks are listed but not yet created.                  | Implement T014-T023 and T036 before implementation to satisfy CI and test gates.                         |
+| I1  | Inconsistency          | LOW      | spec.md:Success Criteria vs plan.md:performance targets | SC timing targets are explicit but test tasks reference production-like thresholds; ensure test harness capability. | Confirm test environment and tooling for performance assertions or relax wording to match achievable CI. |
 
 ### Coverage Summary Table
 
-| Requirement Key                         | Has Task? | Task IDs                       | Notes                                            |
-| --------------------------------------- | --------- | ------------------------------ | ------------------------------------------------ |
-| send-and-broadcast                      | No        | T028, T029                     | Implementation tasks exist but not completed     |
-| validate-and-reject                     | No        | T026, T027                     | Validation/moderation service not implemented     |
-| rate-limit-and-cooldown                 | No        | T009, T021, T022               | Rate-limiter helpers exist but need tests        |
-| history-bootstrap                       | No        | T025, T029                     | History service exists but not implemented/tests |
-| lock-on-match-start                     | No        | T030, T033                     | Lock events and UI handling pending              |
-| dedupe-idempotency                      | No        | T010, T028                     | Dedupe store/service task pending                 |
+| Requirement Key         | Has Task? | Task IDs         | Notes                                            |
+| ----------------------- | --------- | ---------------- | ------------------------------------------------ |
+| send-and-broadcast      | No        | T028, T029       | Implementation tasks exist but not completed     |
+| validate-and-reject     | No        | T026, T027       | Validation/moderation service not implemented    |
+| rate-limit-and-cooldown | No        | T009, T021, T022 | Rate-limiter helpers exist but need tests        |
+| history-bootstrap       | No        | T025, T029       | History service exists but not implemented/tests |
+| lock-on-match-start     | No        | T030, T033       | Lock events and UI handling pending              |
+| dedupe-idempotency      | No        | T010, T028       | Dedupe store/service task pending                |
 
 ### Constitution Alignment Issues
 
@@ -2404,6 +2403,154 @@ Updated rerun metrics:
 ### Validation decision: **Did not pass** (blocking issues exist)
 
 **Rationale**: Task sequencing in `specs/023-lobby-chat/tasks.md` is coherent and correctly marks Phase 2 as blocking; however, foundational and CI/test tasks required to satisfy constitution and CI gates are not yet implemented. These are blocking for safe progression to implementation and for CI contract enforcement.
+
+---
+
+## UC-24
+
+### Specification Analysis Report
+
+| ID  | Category               | Severity | Location(s)                                                               | Summary                                                                                                                          | Recommendation                                                                         |
+| --- | ---------------------- | -------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment | CRITICAL | `specs/024-direct-messages/tasks.md`                                      | Frontend component subfolders were missing explicit component-local test tasks required by the constitution.                     | Add per-component test tasks alongside component code and Storybook tasks.             |
+| C2  | Constitution Alignment | CRITICAL | `specs/024-direct-messages/tasks.md`                                      | Source-file purpose-comment and function-documentation coverage was incomplete across planned backend and frontend source files. | Add explicit documentation expectations to source-file tasks.                          |
+| G1  | Coverage Gap           | HIGH     | `specs/024-direct-messages/spec.md`, `specs/024-direct-messages/tasks.md` | SC-001, SC-002, and SC-003 had no explicit timing-measurement tasks.                                                             | Add timing-validation tasks and evidence output.                                       |
+| G2  | Coverage Gap           | MEDIUM   | `specs/024-direct-messages/spec.md`, `specs/024-direct-messages/tasks.md` | FR-016 retention and earlier-removal behavior had no explicit implementation or validation task.                                 | Add retention implementation and integration coverage.                                 |
+| G3  | Coverage Gap           | MEDIUM   | `specs/024-direct-messages/plan.md`, `specs/024-direct-messages/tasks.md` | CR-002 data-boundary verification was implicit rather than explicitly tasked.                                                    | Add a boundary-verification task for SQLite-owned chat data and unchanged Neo4j scope. |
+
+### Coverage Summary Table
+
+| Requirement Key                        | Has Task? | Task IDs                                                   | Notes                                                            |
+| -------------------------------------- | --------- | ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| `open-eligible-thread`                 | Yes       | T008, T035, T039, T040, T044                               | Friend-only access covered.                                      |
+| `load-thread-history`                  | Yes       | T013, T017, T030, T036, T039, T043, T044                   | Retrieval and UI flow covered.                                   |
+| `validate-message-content`             | Yes       | T014, T017, T036, T039, T042                               | Validation covered.                                              |
+| `reject-invalid-send-no-entry`         | Yes       | T014, T017, T030, T036, T039                               | No-write behavior covered.                                       |
+| `moderate-blocked-message`             | Yes       | T015, T017, T028, T032, T037, T039                         | Moderation and audit path covered.                               |
+| `store-accepted-message-metadata`      | Yes       | T025, T030, T036, T039                                     | Persistence covered.                                             |
+| `sender-thread-update`                 | Yes       | T014, T017, T036, T040, T043, T044, T045                   | Sender update path covered.                                      |
+| `realtime-online-delivery`             | Yes       | T016, T017, T019, T009, T038, T045, T046                   | Realtime delivery plus timing evidence covered.                  |
+| `offline-pending-delivery`             | Yes       | T016, T017, T025, T036, T038, T045                         | Offline delivery covered.                                        |
+| `dedupe-retried-sends`                 | Yes       | T014, T016, T026, T031, T036, T039, T051                   | Dedupe covered.                                                  |
+| `history-failure-send-still-works`     | Yes       | T013, T017, T036, T039, T042, T044                         | Read/write split covered.                                        |
+| `storage-failure-retry-safe`           | Yes       | T014, T017, T036, T039, T042                               | Safe retry covered.                                              |
+| `block-nonfriend-messaging`            | Yes       | T013, T020, T035, T036, T039, T044                         | Eligibility enforcement covered.                                 |
+| `retain-history-12-months`             | Yes       | T018, T029, T030, T034, T036, T051                         | Retention and earlier-removal covered.                           |
+| `local-hide-and-reopen`                | Yes       | T013, T020, T030, T036, T039, T044                         | Local hide and reopen covered.                                   |
+| `cross-session-history`                | Yes       | T013, T017, T030, T036, T039, T040, T044                   | Cross-session retrieval covered.                                 |
+| `moderation-review-records`            | Yes       | T015, T028, T032, T037, T039                               | Moderation audit covered.                                        |
+| `architecture-and-security-boundaries` | Yes       | T001, T006, T008, T012, T035, T039                         | Boundary verification explicit.                                  |
+| `testing-ci-and-traceability`          | Yes       | T011, T013, T014, T015, T016, T017, T018, T019, T020, T050 | Covered.                                                         |
+| `documentation-and-storybook`          | Yes       | T021, T022, T023, T024-T045, T047, T048, T049              | Component tests, Storybook, and documentation coverage explicit. |
+| `measurable-success-criteria`          | Yes       | T019, T046                                                 | Explicit timing measurement and evidence output added.           |
+
+### Constitution Alignment Issues
+
+- Initial UC-24 analyze run found missing frontend component test tasks and incomplete documentation-task coverage.
+- Both constitution issues are resolved in the remediated task list.
+
+### Unmapped Tasks
+
+- `T001` to `T005`: setup tasks, acceptable as shared infrastructure.
+- `T046`, `T050`, `T051`: cross-cutting validation and CI evidence tasks, acceptable as polish work.
+
+### Metrics
+
+- Total Requirements: **31**
+- Total Tasks: **51**
+- Coverage %: **100%** (`31/31`)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking analyze issues remain for UC-24.
+- Proceed to implementation when ready.
+
+Suggested commands:
+
+- `Run /speckit.implement`
+
+### UC-24 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+
+- Added explicit component-local test tasks for `DirectMessageThreadListItem`, `DirectMessageComposer`, and `DirectMessageThreadPanel`, satisfying the constitution frontend component-folder rule.
+- Added source-file purpose-comment and function-documentation requirements directly into source-file creation and implementation tasks across backend and frontend files.
+- Added explicit timing-validation and evidence tasks for `SC-001`, `SC-002`, and `SC-003`.
+- Added retention-policy implementation and integration-test tasks for `FR-016`, including earlier-removal handling.
+- Added explicit SQLite-versus-Neo4j boundary verification work for `CR-002`.
+
+Conclusion: previously reported UC-24 analyze gaps are fixed; the task list is now congruent with the spec, plan, and constitution, with no remaining critical issues.
+
+---
+
+# UC-24
+
+I followed a strict read-only analysis. I did **not** modify other spec artifacts; this block summarizes findings and actions for `specs/024-direct-messages/`.
+
+## Specification Analysis Report
+
+| ID  | Category                | Severity | Location(s)                                                        | Summary                                                                                                                                                                    | Recommendation                                                                                                                                                                  |
+| --- | ----------------------- | -------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | Coverage Gap            | HIGH     | specs/024-direct-messages/contracts/http.openapi.yaml              | Missing machine-readable contract entries for several operational semantics: idempotency header/field, 429/Retry-After, explicit dedupe-response schema, moderation event. | Add/extend `http.openapi.yaml` and `realtime.md` with idempotency (`clientMessageId` or `Idempotency-Key`), `429` shapes, dedupe response schema, and `ModerationEvent` schema. |
+| U1  | Underspecification      | HIGH     | specs/024-direct-messages/data-model.md, spec.md                   | Dedupe/matching window and idempotency semantics not quantified (no canonical timeframe or retention).                                                                     | Specify canonical dedupe window (e.g., 2 minutes) and the behavior on duplicate submissions (return existing message vs 409 with reference).                                    |
+| I1  | Inconsistency           | MEDIUM   | specs/024-direct-messages/contracts/http.openapi.yaml, realtime.md | Realtime prose guarantees (“no duplicate creation on reconnect”) are not mirrored in HTTP contract responses (POST may return 201/409 but shape ambiguous).                | Make HTTP and WS contracts congruent: define canonical POST 201/409 bodies and server-event behavior for dedupe and delivery.                                                   |
+| S1  | Security/Operational    | MEDIUM   | spec.md, data-model.md                                             | Moderation/audit traceability is mentioned in data-model but no machine-readable admin/audit contract or moderation-event schema exists.                                   | Add `ModerationEvent` schema and an admin/audit endpoint or operational event contract; document redaction vs retention policy.                                                 |
+| G1  | Governance/Constitution | LOW      | plan.md                                                            | Plan passes constitutional gates at a high level, but lacks explicit notes stating machine-readable contract obligations required for CI gating.                           | Update `plan.md` to call out required contract artifacts and CI contract-test gating for Direct Messages.                                                                       |
+
+### Coverage Summary Table
+
+| Requirement Key                            | Has Task? | Task IDs / Notes                                                            |
+| ------------------------------------------ | --------- | --------------------------------------------------------------------------- |
+| DirectMessageCreate idempotency            | No        | No explicit task; add contract + task to enforce `clientMessageId` behavior |
+| Deduplication window documented            | No        | Underspecified — needs `data-model.md` and `http.openapi.yaml` updates      |
+| 409 / dedupe response shape                | No        | Define canonical response (existing message or dedupe acknowledgement)      |
+| 429 / rate-limit semantics                 | No        | Add rate-limit policy or explicitly state exclusion; include `Retry-After`  |
+| ModerationEvent schema + audit contract    | No        | Add machine-readable schema and admin event or endpoint                     |
+| Realtime event guarantees mirrored in HTTP | Partial   | Realtime docs exist; HTTP contract needs matching response shapes           |
+
+### Constitution Alignment Issues
+
+- None critical: overall plan content meets constitutional gates, but machine-readable contract artifacts required for CI/gating are missing (governance/quality gap).
+
+### Unmapped Tasks
+
+- Add idempotency guidance and schema updates.
+- Quantify dedupe matching window across spec/data-model/contracts.
+- Define messaging rate-limit/abuse policy and 429 semantics.
+- Add machine-readable OpenAPI + WS contract artifacts under `specs/024-direct-messages/contracts`.
+- Add moderation-event schema and admin/audit contract.
+
+### Metrics
+
+- Total key checks: **6**
+- Items passing: **0** (machine-readable contract items pending)
+- Critical Issues Count: **0**
+- High Issues Count: **2** (idempotency/dedupe quantification; missing machine-readable contracts)
+
+## Next Actions
+
+Because the validation requires machine-readable contract and data-model updates to enable deterministic contract tests, I recommend the following sequence:
+
+1. Run `/speckit.specify`
+   - Why: Add `clientMessageId` to `DirectMessageCreate` (and document idempotency in `data-model.md`), quantify dedupe window, and define dedupe-response shape.
+2. Run `/speckit.tasks`
+   - Why: Add tasks to create/commit `http.openapi.yaml` and `realtime.md` updates, and add contract-test tasks that will run in CI.
+3. Run `/speckit.plan` (after spec/tasks updates)
+   - Why: Update `plan.md` to explicitly call out CI contract-test gating and operational guidance (rate-limits, moderation audit retention).
+
+Validation decision: **Did not pass** for progression to implementation.
+
+Justification:
+
+- Core machine-readable contract artifacts required for contract tests are missing or underspecified (idempotency, dedupe window, 429/Retry-After semantics, moderation-event schema).
+- Without these, automated contract tests and deterministic behavior for duplicate/delivery scenarios cannot be executed reliably in CI.
+
+Would you like me to apply the recommended `spec` + `contracts` patches now (small, focused edits: add `clientMessageId`, dedupe-window note, dedupe response schema, and `429` response), or produce patch diffs for review first?
 
 ---
 

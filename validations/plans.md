@@ -977,6 +977,77 @@ Gap closure check:
 
 Conclusion: the previously reported UC-23 gaps are fixed. `specs/023-lobby-chat/plan.md` is no longer the blocker, and the machine-readable contract gaps for structured errors, rate-limit metadata, dedupe/idempotency guidance, and explicit auth/security declarations are resolved.
 
+## UC-24
+
+### plan.md check
+
+Plan technical context aligns with the constitution: Node.js 20 LTS backend, React frontend, SQLite for identity/friends/chat persistence, and Neo4j untouched. The plan documents Phase 0/1 artifacts, performance goals (SC-001..SC-004), and testing expectations (integration + contract tests).
+
+Constitution gates:
+
+- **Architecture Gate**: Pass — frontend/backend separation preserved; DM persistence assigned to SQLite-owned social/chat data.
+- **Security Gate**: Pass — authenticated access required; `registered_user` role enforced; `guest_user` excluded for persistent DM.
+- **Real-Time Integrity Gate**: Pass — server-authoritative ordering and deterministic offline/reconnect delivery are mandated.
+- **Quality Gate**: Pass — plan requires contract and integration tests aligned to `ATs/AT-24.md`.
+- **Traceability Gate**: Pass — mappings to UC-24/SC-24/AT-24 are present.
+- **Documentation Gate**: Pass — Storybook and source-level documentation updates required.
+
+Overall: plan.md check — PASS for constitutional alignment and architectural intent.
+
+### data_model.md check
+
+Data model covers core entities (`DirectMessageThread`, `DirectMessage`, `Thread Visibility State`, `Messaging Permission State`, `Moderation Review Event`) and captures deliveryState, moderationState, local-hide semantics, friendship eligibility, and retention expectations.
+
+Congruence gaps:
+
+- Idempotency/dedup: no canonical `clientMessageId` or server-side dedupe token/window is modeled; `FR-010` duplicate-suppression guarantees require explicit modeling.
+- Moderation audit linkage: `Moderation Review Event` exists, but the model lacks an explicit non-stored audit reference shape for blocked attempts (e.g., `moderationEventId` linking to redacted audit data).
+
+Overall: data_model.md check — PASS for main coverage, but requires refinement to encode idempotency/dedup fields and explicit moderation-audit linkage for deterministic tests.
+
+### contracts interfaces check
+
+Machine-readable contracts exist (`http.openapi.yaml`, `realtime.md`) and cover thread load, local hide, message create, and realtime events for delivery and pending state.
+
+Congruence gaps:
+
+- Idempotency contract missing: `DirectMessageCreate` lacks `clientMessageId` or an idempotency header; dedupe/409 semantics are underspecified.
+- Rate-limit semantics missing: no `429`/`Retry-After` guidance or `ErrorResponse.retryAfterSeconds` documented for abuse controls.
+- 409 dedupe response ambiguous: contract does not specify whether the existing message is returned or whether a dedupe acknowledgement shape is used.
+- Moderation-audit contract missing: no `ModerationEvent` schema or admin-only review endpoint is defined.
+
+Overall: contracts interfaces check — PARTIAL PASS. Primary operations are modeled, but idempotency, rate-limit, dedupe-response, and moderation-audit schema additions are required before contract-test suites can be considered complete.
+
+### UC-24 validation outcome (plan/data/contract congruence)
+
+Result: **Did not pass (requires targeted refinements)**.
+
+Reason: Plan and data-model provide solid architectural intent and core entity coverage, but deterministic contract/integration tests are blocked by missing idempotency/dedupe modeling (data + contract), absent rate-limit semantics, unclear 409/dedupe response shape, and missing moderation-audit contract schema.
+
+Recommendations:
+
+1. Add `clientMessageId` (or `Idempotency-Key` header) to `DirectMessageCreate` and model idempotency in `data-model.md` (or add an `Idempotency` table/entity).
+2. Quantify dedupe window (e.g., 2 minutes) and document it in `spec.md`, `data-model.md`, and `http.openapi.yaml` for deterministic suppression behavior.
+3. Decide and document rate-limit/abuse policy (thresholds or explicit exclusion); if enforced, add `429` + `Retry-After` semantics to the contract and `ErrorResponse` fields.
+4. Define `DedupedMessageResponse` or canonical 409 payload shape that returns the existing `messageId`/reference for suppressed duplicates.
+5. Add a `ModerationEvent` schema and an admin-only review endpoint/event so blocked attempts are auditably recorded without storing blocked content.
+
+After those edits, rerun this plans-level validation and then enumerate contract/integration tests in `speckit.tasks`.
+
+### UC-24 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+
+- Idempotency and dedupe are now explicitly modeled in `data-model.md` via `clientMessageId` on `Direct Message` plus a `Send Idempotency Record` entity with deterministic 10-minute suppression semantics.
+- Rate-limit semantics are now explicit in `data-model.md`, `research.md`, and `contracts/http.openapi.yaml` as a fixed 20 accepted messages per 60-second window policy with `429`, `Retry-After`, and `retryAfterSeconds`.
+- The `409` duplicate-send path is now machine-readable through `DedupedMessageResponse`, which returns the original `existingMessageId`, `threadId`, `clientMessageId`, and `dedupeWindowSeconds`.
+- Moderation audit coverage is now explicit through the expanded `Moderation Review Event` model and the admin-only `GET /admin/direct-message-moderation-events/{eventId}` contract plus `ModerationEvent` schema.
+- `quickstart.md` now includes deterministic verification steps for duplicate-send suppression, rate-limit rejection, and moderation-audit retrieval.
+
+Conclusion: previously reported UC-24 plan/data/contract gaps are fixed; deterministic contract and integration scaffolding is no longer blocked by missing idempotency, rate-limit, dedupe-response, or moderation-audit definitions.
+
 ## UC-25
 
 ### plan.md check
@@ -2221,10 +2292,3 @@ LTS backend + React frontend; SQLite for identity/social data; Neo4j unchanged f
 - Project structure and source split (separate `frontend/` and `backend/` directories) are explicitly called out and preserve the React/Node boundaries required by the constitution.
 - Performance goals and constraints (95% list views <= 2s, 95% request delivery <=5s, 100% accepted requests visible <=5s) are present and reasonable for SC verification.
 - Constitution gates (Architecture, Secur
-
-## UC-21
-
-Plan/architecture: PASS
-Data-model: PASS
-Contract-level: PASS (added securitySchemes/security, Idempotency-Key header support, 201 on create, and realtime-events.md)
-Traceability: PASS (FR/AT/SC traceability fragment added in plan)

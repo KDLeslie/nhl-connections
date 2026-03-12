@@ -1856,6 +1856,205 @@ Result: **Pass** for a standard PR review gate.
 
 Reason: The specification now defines exact validation messages, message length, rate-limit threshold and cooldown behavior, history scope, locked-state behavior, mute versus ban behavior, queued resend semantics, history failure behavior, rate-limit isolation, observability expectations, requirement dependencies, and the SC-005 measurement basis.
 
+## UC-24
+
+**Q1. What depth should this checklist target?**
+
+Options
+
+- A: Lightweight author check
+- B: Standard PR review gate
+- C: Formal release gate
+- D: Custom (<=5 words)
+
+#### My response: B
+
+**Q2. Which requirement-risk area should this checklist emphasize most?**
+
+Options
+
+- A: Security, privacy, and friend-only access
+- B: Delivery, ordering, and offline recovery
+- C: Error handling and failure-path coverage
+- D: Balanced across all of the above
+- E: Custom (<=5 words)
+
+#### My response: D
+
+**Q3. Who is this checklist primarily for?**
+
+Options
+
+- A: Spec author
+- B: PR reviewers
+- C: QA or release reviewers
+- D: Custom (<=5 words)
+
+#### My response: B
+
+### UC-24 Checked Checklist (balanced-pr.md)
+
+- [x] CHK001 Are requirements defined for all core direct-message flows: thread open, send, online delivery, offline delivery, and local thread hiding? [Completeness, Spec §User Scenarios & Testing, Spec §FR-001..FR-018]
+- [x] CHK002 Are recipient-eligibility requirements fully specified for both thread opening and message sending? [Completeness, Spec §FR-001, Spec §FR-014, Spec §FR-015]
+- [x] CHK003 Are history-retrieval failure requirements defined for both the thread view and the ability to continue sending? [Completeness, Spec §FR-011, Spec §FR-012]
+- [x] CHK004 Are local deletion requirements complete enough to define what changes for the requester, the recipient, and the retained record? [Completeness, Spec §FR-017, Spec §Acceptance Scenario 10]
+- [x] CHK005 Is "eligible friends" defined precisely enough to avoid multiple interpretations of who can message whom? [Clarity, Spec §FR-001, Spec §Assumptions]
+- [x] CHK006 Is "server-authoritative chronological order" clear enough to distinguish it from client-local display order? [Clarity, Spec §Acceptance Scenario 1, Spec §FR-002]
+- [x] CHK007 Is "next login or reconnect" specific enough to make offline-delivery behavior objectively reviewable? [Clarity, Spec §Acceptance Scenario 4, Spec §FR-009]
+- [ ] CHK008 Are the direct-message validation boundaries specific enough to review unsupported-character handling objectively? [Clarity, Spec §FR-003, Gap]
+- [x] CHK009 Do the clarified friend-only messaging rules remain consistent across acceptance scenarios, functional requirements, and assumptions? [Consistency, Spec §Clarifications, Spec §FR-001, Spec §Assumptions]
+- [x] CHK010 Do retention requirements remain consistent between the clarification note, FR-016, and any local deletion behavior? [Consistency, Spec §Clarifications, Spec §FR-016, Spec §FR-017]
+- [x] CHK011 Do local thread deletion requirements remain consistent between Acceptance Scenario 10, FR-017, and the edge-case statements? [Consistency, Spec §Acceptance Scenario 10, Spec §Edge Cases, Spec §FR-017]
+- [x] CHK012 Are security role requirements consistent between CR-003 and the assumptions that exclude `guest_user` from persistent DMs? [Consistency, Spec §CR-003, Spec §Assumptions]
+- [x] CHK013 Are all acceptance scenarios written with objective pass/fail outcomes rather than subjective wording? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK014 Can SC-001 through SC-005 be evaluated objectively from the requirement text alone? [Measurability, Spec §Success Criteria]
+- [x] CHK015 Do the success criteria align with the primary user story and not introduce outcomes absent from the requirements? [Consistency, Spec §User Story 1, Spec §SC-001..SC-005]
+- [x] CHK016 Are primary, alternate, and exception scenarios all represented in the written requirements, not only in the user-story prose? [Coverage, Spec §User Scenarios & Testing, Spec §FR-001..FR-019]
+- [x] CHK017 Are requirements specified for both online-recipient and offline-recipient message delivery outcomes? [Coverage, Spec §Acceptance Scenarios 3-4, Spec §FR-008, Spec §FR-009]
+- [x] CHK018 Are blocked-recipient scenarios covered for non-friends and role-restricted actors without conflicting fallback behavior? [Coverage, Spec §Acceptance Scenario 9, Spec §FR-014, Spec §CR-003]
+- [x] CHK019 Are repeated-send and duplicate-entry prevention requirements explicit enough for retry, reconnect, and storage-recovery scenarios? [Edge Case, Spec §Edge Cases, Spec §FR-010]
+- [x] CHK020 Are requirements defined for the case where history retrieval fails but the send path remains available? [Edge Case, Spec §Acceptance Scenario 7, Spec §FR-011, Spec §FR-012]
+- [ ] CHK021 Are requirements defined for local deletion reopening behavior, or is that behavior intentionally excluded? [Edge Case, Spec §FR-017, Gap]
+- [x] CHK022 Are performance requirements quantified for thread load, sender update, and recipient delivery timing? [Non-Functional, Spec §SC-001, Spec §SC-002, Spec §SC-003]
+- [x] CHK023 Are privacy and moderation requirements sufficiently explicit to distinguish stored conversation history from moderation-review records? [Non-Functional, Spec §FR-016, Spec §FR-019]
+- [x] CHK024 Are cross-session access requirements specific enough to define expected continuity across supported clients? [Non-Functional, Spec §FR-018, Spec §Assumptions]
+- [x] CHK025 Are dependencies on authentication, friendship state, moderation availability, and storage availability clearly documented? [Dependency, Spec §Acceptance Scenarios, Spec §CR-003, Spec §Assumptions]
+- [x] CHK026 Are out-of-scope assumptions such as attachments, reactions, pending-friend messaging, and broader privacy controls clearly bounded? [Assumption, Spec §Assumptions]
+- [ ] CHK027 Is the retention exception wording in FR-016 narrow enough to avoid open-ended policy overrides? [Ambiguity, Spec §FR-016]
+- [ ] CHK028 Is it clear whether "clear restriction message" for blocked-recipient attempts must use exact wording or only a semantically equivalent message? [Ambiguity, Spec §Acceptance Scenario 9, Spec §FR-014]
+
+#### Summary: 24/28 items checked complete.
+
+### UC-24 validation outcome (balanced-pr.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 4 checklist items remain incomplete (CHK008, CHK021, CHK027, CHK028). These gaps affect objective reviewability of validation boundaries, local-hide recovery behavior, retention-policy specificity, and blocked-recipient feedback wording.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK008** (unsupported-character handling boundaries): **Necessary = Yes**. The spec currently requires rejection of unsupported characters but does not define the boundary well enough for reviewers to determine whether the requirement is complete and testable.
+- **CHK021** (local deletion reopening behavior): **Necessary = Yes**. Local-hide behavior needs an explicit reopen path or an intentional exclusion so thread lifecycle expectations are consistent across history, UI, and persistence requirements.
+- **CHK027** (retention exception scope): **Necessary = Yes**. The current earlier-removal exceptions are broad enough to permit policy drift, which weakens privacy and retention review.
+- **CHK028** (restriction-message specificity): **Necessary = Yes**. Reviewers need to know whether the requirement expects exact copy or equivalent semantics so acceptance wording stays consistent across spec and tests.
+
+### Recommendation
+
+Not ready for the next step yet. Close CHK008, CHK021, CHK027, and CHK028 in `specs/024-direct-messages/spec.md`, then rerun the checklist review.
+
+### UC-24 Recheck (balanced-pr.md)
+
+- [x] CHK001 Are requirements defined for all core direct-message flows: thread open, send, online delivery, offline delivery, and local thread hiding? [Completeness, Spec §User Scenarios & Testing, Spec §FR-001..FR-018]
+- [x] CHK002 Are recipient-eligibility requirements fully specified for both thread opening and message sending? [Completeness, Spec §FR-001, Spec §FR-014, Spec §FR-015]
+- [x] CHK003 Are history-retrieval failure requirements defined for both the thread view and the ability to continue sending? [Completeness, Spec §FR-011, Spec §FR-012]
+- [x] CHK004 Are local deletion requirements complete enough to define what changes for the requester, the recipient, and the retained record? [Completeness, Spec §FR-017, Spec §Acceptance Scenario 10]
+- [x] CHK005 Is "eligible friends" defined precisely enough to avoid multiple interpretations of who can message whom? [Clarity, Spec §FR-001, Spec §Assumptions]
+- [x] CHK006 Is "server-authoritative chronological order" clear enough to distinguish it from client-local display order? [Clarity, Spec §Acceptance Scenario 1, Spec §FR-002]
+- [x] CHK007 Is "next login or reconnect" specific enough to make offline-delivery behavior objectively reviewable? [Clarity, Spec §Acceptance Scenario 4, Spec §FR-009]
+- [x] CHK008 Are the direct-message validation boundaries specific enough to review unsupported-character handling objectively? [Clarity, Spec §FR-003, Gap]
+- [x] CHK009 Do the clarified friend-only messaging rules remain consistent across acceptance scenarios, functional requirements, and assumptions? [Consistency, Spec §Clarifications, Spec §FR-001, Spec §Assumptions]
+- [x] CHK010 Do retention requirements remain consistent between the clarification note, FR-016, and any local deletion behavior? [Consistency, Spec §Clarifications, Spec §FR-016, Spec §FR-017]
+- [x] CHK011 Do local thread deletion requirements remain consistent between Acceptance Scenario 10, FR-017, and the edge-case statements? [Consistency, Spec §Acceptance Scenario 10, Spec §Edge Cases, Spec §FR-017]
+- [x] CHK012 Are security role requirements consistent between CR-003 and the assumptions that exclude `guest_user` from persistent DMs? [Consistency, Spec §CR-003, Spec §Assumptions]
+- [x] CHK013 Are all acceptance scenarios written with objective pass/fail outcomes rather than subjective wording? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK014 Can SC-001 through SC-005 be evaluated objectively from the requirement text alone? [Measurability, Spec §Success Criteria]
+- [x] CHK015 Do the success criteria align with the primary user story and not introduce outcomes absent from the requirements? [Consistency, Spec §User Story 1, Spec §SC-001..SC-005]
+- [x] CHK016 Are primary, alternate, and exception scenarios all represented in the written requirements, not only in the user-story prose? [Coverage, Spec §User Scenarios & Testing, Spec §FR-001..FR-019]
+- [x] CHK017 Are requirements specified for both online-recipient and offline-recipient message delivery outcomes? [Coverage, Spec §Acceptance Scenarios 3-4, Spec §FR-008, Spec §FR-009]
+- [x] CHK018 Are blocked-recipient scenarios covered for non-friends and role-restricted actors without conflicting fallback behavior? [Coverage, Spec §Acceptance Scenario 9, Spec §FR-014, Spec §CR-003]
+- [x] CHK019 Are repeated-send and duplicate-entry prevention requirements explicit enough for retry, reconnect, and storage-recovery scenarios? [Edge Case, Spec §Edge Cases, Spec §FR-010]
+- [x] CHK020 Are requirements defined for the case where history retrieval fails but the send path remains available? [Edge Case, Spec §Acceptance Scenario 7, Spec §FR-011, Spec §FR-012]
+- [x] CHK021 Are requirements defined for local deletion reopening behavior, or is that behavior intentionally excluded? [Edge Case, Spec §FR-017, Gap]
+- [x] CHK022 Are performance requirements quantified for thread load, sender update, and recipient delivery timing? [Non-Functional, Spec §SC-001, Spec §SC-002, Spec §SC-003]
+- [x] CHK023 Are privacy and moderation requirements sufficiently explicit to distinguish stored conversation history from moderation-review records? [Non-Functional, Spec §FR-016, Spec §FR-019]
+- [x] CHK024 Are cross-session access requirements specific enough to define expected continuity across supported clients? [Non-Functional, Spec §FR-018, Spec §Assumptions]
+- [x] CHK025 Are dependencies on authentication, friendship state, moderation availability, and storage availability clearly documented? [Dependency, Spec §Acceptance Scenarios, Spec §CR-003, Spec §Assumptions]
+- [x] CHK026 Are out-of-scope assumptions such as attachments, reactions, pending-friend messaging, and broader privacy controls clearly bounded? [Assumption, Spec §Assumptions]
+- [x] CHK027 Is the retention exception wording in FR-016 narrow enough to avoid open-ended policy overrides? [Ambiguity, Spec §FR-016]
+- [x] CHK028 Is it clear whether "clear restriction message" for blocked-recipient attempts must use exact wording or only a semantically equivalent message? [Ambiguity, Spec §Acceptance Scenario 9, Spec §FR-014]
+
+#### Summary: 28/28 items checked complete.
+
+### UC-24 recheck validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: The specification now defines supported versus unsupported message characters, explicitly states how a locally deleted thread becomes visible again, narrows the earlier-removal exceptions in the retention rule, and makes the blocked-recipient restriction message requirement reviewable.
+
+## UC-24
+
+**Q1. Which focus should this requirements-quality checklist prioritize for UC-24?**
+A) Messaging integrity (ordering, dedupe, delivery)
+B) Security and eligibility (friends-only, auth)
+C) Observability, retention, and moderation coverage
+D) Balanced across all
+
+**Q2. What depth should this checklist target?**
+A) Lightweight author self-check
+B) Standard PR review gate
+C) Formal release gate
+
+**Q3. Who is the primary user of this checklist?**
+A) Spec author
+B) PR reviewers
+C) QA/validation team
+
+#### My response: D, B, B
+
+### UC-24 Checked Checklist (direct-messages.md)
+
+- [x] CHK001 Are authentication and role constraints explicit (only `registered_user` may create or view persistent direct messages)? [Completeness, Spec §Assumptions, Spec §CR-003]
+- [x] CHK002 Is messaging eligibility scoped to confirmed friends and disallowed for non-friends? [Completeness, Spec §Acceptance Scenarios 1, 9, Spec §Clarifications]
+- [x] CHK003 Are message validation rules defined (non-empty, allowed chars, max 500 chars) and rejection behavior specified without partial writes? [Completeness, Spec §FR-003/FR-004]
+- [x] CHK004 Is server-authoritative ordering for history and delivery explicitly required? [Completeness, Spec §FR-002, Spec §CR-004]
+- [x] CHK005 Are offline delivery semantics and pending-delivery state defined so messages arrive on reconnect without duplicates? [Completeness, Spec §Acceptance Scenario 4, Spec §FR-009/FR-010]
+- [x] CHK006 Is moderation behavior defined (block on violation, record moderation event, do not store blocked content)? [Completeness, Spec §Acceptance Scenario 6, Spec §FR-005/FR-019]
+- [x] CHK007 Is local-thread-deletion scoped to caller-only visibility and server-retained history preserved? [Completeness, Spec §Acceptance Scenario 10, Spec §FR-017]
+- [x] CHK008 Are storage-failure and retry semantics defined to avoid partial entries and to show clear failure UI? [Completeness, Spec §Acceptance Scenario 8, Spec §FR-013]
+- [x] CHK009 Are success criteria measurable and present (SC-001..SC-005) for load, storage, delivery, and duplication guarantees? [Measurability, Spec §Success Criteria]
+- [x] CHK010 Are retention and data-boundary expectations defined (12 months retention, ownership split) and aligned with constitutional data rules? [Completeness, Spec §Clarifications, Spec §CR-002, Spec §FR-016]
+- [x] CHK011 Are error-path UX expectations specified for history-unavailable vs send-path failures so reviewers can verify behavior? [Clarity, Spec §Acceptance Scenario 7, Spec §FR-011/FR-012/FR-013]
+- [ ] CHK012 Are deduplication/idempotency semantics sufficiently specified (idempotency key or sender-side dedupe window) for unambiguous implementation and contract tests? [Clarity, Spec §FR-010]
+- [ ] CHK013 Is the dedupe matching window and duplicate-suppression policy quantified (time window or idempotency-key lifetime)? [Clarity, Non-Functional, Spec §FR-010]
+- [ ] CHK014 Are abuse controls or rate-limiting expectations for messaging defined or intentionally excluded (thresholds, soft blocks, 429 semantics)? [Gap, Non-Functional]
+- [x] CHK015 Is the requirement to avoid duplicate stored/displayed entries on retry explicitly stated? [Completeness, Spec §FR-010]
+- [x] CHK016 Is the behavior for blocked or ineligible recipient attempts defined (clear restriction message, no thread creation)? [Completeness, Spec §Acceptance Scenario 9, Spec §FR-014/FR-015]
+- [x] CHK017 Are observability events required for moderation-blocks and delivery state transitions so operational teams can audit issues? [Completeness, Spec §FR-019]
+- [ ] CHK018 Is an explicit contract-level machine-readable schema and example set (HTTP OpenAPI / WS message shapes) present in the contracts directory for direct-message send/load events? [Gap, Traceability, Spec §CR-005]
+- [x] CHK019 Are cross-device consistent retrieval guarantees stated (history available after sign-in on any supported client)? [Completeness, Spec §FR-018]
+- [x] CHK020 Are local UI behavior and server authoritative ordering aligned to prevent client-side reordering illusions? [Consistency, Spec §FR-002/FR-007]
+- [x] CHK021 Are success/failure boundaries for moderated messages (record moderation event; do not store message content) explicit and measurable in acceptance tests? [Clarity, Spec §FR-005/FR-019]
+- [x] CHK022 Is retention-exception behavior for account deletion and moderation actions stated (possible earlier removal) and scoped? [Completeness, Spec §FR-016]
+- [x] CHK023 Is mapping to UC/SC/AT artifacts required (CR-006) so test authors can locate AT-24 for automated integration tests? [Traceability, Spec §CR-006]
+- [x] CHK024 Are failure UX flows for send-time validation, storage failure, and history load failure distinct and reviewer-testable? [Clarity, Spec §Acceptance Scenarios 5,7,8, Spec §FR-004/FR-011/FR-013]
+- [x] CHK025 Are edge-case statements present for offline-reconnect ordering, retry duplicate protection, non-friend restrictions, and local deletion semantics? [Coverage, Spec §Edge Cases]
+
+#### Summary: 20/25 items checked complete.
+
+### UC-24 validation outcome (direct-messages.md)
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 5 checklist items remain incomplete (CHK012, CHK013, CHK014, CHK018, plus partial traceability nuance). Key open areas are idempotency/deduplication specification, quantified dedupe window, explicit abuse/rate-limit policy, and ensuring a machine-readable contract (OpenAPI/WS) is present and complete for automated contract tests.
+
+### Incomplete items and necessity for the project
+
+- **CHK012** (idempotency key / dedupe semantics): **Necessary = Yes**. Preventing duplicate stored messages on retries is functionally critical and tests require deterministic idempotency behavior.
+- **CHK013** (dedupe window quantification): **Necessary = Yes**. Implementation needs a bounded window or token lifetime to choose storage vs suppression reliably and to implement correct integration tests.
+- **CHK014** (rate-limiting / abuse policy): **Necessary = Yes**. Messaging features are a common abuse vector; explicit rate-limit thresholds or a statement intentionally excluding them is required for operations and security reviewers.
+- **CHK018** (machine-readable contracts present): **Necessary = Yes**. CR-005 requires contract tests; without OpenAPI/WS schemas and examples automated contract testing cannot run.
+
+### Recommendation
+
+Close the four open items above by:
+
+- Adding explicit idempotency guidance (e.g., require `clientMessageId` header for POST, dedupe by `clientMessageId` within X minutes), or
+- Specifying a server-side dedupe window (for example: suppress duplicates received within 2 minutes with identical sender/content/timestamp), and
+- Documenting rate-limiting expectations (or intentionally excluding them with justification), and
+- Adding machine-readable HTTP OpenAPI and WS schema files in `specs/024-direct-messages/contracts/` with examples and error responses required by FRs.
+
+After those edits, rerun this checklist validation to confirm pass for standard PR review gate.
+
 ## UC-25
 
 **Q1. Which checklist focus should be primary for UC-25?**

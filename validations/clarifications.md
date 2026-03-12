@@ -916,6 +916,49 @@ Options ----------------------------------------
 
 ---
 
+## UC-24
+
+## Question 1: Should local thread deletion be part of UC-24?
+
+Options
+
+- A: Local thread deletion is out of scope for UC-24.
+- B: Local thread deletion is in scope and removes the thread only from the requesting player's view.
+- C: Local thread deletion is in scope and permanently deletes the thread for both participants.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+
+---
+
+## Question 2: What retention period should direct-message history use?
+
+Options
+
+- A: Keep direct-message history indefinitely until a user deletes their account.
+- B: Retain direct-message history for 12 months after the last accepted message.
+- C: Retain direct-message history for 30 days after the last accepted message.
+- D: Retain direct-message history only while both users remain active friends.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: B
+
+---
+
+## Question 3: Which relationship state should allow direct messaging?
+
+Options
+
+- A: Allow messaging between confirmed friends and pending friend requests.
+- B: Allow messaging only between confirmed friends.
+- C: Allow messaging between any authenticated players unless blocked.
+- D: Allow messaging only between manually whitelisted friends.
+- Short: Provide a different short answer (<=5 words).
+
+#### My response: A
+
+---
+
 ## UC-25
 
 ## Question 1: Which competitive contexts should display a player's ELO in this feature?

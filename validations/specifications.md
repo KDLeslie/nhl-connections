@@ -588,6 +588,27 @@ The success criteria (SC-001..SC-005) are measurable and consistent with the use
 
 Validation result: pass for UC-23 under the updated criterion (clarification changes allowed).
 
+## UC-24
+
+User story is from the summary of UC-24 (direct messages), and is consistent with the SC-24 main scenario narrative in `specs/024-direct-messages/spec.md`.
+Main acceptance scenarios (open friend thread, load history, send valid message, online/offline delivery, validation rejection, moderation blocking, storage failure handling, and local-thread deletion) are repeated from the use case acceptance scenarios and the spec.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid). Specifically:
+
+- FR-001 through FR-019 map directly to UC-24/SC-24/AT-24 flow behavior for friend-only messaging, server-authoritative history ordering, validation, moderation, persistent storage for offline delivery, duplicate suppression, storage-failure semantics, local-thread deletion scope, retention, and recording of moderation events.
+
+Key entities (Direct Message Thread, Direct Message, Message Delivery State, Messaging Permission State), assumptions (friend-only eligibility, 12-month retention, guest restriction), and dependencies (auth, friends relation, storage) are explicitly declared and align with the flows and acceptance scenarios in the use case.
+
+The success criteria (SC-001..SC-005) are measurable and consistent with the use case expectations (history load and delivery latency, correctness of storage and duplicate suppression, offline delivery availability) and do not conflict with the flows.
+
+Minor recommendations (non-blocking):
+
+- Add explicit contract shapes in `specs/024-direct-messages/contracts/` for history retrieval and send endpoints to support contract tests and CI gating.
+- Document idempotency/dedupe keys and canonical header or body fields to ensure duplicate suppression tests can be authored and automated.
+- Add an observability/metrics task to capture message storage failures, moderation blocks, and delivery-latency samples to support SC evidence collection.
+
+Validation result: pass for UC-24 at the specification level (spec repeats UC flows and FRs are congruent; clarification-derived changes are acceptable). Implement the recommended contract and metrics docs before running automated contract/CI checks.
+
 ## UC-25
 
 Minor wording updates were made so the spec explicitly repeats both UC-25 trigger paths (first ranked entry and competitive profile view) and the temporary-storage extension behavior without losing the clarification-derived ranked-entry blocking rule.

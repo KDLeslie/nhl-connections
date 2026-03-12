@@ -521,6 +521,35 @@ Findings:
 
 Would you like me to apply the small CI/workflow and contract-test scaffolding patches now, or prepare diffs for review?
 
+## UC-24
+
+### Dependency Analysis
+
+I reviewed `specs/024-direct-messages/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The tasks follow the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (CRITICAL, blocking) → Phase 3 User Story 1 (US1) → Phase 4 Polish. This ordering is appropriate: migrations, auth/guard, and realtime/channel scaffolds are correctly placed in Phase 2 and explicitly block story work.
+- Contract, integration, realtime, and component tests (`T013`–`T023`) are placed before implementation tasks (`T024` onward). This enforces the test-first constraint and avoids the common anti-pattern of implementing behavior without machine-readable tests in place.
+- Parallelization markers (`[P]`) are used conservatively and consistently. The marked parallel tasks target distinct files in practice (tests under `backend/tests/...` and `frontend/tests/...`, models under `backend/src/social/models/...`, repositories under `backend/src/social/repositories/...`). I found no `[P]` tasks that would write the same file paths concurrently.
+- Within US1 the declared ordering is coherent: models & repositories precede services, services precede controllers/realtime/front-end consumers, and frontend composition follows backend contract/service completion.
+- Phase-level dependencies (Phase 2 blocking Phase 3) are explicit and intentional; polish tasks depend on the story implementation as expected.
+
+### Minor Notes
+
+- The tasks include explicit model and repository work for idempotency and rate-limit state (e.g., `T026`, `T031`, `T033`) which is good. However, machine-readable HTTP/realtime contracts are checked in `T013`–`T016` tests; earlier analysis flagged that the `specs/*/contracts` artifacts need updates (idempotency header name, 429 semantics). That is a specification/contract artifact gap, not a task-sequencing blocker — it should be addressed via `/speckit.specify` and then the contract tests (`T013`..`T016`) can be updated to assert the canonical shapes.
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the `specs/024-direct-messages/tasks.md` sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order.
+
+### Recommended Next Steps
+
+1. Run `/speckit.specify` to add the small machine-readable contract edits (idempotency field/header canonicalization, `429` / `Retry-After`, and dedupe response shape). This will make the contract tests (`T013`–`T016`) deterministic.
+2. After spec updates, run `/speckit.tasks` to ensure test files and contract assertions match the updated schemas and headers.
+
+Would you like me to apply the small contract/spec edits now (I can add `clientMessageId` to the `DirectMessageCreate` schema, define a canonical dedupe-response, and add `429`/`Retry-After`), or produce patch diffs for review first?
+
 ## UC-25
 
 There were two real task-sequencing issues in `specs/025-maintain-player-elo/tasks.md`, and both have been fixed.
