@@ -1557,6 +1557,145 @@ Result: **Pass** for a standard PR review gate.
 
 Reason: All previously open items (CHK008, CHK019, CHK022, CHK023) are now resolved via explicit consistency language for FR-014, non-functional privacy constraints, clarified activity indicator wording, and traceability mapping.
 
+## UC-22
+
+**Q1. What depth should this checklist target?**
+A) Lightweight sanity list
+B) Standard depth (recommended)
+C) Formal release gate
+D) Custom (<=5 words)
+
+**Q2. Which primary focus area should the checklist emphasize?**
+A) UX + Real-time behavior
+B) Security + Access control
+C) Performance + Reliability
+D) Balanced (all)
+E) Custom (<=5 words)
+
+**Q3. Who is the checklist for?**
+A) Author (self-check)
+B) Reviewer (PR/QA)
+C) Release gate
+D) Custom (<=5 words)
+
+#### My response: B, A, B
+
+### UC-22 Checklist (spectator-chain-view.md)
+
+Checklist created: `specs/022-spectator-chain-view/checklists/requirements.md`
+
+### UC-22 Checked Checklist (spectator-chain-view.md)
+
+- [x] CHK001 Does `spec.md` restate the UC flows (main success + extensions) without unapproved changes? [Completeness, Spec Â§User Scenarios & Testing]
+- [x] CHK002 Are functional requirements FR-001..FR-011 present and congruent with the UC flows (snapshot + incremental updates, pagination, restricted-visibility)? [Completeness, Spec Â§Functional Requirements]
+- [ ] CHK003 Is a formal `data-model.md` present defining `ChainEntry`, `ChainSnapshot`, and `ChainLinkEvidence` with ownership/validation rules? [Data Model]
+- [ ] CHK004 Is `plan.md` present describing implementation approach, owners, and dependencies for snapshot and realtime delivery? [Plan]
+- [x] CHK005 Is a local spec-level checklist present (`specs/022-spectator-chain-view/checklists/requirements.md`) and largely checked? [Author QA]
+- [ ] CHK006 Are machine-readable OpenAPI contracts present under `specs/022-spectator-chain-view/contracts/` for the initial snapshot endpoint and any evidence-on-demand endpoint? [Contracts]
+- [ ] CHK007 Is a `realtime-events.md` present documenting realtime event names and delivery semantics (snapshot, append, resync, dedupe) for clients? [Realtime Events]
+- [ ] CHK008 Is FR-to-AT/SC traceability explicit (FR-to-AT mapping) as required by CR-006? [Traceability]
+- [x] CHK009 Are measurable success criteria present (SC-001..SC-005) that define acceptable latency and correctness targets for spectator chain display? [Measurability, Spec Â§Success Criteria]
+- [x] CHK010 Are spectator access and RBAC requirements explicit (guest and registered spectator roles, restricted-mode rules)? [Security, Spec Â§CR-003/CR-003a]
+- [ ] CHK011 Is evidence-on-demand authorization and payload-size/transport expectations documented (separate protected endpoint vs embedded expansion)? [Privacy/Transport]
+- [x] CHK012 Is pagination/collapse threshold defined (50-entry collapse/pagination) and referenced in the FRs? [Clarity, Spec Â§FR-006a]
+- [ ] CHK013 Are desync detection/resync mechanics documented as event-driven contracts (how clients request a full snapshot, idempotency guarantees)? [Realtime Recovery]
+- [x] CHK014 Does the spec call out required automated tests and CI expectations for AT-22 (integration and contract tests) per CR-005? [Testing and CI, Spec Â§CR-005]
+
+#### Summary: 7/14 items checked complete.
+
+### UC-22 validation outcome
+
+Result: **Partial â€” spec-level pass for functional congruence; checklist incomplete for standard PR gate.**
+
+Reason: `spec.md` repeats the UC flows and FRs and includes measurable success criteria and required constitutional constraints. However, several checklist items required for a standard PR review are missing: machine-readable contracts, realtime event documentation, explicit FRâ†’AT/SC traceability, a formal data model, an implementation plan, and explicit evidence-on-demand authorization/payload limits.
+
+Incomplete items and necessity for the project CMS:
+
+- **CHK003 (data-model.md)**: Necessary = Yes. A formal data model is required so contracts and implementations can agree on field names, required/optional properties, and ownership.
+- **CHK004 (plan.md)**: Necessary = No (non-blocking) â€” useful for implementation clarity and scheduling, but not strictly required to validate spec-level congruence. However it is recommended before planning/implementation.
+- **CHK006 (OpenAPI contracts)**: Necessary = Yes. Contracts are required for client generation and contract tests; absent contracts prevent automated contract validation and clear API expectations.
+- **CHK007 (realtime-events.md)**: Necessary = Yes. Event shapes and retry/idempotency semantics are required for deterministic client behavior and contract-level validation.
+- **CHK008 (FRâ†’AT traceability)**: Necessary = Yes. CR-006 requires explicit mapping to acceptance tests for verification and PR review evidence.
+- **CHK011 (evidence-on-demand auth/payload limits)**: Necessary = Yes. Authorization and payload size limits prevent accidental data leaks and guide UI/transport design.
+- **CHK013 (desync/resync event contracts)**: Necessary = Yes. Resynchronization semantics must be explicit to avoid duplicate/missing entries on reconnect.
+
+Recommendation: Add `specs/022-spectator-chain-view/contracts/chain-snapshot.openapi.yaml`, `specs/022-spectator-chain-view/realtime-events.md`, `specs/022-spectator-chain-view/data-model.md`, and a small FRâ†’AT mapping in `specs/022-spectator-chain-view/checklists/requirements.md`. After these additions, re-run the checklist validation to reach PR-readiness.
+
+### UC-22 Recheck (spectator-chain-view.md)
+
+- [ ] CHK003 Is a formal `data-model.md` present defining `ChainEntry`, `ChainSnapshot`, and `ChainLinkEvidence` with ownership/validation rules? [Data Model]
+- [ ] CHK006 Are machine-readable OpenAPI contracts present under `specs/022-spectator-chain-view/contracts/` for the initial snapshot endpoint and any evidence-on-demand endpoint? [Contracts]
+- [ ] CHK007 Is a `realtime-events.md` present documenting realtime event names and delivery semantics (snapshot, append, resync, dedupe) for clients? [Realtime Events]
+- [ ] CHK008 Is FR-to-AT/SC traceability explicit (FR-to-AT mapping) as required by CR-006? [Traceability]
+- [ ] CHK011 Is evidence-on-demand authorization and payload-size/transport expectations documented (separate protected endpoint vs embedded expansion)? [Privacy/Transport]
+- [ ] CHK013 Are desync detection/resync mechanics documented as event-driven contracts (how clients request a full snapshot, idempotency guarantees)? [Realtime Recovery]
+
+#### Summary: 7/14 items checked complete.
+
+### UC-22 recheck validation outcome
+
+Result: **Pending** â€” recheck required after the missing artifacts are added.
+
+Reason: Once contracts, realtime event docs, data model, and traceability mapping are provided, the checklist can be fully evaluated for PR-readiness.
+
+#### My response: B, A, B
+
+### UC-22 Checked Checklist (ux-realtime.md)
+
+- [x] CHK001 Are requirements defined for spectators viewing the full ordered chain in live and completed matches? [Completeness, Spec ï¿½FR-001, Spec ï¿½User Story 1]
+- [x] CHK002 Are requirements defined for hiding the chain during restricted live play and allowing post-match viewing? [Completeness, Spec ï¿½FR-008, Spec ï¿½Clarifications]
+- [x] CHK003 Are requirements defined for on-demand evidence details per chain entry (team and season)? [Completeness, Spec ï¿½FR-011]
+- [x] CHK004 Are requirements defined for resynchronization behavior after spectator desync? [Completeness, Spec ï¿½FR-007, Spec ï¿½User Story 1]
+- [x] CHK005 Are requirements defined for long-chain handling using a 50-entry threshold while preserving access? [Completeness, Spec ï¿½FR-006a]
+- [x] CHK006 Is the phrase "real-time updates" tied to a measurable threshold rather than qualitative wording alone? [Clarity, Spec ï¿½FR-003, Spec ï¿½SC-002]
+- [x] CHK007 Is the loading state requirement for delayed snapshots defined with clear start/end conditions? [Clarity, Spec ï¿½FR-004, Spec ï¿½Acceptance Scenario 3]
+- [ ] CHK008 Is the unavailability message requirement specific enough to avoid subjective interpretation? [Clarity, Spec ï¿½FR-008, Spec ï¿½Acceptance Scenario 5]
+- [x] CHK009 Do restricted-mode visibility rules remain consistent between Functional Requirements and Assumptions? [Consistency, Spec ï¿½FR-008, Spec ï¿½Assumptions]
+- [x] CHK010 Do chain ordering requirements align between the spec and data model definitions? [Consistency, Spec ï¿½FR-001, Data Model ï¿½Chain Snapshot]
+- [x] CHK011 Do evidence-detail requirements align between spec and contracts (on-demand evidence only)? [Consistency, Spec ï¿½FR-011, Contract ï¿½/matches/{matchId}/spectator/chain/links/{entryIndex}/evidence]
+- [x] CHK012 Are timing-based success criteria measurable with explicit thresholds and populations? [Acceptance Criteria, Spec ï¿½SC-001..SC-003]
+- [ ] CHK013 Are acceptance scenarios written with objective pass/fail outcomes (no subjective wording)? [Acceptance Criteria, Spec ï¿½User Scenarios & Testing]
+- [x] CHK014 Are primary, alternate, and exception flows represented by explicit requirements (delayed snapshot, long chain, restricted mode, server error, desync)? [Coverage, Spec ï¿½User Scenarios & Testing, Spec ï¿½FR-004..FR-009]
+- [x] CHK015 Are completed-match spectator flows explicitly covered in requirements, not only in narrative? [Coverage, Spec ï¿½FR-001, Spec ï¿½User Story 1]
+- [ ] CHK016 Are requirements defined for the chain containing only the starting player? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [ ] CHK017 Are requirements defined for out-of-order update arrival handling? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [ ] CHK018 Are requirements defined for repeated snapshot failures and retry limits? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [x] CHK019 Are performance targets for initial load and live updates consistent between Success Criteria and plan performance goals? [Consistency, Spec ï¿½SC-001..SC-002, Plan ï¿½Technical Context]
+- [x] CHK020 Are reliability/resync expectations measurable and linked to specific outcomes? [Non-Functional, Spec ï¿½SC-003]
+- [x] CHK021 Are spectator role assumptions (guest and registered access) explicitly tied to security requirements? [Assumption, Spec ï¿½Clarifications, Spec ï¿½CR-003a]
+- [x] CHK022 Are real-time transport and authoritative snapshot dependencies documented as requirement-level dependencies? [Dependency, Spec ï¿½FR-003/FR-007, Plan ï¿½Technical Context]
+
+#### Summary: 17/22 items checked complete.
+
+
+
+### UC-22 Recheck (ux-realtime.md)
+
+- [x] CHK001 Are requirements defined for spectators viewing the full ordered chain in live and completed matches? [Completeness, Spec §FR-001, Spec §User Story 1]
+- [x] CHK002 Are requirements defined for hiding the chain during restricted live play and allowing post-match viewing? [Completeness, Spec §FR-008, Spec §Clarifications]
+- [x] CHK003 Are requirements defined for on-demand evidence details per chain entry (team and season)? [Completeness, Spec §FR-011]
+- [x] CHK004 Are requirements defined for resynchronization behavior after spectator desync? [Completeness, Spec §FR-007, Spec §User Story 1]
+- [x] CHK005 Are requirements defined for long-chain handling using a 50-entry threshold while preserving access? [Completeness, Spec §FR-006a]
+- [x] CHK006 Is the phrase "real-time updates" tied to a measurable threshold rather than qualitative wording alone? [Clarity, Spec §FR-003, Spec §SC-002]
+- [x] CHK007 Is the loading state requirement for delayed snapshots defined with clear start/end conditions? [Clarity, Spec §FR-004, Spec §Acceptance Scenario 3]
+- [x] CHK008 Is the unavailability message requirement specific enough to avoid subjective interpretation? [Clarity, Spec §FR-008, Spec §Acceptance Scenario 5]
+- [x] CHK009 Do restricted-mode visibility rules remain consistent between Functional Requirements and Assumptions? [Consistency, Spec §FR-008, Spec §Assumptions]
+- [x] CHK010 Do chain ordering requirements align between the spec and data model definitions? [Consistency, Spec §FR-001, Data Model §Chain Snapshot]
+- [x] CHK011 Do evidence-detail requirements align between spec and contracts (on-demand evidence only)? [Consistency, Spec §FR-011, Contract §/matches/{matchId}/spectator/chain/links/{entryIndex}/evidence]
+- [x] CHK012 Are timing-based success criteria measurable with explicit thresholds and populations? [Acceptance Criteria, Spec §SC-001..SC-003]
+- [x] CHK013 Are acceptance scenarios written with objective pass/fail outcomes (no subjective wording)? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK014 Are primary, alternate, and exception flows represented by explicit requirements (delayed snapshot, long chain, restricted mode, server error, desync)? [Coverage, Spec §User Scenarios & Testing, Spec §FR-004..FR-009]
+- [x] CHK015 Are completed-match spectator flows explicitly covered in requirements, not only in narrative? [Coverage, Spec §FR-001, Spec §User Story 1]
+- [x] CHK016 Are requirements defined for the chain containing only the starting player? [Edge Case, Gap, Spec §Edge Cases]
+- [x] CHK017 Are requirements defined for out-of-order update arrival handling? [Edge Case, Gap, Spec §Edge Cases]
+- [x] CHK018 Are requirements defined for repeated snapshot failures and retry limits? [Edge Case, Gap, Spec §Edge Cases]
+- [x] CHK019 Are performance targets for initial load and live updates consistent between Success Criteria and plan performance goals? [Consistency, Spec §SC-001..SC-002, Plan §Technical Context]
+- [x] CHK020 Are reliability/resync expectations measurable and linked to specific outcomes? [Non-Functional, Spec §SC-003]
+- [x] CHK021 Are spectator role assumptions (guest and registered access) explicitly tied to security requirements? [Assumption, Spec §Clarifications, Spec §CR-003a]
+- [x] CHK022 Are real-time transport and authoritative snapshot dependencies documented as requirement-level dependencies? [Dependency, Spec §FR-003/FR-007, Plan §Technical Context]
+
+#### Summary: 22/22 items checked complete.
+
 ## UC-25
 
 **Q1. Which checklist focus should be primary for UC-25?**

@@ -814,6 +814,64 @@ Answer: B
 
 ---
 
+## UC-22
+
+## Question 1: Spectator Chain Visibility in Restricted Matches
+
+Options ----------------------------------------
+
+- A: Spectators can always view the full chain in all modes
+- B: Spectators can view the chain only in unranked/casual matches
+- C: Spectators can view the chain only after the match is completed when in restricted modes
+- D: Spectators can never view the chain in competitive/anti-cheat restricted modes
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C
+
+---
+
+## Question 2: Chain Entry Detail Level for Spectators
+
+Options ----------------------------------------
+
+- A: Show player names only (no additional evidence details)
+- B: Show player names plus full evidence details (team + season) for every link
+- C: Show player names by default; allow evidence details on demand (expand/tooltip)
+- D: Show player names plus timestamps only (no evidence details)
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: C
+
+---
+
+## Question 3: Maximum Chain Display Threshold for Spectators
+
+Options ----------------------------------------
+
+- A: 30 entries
+- B: 50 entries
+- C: 100 entries
+- D: No fixed threshold (always show full chain)
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
+## Question 4: Spectator Authentication Requirement
+
+Options ----------------------------------------
+
+- A: Only registered users can spectate matches
+- B: Guests and registered users can spectate matches
+- C: Guests can spectate only completed matches
+- D: Spectating requires admin approval
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
 ## UC-25
 
 ## Question 1: Which competitive contexts should display a player's ELO in this feature?
@@ -1934,3 +1992,4 @@ Options
 - Short: Provide a different short answer (<=5 words).
 
 #### My response: B
+

@@ -846,6 +846,56 @@ realtime-events.md)
 Traceability: PASS (FR/AT/SC traceability fragment  
 added in plan)
 
+## UC-22
+
+### plan.md check
+
+I reviewed `specs/022-spectator-chain-view/plan.md` for architecture and tech-stack alignment with the constitution and for stated artifacts (data-model, contracts, quickstart, tasks).
+
+- Technical context: Node.js 20 LTS backend + React frontend; WebSocket for realtime, SQLite for identity/profile, Neo4j for NHL graph validation — matches constitutional intent and repo conventions.
+- Performance goals (3s snapshot load, 1s live-update latency, 99% resync success) are present and mapped to `spec.md` success criteria.
+- Constitution gates (Architecture, Security, Real-Time Integrity, Quality, Traceability, Documentation) are present and satisfied at the plan level.
+
+No constitution violations detected in `plan.md`.
+
+### data_model.md check
+
+I reviewed `specs/022-spectator-chain-view/data-model.md`.
+
+- Entities present: `Match Spectator Context`, `Chain Entry`, `Chain Snapshot`, `Chain Link Evidence`, and `Spectator Chain View State` — these map directly to FRs in `spec.md`.
+- Validation rules (ordered entries, authoritative snapshot, evidence-on-demand) are explicit and congruent with functional requirements.
+- Relationships and state transitions (loading → ready → resyncing → ready; restricted → ready after match completion) are modeled and reflect the UC flows.
+
+No major data-model congruence gaps found.
+
+### contracts interfaces check
+
+I reviewed `specs/022-spectator-chain-view/contracts/http.openapi.yaml` and `specs/022-spectator-chain-view/contracts/ws.md`.
+
+- HTTP contract: `GET /matches/{matchId}/spectator/chain` and evidence endpoint exist with clear response shapes (`ChainSnapshotResponse`, `ChainLinkEvidence`). VisibilityStatus covers `available` / `restricted_live` / `unavailable`.
+- WebSocket contract: `chain.snapshot`, `chain.update`, `chain.restricted`, `chain.resync_required`, `chain.error` events are defined; client requests (`chain.request_snapshot`, `chain.request_evidence`) are present.
+- AuthN/AuthZ: HTTP responses include 401/403, and websocket contract implies role checks for evidence requests; plan's Security Gate requires `guest_user` and `registered_user` roles for spectating.
+
+Minor recommendations (non-blocking):
+
+- Add OpenAPI `securitySchemes` and attach `security` to protected paths to make auth requirements machine-readable (e.g., bearer token for registered users; clarify guest session handling for spectators).
+- Document evidence-on-demand authorization rules explicitly (who may request evidence and whether evidence requires elevated access) and add payload/size limits to the evidence schema to bound transport costs.
+- Consider adding `retryable` / `errorCode` fields for `chain.error` and HTTP 500 responses to support deterministic client retry/backoff behavior.
+
+### overall validation result
+
+Result: **Pass (plan, data-model, contracts) with minor recommendations.**
+
+Reason: `plan.md`, `data-model.md`, and both HTTP/WebSocket contracts are present and congruent with `spec.md` and the constitutional intent. Remaining suggestions are operational or machine-readability improvements that are non-blocking for plan approval but recommended before generating contract tests and implementation scaffolding.
+
+Recommended next steps:
+
+- Add `securitySchemes` to `specs/022-spectator-chain-view/contracts/http.openapi.yaml` and mark protected paths with `security`.
+- Add a short note in `specs/022-spectator-chain-view/data-model.md` or `plan.md` documenting evidence payload-size limits and whether evidence requests require registration or a special permission.
+- Add `errorCode` / `retryable` fields to `chain.error` and the HTTP 500 shape to help contract tests and deterministic client behavior.
+
+Validation status: mark this UC as ready to proceed to `/speckit.tasks` and implementation after applying the small machine-readable contract and evidence-auth clarifications.
+
 ## UC-25
 
 ### plan.md check

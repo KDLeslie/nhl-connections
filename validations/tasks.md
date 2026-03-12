@@ -463,6 +463,33 @@ So, there are no invalid blocking dependencies in the UC-21 task sequence. The b
 
 **Pass.** Task sequencing is coherent and contains no invalid blockers. Proceed to implementation after resolving the small realtime-event documentation gap (optional but recommended to support contract/realtime tests).
 
+## UC-22
+
+### Dependency Analysis
+
+I reviewed `specs/022-spectator-chain-view/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that write the same files, ordering contradictions between the phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The tasks follow the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (blocking) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 is correctly marked as blocking and must be completed before User Story 1 work begins because it establishes spectator auth, snapshot/resync helpers, and retry/metrics helpers.
+- Parallel markers (`[P]`) are used for tasks that target distinct files and helper modules (for example `T005`, `T006`, `T007`, `T008`, `T010`, `T011`). I found no `[P]` tasks that would write the same file paths concurrently.
+- User Story 1 tests (`T012`–`T022`) and implementation tasks (`T023`–`T037`) are annotated to run in parallel where safe; tests are front‑loaded and implementation tasks depend on the foundational artifacts, which is intentional and correct.
+- The contract/WS tests are present and required by the Tasks file; the minor contract enhancements (auth, error shape, resync/version fields) are spec-level clarifications and do not introduce task-sequencing blockers.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- All functional requirements for UC-22 (snapshot, realtime updates, restricted visibility, desync/resync, evidence-on-demand, read-only guarantees, pagination/collapse behavior) are covered by tasks mapped to tests and implementation tasks in `specs/022-spectator-chain-view/tasks.md` (T012–T037).
+- Critical path is intentional and expected: Setup (T001..T003) → Foundational (T004..T011) → Contract & integration tests (T012..T022) → Implementation (T023..T037) → Polish (T038..T039).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-22 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Observations & Recommended Next Steps
+
+- Although sequencing is valid, the analyze pass identified small contract/spec clarifications (added here: `bearerAuth`, `ErrorResponse` schema, `snapshotVersion`/`lastEntryIndex`, WS resync/version/retry flags). These are spec-level improvements and should be included in contract tests (T012, T013) and in the implementation tasks that validate responses (`T023`, `T026`).
+- Recommended immediate actions: run OpenAPI linting and WS contract tests, and add a short spec note about evidence-on-demand auth and payload-size guidance in `specs/022-spectator-chain-view/spec.md` or `data-model.md`.
+
 ## UC-25
 
 There were two real task-sequencing issues in `specs/025-maintain-player-elo/tasks.md`, and both have been fixed.

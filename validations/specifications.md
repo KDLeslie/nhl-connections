@@ -552,6 +552,27 @@ Minor recommendations (non-blocking):
 
 Validation result: pass for UC-21 at the specification level (spec repeats UC flows and FRs are congruent; clarifications are allowed and accepted).
 
+## UC-22
+
+I located `specs/022-spectator-chain-view/spec.md` and compared it to the use case at `UCs/UC-22.md`.
+
+- The spec restates the main success scenario (spectator opens the Chain view, receives an authoritative snapshot, sees the chain in chronological order with the most recent entry highlighted, and receives real-time appends) and enumerates the extensions (mid-match joins with loading snapshot, long-chain pagination/collapse, desync/resync, restricted-visibility during live play, server errors). Acceptance scenarios align with the UC flows and `ATs/AT-22.md`.
+- Functional requirements FR-001..FR-011 (spectator chain access, recent-entry visual distinction, real-time updates, loading state for snapshots, no-partial-view guarantees, pagination/collapse threshold, desync detection+snapshot recovery, restricted-mode hiding with post-match availability, clear error + safe fallback, spectator UI immutability with respect to match state, evidence-on-demand) are present and map directly to the UC flows.
+- Clarifications captured in the spec (spectator visibility rules for restricted modes, default name-only display with evidence-on-demand, 50-entry collapse threshold, guest and registered spectator roles allowed) resolve open issues from the use case and are valid additions under the project's clarification policy.
+
+Minor recommendations (non-blocking at the spec level, but useful for downstream contract/implementation work):
+
+- Add explicit traceability links to `ATs/AT-22.md` and `SCs/SC-22.md` in the `spec.md` or `checklists/requirements.md` to satisfy CR-006 automated traceability checks.
+- Add a `contracts/` directory with machine-readable API shapes for the initial snapshot endpoint and the incremental realtime events (names, position, evidence reference, timestamps). This will enable contract-level automated validation and reduce integration risk.
+- Document realtime event names and delivery semantics (e.g., `chain.snapshot`, `chain.append`, `chain.resync_requested`) and required idempotency/dedup guarantees for clients to avoid duplicates on reconnect.
+- Clarify whether evidence-on-demand requires a separate protected endpoint (authorization) or can be embedded as-expansion payloads on demand; add expected payload size limits for evidence to the spec to inform UI/transport decisions.
+
+Key entities (`Chain Entry`, `Chain Snapshot`, `Chain Link Evidence`, `Spectator Permission Rule`, `Spectator Chain View State`) and assumptions (server-authoritative chain, snapshot + incremental updates, 50-entry collapse threshold) are present and traceable to FRs and the UC flows.
+
+The success criteria are measurable and aligned to performance and correctness goals in the spec (SC-001..SC-005).
+
+Validation result: pass for UC-22 at the specification level (spec repeats UC flows and FRs are congruent; clarification-derived changes are acceptable). Ensure the recommended contract and realtime-event docs are added before running automated contract checks.
+
 ## UC-25
 
 Minor wording updates were made so the spec explicitly repeats both UC-25 trigger paths (first ranked entry and competitive profile view) and the temporary-storage extension behavior without losing the clarification-derived ranked-entry blocking rule.
