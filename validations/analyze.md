@@ -2219,6 +2219,194 @@ Suggested commands:
 - Rationale: these changes make resync semantics machine-readable, enable deterministic client retry behavior, and provide explicit auth scheme for contract testing and client implementation.
 - Recommended next steps: run OpenAPI linting and contract tests; add a short note in `spec.md` and `data-model.md` documenting evidence-on-demand auth and payload-size guidance; and add server-side enforcement of `snapshotVersion`/lastEntryIndex ordering.
 
+## UC-23
+
+### Specification Analysis Report
+
+| ID  | Category               | Severity | Location(s)                                                                                     | Summary                                                                                                                                                                                               | Recommendation                                                                                           |
+| --- | ---------------------- | -------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment | CRITICAL | `specs/023-lobby-chat/tasks.md`                                                                 | Frontend component folders did not have explicit component-local test and Storybook tasks for all changed components, which conflicted with the constitution requirement for per-component packaging. | Add explicit test and Storybook tasks for `LobbyChatComposer`, `LobbyChatHistory`, and `LobbyChatPanel`. |
+| C2  | Constitution Alignment | HIGH     | `specs/023-lobby-chat/tasks.md`, `specs/023-lobby-chat/spec.md`                                 | `CR-005` required CI merge criteria aligned to AT-23, but the task list only created tests and did not include CI execution/evidence tasks.                                                           | Add explicit CI workflow and CI evidence tasks.                                                          |
+| G1  | Coverage Gap           | HIGH     | `specs/023-lobby-chat/spec.md`, `specs/023-lobby-chat/tasks.md`                                 | `SC-001`, `SC-002`, `SC-004`, and `SC-005` had no explicit measurement tasks. Behavioral tests existed, but threshold validation work was missing.                                                    | Add concrete latency, ordering, history-load, and usability validation tasks.                            |
+| U1  | Underspecification     | HIGH     | `specs/023-lobby-chat/tasks.md`                                                                 | Several tasks targeted directories instead of exact file paths, so they were not immediately executable.                                                                                              | Replace directory-scoped tasks with exact file-path tasks.                                               |
+| G2  | Coverage Gap           | MEDIUM   | `specs/023-lobby-chat/spec.md`, `specs/023-lobby-chat/tasks.md`                                 | `FR-005c` required moderation-event recording without over-retaining blocked content, but no explicit implementation task covered the retention boundary.                                             | Add a dedicated moderation audit retention task.                                                         |
+| G3  | Coverage Gap           | MEDIUM   | `specs/023-lobby-chat/spec.md`, `specs/023-lobby-chat/plan.md`, `specs/023-lobby-chat/tasks.md` | `CR-002` declared SQLite/Neo4j ownership boundaries, but no explicit verification task preserved that boundary.                                                                                       | Add a boundary-verification task.                                                                        |
+| D1  | Duplication            | LOW      | `specs/023-lobby-chat/spec.md`                                                                  | The Edge Cases section repeated several resolved issues in both question and declarative form.                                                                                                        | Remove the question-form duplicates and keep the resolved statements.                                    |
+
+**Coverage Summary Table (before remediation):**
+
+| Requirement Key                                 | Has Task? | Task IDs               | Notes                                    |
+| ----------------------------------------------- | --------- | ---------------------- | ---------------------------------------- |
+| preserve-frontend-backend-boundaries            | Yes       | T001-T004              | Structural setup covered                 |
+| declare-sqlite-neo4j-runtime-boundaries         | No        | —                      | Missing explicit task before remediation |
+| define-authentication-rbac-and-chat-permissions | Yes       | T005, T007, T011, T013 | Covered                                  |
+| define-automated-tests-and-ci-merge-criteria    | Partial   | T011-T014              | Tests existed; CI criteria missing       |
+| measure-delivery-latency-target                 | No        | —                      | Missing before remediation               |
+| measure-ordering-consistency-target             | No        | —                      | Missing before remediation               |
+| measure-history-load-target                     | No        | —                      | Missing before remediation               |
+| measure-first-press-usability-target            | No        | —                      | Missing before remediation               |
+
+**Metrics (before remediation):**
+
+- Total Requirements: **40**
+- Total Tasks: **30**
+- Coverage %: **87.5%**
+- Ambiguity Count: **0**
+- Duplication Count: **1**
+- Critical Issues Count: **1**
+
+#### My actions:
+
+Validation decision: **Did not pass** for progression to implementation yet.
+
+Chosen actions (and why):
+
+1. **Refine `tasks.md`**
+   - **Why**: The critical and high-severity issues were all task-layer gaps: constitution-required component packaging, CI evidence, explicit non-functional measurement, exact file-path execution, moderation retention handling, and CR-002 boundary verification.
+   - **Expected outcome**: `tasks.md` becomes concrete, executable, and fully aligned with spec/plan/constitution.
+
+2. **Refine `spec.md` edge-case wording**
+   - **Why**: The remaining duplication was low severity and localized to the Edge Cases section.
+   - **Expected outcome**: Remove redundant question-form bullets and keep the resolved edge-case statements only.
+
+Go/no-go recommendation:
+
+- **No-go** until the task list is refined to close `C1`, `C2`, `G1`, `U1`, `G2`, and `G3`.
+
+#### My actions:
+
+Validation decision: **Pass after remediation**.
+
+Chosen actions (and why):
+
+1. **Rebuilt `specs/023-lobby-chat/tasks.md` with exact file targets**
+   - Replaced directory-scoped setup and documentation tasks with explicit file-path tasks.
+   - Added component-local test files for `LobbyChatComposer`, `LobbyChatHistory`, and `LobbyChatPanel`.
+   - Added Storybook files for all three changed frontend components.
+   - Added CI workflow and CI evidence tasks in `.github/workflows/ci.yml` and `specs/023-lobby-chat/ci-checklist.md`.
+   - Added SC threshold-validation tasks for delivery latency, ordering consistency, history-load latency, and first-send usability.
+   - Added explicit moderation-retention implementation task and SQLite/Neo4j boundary verification task.
+
+2. **Cleaned duplicated Edge Cases in `specs/023-lobby-chat/spec.md`**
+   - Removed the redundant question-form bullets and kept only the resolved requirement-aligned edge cases.
+
+Go/no-go recommendation:
+
+- **Go**. No critical blockers remain for UC-23 progression.
+
+---
+
+After applying the remediations above, the following metrics were found:
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+Primarily setup, documentation, CI, and validation-support tasks not tied to a single functional requirement key, which is expected:
+
+- `T001`, `T002`, `T003`, `T004`, `T005`, `T011`, `T012`, `T013`, `T040`, `T041`, `T042`, `T043`, `T044`, `T045`, `T046`
+
+### Metrics
+
+- Total Requirements (FR + CR + SC): **40**
+- Total Tasks: **46**
+- Coverage % (requirements with >=1 mapped task): **100%**
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking UC-23 issues remain from this analyze pass.
+- You can proceed to implementation.
+
+Suggested commands:
+
+- `Run /speckit.implement`
+
+### UC-23 rerun/refinement
+
+Status: **pass after rerun**
+
+Rerun notes:
+
+- Re-ran the analyze workflow against `specs/023-lobby-chat/spec.md`, `specs/023-lobby-chat/plan.md`, and `specs/023-lobby-chat/tasks.md` after the task-list and spec cleanups.
+- The earlier constitution packaging issue is closed: frontend component work now includes explicit component code, component-local tests, and Storybook files for `LobbyChatComposer`, `LobbyChatHistory`, and `LobbyChatPanel`.
+- The earlier CI/merge-gate gap is closed: `tasks.md` now includes explicit CI workflow and CI evidence tasks.
+- The earlier SC measurement gaps are closed: `tasks.md` now includes explicit latency, ordering, history-load, and usability validation tasks.
+- The earlier exact-file-path issue is closed: setup, documentation, and validation tasks now target concrete files rather than directories.
+- The earlier FR-005c moderation-retention coverage gap is closed by the explicit moderation audit retention task.
+- The earlier CR-002 data-boundary gap is closed by the explicit SQLite/Neo4j no-write boundary verification task.
+- The earlier edge-case duplication in `spec.md` is closed.
+
+Conclusion: the UC-23 analyze findings are resolved. No remaining constitution conflicts, high-severity coverage gaps, or task-executability issues were found in the rerun.
+
+Updated rerun metrics:
+
+- Total Requirements (FR + CR + SC): **40**
+- Total Tasks: **46**
+- Coverage % (requirements with >=1 mapped task): **100%**
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+
+## UC-23
+
+## Specification Analysis Report
+
+| ID  | Category               | Severity | Location(s)                                                     | Summary                                                                                                      | Recommendation                                                                                     |
+| --- | ---------------------- | -------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment | CRITICAL | spec.md:CR-005, tasks.md:T012                                    | CI enforcement task listed but not implemented; CI must run contract+integration gates per constitution.     | Implement `T012` and ensure `.github/workflows/ci.yml` runs contract and integration suites on PRs.   |
+| U1  | Underspecification     | HIGH     | spec.md:FR-006, contracts/http.openapi.yaml:429 example         | Rate-limit shape exists, but the contract does not standardize `Retry-After` header usage for HTTP 429.      | Add explicit `Retry-After` header guidance and ensure contract tests assert the header and JSON fields. |
+| U2  | Underspecification     | HIGH     | spec.md:FR-012, contracts/ws.md                                   | Duplicate suppression/idempotency behavior is described but server-side dedupe acceptance criteria not declared.| Define exact dedupe semantics (time window, clientMessageId canonicalization) in spec/data-model.       |
+| G1  | Coverage Gap           | MEDIUM   | tasks.md:T014-T023, T036                                          | Contract and integration tests for HTTP/WS and observability tasks are listed but not yet created.           | Implement T014-T023 and T036 before implementation to satisfy CI and test gates.                     |
+| I1  | Inconsistency          | LOW      | spec.md:Success Criteria vs plan.md:performance targets          | SC timing targets are explicit but test tasks reference production-like thresholds; ensure test harness capability.| Confirm test environment and tooling for performance assertions or relax wording to match achievable CI. |
+
+### Coverage Summary Table
+
+| Requirement Key                         | Has Task? | Task IDs                       | Notes                                            |
+| --------------------------------------- | --------- | ------------------------------ | ------------------------------------------------ |
+| send-and-broadcast                      | No        | T028, T029                     | Implementation tasks exist but not completed     |
+| validate-and-reject                     | No        | T026, T027                     | Validation/moderation service not implemented     |
+| rate-limit-and-cooldown                 | No        | T009, T021, T022               | Rate-limiter helpers exist but need tests        |
+| history-bootstrap                       | No        | T025, T029                     | History service exists but not implemented/tests |
+| lock-on-match-start                     | No        | T030, T033                     | Lock events and UI handling pending              |
+| dedupe-idempotency                      | No        | T010, T028                     | Dedupe store/service task pending                 |
+
+### Constitution Alignment Issues
+
+- **C1 (CRITICAL)**: Required CI gate task `T012` is present in tasks.md but not implemented; ensure CI runs contract and integration tests before merge.
+
+### Unmapped Tasks
+
+- Many `Phase 1` and `Phase 2` tasks remain uncompleted (T001..T013). These are expected setup/foundation work but block implementation readiness.
+
+### Metrics
+
+- Total Requirements (FR + CR + SC): **20** (12 FR + 4 CR + 4 SC)
+- Total Tasks referenced: **36**
+- Coverage % (requirements with >=1 mapped task): **100%** (20/20) — mappings exist, but tasks remain unimplemented.
+- Ambiguity Count: **1**
+- Duplication Count: **0**
+- Critical Issues Count: **1**
+
+## Next Actions
+
+- Resolve the **CRITICAL** CI enforcement gap by implementing `T012` (CI workflow) and ensuring contract + integration suites are wired into `.github/workflows/ci.yml`.
+- Standardize idempotency/dedupe semantics in `specs/023-lobby-chat/data-model.md` (time window, canonical key) and update `contracts/*` accordingly.
+- Add explicit `Retry-After` header guidance for HTTP 429 responses and assert it in `backend/tests/contract/*`.
+- Implement contract tests `T014`/`T015` and integration tests `T016`..`T023` before merging; add observability metrics task `T036`.
+- After the above, re-run `/speckit.analyze` to confirm critical issues count is 0.
+
+### Validation decision: **Did not pass** (blocking issues exist)
+
+**Rationale**: Task sequencing in `specs/023-lobby-chat/tasks.md` is coherent and correctly marks Phase 2 as blocking; however, foundational and CI/test tasks required to satisfy constitution and CI gates are not yet implemented. These are blocking for safe progression to implementation and for CI contract enforcement.
+
+---
+
 # UC-29
 
 ## Specification Analysis Report

@@ -872,6 +872,50 @@ Options ----------------------------------------
 
 ---
 
+## UC-23
+
+## Question 1: Lobby Chat Retention Scope
+
+Options ----------------------------------------
+
+- A: Persist all lobby chat for the full session and keep it after the lobby ends
+- B: Keep only recent messages during the lobby session; clear when the lobby ends
+- C: Persist chat across lobby and match as a continuous thread
+- D: No history at all; only live messages
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
+## Question 2: Lobby-to-Match Chat Transition Policy
+
+Options ----------------------------------------
+
+- A: Lobby chat continues during match (same channel)
+- B: Lobby chat locks at match start; display a clear locked-state message
+- C: Lobby chat switches to in-match chat channel automatically
+- D: Chat is disabled entirely once match starts (no new channel)
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
+## Question 3: Moderation Fallback When Moderation Service Is Unavailable
+
+Options ----------------------------------------
+
+- A: Allow messages without moderation (fail open)
+- B: Block messages and show a temporary-unavailable warning (fail closed)
+- C: Queue messages until moderation returns, then deliver if approved
+- D: Disable chat for the lobby until moderation is restored
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
 ## UC-25
 
 ## Question 1: Which competitive contexts should display a player's ELO in this feature?
@@ -1992,4 +2036,3 @@ Options
 - Short: Provide a different short answer (<=5 words).
 
 #### My response: B
-

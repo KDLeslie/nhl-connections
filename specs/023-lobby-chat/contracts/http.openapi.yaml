@@ -1,0 +1,364 @@
+openapi: 3.0.3
+info:
+  title: Lobby Chat API
+  version: 1.1.0
+  description: >
+    Machine-readable HTTP contract for lobby chat history retrieval and message submission.
+    Contracts use structured success and error payloads so contract tests and scaffolding can
+    be generated directly from this file.
+servers:
+  - url: /api
+security:
+  - sessionAuth: []
+tags:
+  - name: LobbyChat
+    description: Lobby chat history and send operations for authenticated lobby participants
+paths:
+  /lobbies/{lobbyId}/chat/messages:
+    get:
+      tags: [LobbyChat]
+      summary: Get recent lobby chat history
+      description: >
+        Returns up to the 50 most recent messages from the active lobby session for an authenticated
+        lobby participant whose chat permission allows history access.
+      operationId: getLobbyChatHistory
+      security:
+        - sessionAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LobbyId"
+      responses:
+        "200":
+          description: Recent chat history returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LobbyChatHistory"
+        "401":
+          description: Request is unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                unauthenticated:
+                  value:
+                    errorCode: CHAT_UNAUTHENTICATED
+                    category: authentication
+                    message: Authentication is required to access lobby chat.
+                    retryable: false
+                    details:
+                      operation: history
+        "403":
+          description: Participant is not allowed to view history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                banned:
+                  value:
+                    errorCode: CHAT_HISTORY_FORBIDDEN
+                    category: authorization
+                    message: You are banned from lobby chat.
+                    retryable: false
+                    details:
+                      permissionState: banned
+        "404":
+          description: Lobby does not exist or requester is not a participant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Recent history could not be loaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                unavailable:
+                  value:
+                    errorCode: CHAT_HISTORY_UNAVAILABLE
+                    category: dependency
+                    message: Recent lobby chat is unavailable right now.
+                    retryable: true
+                    details:
+                      operation: history
+    post:
+      tags: [LobbyChat]
+      summary: Send a lobby chat message
+      description: >
+        Sends a lobby chat message for an authenticated lobby participant. `clientMessageId`
+        is the idempotency key used to suppress duplicate delivery across retries and reconnects.
+      operationId: createLobbyChatMessage
+      security:
+        - sessionAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LobbyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LobbyMessageCreate"
+      responses:
+        "201":
+          description: Message accepted and delivered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LobbyMessage"
+        "400":
+          description: Validation failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                empty:
+                  value:
+                    errorCode: CHAT_MESSAGE_EMPTY
+                    category: validation
+                    message: Message cannot be empty.
+                    retryable: true
+                    details:
+                      field: content
+                tooLong:
+                  value:
+                    errorCode: CHAT_MESSAGE_TOO_LONG
+                    category: validation
+                    message: Message is too long. Maximum 500 characters.
+                    retryable: true
+                    details:
+                      field: content
+                      maxLength: 500
+        "401":
+          description: Request is unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Participant is muted, banned, or moderation blocked the message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                muted:
+                  value:
+                    errorCode: CHAT_SEND_MUTED
+                    category: authorization
+                    message: You are muted and cannot send lobby messages.
+                    retryable: false
+                    details:
+                      permissionState: muted
+                banned:
+                  value:
+                    errorCode: CHAT_SEND_BANNED
+                    category: authorization
+                    message: You are banned from lobby chat.
+                    retryable: false
+                    details:
+                      permissionState: banned
+                policyBlocked:
+                  value:
+                    errorCode: CHAT_MESSAGE_BLOCKED
+                    category: moderation
+                    message: Message blocked by chat policy.
+                    retryable: false
+                    details:
+                      moderationState: blocked
+        "404":
+          description: Lobby does not exist or requester is not a participant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Duplicate send attempt suppressed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DedupedMessageResponse"
+        "423":
+          description: Lobby chat is unavailable or locked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                disabled:
+                  value:
+                    errorCode: CHAT_DISABLED
+                    category: availability
+                    message: Lobby chat is unavailable in this lobby.
+                    retryable: false
+                    details:
+                      chatState: disabled
+                locked:
+                  value:
+                    errorCode: CHAT_LOCKED
+                    category: availability
+                    message: Lobby chat is locked for this match.
+                    retryable: false
+                    details:
+                      chatState: locked
+        "429":
+          description: Rate limit exceeded for this participant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                rateLimited:
+                  value:
+                    errorCode: CHAT_RATE_LIMITED
+                    category: rate_limit
+                    message: Slow down. Try again in 15s.
+                    retryable: true
+                    retryAfterSeconds: 15
+                    cooldownEndsAt: "2026-03-12T20:00:15Z"
+                    details:
+                      rateLimitWindowSeconds: 10
+                      rateLimitMaxMessages: 5
+        "503":
+          description: Moderation or chat dependency temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                moderationUnavailable:
+                  value:
+                    errorCode: CHAT_MODERATION_UNAVAILABLE
+                    category: dependency
+                    message: Chat moderation is temporarily unavailable.
+                    retryable: true
+                    retryAfterSeconds: 5
+                    details:
+                      dependency: moderation
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: header
+      name: X-Session-Token
+      description: >
+        Session or access token representing an authenticated lobby participant with role
+        `guest_user`, `registered_user`, or `admin`.
+  parameters:
+    LobbyId:
+      name: lobbyId
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Identifier of the active lobby
+  schemas:
+    LobbyMessageCreate:
+      type: object
+      required:
+        - clientMessageId
+        - content
+      properties:
+        clientMessageId:
+          type: string
+          maxLength: 64
+          description: Client-generated idempotency key for this send attempt
+        content:
+          type: string
+          maxLength: 500
+          description: Message text without unsupported control characters
+    LobbyMessage:
+      type: object
+      required:
+        - messageId
+        - clientMessageId
+        - lobbyId
+        - senderId
+        - senderDisplayName
+        - content
+        - createdAt
+        - deliverySequence
+      properties:
+        messageId:
+          type: string
+        clientMessageId:
+          type: string
+        lobbyId:
+          type: string
+        senderId:
+          type: string
+        senderDisplayName:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        deliverySequence:
+          type: integer
+          minimum: 1
+    LobbyChatHistory:
+      type: object
+      required:
+        - lobbyId
+        - historyLimit
+        - messages
+      properties:
+        lobbyId:
+          type: string
+        historyLimit:
+          type: integer
+          enum: [50]
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/LobbyMessage"
+    DedupedMessageResponse:
+      type: object
+      required:
+        - duplicate
+        - clientMessageId
+      properties:
+        duplicate:
+          type: boolean
+          enum: [true]
+        clientMessageId:
+          type: string
+        existingMessage:
+          $ref: "#/components/schemas/LobbyMessage"
+    ErrorResponse:
+      type: object
+      required:
+        - errorCode
+        - category
+        - message
+        - retryable
+      properties:
+        errorCode:
+          type: string
+        category:
+          type: string
+          enum:
+            - authentication
+            - authorization
+            - validation
+            - moderation
+            - rate_limit
+            - dependency
+            - availability
+        message:
+          type: string
+        retryable:
+          type: boolean
+        retryAfterSeconds:
+          type: integer
+          minimum: 0
+        cooldownEndsAt:
+          type: string
+          format: date-time
+        details:
+          type: object
+          additionalProperties: true

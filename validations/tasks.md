@@ -490,6 +490,37 @@ Findings:
 - Although sequencing is valid, the analyze pass identified small contract/spec clarifications (added here: `bearerAuth`, `ErrorResponse` schema, `snapshotVersion`/`lastEntryIndex`, WS resync/version/retry flags). These are spec-level improvements and should be included in contract tests (T012, T013) and in the implementation tasks that validate responses (`T023`, `T026`).
 - Recommended immediate actions: run OpenAPI linting and WS contract tests, and add a short spec note about evidence-on-demand auth and payload-size guidance in `specs/022-spectator-chain-view/spec.md` or `data-model.md`.
 
+## UC-23
+
+### Dependency Analysis
+
+I reviewed `specs/023-lobby-chat/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between the phase breakdown and the execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The file follows the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (CRITICAL, blocks story work) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 correctly blocks story-level work because shared auth/guard, idempotency, rate-limiter, and moderation adapters must exist before story-level implementation.
+- Parallel markers (`[P]`) are present for setup/foundation tasks that target distinct files (for example `T007`, `T008`, `T009`, `T010`) and do not indicate unsafe concurrent writes. I found no `[P]` tasks that write the same file paths concurrently.
+- Within User Story 1 the ordering (tests first, domain types/services before controllers/handlers, backend before frontend wiring) is preserved and avoids circular dependencies.
+- Contract and WS tests are front-loaded (T014/T015) which is good; these tests must be implemented and wired into CI before merge to satisfy constitution CR-005 and CR-005's CI requirement.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- Core FRs (validation, moderation, rate-limit, history bootstrap, lock-on-match-start, dedupe) are represented in `tasks.md` with test and implementation tasks (T014..T036). The critical path is intentional: Setup (T001..T005) → Foundation (T006..T013) → Contract/Integration tests (T014..T023) → Implementation (T024..T036) → Polish (T037..T046).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-23 task sequence. Phase 2 is intentionally blocking and correctly declared; within-story ordering is coherent and non-circular.
+
+### Recommended follow-ups (blocking for CI/gates)
+
+1. Implement CI gate task `T012` so `.github/workflows/ci.yml` executes contract and integration tests on push/PR (CR-005 requirement).
+2. Implement contract tests `T014` and `T015` and the integration tests `T016`..`T023` before merging; these are required by the task list and CI gate.
+3. Standardize idempotency/dedupe semantics in `specs/023-lobby-chat/data-model.md` (canonical `clientMessageId` rules, time window) and reflect them in `contracts/*` to make `T010`/`T028` testable.
+4. Add explicit `Retry-After` header guidance for HTTP 429 responses and assert the header in contract tests (addresses FR-006 shape underspecification).
+5. Implement observability/metrics task `T036` to capture moderation blocks, rate-limit events, dedupe suppressions, and delivery latency samples so CI evidence can validate SCs.
+
+Would you like me to apply the small CI/workflow and contract-test scaffolding patches now, or prepare diffs for review?
+
 ## UC-25
 
 There were two real task-sequencing issues in `specs/025-maintain-player-elo/tasks.md`, and both have been fixed.

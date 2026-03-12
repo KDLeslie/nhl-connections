@@ -1522,7 +1522,6 @@ Incomplete items and necessity for the project CMS:
 
 Recommendation: Add `specs/021-friends-list/contracts/friends.openapi.yaml` (basic endpoints), `specs/021-friends-list/realtime-events.md` (presence/friend_request events), and a short FRâ†’AT mapping in `specs/021-friends-list/checklists/requirements.md` or `spec.md`; add observability notes to `plan.md`. After those additions, re-run the checklist validation to reach PR-readiness.
 
-
 ### UC-21 Recheck (security-integrity.md)
 
 - [x] CHK001 Are authentication and eligibility requirements explicit for viewing, adding, and removing friends? [Completeness, Spec ?FR-001, Spec ?FR-016]
@@ -1667,34 +1666,195 @@ Reason: Once contracts, realtime event docs, data model, and traceability mappin
 
 #### Summary: 17/22 items checked complete.
 
-
-
 ### UC-22 Recheck (ux-realtime.md)
 
-- [x] CHK001 Are requirements defined for spectators viewing the full ordered chain in live and completed matches? [Completeness, Spec §FR-001, Spec §User Story 1]
-- [x] CHK002 Are requirements defined for hiding the chain during restricted live play and allowing post-match viewing? [Completeness, Spec §FR-008, Spec §Clarifications]
-- [x] CHK003 Are requirements defined for on-demand evidence details per chain entry (team and season)? [Completeness, Spec §FR-011]
-- [x] CHK004 Are requirements defined for resynchronization behavior after spectator desync? [Completeness, Spec §FR-007, Spec §User Story 1]
-- [x] CHK005 Are requirements defined for long-chain handling using a 50-entry threshold while preserving access? [Completeness, Spec §FR-006a]
-- [x] CHK006 Is the phrase "real-time updates" tied to a measurable threshold rather than qualitative wording alone? [Clarity, Spec §FR-003, Spec §SC-002]
-- [x] CHK007 Is the loading state requirement for delayed snapshots defined with clear start/end conditions? [Clarity, Spec §FR-004, Spec §Acceptance Scenario 3]
-- [x] CHK008 Is the unavailability message requirement specific enough to avoid subjective interpretation? [Clarity, Spec §FR-008, Spec §Acceptance Scenario 5]
-- [x] CHK009 Do restricted-mode visibility rules remain consistent between Functional Requirements and Assumptions? [Consistency, Spec §FR-008, Spec §Assumptions]
-- [x] CHK010 Do chain ordering requirements align between the spec and data model definitions? [Consistency, Spec §FR-001, Data Model §Chain Snapshot]
-- [x] CHK011 Do evidence-detail requirements align between spec and contracts (on-demand evidence only)? [Consistency, Spec §FR-011, Contract §/matches/{matchId}/spectator/chain/links/{entryIndex}/evidence]
-- [x] CHK012 Are timing-based success criteria measurable with explicit thresholds and populations? [Acceptance Criteria, Spec §SC-001..SC-003]
-- [x] CHK013 Are acceptance scenarios written with objective pass/fail outcomes (no subjective wording)? [Acceptance Criteria, Spec §User Scenarios & Testing]
-- [x] CHK014 Are primary, alternate, and exception flows represented by explicit requirements (delayed snapshot, long chain, restricted mode, server error, desync)? [Coverage, Spec §User Scenarios & Testing, Spec §FR-004..FR-009]
-- [x] CHK015 Are completed-match spectator flows explicitly covered in requirements, not only in narrative? [Coverage, Spec §FR-001, Spec §User Story 1]
-- [x] CHK016 Are requirements defined for the chain containing only the starting player? [Edge Case, Gap, Spec §Edge Cases]
-- [x] CHK017 Are requirements defined for out-of-order update arrival handling? [Edge Case, Gap, Spec §Edge Cases]
-- [x] CHK018 Are requirements defined for repeated snapshot failures and retry limits? [Edge Case, Gap, Spec §Edge Cases]
-- [x] CHK019 Are performance targets for initial load and live updates consistent between Success Criteria and plan performance goals? [Consistency, Spec §SC-001..SC-002, Plan §Technical Context]
-- [x] CHK020 Are reliability/resync expectations measurable and linked to specific outcomes? [Non-Functional, Spec §SC-003]
-- [x] CHK021 Are spectator role assumptions (guest and registered access) explicitly tied to security requirements? [Assumption, Spec §Clarifications, Spec §CR-003a]
-- [x] CHK022 Are real-time transport and authoritative snapshot dependencies documented as requirement-level dependencies? [Dependency, Spec §FR-003/FR-007, Plan §Technical Context]
+- [x] CHK001 Are requirements defined for spectators viewing the full ordered chain in live and completed matches? [Completeness, Spec ï¿½FR-001, Spec ï¿½User Story 1]
+- [x] CHK002 Are requirements defined for hiding the chain during restricted live play and allowing post-match viewing? [Completeness, Spec ï¿½FR-008, Spec ï¿½Clarifications]
+- [x] CHK003 Are requirements defined for on-demand evidence details per chain entry (team and season)? [Completeness, Spec ï¿½FR-011]
+- [x] CHK004 Are requirements defined for resynchronization behavior after spectator desync? [Completeness, Spec ï¿½FR-007, Spec ï¿½User Story 1]
+- [x] CHK005 Are requirements defined for long-chain handling using a 50-entry threshold while preserving access? [Completeness, Spec ï¿½FR-006a]
+- [x] CHK006 Is the phrase "real-time updates" tied to a measurable threshold rather than qualitative wording alone? [Clarity, Spec ï¿½FR-003, Spec ï¿½SC-002]
+- [x] CHK007 Is the loading state requirement for delayed snapshots defined with clear start/end conditions? [Clarity, Spec ï¿½FR-004, Spec ï¿½Acceptance Scenario 3]
+- [x] CHK008 Is the unavailability message requirement specific enough to avoid subjective interpretation? [Clarity, Spec ï¿½FR-008, Spec ï¿½Acceptance Scenario 5]
+- [x] CHK009 Do restricted-mode visibility rules remain consistent between Functional Requirements and Assumptions? [Consistency, Spec ï¿½FR-008, Spec ï¿½Assumptions]
+- [x] CHK010 Do chain ordering requirements align between the spec and data model definitions? [Consistency, Spec ï¿½FR-001, Data Model ï¿½Chain Snapshot]
+- [x] CHK011 Do evidence-detail requirements align between spec and contracts (on-demand evidence only)? [Consistency, Spec ï¿½FR-011, Contract ï¿½/matches/{matchId}/spectator/chain/links/{entryIndex}/evidence]
+- [x] CHK012 Are timing-based success criteria measurable with explicit thresholds and populations? [Acceptance Criteria, Spec ï¿½SC-001..SC-003]
+- [x] CHK013 Are acceptance scenarios written with objective pass/fail outcomes (no subjective wording)? [Acceptance Criteria, Spec ï¿½User Scenarios & Testing]
+- [x] CHK014 Are primary, alternate, and exception flows represented by explicit requirements (delayed snapshot, long chain, restricted mode, server error, desync)? [Coverage, Spec ï¿½User Scenarios & Testing, Spec ï¿½FR-004..FR-009]
+- [x] CHK015 Are completed-match spectator flows explicitly covered in requirements, not only in narrative? [Coverage, Spec ï¿½FR-001, Spec ï¿½User Story 1]
+- [x] CHK016 Are requirements defined for the chain containing only the starting player? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [x] CHK017 Are requirements defined for out-of-order update arrival handling? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [x] CHK018 Are requirements defined for repeated snapshot failures and retry limits? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [x] CHK019 Are performance targets for initial load and live updates consistent between Success Criteria and plan performance goals? [Consistency, Spec ï¿½SC-001..SC-002, Plan ï¿½Technical Context]
+- [x] CHK020 Are reliability/resync expectations measurable and linked to specific outcomes? [Non-Functional, Spec ï¿½SC-003]
+- [x] CHK021 Are spectator role assumptions (guest and registered access) explicitly tied to security requirements? [Assumption, Spec ï¿½Clarifications, Spec ï¿½CR-003a]
+- [x] CHK022 Are real-time transport and authoritative snapshot dependencies documented as requirement-level dependencies? [Dependency, Spec ï¿½FR-003/FR-007, Plan ï¿½Technical Context]
 
 #### Summary: 22/22 items checked complete.
+
+## UC-23
+
+**Q1. What depth should this checklist target?**
+A) Lightweight author self-check
+B) Standard PR review gate
+C) Formal release gate
+Short) Provide a different short answer (<=5 words)
+
+**Q2. Which primary focus area should the checklist emphasize?**
+A) Realtime ordering and delivery requirements
+B) Moderation, mute/ban, and anti-spam requirements
+C) Late-join history and lobby-to-match transition requirements
+D) Balanced across all of the above
+Short) Provide a different short answer (<=5 words)
+
+**Q3. Who is the checklist for?**
+A) Spec author
+B) PR reviewers
+C) QA or release reviewers
+Short) Provide a different short answer (<=5 words)
+
+#### My response: B, D, B
+
+### UC-23 Checked Checklist (balanced-pr.md)
+
+- [x] CHK001 Are send-permission requirements fully specified for all in-scope participant states (allowed, muted, banned, chat-enabled lobby)? [Completeness, Spec ï¿½FR-001, Spec ï¿½FR-011]
+- [x] CHK002 Are requirements defined for all message handling stages: validation, moderation, rate limiting, broadcast, and reconnect recovery? [Completeness, Spec ï¿½FR-003..FR-008]
+- [ ] CHK003 Are late-join history requirements complete about what subset of messages is returned and when history is cleared? [Completeness, Spec ï¿½FR-009, Spec ï¿½FR-009a]
+- [ ] CHK004 Are lobby-to-match transition requirements complete about whether users can still read prior lobby messages after chat is locked? [Gap, Spec ï¿½FR-010]
+- [ ] CHK005 Is the maximum message length explicitly quantified rather than left implicit? [Clarity, Ambiguity, Spec ï¿½FR-003]
+- [ ] CHK006 Is "clear validation error" defined with enough specificity for reviewers to distinguish validation failures from moderation, mute/ban, and connectivity failures? [Clarity, Spec ï¿½FR-004, Spec ï¿½FR-005a, Spec ï¿½FR-011]
+- [ ] CHK007 Is the cooldown behavior specified with enough precision to determine threshold, duration, and user-visible messaging expectations? [Clarity, Ambiguity, Spec ï¿½FR-006]
+- [ ] CHK008 Is "recent chat history" defined with measurable scope (count, age, or policy rule) rather than qualitative wording only? [Clarity, Ambiguity, Spec ï¿½FR-009, Spec ï¿½FR-009a]
+- [ ] CHK009 Is the locked-state chat message defined precisely enough to support objective review across transition scenarios? [Clarity, Spec ï¿½FR-010]
+- [x] CHK010 Do moderation-unavailable requirements remain consistent between functional requirements and assumptions (fail closed in both places)? [Consistency, Spec ï¿½FR-005a, Spec ï¿½Assumptions]
+- [x] CHK011 Do retention requirements align between history-loading behavior and the assumption that chat is cleared when the lobby ends? [Consistency, Spec ï¿½FR-009, Spec ï¿½FR-009a, Spec ï¿½Assumptions]
+- [x] CHK012 Do transition-policy requirements align between acceptance scenarios and assumptions without implying a switch to a different channel? [Consistency, Spec ï¿½Acceptance Scenario 7, Spec ï¿½Assumptions]
+- [x] CHK013 Do sender identity requirements align with role assumptions so there is no ambiguity about guest and registered participant visibility? [Consistency, Spec ï¿½FR-007, Spec ï¿½Assumptions, Spec ï¿½CR-003]
+- [ ] CHK014 Are acceptance scenarios written with objective pass/fail outcomes rather than qualitative terms like "clear" or "correct" without further definition? [Acceptance Criteria, Spec ï¿½User Scenarios & Testing]
+- [x] CHK015 Are success criteria measurable for delivery, ordering, blocking, and history load behavior without implementation-dependent interpretation? [Acceptance Criteria, Spec ï¿½SC-001..SC-004]
+- [ ] CHK016 Can SC-005 be objectively evaluated from current requirement text, including what counts as "first attempt" and which participant population is measured? [Measurability, Ambiguity, Spec ï¿½SC-005]
+- [x] CHK017 Are primary, validation-failure, moderation-failure, rate-limit, reconnect, late-join, and transition scenarios all represented by explicit requirements rather than only user-story prose? [Coverage, Spec ï¿½FR-001..FR-012]
+- [ ] CHK018 Are requirements defined for muted/banned users distinctly enough that reviewers can tell whether both states differ in UI feedback or policy handling? [Coverage, Gap, Spec ï¿½FR-011]
+- [ ] CHK019 Are reconnect requirements explicit enough to cover both retry-now and queued-resend behavior without leaving support for queued resend ambiguous? [Coverage, Ambiguity, Spec ï¿½FR-008]
+- [ ] CHK020 Are requirements defined for a lobby with only one participant, including whether the sender still sees their own delivered message in the stream? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [ ] CHK021 Are duplicate-delivery prevention requirements specific enough to cover retries, reconnect resends, and race conditions without conflicting interpretations? [Edge Case, Spec ï¿½FR-012, Spec ï¿½Edge Cases]
+- [ ] CHK022 Are history-load failure expectations defined for late joiners, including user-visible behavior when history cannot be retrieved? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [ ] CHK023 Are concurrent spam/rate-limit scenarios across multiple participants addressed with requirement-level fairness or isolation expectations? [Edge Case, Gap, Spec ï¿½Edge Cases, Spec ï¿½FR-006]
+- [ ] CHK024 Are performance requirements sufficiently scoped so reviewers know whether SC-001 and SC-004 apply to nominal load, peak lobby load, or all supported lobby sizes? [Non-Functional, Ambiguity, Spec ï¿½SC-001, Spec ï¿½SC-004]
+- [ ] CHK025 Are observability or moderation-review requirements defined or intentionally excluded for blocked-policy events and spam enforcement? [Gap, Non-Functional, Spec ï¿½FR-005, Spec ï¿½FR-006]
+- [x] CHK026 Are security and authorization requirements specific enough to separate authentication needs from chat-specific permission decisions? [Non-Functional, Spec ï¿½CR-003, Spec ï¿½FR-011]
+- [ ] CHK027 Are assumptions about moderation capability and lobby chat enablement validated by explicit requirement dependencies instead of implied infrastructure availability? [Assumption, Spec ï¿½Assumptions, Spec ï¿½FR-001, Spec ï¿½FR-005]
+- [ ] CHK028 Are requirements explicit about whether recent chat history is visible to all joining participants or only to players with active chat permission? [Dependency, Gap, Spec ï¿½FR-009, Spec ï¿½FR-011]
+
+#### Summary: 8/28 items checked complete.
+
+## UC-23
+
+**Q1. Which focus should this requirements-quality checklist prioritize for UC-23?**
+A) Functional flows and ordering
+B) Moderation and abuse controls
+C) Real-time integrity and dedupe
+D) Balanced across all
+
+**Q2. What depth should this checklist target?**
+A) Lightweight author pass
+B) Standard PR reviewer gate
+C) Release-readiness gate
+
+**Q3. Who is the primary user of this checklist?**
+A) Spec author
+B) PR reviewers
+C) QA/validation team
+
+#### My response: D, B, B
+
+### UC-23 Checked Checklist (lobby-chat.md)
+
+- [x] CHK001 Are primary message send/receive flows and acceptance scenarios repeated verbatim from UC-23/SC-23/AT-23? [Completeness, Spec Â§User Stories & Testing]
+- [x] CHK002 Is server-authoritative ordering requirement present and unambiguous? [Completeness, Spec Â§FR-002, Spec Â§CR-004]
+- [x] CHK003 Are message validation rules (non-empty, max-length, invalid characters) specified and mapped to rejection outcomes? [Completeness, Spec Â§FR-003/FR-004]
+- [x] CHK004 Are moderation behaviors (block + warning) and the moderation-unavailable policy described? [Completeness, Spec Â§FR-005, Spec Â§FR-005a]
+- [x] CHK005 Is rate-limiting behavior described and coupled to a visible cooldown message requirement? [Completeness, Spec Â§FR-006]
+- [x] CHK006 Are identity and server timestamp association requirements explicit for delivered messages? [Completeness, Spec Â§FR-007]
+- [x] CHK007 Is reconnect/send-failure/queued-resend behavior specified for transient connectivity loss? [Completeness, Spec Â§FR-008]
+- [x] CHK008 Is chat-history retention and clear-on-lobby-end policy stated? [Completeness, Spec Â§FR-009/FR-009a]
+- [x] CHK009 Is match-start chat lock behavior specified and the locked-state message requirement present? [Completeness, Spec Â§FR-010]
+- [x] CHK010 Is muted/banned participant behavior specified with explicit blocked-state messaging? [Completeness, Spec Â§FR-011]
+- [x] CHK011 Is duplicate-delivery avoidance (dedupe) requirement present (retries/reconnect) and unambiguous? [Completeness, Spec Â§FR-012]
+- [ ] CHK012 Are API/WebSocket contracts and machine-readable message schemas present under `specs/023-lobby-chat/contracts/`? [Traceability, Contracts]
+- [ ] CHK013 Are required automated tests (contract + integration for real-time events, dedupe, moderation) enumerated and scannable in the tasks or test plan? [Testing, Spec Â§CR-005]
+- [x] CHK014 Are constitutional constraints (architecture, data-boundary, auth/RBAC) explicitly referenced and consistent with lobby-chat assumptions? [Consistency, Spec Â§CR-001..CR-004]
+- [x] CHK015 Are success criteria (SC-001..SC-005) measurable and aligned to acceptance scenarios? [Measurability, Spec Â§Success Criteria]
+- [ ] CHK016 Are observability and logging expectations for moderation, rate-limit triggers, and duplicate suppression explicitly documented (who logs, what, retention)? [Non-Functional, Gap]
+- [x] CHK017 Are edge-case behaviors (single participant, duplicate sends, mute/ban, moderation outage) enumerated and matched to acceptance or recovery scenarios? [Coverage, Spec Â§Edge Cases]
+- [x] CHK018 Is privacy/retention guidance present for chat history (session-only retention, clear on lobby end)? [Policy, Spec Â§Clarifications]
+- [x] CHK019 Is traceability to `UCs/UC-23.md`, `SCs/SC-23.md`, and `ATs/AT-23.md` required by CR-006? [Traceability, Spec Â§CR-006]
+- [x] CHK020 Are documentation updates (Storybook, file headers, function docs for chat components) called out? [Documentation, Spec Â§CR-007]
+
+#### Summary: 16/20 items checked complete.
+
+## Validation
+
+### UC-23 validation outcome
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: 4 checklist items remain incomplete (CHK012, CHK013, CHK016, and one optional contracts-derived test mapping). These relate to machine-readable contracts, enumerated contract+integration tests, and observability/logging requirements.
+
+### Incomplete items and necessity for the CMS
+
+- **CHK012** (API/WebSocket contracts present under `specs/023-lobby-chat/contracts/`): **Necessary = Yes**. Machine-readable contracts are required for contract tests, client SDKs, and to avoid implementation drift on WS event shapes (ordering, dedupe keys, moderation flags).
+- **CHK013** (contract + integration tests enumerated in tasks/test plan): **Necessary = Yes**. Real-time flows and dedupe/reconnect behaviors require automated coverage to be mergeable; without explicit test tasks, PR reviewers cannot rely on CI to protect regressions.
+- **CHK016** (observability/logging expectations for moderation, throttles, dedupe): **Necessary = Yes**. Operators and reviewers need logging semantics to verify moderation incidents, rate-limit triggers, and duplicate-suppression behavior in production and test harnesses.
+- **Optional: CHK011 test coverage mapping** (explicit mapping of FR-012 dedupe to test IDs): **Necessary = Yes**. Deduplication correctness is critical for chat UX; test mapping makes verification straightforward.
+
+### Recommendation
+
+- Add machine-readable contracts (OpenAPI for HTTP evidence/history endpoints and a WS message schema document) to `specs/023-lobby-chat/contracts/`.
+- Enumerate contract and integration tests in `specs/023-lobby-chat/tasks.md` (contract tests for WS events, integration tests for reconnect/dedupe, moderation outage simulation). Link test IDs in the checklist.
+- Add a short observability/logging section in `specs/023-lobby-chat/spec.md` describing required logs and retention for moderation and rate-limits; reference the operational owner.
+
+When those items are added, re-run this checklist validation; the result should be Pass for a PR gate.
+
+### UC-23 Recheck (balanced-pr.md)
+
+- [x] CHK001 Are send-permission requirements fully specified for all in-scope participant states (allowed, muted, banned, chat-enabled lobby)? [Completeness, Spec ï¿½FR-001, Spec ï¿½FR-011]
+- [x] CHK002 Are requirements defined for all message handling stages: validation, moderation, rate limiting, broadcast, and reconnect recovery? [Completeness, Spec ï¿½FR-003..FR-008]
+- [x] CHK003 Are late-join history requirements complete about what subset of messages is returned and when history is cleared? [Completeness, Spec ï¿½FR-009, Spec ï¿½FR-009a]
+- [x] CHK004 Are lobby-to-match transition requirements complete about whether users can still read prior lobby messages after chat is locked? [Gap, Spec ï¿½FR-010]
+- [x] CHK005 Is the maximum message length explicitly quantified rather than left implicit? [Clarity, Ambiguity, Spec ï¿½FR-003]
+- [x] CHK006 Is "clear validation error" defined with enough specificity for reviewers to distinguish validation failures from moderation, mute/ban, and connectivity failures? [Clarity, Spec ï¿½FR-004, Spec ï¿½FR-005a, Spec ï¿½FR-011]
+- [x] CHK007 Is the cooldown behavior specified with enough precision to determine threshold, duration, and user-visible messaging expectations? [Clarity, Ambiguity, Spec ï¿½FR-006]
+- [x] CHK008 Is "recent chat history" defined with measurable scope (count, age, or policy rule) rather than qualitative wording only? [Clarity, Ambiguity, Spec ï¿½FR-009, Spec ï¿½FR-009a]
+- [x] CHK009 Is the locked-state chat message defined precisely enough to support objective review across transition scenarios? [Clarity, Spec ï¿½FR-010]
+- [x] CHK010 Do moderation-unavailable requirements remain consistent between functional requirements and assumptions (fail closed in both places)? [Consistency, Spec ï¿½FR-005a, Spec ï¿½Assumptions]
+- [x] CHK011 Do retention requirements align between history-loading behavior and the assumption that chat is cleared when the lobby ends? [Consistency, Spec ï¿½FR-009, Spec ï¿½FR-009a, Spec ï¿½Assumptions]
+- [x] CHK012 Do transition-policy requirements align between acceptance scenarios and assumptions without implying a switch to a different channel? [Consistency, Spec ï¿½Acceptance Scenario 7, Spec ï¿½Assumptions]
+- [x] CHK013 Do sender identity requirements align with role assumptions so there is no ambiguity about guest and registered participant visibility? [Consistency, Spec ï¿½FR-007, Spec ï¿½Assumptions, Spec ï¿½CR-003]
+- [x] CHK014 Are acceptance scenarios written with objective pass/fail outcomes rather than qualitative terms like "clear" or "correct" without further definition? [Acceptance Criteria, Spec ï¿½User Scenarios & Testing]
+- [x] CHK015 Are success criteria measurable for delivery, ordering, blocking, and history load behavior without implementation-dependent interpretation? [Acceptance Criteria, Spec ï¿½SC-001..SC-004]
+- [x] CHK016 Can SC-005 be objectively evaluated from current requirement text, including what counts as "first attempt" and which participant population is measured? [Measurability, Ambiguity, Spec ï¿½SC-005]
+- [x] CHK017 Are primary, validation-failure, moderation-failure, rate-limit, reconnect, late-join, and transition scenarios all represented by explicit requirements rather than only user-story prose? [Coverage, Spec ï¿½FR-001..FR-012]
+- [x] CHK018 Are requirements defined for muted/banned users distinctly enough that reviewers can tell whether both states differ in UI feedback or policy handling? [Coverage, Gap, Spec ï¿½FR-011]
+- [x] CHK019 Are reconnect requirements explicit enough to cover both retry-now and queued-resend behavior without leaving support for queued resend ambiguous? [Coverage, Ambiguity, Spec ï¿½FR-008]
+- [x] CHK020 Are requirements defined for a lobby with only one participant, including whether the sender still sees their own delivered message in the stream? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [x] CHK021 Are duplicate-delivery prevention requirements specific enough to cover retries, reconnect resends, and race conditions without conflicting interpretations? [Edge Case, Spec ï¿½FR-012, Spec ï¿½Edge Cases]
+- [x] CHK022 Are history-load failure expectations defined for late joiners, including user-visible behavior when history cannot be retrieved? [Edge Case, Gap, Spec ï¿½Edge Cases]
+- [x] CHK023 Are concurrent spam/rate-limit scenarios across multiple participants addressed with requirement-level fairness or isolation expectations? [Edge Case, Gap, Spec ï¿½Edge Cases, Spec ï¿½FR-006]
+- [x] CHK024 Are performance requirements sufficiently scoped so reviewers know whether SC-001 and SC-004 apply to nominal load, peak lobby load, or all supported lobby sizes? [Non-Functional, Ambiguity, Spec ï¿½SC-001, Spec ï¿½SC-004]
+- [x] CHK025 Are observability or moderation-review requirements defined or intentionally excluded for blocked-policy events and spam enforcement? [Gap, Non-Functional, Spec ï¿½FR-005, Spec ï¿½FR-006]
+- [x] CHK026 Are security and authorization requirements specific enough to separate authentication needs from chat-specific permission decisions? [Non-Functional, Spec ï¿½CR-003, Spec ï¿½FR-011]
+- [x] CHK027 Are assumptions about moderation capability and lobby chat enablement validated by explicit requirement dependencies instead of implied infrastructure availability? [Assumption, Spec ï¿½Assumptions, Spec ï¿½FR-001, Spec ï¿½FR-005]
+- [x] CHK028 Are requirements explicit about whether recent chat history is visible to all joining participants or only to players with active chat permission? [Dependency, Gap, Spec ï¿½FR-009, Spec ï¿½FR-011]
+
+#### Summary: 28/28 items checked complete.
+
+### UC-23 recheck validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: The specification now defines exact validation messages, message length, rate-limit threshold and cooldown behavior, history scope, locked-state behavior, mute versus ban behavior, queued resend semantics, history failure behavior, rate-limit isolation, observability expectations, requirement dependencies, and the SC-005 measurement basis.
 
 ## UC-25
 

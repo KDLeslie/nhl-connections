@@ -573,6 +573,21 @@ The success criteria are measurable and aligned to performance and correctness g
 
 Validation result: pass for UC-22 at the specification level (spec repeats UC flows and FRs are congruent; clarification-derived changes are acceptable). Ensure the recommended contract and realtime-event docs are added before running automated contract checks.
 
+## UC-23
+
+User story is from the summary of UC-23 (lobby chat), and is consistent with the SC-23 main scenario narrative in `specs/023-lobby-chat/spec.md`.
+Main acceptance scenarios (send/receive messages, validation rejection, moderation blocking, rate-limit cooldown, reconnect retry/queue, late-join history load, and lobby-to-match lock behavior) are repeated from the use case acceptance scenarios and AT-style descriptions present in the spec.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid). Specifically:
+
+- FR-001 through FR-012 map directly to UC-23/SC-23/AT-23 flow behavior for message send/receive, server-authoritative ordering, validation, moderation, rate-limiting, identity/timestamp association, reconnect/resend, history load, retention, and chat lock at match start.
+
+Key entities (Lobby Message, Lobby Chat Stream, Chat Policy, Chat Participation State), assumptions, and dependencies are explicitly declared and align with the flows and acceptance scenarios in the use case.
+
+The success criteria (SC-001..SC-005) are measurable and consistent with the use case expectations (latency, ordering, blocking correctness, history load performance, and usability first-attempt success) and do not conflict with the flows.
+
+Validation result: pass for UC-23 under the updated criterion (clarification changes allowed).
+
 ## UC-25
 
 Minor wording updates were made so the spec explicitly repeats both UC-25 trigger paths (first ranked entry and competitive profile view) and the temporary-storage extension behavior without losing the clarification-derived ranked-entry blocking rule.

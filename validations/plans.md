@@ -896,6 +896,87 @@ Recommended next steps:
 
 Validation status: mark this UC as ready to proceed to `/speckit.tasks` and implementation after applying the small machine-readable contract and evidence-auth clarifications.
 
+## UC-23
+
+### plan.md check
+
+I reviewed `specs/023-lobby-chat/plan.md` for architecture and tech-stack alignment with the constitution and for stated artifacts (data-model, contracts, quickstart, tasks).
+
+- Observation: `plan.md` is still the template and has not been filled with feature-specific technical context (Language/Version, Primary Dependencies, Testing strategy, Performance Goals, Constraints, Scale/Scope).
+- Constitution gates (Architecture, Security, Real-Time Integrity, Quality, Traceability, Documentation) are therefore not marked in the plan and cannot be validated automatically.
+
+Assessment: **Did not pass (plan incomplete).**
+
+Reason: The plan must include concrete technical-context entries and explicit Constitution Gate checkboxes. Without that, reviewers cannot verify whether architecture and tech-stack decisions match constitutional intent (React frontend + Node.js backend, SQLite identity/profile ownership, Neo4j unchanged for gameplay graph, server-authoritative realtime transport requirements).
+
+Recommendation: Populate `specs/023-lobby-chat/plan.md` with the following minimum fields: `Language/Version` (Node.js 20 LTS, React), `Primary Dependencies` (WebSocket library, moderation client, rate-limiter), `Testing` (contract + integration frameworks), `Performance Goals` (map to SC-001..SC-005), and mark the Constitution Gate checkboxes.
+
+### data_model.md check
+
+I reviewed `specs/023-lobby-chat/data-model.md`.
+
+- Entities present: `Lobby Message`, `Lobby Chat Stream`, `Chat Policy`, and `Chat Participation State` — all map directly to the functional requirements in `spec.md`.
+- Fields include `messageId`, `senderId`, `content`, `createdAt`, `retentionCount`, `rateLimitWindowSeconds`, `rateLimitMaxMessages`, and participation `permission` (allowed/muted/banned). Ordered `messages` and `lastUpdatedAt` are present.
+
+Assessment: **Pass with minor clarifications.**
+
+Reason: The model captures the FRs: validation constraints (max length), rate-limit configuration, retention/clear-on-lobby-end, and participation-state gating. It also models message ordering and unique `messageId` per lobby required for dedupe.
+
+Minor recommendations (non-blocking but useful):
+
+- Clarify whether `messageId` is server-assigned or client-supplied idempotency key (recommend: server-assigned id to avoid duplicate generation conflicts; if client-generated idempotency is used, add `clientMessageId` to the model and contract).
+- Explicitly document `retentionCount = 50` and the `rateLimitMaxMessages/rateLimitWindowSeconds = 5/10` and `cooldownSeconds = 15` as plan-level defaults mapped from FR-006a so tests can be generated automatically.
+
+### contracts interfaces check
+
+I reviewed `specs/023-lobby-chat/contracts/http.openapi.yaml` and `specs/023-lobby-chat/contracts/ws.md`.
+
+- HTTP contract: endpoints for `GET /lobbies/{lobbyId}/chat/messages` and `POST /lobbies/{lobbyId}/chat/messages` are present with `LobbyMessageCreate`, `LobbyMessage`, and `LobbyChatHistory` schemas; standard response codes (400/401/403/409/423/429/503) are declared.
+- WS contract: `lobby.chat.message`, `lobby.chat.history`, `lobby.chat.locked`, `lobby.chat.error`, `lobby.chat.send`, and `lobby.chat.request_history` events and `LobbyMessage` type are present.
+
+Assessment: **Did not pass (contracts partially congruent).**
+
+Reason: While high-level endpoints and event names map to FRs, several machine-readable contract details required by the constitution and for robust client/server implementations are missing or underspecified:
+
+- Missing unified `ErrorResponse` schema with `errorCode`, `message`, `retryable` and `retryAfterSeconds` fields (needed for 429/503/409 semantics and deterministic client behaviour). Add to OpenAPI `components.schemas` and reference for error responses; reflect equivalent fields in `lobby.chat.error` WS payload.
+- `429` responses should reference a structured rate-limit payload (e.g., `retryAfterSeconds`) so clients and CI tests can evaluate throttling behavior against FR-006a.
+- Deduplication semantics (FR-012/FR-012a) require a defined canonical `messageId` or `clientMessageId` pairing and an explicit contract behaviour for suppressed duplicates (structured 409 payload or a special header). Current contract uses 409 but lacks structured explanation for the duplicate-suppressed outcome.
+- Authentication/authorization: the contract does not declare `securitySchemes` (bearer auth) or indicate which endpoints/events require elevated access (e.g., evidence/moderation request privileges). Add `components.securitySchemes.bearerAuth` and attach `security` where required.
+- WS event payloads should include `messageId` (already present in `LobbyMessage`), optional `clientMessageId` for dedupe tracing, and `correlationId` for request-response correlation on transient errors (helpful for queued-resend correlation in FR-008).
+
+Recommendation: Update `specs/023-lobby-chat/contracts/http.openapi.yaml` with an `ErrorResponse` schema and `components.securitySchemes`, attach security requirements to protected endpoints, and add `retryAfterSeconds` to rate-limit responses. Update `specs/023-lobby-chat/contracts/ws.md` to include `clientMessageId` / `correlationId` and `errorCode`/`retryable` in `lobby.chat.error`.
+
+### overall validation result
+
+Result: **Did not pass** for plan-level validation.
+
+Reason: Primary blocker is an incomplete `plan.md` (missing concrete technical context and Constitution Gate marks). Additionally, machine-readable contract gaps (structured error shape, rate-limit metadata, dedupe idempotency guidance, and explicit auth/security declarations) must be resolved so contract tests and implementation scaffolding can be autogenerated and validated.
+
+### Actionable next steps
+
+- Fill `specs/023-lobby-chat/plan.md` with the minimum technical context and checkboxes described above.
+- Add `ErrorResponse` schema and `securitySchemes` to `specs/023-lobby-chat/contracts/http.openapi.yaml`, and include `retryAfterSeconds` on 429 responses.
+- Add `clientMessageId` and `correlationId` to both HTTP and WS schemas and include `errorCode`/`retryable` in `lobby.chat.error`.
+- Re-run plan validation; once `plan.md` is populated and contracts updated, the UC-23 plan/data-model/contracts validation should be able to pass.
+
+### UC-23 rerun/refinement
+
+Status: **pass after refinement**
+
+Gap closure check:
+
+- `plan.md` is now feature-specific and complete. Technical Context is filled with concrete language/runtime, dependency, storage, testing, performance, constraint, and scale entries instead of template placeholders.
+- Constitution gates in `specs/023-lobby-chat/plan.md` are now explicitly marked and pass in both the pre-research and post-design checks.
+- `data-model.md` now makes idempotency and machine-readable failure behavior explicit through `clientMessageId`, `Message Submission Attempt`, `Rate Limit Counter`, `Queued Chat Retry`, and `Chat Error Response`.
+- `contracts/http.openapi.yaml` now defines a shared structured `ErrorResponse` schema with `errorCode`, `category`, `message`, `retryable`, optional `retryAfterSeconds`, `cooldownEndsAt`, and `details`.
+- `contracts/http.openapi.yaml` now exposes machine-readable rate-limit metadata on `429` responses and structured dependency-unavailable metadata on `503` responses.
+- `contracts/http.openapi.yaml` now encodes dedupe/idempotency guidance explicitly by requiring `clientMessageId` on send requests and returning a structured `409` duplicate-suppressed response.
+- `contracts/http.openapi.yaml` now declares explicit authentication/security requirements through `components.securitySchemes.sessionAuth` and per-operation `security` declarations.
+- `contracts/ws.md` now mirrors the structured error shape and explicitly documents authenticated participant access, permission-state authorization, dedupe semantics, and locked-state behavior for realtime flows.
+- `research.md` and `quickstart.md` were updated to reflect the new structured error, auth, rate-limit, and idempotency decisions so downstream task generation and manual verification remain congruent.
+
+Conclusion: the previously reported UC-23 gaps are fixed. `specs/023-lobby-chat/plan.md` is no longer the blocker, and the machine-readable contract gaps for structured errors, rate-limit metadata, dedupe/idempotency guidance, and explicit auth/security declarations are resolved.
+
 ## UC-25
 
 ### plan.md check
