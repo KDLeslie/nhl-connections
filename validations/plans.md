@@ -744,6 +744,57 @@ Reason: The plan clearly documents architecture, security, realtime integrity, a
 
 After these small plan/ops additions, the plan validation should be re-run only if you want the operational items verified in `validations/plans.md`.
 
+## UC-20
+
+### plan.md check
+
+Technical context in `specs/020-invite-spectate/plan.md` matches the constitution: React frontend + Node.js 20 LTS backend, SQLite for identity/profile/leaderboard ownership, Neo4j unchanged for gameplay graph validation, and session-domain runtime state for spectator sessions and queued invites. Architecture decisions (separate `backend/` and `frontend/` layout, server-authoritative spectator join gating, RBAC checks for invite creation) are explicit and consistent with constitutional intent. Performance goals and constraints (95% delivery/5s, 95% acceptance/5s, 10 spectator cap, 24h invite expiry) are stated and traceable to the spec success criteria.
+
+Constitution gates (Architecture, Security, Real-Time Integrity, Quality, Traceability, Documentation) are present and pass the plan review.
+
+No constitution violations caught.
+
+### data_model.md check
+
+`specs/020-invite-spectate/data-model.md` contains the core entities (`SpectateInvite`, `SpectatorSession`, `SpectatorPresence`) with validation rules mapping to FR-001..FR-018: unique `(matchId, friendUserId)` constraint for active invites, `expiresAt` = +24h, max 10 active `SpectatorSession.active` per match, and queued offline-invite semantics. Ownership and storage boundaries are declared (SQLite for identity/social/invite metadata, runtime for session state) and align with CR-002.
+
+Minor gap: deterministic delivery retry/backoff policy (max attempts, backoff intervals/jitter) is not prescribed in `data-model.md` or `plan.md` (only `InviteDelivery.attemptCount` and `deliveryStatus` exist). This is an operational refinement and non-blocking for plan approval.
+
+### contracts interfaces check
+
+Contract-level artifacts are present in `specs/020-invite-spectate/contracts/` (`spectate-invite.openapi.yaml`, `realtime-events.md`). The OpenAPI surface implements the primary endpoints (create invites, accept invite) and response shapes; realtime events include `spectate_invite.sent`, `spectate_invite.accepted`, `spectate_invite.join_failed`, `spectate_invite.expired`, and `spectate_invite.rejected` on `match:{matchId}` channel.
+
+Congruence observations:
+
+- Endpoints and payloads: `POST /matches/{matchId}/spectate-invites` and `POST /matches/{matchId}/spectate-invites/{inviteId}/accept` exist and map to FR-003..FR-013 behaviors. `SpectateInvite` schema includes `expiresAt` and delivery fields aligning to `FR-014` and offline-queue semantics.
+- Error codes: `ErrorResponse.code` enumerates relevant error codes (e.g., `CAPACITY_REACHED`, `MATCH_ENDED`, `REALTIME_CONNECT_FAILED`, `INVITE_EXPIRED`) which supports deterministic handling at the client.
+
+Minor gaps (non-blocking):
+
+- Idempotency: the OpenAPI does not declare an idempotency header (recommend `Idempotency-Key`) or idempotent request semantics for multi-recipient invites; add header definition and behavior notes to prevent duplicate creation on retries.
+- Retry metadata: error shapes lack `retryable` booleans and optional `retryAfterSeconds` for transient failures (delivery/rate-limit/backoff guidance). Add these fields to `ErrorResponse` or to a separate `DeliveryError` schema.
+- Operational policy: the contract does not declare deterministic retry/backoff policy (max attempts, initial delay, jitter). This belongs in `plan.md` and should be referenced by contracts or docs for implementers.
+
+These are implementation/ops clarifications rather than functional mismatches; they do not block contract-level validation but are recommended to improve client determinism and CI contract-tests.
+
+### overall validation result
+
+Result: **Pass (plan & data-model)** — `plan.md` and `data-model.md` are congruent with `spec.md` and constitutional intent. **Contract-level validation: blocked** due to missing `specs/020-invite-spectate/contracts/` artifacts.
+
+### Recommended remediation (blocking for full validation)
+
+- Add machine-readable contracts under `specs/020-invite-spectate/contracts/`: `spectate-invite.openapi.yaml` (POST `/matches/{matchId}/invites`, POST `/matches/{matchId}/invites/{inviteId}/accept`) and `realtime-events.md` (events: `spectate_invite.sent`, `spectate_invite.queued`, `spectate_invite.delivered`, `spectator.joined`, `spectator.join_failed`). Ensure error shapes include `errorCode`, `retryable`, and optional `retryAfterSeconds` for rate/queue errors.
+- Explicitly document idempotency header name (recommend `Idempotency-Key`) and include idempotency semantics in the contract.
+- Add deterministic retry/backoff policy to `plan.md` and reference it in `data-model.md` under `InviteDelivery` (max attempts, initial delay, max delay, jitter strategy).
+- Capture offline-queue semantics: whether queued invites consume spectator reservation slots and how queued invites are invalidated at acceptance-time or expiry (24h TTL).
+- Add observability metrics to `plan.md` and `tasks.md` (invite_delivery_success_rate, invite_queue_depth, capacity_rejection_count) and include CI/alerting guidance.
+
+After the recommended ops clarifications, re-run the plan-level validations and then run contract-level checks to mark UC-20 fully validated.
+
+### UC-20 next step
+
+Status: **pass (plan, data-model, contracts) — minor recommendations**. The contracts exist and are congruent with `spec.md`; implement the minor idempotency and retry metadata clarifications described above to improve client determinism and CI contract-tests. I can either (A) add the idempotency header and retry metadata into the existing contract files (create/modify files), or (B) produce patch suggestions you can apply — which do you prefer?
+
 ## UC-25
 
 ### plan.md check

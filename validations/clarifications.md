@@ -745,6 +745,49 @@ No clarification questions were needed.
 
 ---
 
+## UC-20
+
+## Question 1: What spectator capacity limit should apply?
+
+## Options
+
+- A: No fixed spectator cap
+- B: Cap at 10 spectators per match
+- C: Cap at 20 spectators per match
+- D: Cap at 50 spectators per match
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
+## Question 2: Should offline invites be queued?
+
+## Options
+
+- A: No offline queue; fail immediately
+- B: Queue offline invites until expiry
+- C: Queue for 1 hour only
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
+## Question 3: What can spectators see beyond match state?
+
+## Options
+
+- A: Spectators see everything (validation details + private chat)
+- B: Spectators see match state only; no validation details or private chat
+- C: Spectators see validation details but not private chat
+- D: Spectators see private chat only
+- Short: Provide a different short answer (<=5 words)
+
+#### My response: B
+
+---
+
 ## UC-25
 
 ## Question 1: Which competitive contexts should display a player's ELO in this feature?

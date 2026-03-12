@@ -412,6 +412,34 @@ Findings:
 
 Would you like me to add those tasks now to `specs/019-invite-friends/tasks.md` (I can propose T034..T036), or leave them as recommendations?
 
+## UC-20
+
+### Dependency Analysis
+
+I reviewed `specs/020-invite-spectate/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between the phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The file follows the repo canonical pattern: Phase 1 Setup → Phase 2 Foundational (CRITICAL, blocks story work) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 correctly blocks story-level work because shared RBAC, repository, realtime emitter, notification adapter, and friends-presence adapter are required first.
+- Parallel markers (`[P]`) are used for tasks that target different files; I found no `[P]` tasks that write the same file paths concurrently.
+- Within User Story 1 the ordering (tests first, models → services → endpoints → frontend wiring) is preserved and avoids circular dependencies.
+- There are several missing or underspecified implementation tasks and contract/ops clarifications (spec-level gaps) that do NOT create blocking dependency cycles but are important for deterministic implementation and CI contract tests. These include: idempotency header declaration on the create endpoint, `retryable`/`retryAfterSeconds` metadata in error shapes, explicit delivery retry/backoff policy task, friends-presence UI/data-binding tasks, spectator-visibility filtering tests, and perf/metric verification tasks.
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-20 task sequence. The declared Phase 2 foundational blockers are intentional and necessary.
+- Remaining issues: non-blocking spec/contract and task coverage gaps (see Recommended follow-ups).
+
+### Recommended follow-ups (non-blocking)
+
+1. Add a small contract change task to declare the `Idempotency-Key` header on `POST /matches/{matchId}/spectate-invites` and add `retryable` and optional `retryAfterSeconds` fields to `ErrorResponse` so clients and contract tests can assert retry semantics.
+2. Add a deterministic delivery retry/backoff task (max attempts, backoff schedule, jitter) and link it to `T032`/`T033` (delivery/retry tasks) so integration tests can assert behavior.
+3. Add tasks to implement friends-presence retrieval + frontend binding (covering FR-002) and mark them as prerequisites for the frontend invite panel tasks (T040..T044) to avoid UI race conditions.
+4. Add spectator-visibility filtering tests (backend filter + frontend assertions) to verify spectators only see permitted match-state (covering FR-018, T038).
+5. Add performance/metric validation tasks for invite delivery and acceptance latency (SC-001/SC-002) and hook these into T022/T023 performance test entries.
+
+Would you like me to add these tasks and apply the small OpenAPI contract patches now, or produce patches for review?
+
 ## UC-25
 
 There were two real task-sequencing issues in `specs/025-maintain-player-elo/tasks.md`, and both have been fixed.

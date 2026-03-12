@@ -519,6 +519,23 @@ Minor recommendations (non-blocking):
 
 Validation result: pass for UC-19 (spec repeats UC flows and FRs are congruent; implement minor recommendations before automated contract/test generation).
 
+## UC-20
+
+I located `specs/020-invite-spectate/spec.md` and compared it to the use case at `UCs/UC-20.md`.
+
+- The spec restates the main success scenario (active-match participant opens invite flow, selects friends, system sends spectate invites, invitee accepts and joins as spectator with input disabled) and enumerates the extensions (offline queued invites, invite expiration, spectator capacity reached, realtime failures, blocked spectator input). Acceptance scenarios align with the UC flows.
+- Functional requirements FR-001..FR-018 (invite UI, friend list/presence, queued offline invites with 24h expiry, capacity check at acceptance, realtime connect+state-sync, spectator input blocking, permission gating) are present and map to the UC flows.
+- Key entities (SpectateInvite, SpectatorSession, SpectatorPresence) and assumptions (spectator-cap=10, invites expire after 24h, offline invites queued) are present and traceable to the FRs.
+
+Minor recommendations (non-blocking for spec-level; blocking for full contract validation):
+
+- Add machine-readable OpenAPI contracts under `specs/020-invite-spectate/contracts/` for the invite endpoints and acceptance flows (clear 4xx/429 error shapes). Note: the `contracts/` directory is currently absent which prevents contract-level automated validation.
+- Add `realtime-events.md` documenting spectate-invite lifecycle events (`spectate_invite.sent`, `spectate_invite.delivered`, `spectate_invite.failed`, `spectate_invite.accepted`, `spectate_invite.join_failed`) including `retryable`/`recoverable` flags and payload schemas.
+- Add an explicit offline-queue TTL and delivery semantics to plan/tasks (24h is mentioned in FR-014 but should be enforced in plan/tasks and contracts), a deterministic retry/backoff policy for notification delivery and join retries, and observability metrics (invite delivery rate, queued-deliveries, capacity-rejections) to support operational monitoring.
+- Verify traceability links to `ATs/AT-20.md` and `SCs/SC-20.md` as required by CR-006.
+
+Validation result: pass for UC-20 at the specification level (spec repeats UC flows and FRs are congruent). Full contract-level validation is blocked because `specs/020-invite-spectate/contracts/` is missing; add contracts and realtime event docs, then re-run contract checks.
+
 ## UC-25
 
 Minor wording updates were made so the spec explicitly repeats both UC-25 trigger paths (first ranked entry and competitive profile view) and the temporary-storage extension behavior without losing the clarification-derived ranked-entry blocking rule.

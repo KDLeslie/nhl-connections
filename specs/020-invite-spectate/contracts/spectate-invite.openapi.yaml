@@ -1,0 +1,175 @@
+openapi: 3.0.3
+info:
+  title: Spectate Invite API
+  version: 1.0.0
+paths:
+  /matches/{matchId}/spectate-invites:
+    post:
+      summary: Create spectate invite(s)
+      description: Create spectate invites for one or more friends.
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpectateInviteCreateRequest'
+      responses:
+        '200':
+          description: Invites created or queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpectateInviteCreateResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (missing spectate_invite permission)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (duplicate invite or already spectating)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /matches/{matchId}/spectate-invites/{inviteId}/accept:
+    post:
+      summary: Accept spectate invite
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: inviteId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Spectator join accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpectateInviteAcceptResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Invite not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict (capacity reached, match ended, or realtime connect failed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    SpectateInviteCreateRequest:
+      type: object
+      required: [friendUserIds]
+      properties:
+        friendUserIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 20
+    SpectateInviteCreateResponse:
+      type: object
+      properties:
+        invites:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpectateInvite'
+    SpectateInviteAcceptResponse:
+      type: object
+      properties:
+        inviteId:
+          type: string
+        matchId:
+          type: string
+        spectatorUserId:
+          type: string
+        status:
+          type: string
+          enum: [accepted]
+        connected:
+          type: boolean
+    SpectateInvite:
+      type: object
+      properties:
+        inviteId:
+          type: string
+        matchId:
+          type: string
+        senderUserId:
+          type: string
+        friendUserId:
+          type: string
+        status:
+          type: string
+          enum: [pending, delivered, queued, accepted, expired, rejected, failed]
+        deliveryStatus:
+          type: string
+          enum: [delivered, queued, failed]
+        deliveryChannel:
+          type: string
+          enum: [in_app, push, mixed]
+        expiresAt:
+          type: string
+          format: date-time
+          description: Invite expiration timestamp (24h from creation)
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - NOT_AUTHORIZED
+            - FORBIDDEN
+            - INVALID_REQUEST
+            - INVITE_NOT_FOUND
+            - ALREADY_INVITED
+            - ALREADY_SPECTATING
+            - INVITE_EXPIRED
+            - MATCH_ENDED
+            - CAPACITY_REACHED
+            - REALTIME_CONNECT_FAILED
+            - DELIVERY_FAILED
+        message:
+          type: string

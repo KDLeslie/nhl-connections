@@ -2002,6 +2002,75 @@ Suggested commands:
 
 - `Run /speckit.implement`
 
+# UC-20
+
+## Specification Analysis Report
+
+| ID | Category | Severity | Location(s) | Summary | Recommendation |
+|----|----------|----------|-------------|---------|----------------|
+| ? | ? | ? | ? | No material inconsistencies, ambiguities, or coverage gaps detected across spec.md, plan.md, and tasks.md. | None required. |
+
+### Coverage Summary Table
+
+| Requirement Key | Has Task? | Task IDs | Notes |
+|-----------------|-----------|----------|-------|
+| fr-001-open-invite-flow | Yes | T004, T028, T033 | RBAC + service + route |
+| fr-002-friends-list-status | Yes | T009, T039, T040, T041, T042 | Presence adapter + backend route + frontend binding |
+| fr-003-select-friends-confirm | Yes | T041, T042 | UI selection + binding |
+| fr-004-send-invite-record-status | Yes | T028, T033, T036, T008 | Service + route + notifier + persistence |
+| fr-005-prevent-duplicate-invites | Yes | T028, T020 | Service + integration test |
+| fr-006-retry-delivery-failure | Yes | T032, T018 | Retry policy + test |
+| fr-007-capacity-validation | Yes | T029, T016 | Acceptance service + test |
+| fr-008-match-end-validation | Yes | T029, T017 | Acceptance service + test |
+| fr-009-realtime-connect-before-role | Yes | T030, T019 | Join gating + test |
+| fr-010-sync-match-state | Yes | T030 | Join orchestration |
+| fr-011-block-spectator-inputs | Yes | T037, T024 | Guard + frontend test |
+| fr-012-no-ghost-spectators | Yes | T030, T019 | Join gating + failure test |
+| fr-013-retry-join-on-realtime-fail | Yes | T030, T019 | Join retry behavior |
+| fr-014-expire-invites-24h | Yes | T031, T015 | Queue worker + expiry test |
+| fr-015-permission-enforcement | Yes | T004, T021 | RBAC + unauthorized test |
+| fr-016-capacity-limit-10 | Yes | T029, T016 | Acceptance service + test |
+| fr-017-offline-queue-until-expiry | Yes | T031, T015 | Queue worker + test |
+| fr-018-match-state-only-visibility | Yes | T038, T024 | Backend filter + frontend test |
+| fr-019-in-app-and-push-delivery | Yes | T036 | Notifier supports multi-channel delivery |
+| fr-020-spectator-mode-enabled-only | Yes | T028, T029 | Invite creation/accept checks |
+| fr-021-invite-telemetry-recorded | Yes | T046 | Metrics hooks |
+| nfr-001-telemetry-metrics | Yes | T046 | Metrics hooks |
+| nfr-002-no-sensitive-logging | Yes | T046 | Logging constraints in metrics layer |
+| nfr-003-latency-targets-align | Yes | T022, T023 | Perf tests aligned with SC thresholds |
+| sc-001-delivery-within-5s | Yes | T022 | Delivery latency test |
+| sc-002-acceptance-within-5s | Yes | T023 | Acceptance latency test |
+| sc-003-zero-duplicate-invites | Yes | T020 | Duplicate invite test |
+| sc-004-unauthorized-rejected | Yes | T021 | Unauthorized invite test |
+
+### Constitution Alignment Issues
+
+None detected.
+
+### Unmapped Tasks
+
+- T010 (traceability note in quickstart) ? supporting documentation task.
+- T047, T048 ? documentation/quickstart validation tasks (expected cross-cutting tasks).
+
+### Metrics
+
+- Total Requirements: **28** (21 FR + 3 NFR + 4 SC)
+- Total Tasks: **48**
+- Coverage % (requirements with >=1 mapped task): **100%** (28/28)
+- Ambiguity Count: **0**
+- Duplication Count: **0**
+- Critical Issues Count: **0**
+
+## Next Actions
+
+- No blocking issues. You may proceed to implementation.
+
+Suggested commands:
+
+- `Run /speckit.implement` (when ready)
+
+Would you like me to suggest any optional hardening improvements?
+
 # UC-25 Analyze Validation
 
 **Feature**: `025-maintain-player-elo`  
