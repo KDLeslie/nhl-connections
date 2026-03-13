@@ -43,6 +43,7 @@ Define externally visible behavior for showing accepted-connection explanations,
 - Payload is server-authoritative and identical for all active match participants.
 - `primaryExplanation` reflects the selected primary supporting record only.
 - Required explanation context is shared team, season, and game type whenever available.
+- The explanation payload reuses the same persisted `team + season + gameType` gameplay evidence context derived from NHL game-level source data.
 - Missing fields must remain null or explicitly unresolved; they must not be guessed.
 - `transparencyWarning` must state that the connection remains accepted when explanation details are incomplete or unavailable.
 - For incomplete explanations, `transparencyWarning` must identify the missing required fields.

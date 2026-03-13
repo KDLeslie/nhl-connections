@@ -24,6 +24,7 @@
   - `completenessStatus=incomplete` requires at least one missing or unresolved required field.
   - `missingFields` enumerates exactly which required explanation fields were unavailable when the snapshot was finalized.
   - The snapshot is immutable once published to players for that accepted move.
+  - Explanation snapshots reuse the same persisted `team + season + gameType` evidence shape stored for accepted gameplay outcomes.
 
 ## Entity: SupportingEvidenceRecord
 
@@ -43,6 +44,7 @@
   - Exactly one supporting evidence record may be selected as primary for an accepted submission.
   - Supporting evidence records are source data for explanation snapshots and supporting-record views.
   - Retrieval failure after acceptance prevents complete snapshot creation and requires an `ExplanationWarningRecord`.
+  - Source retrieval may come from game-level NHL participation records even though the accepted gameplay evidence exposed to players remains `team + season + gameType`.
 
 ## Entity: SupportingRecordView
 

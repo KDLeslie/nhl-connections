@@ -5,7 +5,7 @@
 - **Description**: Active multiplayer match context that tracks authoritative state distribution and participant lifecycle.
 - **Fields**:
   - `matchId` (string, unique)
-  - `status` (enum: `active`, `paused`, `completed`)
+  - `status` (enum: `forming`, `active`, `paused`, `completed`, `cancelled`)
   - `startedAt` (timestamp)
   - `lastStateVersion` (integer)
   - `batchWindowMs` (integer, fixed: 100)
@@ -22,7 +22,7 @@
 - **Fields**:
   - `matchId` (foreign key to `MatchSession`)
   - `stateVersion` (integer, monotonic)
-  - `turnOwner` (string)
+  - `turnOwnerParticipantId` (string)
   - `phase` (string)
   - `timerRemainingMs` (integer)
   - `scores` (object)
@@ -50,8 +50,8 @@
 - **Description**: Per-player live connectivity and rejoin eligibility state for an active match.
 - **Fields**:
   - `matchId` (foreign key to `MatchSession`)
-  - `playerId` (string)
-  - `connectionStatus` (enum: `connected`, `interrupted`, `reconnected`, `disconnected`)
+  - `participantId` (string)
+  - `connectionState` (enum: `connected`, `disconnected`, `rejoining`, `unresponsive`)
   - `canRejoin` (boolean)
   - `timerLossApplied` (boolean)
   - `lastSeenAt` (timestamp)
@@ -64,7 +64,7 @@
 - **Description**: Explicit receive-time validity evaluation record for each submitted state-changing action.
 - **Fields**:
   - `evaluationId` (string, unique)
-  - `actionId` (foreign key to `PlayerActionSubmission`)
+  - `actionId` (foreign key to `ClientActionSubmission`)
   - `turnOwnershipValid` (boolean)
   - `timerStateEligible` (boolean)
   - `sessionValid` (boolean)
@@ -74,21 +74,21 @@
   - An action is `valid` only when all four criteria are `true`.
   - Invalid actions must record which criterion failed.
 
-## Entity: PlayerActionSubmission
+## Entity: ClientActionSubmission
 
 - **Description**: Requested state-changing action submitted by a participant.
 - **Fields**:
   - `actionId` (string, unique)
   - `matchId` (foreign key to `MatchSession`)
-  - `playerId` (string)
+  - `participantId` (string)
   - `submittedAtServer` (timestamp)
   - `validity` (enum: `valid`, `invalid`)
-  - `disposition` (enum: `accepted`, `rejected_conflict`, `rejected_outage`, `rejected_invalid`)
+  - `disposition` (enum: `accepted`, `rejected_conflict`, `rejected_unavailable`, `rejected_invalid`, `rejected_out_of_turn`, `rejected_replay`, `rejected_suspicious`)
   - `validityFailureReason` (string, nullable)
 - **Validation Rules**:
   - Validity is determined by `ActionValidityEvaluation` criteria at receive time.
   - Conflicting simultaneous valid submissions resolve by first valid `submittedAtServer` order.
-  - If `serverAvailability!=available`, disposition must be `rejected_outage` with explicit retry condition guidance.
+  - If `serverAvailability!=available`, disposition must be `rejected_unavailable` with explicit retry-after-recovery guidance.
 
 ## Entity: ConflictResolutionOutcome
 
@@ -96,8 +96,8 @@
 - **Fields**:
   - `outcomeId` (string, unique)
   - `matchId` (foreign key to `MatchSession`)
-  - `winningActionId` (foreign key to `PlayerActionSubmission`)
-  - `losingActionIds` (array of `PlayerActionSubmission` ids)
+  - `winningActionId` (foreign key to `ClientActionSubmission`)
+  - `losingActionIds` (array of `ClientActionSubmission` ids)
   - `resolvedAt` (timestamp)
   - `resolutionRule` (string, fixed: `first_valid_server_received`)
 - **Validation Rules**:
@@ -149,9 +149,9 @@
 - `MatchSession` -> `AuthoritativeMatchState`: one-to-many version history.
 - `MatchSession` -> `LiveUpdateEvent`: one-to-many dispatch events.
 - `MatchSession` -> `ParticipantConnectionState`: one-to-many participant records.
-- `MatchSession` -> `PlayerActionSubmission`: one-to-many action submissions.
-- `PlayerActionSubmission` -> `ActionValidityEvaluation`: one-to-one receive-time validity evaluation.
-- `ConflictResolutionOutcome` references multiple `PlayerActionSubmission` records for a single match.
+- `MatchSession` -> `ClientActionSubmission`: one-to-many action submissions.
+- `ClientActionSubmission` -> `ActionValidityEvaluation`: one-to-one receive-time validity evaluation.
+- `ConflictResolutionOutcome` references multiple `ClientActionSubmission` records for a single match.
 - `MatchSession` -> `MatchOperationalSignal`: one-to-many operational events.
 - `ReliabilityPolicyProfile` -> `MatchReliabilityReview`: one-to-many review outcomes.
 - `MatchSession` -> `MatchReliabilityReview`: one-to-many post-match reliability reviews.
@@ -169,10 +169,10 @@
 - `recovering` -> `available` (resync + normal propagation restored)
 
 ### Disconnection and Rejoin Flow
-- `connected` -> `interrupted` (temporary issue)
-- `interrupted` -> `reconnected` (resync required before interaction)
-- `interrupted` -> `timer_loss_applied` (if gameplay timer expires)
-- `timer_loss_applied` -> `disconnected_final` (rejoin does not reverse loss)
+- `connected -> disconnected|unresponsive`
+- `disconnected|unresponsive -> rejoining`
+- `rejoining -> connected` after authoritative resync
+- `disconnected|unresponsive|rejoining -> timer_loss_applied` (if gameplay timer expires)
 
 ## Data Lifecycle Rules
 

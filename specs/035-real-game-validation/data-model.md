@@ -40,6 +40,7 @@
   - `currentPlayerId` (string)
   - `submittedCanonicalPlayerId` (string)
   - `teamId` (string)
+  - `seasonLabel` (string)
   - `gameId` (string)
   - `gameType` (enum: `regular_season`, `playoff`)
   - `evidenceStatus` (enum: `candidate`, `qualifying`, `non_qualifying`)
@@ -56,13 +57,15 @@
   - `submissionId` (string, unique)
   - `currentPlayerId` (string)
   - `acceptedPlayerId` (string)
-  - `supportingGameId` (string)
   - `supportingTeamId` (string)
+  - `supportingSeasonLabel` (string)
   - `supportingGameType` (enum: `regular_season`, `playoff`)
+  - `evidenceSource` (enum, fixed: `derived_from_nhl_game_records`)
   - `recordedAt` (timestamp)
 - **Validation Rules**:
   - Exactly one evidence reference is recorded for each accepted submission.
-  - Evidence reference fields must correspond to a `qualifying` teammate evidence candidate.
+  - Evidence reference fields must correspond to one or more `qualifying` teammate evidence candidates.
+  - `supportingTeamId + supportingSeasonLabel + supportingGameType` is the persisted gameplay evidence shape reused by metadata and explanation features.
 
 ## Entity: ValidationOutcome
 

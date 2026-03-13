@@ -23,7 +23,7 @@
 
 **Independent Test**: Open chain panel in a live match, confirm ordered entries and highlight, verify realtime updates, trigger resync and error, and confirm spectator read-only visibility.
 
-### Tests (only if requested)
+### Tests (REQUIRED)
 
 - [ ] T007 [US1] [P] Add integration test for chain snapshot response order in `backend/tests/integration/chain-snapshot.test.js`
 - [ ] T008 [US1] [P] Add integration test for realtime chain.updated event payload in `backend/tests/integration/chain-realtime.test.js`
@@ -56,6 +56,17 @@
 - [ ] T029 Add contract tests for `chain.updated` realtime event in `backend/tests/contract/chain-realtime.contract.test.js`
 - [ ] T030 Add doc updates for chain panel messaging and behavior in `frontend/src/components/chain-panel/README.md`
 - [ ] T031 Add notes for traceability mapping in `specs/009-view-chain-history/quickstart.md`
+
+## Phase 5: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T035 Implement explicit session/auth/RBAC enforcement for feature endpoints, subscriptions, and read paths in `backend/src/api/` and `backend/src/middleware/`
+- [ ] T036 [P] Add contract/integration coverage for unauthorized and forbidden access paths in `backend/tests/contract/` and `backend/tests/integration/`
+- [ ] T037 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [ ] T038 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [ ] T039 [P] Validate the feature's success-criteria thresholds and record results in `specs/009-view-chain-history/quickstart.md`
+- [ ] T040 [P] Add component-level test coverage for ChainEntryList, ChainEntryRow, ChainPanel, ChainValidationDetail in `frontend/src/components/chain-panel/ChainEntryList.test.tsx` and `frontend/src/components/chain-panel/ChainEntryRow.test.tsx` and `frontend/src/components/chain-panel/ChainPanel.test.tsx` and `frontend/src/components/chain-panel/ChainValidationDetail.test.tsx`
 
 ## Dependencies
 

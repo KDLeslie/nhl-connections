@@ -23,6 +23,7 @@
   - `completenessStatus=incomplete` requires at least one missing or unresolved required field.
   - `missingFields` enumerates exactly which required fields are unavailable in the stored snapshot.
   - `teamId`, `teamDisplayName`, `seasonLabel`, and `gameType` are canonical persisted snapshot fields for history replay, not illustrative examples.
+  - Snapshot fields are derived from qualifying NHL game-level source records but intentionally persisted as `team + season + gameType` gameplay evidence.
 
 ## Entity: AlternateEvidenceContext
 

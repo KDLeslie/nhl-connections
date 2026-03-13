@@ -92,6 +92,12 @@ description: "Task list for Invite Friends to Lobby implementation"
 
 ---
 
+## Phase 5: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T034 [P] Add component-level test coverage for InviteFriends in `frontend/src/components/InviteFriends/InviteFriends.test.tsx`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

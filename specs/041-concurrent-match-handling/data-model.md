@@ -100,7 +100,7 @@
 
 ### Fields
 - `matchId`: unique match identifier.
-- `status`: `forming`, `active`, `completed`, `cancelled`.
+- `status`: `forming`, `active`, `paused`, `completed`, `cancelled`.
 - `participantIds`: assigned players.
 
 ### Validation Rules

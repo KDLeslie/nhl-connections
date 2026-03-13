@@ -44,7 +44,7 @@ A player wants to join a live multiplayer session, either by matchmaking into a 
 - Duplicate join submissions before the first request completes result in a single player slot assignment and a single session placement.
 - A lobby becomes full between validation and placement, and the player receives the full-lobby outcome with alternatives.
 - The player retries after a connection failure and successfully joins without duplicate state or slot assignment.
-- A match transitions from waiting to in-progress after join submission but before placement; late-join enforcement uses placement-time state.
+- A match transitions from forming to active after join submission but before placement; late-join enforcement uses placement-time state.
 - A join is accepted but synchronized state arrives older than the freshness limit; the join attempt is treated as failed with a retry path and no duplicate slot assignment.
 
 ## Requirements *(mandatory)*
@@ -59,7 +59,7 @@ A player wants to join a live multiplayer session, either by matchmaking into a 
 - **FR-004**: System MUST assign exactly one player slot per successful join request.
 - **FR-005**: System MUST synchronize the current match state to the player upon successful placement, including participants, rules, timer settings, and chain progress.
 - **FR-005a**: The synchronized state in FR-005 MUST represent server-authoritative placement-time state and MUST be delivered no more than 2 seconds stale.
-- **FR-006**: System MUST indicate whether the match is waiting for players or already in progress after the player joins.
+- **FR-006**: System MUST indicate whether the match is still forming, already active, or temporarily paused after the player joins.
 - **FR-007**: System MUST reject invalid or expired lobby codes with an error message that states the reason and provides a retry action.
 - **FR-008**: System MUST reject join requests when the target lobby or match is full with a message that states the reason and provides alternatives (join another match or return to menu).
 - **FR-009**: System MUST surface a connection error that states the reason and provides a retry action when real-time connection setup fails.

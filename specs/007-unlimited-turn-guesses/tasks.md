@@ -111,6 +111,14 @@ description: "Task list for Unlimited Guesses Within Turn Timer"
 
 ---
 
+## Phase 5: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T046 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [ ] T047 [P] Validate the feature's success-criteria thresholds and record results in `specs/007-unlimited-turn-guesses/quickstart.md`
+- [ ] T048 [P] Add component-level test coverage for TurnGuessInput in `frontend/src/components/TurnGuessInput/TurnGuessInput.test.tsx`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

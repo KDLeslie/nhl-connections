@@ -147,6 +147,14 @@
 
 ---
 
+## Phase 7: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T068 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [ ] T069 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [ ] T070 [P] Validate the feature's success-criteria thresholds and record results in `specs/003-secure-login/quickstart.md`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

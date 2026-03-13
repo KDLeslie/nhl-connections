@@ -1,12 +1,12 @@
-﻿openapi: 3.0.3
+openapi: 3.0.3
 info:
-  title: Turn Submission API
-  version: 1.0.0
-  description: Contracts for submitting a teammate name on a player's turn.
+  title: Match Submission API
+  version: 2.0.0
+  description: Shared public contract for multiplayer player-move submission, ambiguity resolution, and authoritative validation outcomes.
 paths:
-  /matches/{matchId}/turns/submit:
+  /api/matches/{matchId}/submissions:
     post:
-      summary: Submit a teammate name for the current turn
+      summary: Submit a player move for the current turn
       parameters:
         - in: path
           name: matchId
@@ -18,32 +18,49 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TurnSubmissionRequest'
+              $ref: '#/components/schemas/SubmissionRequest'
       responses:
         '200':
-          description: Submission accepted or idempotent retry of an accepted submission
+          description: Submission requires disambiguation before final validation
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TurnSubmissionAccepted'
-        '400':
-          description: Submission rejected (format/duplicate/no-link/ambiguous)
+                $ref: '#/components/schemas/AmbiguousSubmissionResponse'
+        '202':
+          description: Submission accepted and authoritative match progression advanced
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TurnSubmissionRejected'
+                $ref: '#/components/schemas/AcceptedSubmissionResponse'
+        '409':
+          description: Submission rejected by gameplay rules
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RejectedSubmissionResponse'
+        '422':
+          description: Submission rejected because request content or validation state is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RejectedSubmissionResponse'
         '503':
-          description: Validation unavailable
+          description: Validation or supporting dependency is temporarily unavailable
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TurnSubmissionRejected'
-  /matches/{matchId}/turns/disambiguate:
+                $ref: '#/components/schemas/UnavailableSubmissionResponse'
+  /api/matches/{matchId}/submissions/{submissionId}/resolve-ambiguity:
     post:
-      summary: Resolve an ambiguous player name selection
+      summary: Resolve a previously ambiguous submission
       parameters:
         - in: path
           name: matchId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: submissionId
           required: true
           schema:
             type: string
@@ -52,107 +69,236 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DisambiguationRequest'
+              $ref: '#/components/schemas/DisambiguationResolutionRequest'
       responses:
-        '200':
-          description: Disambiguation accepted and validated
+        '202':
+          description: Ambiguous submission resolved and accepted
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TurnSubmissionAccepted'
-        '400':
-          description: Disambiguation rejected
+                $ref: '#/components/schemas/AcceptedSubmissionResponse'
+        '409':
+          description: Resolved submission rejected by gameplay rules
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TurnSubmissionRejected'
+                $ref: '#/components/schemas/RejectedSubmissionResponse'
+        '422':
+          description: Resolution invalid for current authoritative state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RejectedSubmissionResponse'
+        '503':
+          description: Validation temporarily unavailable during resolution
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnavailableSubmissionResponse'
 components:
   schemas:
-    TurnSubmissionRequest:
+    SubmissionRequest:
       type: object
-      required: [inputText, clientSubmissionId]
+      required: [submissionId, turnId, submittedPlayerText]
       properties:
-        inputText:
+        submissionId:
+          type: string
+          description: Client-generated submission identifier used for same-turn idempotent retries.
+        turnId:
+          type: string
+        submittedPlayerText:
           type: string
           minLength: 1
           maxLength: 60
           pattern: "^[A-Za-z' -]+$"
-        clientSubmissionId:
-          type: string
-          description: Client-generated identifier used for same-turn idempotent retries.
-    DisambiguationRequest:
+    DisambiguationResolutionRequest:
       type: object
-      required: [candidateId, clientSubmissionId]
+      required: [candidateId]
       properties:
         candidateId:
           type: string
-        clientSubmissionId:
-          type: string
-          description: Reuses the original submission identifier while resolving an ambiguous name.
-    TurnSubmissionAccepted:
+    AcceptedSubmissionResponse:
       type: object
-      required: [status, matchId, chainEntryId, nextPlayerId, clientSubmissionId]
+      required: [submissionId, validationStatus, canonicalPlayerId, stateChanged, turnAdvanced]
       properties:
-        status:
+        submissionId:
+          type: string
+        validationStatus:
           type: string
           enum: [accepted]
-        matchId:
+        canonicalPlayerId:
           type: string
         chainEntryId:
           type: string
-        nextPlayerId:
+        stateChanged:
+          type: boolean
+          enum: [true]
+        turnAdvanced:
+          type: boolean
+          enum: [true]
+        nextParticipantId:
           type: string
-        clientSubmissionId:
-          type: string
-    TurnSubmissionRejected:
+          nullable: true
+        evidenceSummary:
+          $ref: '#/components/schemas/EvidenceSummary'
+    AmbiguousSubmissionResponse:
       type: object
-      required: [status, reason, message, clientSubmissionId]
+      required: [submissionId, validationStatus, stateChanged, turnAdvanced, disambiguation]
       properties:
-        status:
+        submissionId:
           type: string
-          enum: [rejected]
-        reason:
+        validationStatus:
+          type: string
+          enum: [ambiguous]
+        stateChanged:
+          type: boolean
+          enum: [false]
+        turnAdvanced:
+          type: boolean
+          enum: [false]
+        disambiguation:
+          $ref: '#/components/schemas/DisambiguationInfo'
+    RejectedSubmissionResponse:
+      type: object
+      required: [submissionId, validationStatus, stateChanged, turnAdvanced, timerBehavior, errors]
+      properties:
+        submissionId:
+          type: string
+        validationStatus:
+          type: string
+          enum: [rejected, canceled]
+        stateChanged:
+          type: boolean
+          enum: [false]
+        turnAdvanced:
+          type: boolean
+          enum: [false]
+        timerBehavior:
+          type: string
+          enum: [running_unchanged]
+        errors:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ValidationError'
+    UnavailableSubmissionResponse:
+      type: object
+      required: [submissionId, validationStatus, stateChanged, turnAdvanced, timerBehavior, retryContext]
+      properties:
+        submissionId:
+          type: string
+        validationStatus:
+          type: string
+          enum: [validation_unavailable]
+        stateChanged:
+          type: boolean
+          enum: [false]
+        turnAdvanced:
+          type: boolean
+          enum: [false]
+        timerBehavior:
+          type: string
+          enum: [running_unchanged]
+        retryContext:
+          $ref: '#/components/schemas/RetryContext'
+    ValidationError:
+      type: object
+      required: [reasonCategory, reasonCode, message, nextStep, nextStepClass]
+      properties:
+        reasonCategory:
           type: string
           enum:
-            - invalid_format
-            - ambiguous_name
-            - not_teammate
-            - duplicate
-            - validation_unavailable
+            - player_not_found
+            - invalid_connection
+            - duplicate_submission
+            - powerup_blocked
+            - unsupported_league
+            - rule_violation
+        reasonCode:
+          type: string
         message:
           type: string
-          description: Actionable user-facing explanation paired with the rejection class.
-        clientSubmissionId:
+        nextStep:
           type: string
-        disambiguationOptions:
+        nextStepClass:
+          type: string
+          enum: [correct_input, choose_different_player, wait_for_recovery, retry_now]
+        canonicalPlayerId:
+          type: string
+        priorChainEntryId:
+          type: string
+        priorOrderIndex:
+          type: integer
+        blockedPlayerName:
+          type: string
+        blockingOpponentDisplayName:
+          type: string
+        conflictResolutionPolicy:
+          type: string
+        wonBySubmissionId:
+          type: string
+        tieBreakApplied:
+          type: boolean
+    RetryContext:
+      type: object
+      required: [reasonCode, retryMode, stateExpectation]
+      properties:
+        reasonCode:
+          type: string
+        retryMode:
+          type: string
+          enum: [auto_retry_then_manual, manual_retry_allowed]
+        autoRetryWindowSeconds:
+          type: integer
+          nullable: true
+        retryAfterSeconds:
+          type: integer
+          nullable: true
+        guidanceMessage:
+          type: string
+        stateExpectation:
+          type: string
+          enum: [match_progress_unchanged]
+    DisambiguationInfo:
+      type: object
+      required: [expiresAt, candidates]
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+        candidates:
           type: array
           items:
             $ref: '#/components/schemas/DisambiguationCandidate'
-        priorChainEntryId:
-          type: string
-          description: Chain entry referenced when duplicate is rejected.
-        priorOrderIndex:
-          type: integer
-          description: Chain position referenced when duplicate is rejected.
-        blocked:
-          type: boolean
-          description: True when validation is unavailable and submissions are blocked.
-        retryAfterSeconds:
-          type: integer
-          description: Optional guidance for when to retry after validation-unavailable.
     DisambiguationCandidate:
       type: object
-      required: [candidateId, displayName, team, season, position, birthYear]
+      required: [candidateId, displayName, teamDisplayName, seasonLabel, position, birthYear]
       properties:
         candidateId:
           type: string
         displayName:
           type: string
-        team:
+        teamDisplayName:
           type: string
-        season:
+        seasonLabel:
           type: string
         position:
           type: string
         birthYear:
           type: integer
+    EvidenceSummary:
+      type: object
+      required: [teamId, teamDisplayName, seasonLabel, gameType, evidenceSource]
+      properties:
+        teamId:
+          type: string
+        teamDisplayName:
+          type: string
+        seasonLabel:
+          type: string
+        gameType:
+          type: string
+          enum: [regular_season, playoff]
+        evidenceSource:
+          type: string
+          enum: [derived_from_nhl_game_records]

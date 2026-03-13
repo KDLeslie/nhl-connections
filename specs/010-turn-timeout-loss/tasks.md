@@ -64,6 +64,13 @@
 - [ ] T037 Add measurement test for SC-004 resync timing in `backend/tests/integration/timeout-resync-metrics.test.js`
 - [ ] T038 Add CI workflow updates to run timeout contract/integration tests on push/PR in `.github/workflows/ci.yml`
 
+## Phase 5: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T042 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [ ] T043 [P] Add component-level test coverage for TimeoutResultBanner in `frontend/src/components/timeout/TimeoutResultBanner.test.tsx`
+
 ## Dependencies
 
 - User Story 1 depends on foundational timeout types, authz middleware, and route stubs (T003-T008).

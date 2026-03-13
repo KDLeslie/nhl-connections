@@ -128,6 +128,14 @@
 
 ---
 
+## Phase 7: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T043 Implement explicit session/auth/RBAC enforcement for feature endpoints, subscriptions, and read paths in `backend/src/api/` and `backend/src/middleware/`
+- [ ] T044 [P] Add contract/integration coverage for unauthorized and forbidden access paths in `backend/tests/contract/` and `backend/tests/integration/`
+- [ ] T045 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

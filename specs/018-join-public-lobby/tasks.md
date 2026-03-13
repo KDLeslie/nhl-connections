@@ -89,6 +89,12 @@ description: "Task list for Join Public Lobby implementation"
 
 ---
 
+## Phase 5: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T031 [P] Add component-level test coverage for JoinPublicLobby in `frontend/src/components/JoinPublicLobby/JoinPublicLobby.test.tsx`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

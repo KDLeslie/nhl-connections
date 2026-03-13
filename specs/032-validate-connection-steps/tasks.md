@@ -135,6 +135,12 @@
 
 ---
 
+## Phase 7: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T056 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

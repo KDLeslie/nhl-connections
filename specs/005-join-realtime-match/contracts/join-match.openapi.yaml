@@ -60,7 +60,7 @@ components:
           type: string
         matchStatus:
           type: string
-          enum: [waiting, in_progress]
+          enum: [forming, active, paused]
         realtimeEndpoint:
           type: string
           description: Realtime channel endpoint for state sync

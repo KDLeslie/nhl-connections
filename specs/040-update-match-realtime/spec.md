@@ -124,7 +124,7 @@ As a player, I receive a consistent authoritative state even when update frequen
 
 - **Authoritative Match State**: The current server-approved representation of turn ownership, submitted actions, timers, scores, and phase progression.
 - **Live Update Event**: A delivered notification that conveys one or more authoritative state changes to active participants.
-- **Participant Connection State**: A participant lifecycle state indicating connected, temporarily interrupted, reconnected, or disconnected while gameplay timer rules continue to govern match outcomes.
+- **Participant Connection State**: A participant lifecycle state indicating connected, disconnected, rejoining, or unresponsive while gameplay timer rules continue to govern match outcomes.
 - **Conflict Resolution Outcome**: A single authoritative decision produced when simultaneous incompatible actions are submitted, determined by first valid server-received action.
 
 ### Terminology

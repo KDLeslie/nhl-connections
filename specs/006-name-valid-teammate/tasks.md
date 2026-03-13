@@ -69,10 +69,10 @@
 - [ ] T027 [US1] Implement teammate validation service wrapper in `backend/src/services/teammateValidationService.ts`
 - [ ] T028 [US1] Implement duplicate detection service in `backend/src/services/turnDuplicateService.ts`
 - [ ] T029 [US1] Implement validation-unavailable blocking logic in `backend/src/services/turnAvailabilityService.ts`
-- [ ] T030 [US1] Implement turn submission controller for `/matches/{matchId}/turns/submit` in `backend/src/api/controllers/turnSubmissionController.ts`
-- [ ] T031 [US1] Implement disambiguation controller for `/matches/{matchId}/turns/disambiguate` in `backend/src/api/controllers/turnDisambiguateController.ts`
+- [ ] T030 [US1] Implement shared submission controller for `POST /api/matches/{matchId}/submissions` in `backend/src/api/controllers/turnSubmissionController.ts`
+- [ ] T031 [US1] Implement ambiguity-resolution controller for `POST /api/matches/{matchId}/submissions/{submissionId}/resolve-ambiguity` in `backend/src/api/controllers/turnDisambiguateController.ts`
 - [ ] T032 [US1] Wire turn routes to controllers in `backend/src/api/routes/turnRoutes.ts`
-- [ ] T033 [US1] Emit realtime events (`match.turn.accepted`, `match.turn.rejected`, `match.turn.state`, `match.turn.advance`) in `backend/src/realtime/turnChannel.ts`
+- [ ] T033 [US1] Emit realtime events (`submission_validation_result`, `match.turn.state`, `match.turn.advance`) in `backend/src/realtime/turnChannel.ts`
 - [ ] T034 [US1] Append chain entry and record move metadata in `backend/src/services/chainService.ts`
 - [ ] T035 [US1] Implement turn advancement with disconnect handling in `backend/src/services/turnAdvanceService.ts`
 - [ ] T036 [US1] Implement frontend turn submission UI (input, disambiguation, status) in `frontend/src/components/TurnSubmissionPanel/TurnSubmissionPanel.tsx`
@@ -97,6 +97,12 @@
 
 ---
 
+## Phase 5: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T046 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -114,8 +120,8 @@
 
 - Phase 1 tasks T002 and T003 can run in parallel with T001
 - Phase 2 tasks marked [P] can run in parallel after T001
-- Phase 3 tests (T013–T021) can run in parallel
-- Phase 3 model/type tasks (T022–T025) can run in parallel
+- Phase 3 tests (T013T021) can run in parallel
+- Phase 3 model/type tasks (T022T025) can run in parallel
 
 ---
 

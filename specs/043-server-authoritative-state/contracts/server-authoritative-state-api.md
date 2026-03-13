@@ -42,6 +42,17 @@ Define externally visible behavior for authoritative action processing, determin
   - `partialStateApplied` = `false`
   - `clientFeedbackRequired` = `true`
 
+#### Rejected: Temporary Service Unavailable
+- **Status**: `503 Service Unavailable`
+- **Body**:
+  - `actionId` (string, nullable)
+  - `validationStatus` = `rejected_unavailable`
+  - `reasonCode` = `service_temporarily_unavailable`
+  - `nextActionGuidance` = `retry_after_recovery`
+  - `stateChanged` = `false`
+  - `partialStateApplied` = `false`
+  - `clientFeedbackRequired` = `true`
+
 ### 2) Authoritative State Update Stream
 
 - **Transport**: Real-time server push channel
@@ -54,6 +65,8 @@ Define externally visible behavior for authoritative action processing, determin
 - `state` (object)
 - `appliedFromActionId` (string)
 - `publishedAt` (timestamp)
+- `batched` (boolean, optional)
+- `batchWindowMs` (integer, optional; fixed `100` when present)
 
 ### 3) Reconnect Resynchronization
 
@@ -93,7 +106,7 @@ Define externally visible behavior for authoritative action processing, determin
 - **Caller Role**: `admin`
 
 #### Query Parameters
-- `playerId` (optional)
+- `participantId` (optional)
 - `sessionId` (optional)
 - `from` (optional timestamp)
 - `to` (optional timestamp)
@@ -104,7 +117,7 @@ Define externally visible behavior for authoritative action processing, determin
   - `matchId` (string)
   - `records` (array)
     - `actionId` (string)
-    - `playerId` (string)
+    - `participantId` (string)
     - `sessionId` (string)
     - `reasonCode` (string)
     - `severity` (`normal` | `high`)
@@ -115,6 +128,7 @@ Define externally visible behavior for authoritative action processing, determin
 - Only server-validated actions can mutate authoritative match state.
 - Rejected actions MUST produce `stateChanged=false` and `partialStateApplied=false`.
 - Rejected actions MUST include actionable `nextActionGuidance` aligned to rejection cause.
+- Temporary outage rejection uses the same authoritative action path and returns `rejected_unavailable` rather than introducing a second competing action contract.
 - Replay protection uses action-fingerprint duplicate rejection within 100ms window.
 - High-severity suspicious classification triggers at 5 suspicious/tampered submissions within 10 minutes per player/session.
 - Reconnecting clients must receive authoritative snapshot before in-sync status.

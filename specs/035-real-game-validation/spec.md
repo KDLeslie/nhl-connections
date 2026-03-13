@@ -26,8 +26,8 @@ As a player in an active match, I want my submitted connection to be accepted on
 
 1. **Given** an active game session and a submitted player pair with qualifying teammate overlap in NHL records, **When** the player submits the next connection, **Then** the system accepts the submission and advances the chain.
 2. **Given** an active game session and a submitted player pair requiring verification, **When** the system processes the submission, **Then** it retrieves candidate teammate evidence and checks NHL game records before deciding the outcome.
-3. **Given** a valid accepted connection, **When** validation completes, **Then** the system records an evidence reference that identifies the supporting NHL game, team, and game type for later audit or explanation.
-4. **Given** a submitted player pair with multiple qualifying overlaps, **When** validation completes, **Then** the system may use any qualifying overlap as long as the acceptance decision is supported by real NHL game evidence.
+3. **Given** a valid accepted connection, **When** validation completes, **Then** the system records the accepted team, season, and game type derived from the supporting NHL game records for later audit or explanation.
+4. **Given** a submitted player pair with multiple qualifying overlaps, **When** validation completes, **Then** the system may use any qualifying overlap as long as the stored accepted evidence remains one deterministic `team + season + gameType` context derived from real NHL game evidence.
 
 ---
 
@@ -94,8 +94,8 @@ As a player in an active match, I want the game to pause connection progression 
 - **FR-002b**: Preseason overlap, roster-only overlap, and non-NHL overlap MUST NOT qualify a submitted connection for acceptance in this feature.
 - **FR-003**: When a connection is accepted, the system MUST advance the chain to the accepted player.
 - **FR-004**: When a connection is accepted, the system MUST record an evidence reference sufficient to support later audit or player-facing explanation.
-- **FR-004a**: Each accepted evidence reference MUST identify the supporting NHL game, team, and game type used to justify acceptance.
-- **FR-004b**: The submitting participant MUST be able to open a player-facing evidence-review view for their own accepted submission and see the recorded supporting NHL game, team, and game type, while `admin` access to evidence references MUST remain limited to approved operational review paths.
+- **FR-004a**: Each accepted evidence reference MUST persist one deterministic `team + season + gameType` context derived from the supporting NHL game records used to justify acceptance.
+- **FR-004b**: The submitting participant MUST be able to open a player-facing evidence-review view for their own accepted submission and see the recorded team, season, and game type, while `admin` access to evidence references MUST remain limited to approved operational review paths.
 - **FR-005**: If no qualifying teammate overlap exists for the submitted player pair, the system MUST reject the submission and keep the chain at its current state.
 - **FR-005a**: If candidate teammate evidence is retrieved but all candidates are non-qualifying under the accepted teammate rule, the system MUST treat the submission as having no qualifying evidence.
 - **FR-006**: When rejecting a submission for lack of qualifying evidence, the system MUST provide clear invalid-connection feedback and allow the player to submit a different name.
@@ -130,7 +130,7 @@ As a player in an active match, I want the game to pause connection progression 
 
 - **Connection Submission**: A player's attempt to name the next NHL player in the active connection chain.
 - **Canonical Player Identity**: The unique player identity used to validate a submitted name when normalization and identity matching produce one conflict-free player record.
-- **Validation Evidence Reference**: The stored reference to the NHL game participation evidence that justified an accepted connection, including supporting game, team, and game type.
+- **Validation Evidence Reference**: The stored `team + season + gameType` context derived from NHL game participation evidence that justified an accepted connection.
 - **Validation Outcome**: The authoritative result for a submission: accepted, rejected for lack of evidence, blocked for unresolved ambiguity, or temporarily unavailable.
 
 ## Success Criteria *(mandatory)*

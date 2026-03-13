@@ -5,15 +5,15 @@
 - **Description**: Authoritative multiplayer match instance with timer, turn progression, and terminal outcome.
 - **Fields**:
   - `matchId` (string, unique)
-  - `status` (enum: `active`, `completed`)
+  - `status` (enum: `forming`, `active`, `paused`, `completed`, `cancelled`)
   - `currentTurnId` (string)
   - `currentTurnOwnerParticipantId` (string)
   - `timerRemainingMs` (integer)
   - `startedAt` (timestamp)
   - `completedAt` (timestamp, nullable)
 - **Validation Rules**:
-  - Only `active` sessions accept reconnect restoration.
-  - `completed` sessions reject new gameplay actions.
+  - Only `active` or `paused` sessions accept reconnect restoration.
+  - `completed` and `cancelled` sessions reject new gameplay actions.
 
 ## Entity: PlayerParticipationState
 

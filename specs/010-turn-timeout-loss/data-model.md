@@ -19,18 +19,18 @@
 - **outcome**: `eliminated` or `match_ended`
 - **winnerParticipantId**: Winner when match ends (nullable)
 
-### MatchState
+### MatchSession
 
 - **matchId**: Match identifier
-- **status**: `active` | `ended`
+- **status**: `active` | `paused` | `completed`
 - **activeParticipantId**: Current turn owner
-- **participants**: Participant list with status (active/eliminated/spectator)
+- **participantStates**: Participant list with status (active/eliminated/spectator)
 - **lastEventId**: Last processed event id (for idempotency)
 
 ## Relationships
 
-- MatchState **owns** TurnTimer for active participant
-- TimeoutResult **updates** MatchState (elimination or match end)
+- MatchSession **owns** TurnTimer for active participant
+- TimeoutResult **updates** MatchSession (elimination, pause, or match completion)
 
 ## Notes
 

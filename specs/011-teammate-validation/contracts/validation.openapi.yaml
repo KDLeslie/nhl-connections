@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
-  title: Teammate Validation API
-  version: 1.1.0
-  description: Contracts for server-authoritative teammate validation, disambiguation, and rate limiting.
+  title: Shared Submission Validation Schemas
+  version: 2.0.0
+  description: Validation-specific schemas and branches used by the shared `/api/matches/{matchId}/submissions` move-submission contract.
 x-error-catalog:
   - errorCode: VALIDATION_AMBIGUOUS
     httpStatus: 200
@@ -23,7 +23,7 @@ x-error-catalog:
     nextAction: wait_for_retry_after
     documentationId: ERR-VAL-003
   - errorCode: VALIDATION_UNSUPPORTED_LEAGUE
-    httpStatus: 200
+    httpStatus: 409
     reasonCode: unsupported_league
     retryable: false
     nextAction: submit_different_candidate
@@ -35,9 +35,9 @@ x-error-catalog:
     nextAction: wait_for_next_turn
     documentationId: ERR-VAL-005
 paths:
-  /matches/{matchId}/validate-teammate:
+  /api/matches/{matchId}/submissions:
     post:
-      summary: Validate a submitted teammate name
+      summary: Validate a submitted player move within the shared submission pipeline
       parameters:
         - name: matchId
           in: path
@@ -52,27 +52,29 @@ paths:
               $ref: "#/components/schemas/ValidationRequest"
       responses:
         "200":
-          description: Validation resolved (valid, invalid, or ambiguous)
+          description: Validation requires disambiguation
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationResponse"
-        "400":
-          description: Invalid request payload
+                $ref: "#/components/schemas/AmbiguousValidationResponse"
+        "202":
+          description: Validation accepted and state change committed
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: Unauthorized
-        "403":
-          description: Forbidden
+                $ref: "#/components/schemas/AcceptedValidationResponse"
         "409":
-          description: Turn advanced or submission no longer valid
+          description: Validation rejected by gameplay rules
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/RejectedValidationResponse"
+        "422":
+          description: Validation rejected because request content or state is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RejectedValidationResponse"
         "429":
           description: Rate limit exceeded
           content:
@@ -85,11 +87,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValidationUnavailable"
-  /matches/{matchId}/validate-teammate/resolve:
+  /api/matches/{matchId}/submissions/{submissionId}/resolve-ambiguity:
     post:
-      summary: Resolve an ambiguous validation by selecting a candidate
+      summary: Resolve an ambiguous submission by selecting a candidate
       parameters:
         - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: submissionId
           in: path
           required: true
           schema:
@@ -101,26 +108,20 @@ paths:
             schema:
               $ref: "#/components/schemas/DisambiguationResolutionRequest"
       responses:
-        "200":
-          description: Validation resolved after selection
+        "202":
+          description: Validation resolved and accepted after selection
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ValidationResponse"
-        "400":
-          description: Invalid request payload
+                $ref: "#/components/schemas/AcceptedValidationResponse"
+        "409":
+          description: Validation rejected after selection or submission no longer valid
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/RejectedValidationResponse"
         "404":
           description: Disambiguation session not found or expired
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "409":
-          description: Turn advanced or submission no longer valid
           content:
             application/json:
               schema:
@@ -141,65 +142,89 @@ components:
   schemas:
     ValidationRequest:
       type: object
-      required: [turnId, submittedName]
+      required: [submissionId, turnId, submittedName]
       properties:
+        submissionId:
+          type: string
         turnId:
           type: string
         submittedName:
           type: string
           minLength: 1
           maxLength: 60
-        requestId:
-          type: string
-          description: Optional client request identifier for tracing.
-    ValidationResponse:
+    AcceptedValidationResponse:
       type: object
-      required: [matchId, turnId, status, resolvedAt]
+      required: [submissionId, validationStatus, canonicalPlayerId, stateChanged, turnAdvanced, evidence, resolvedAt]
       properties:
-        matchId:
+        submissionId:
           type: string
-        turnId:
+        canonicalPlayerId:
           type: string
-        normalizedPlayerId:
+        validationStatus:
+          type: string
+          enum: [accepted]
+        stateChanged:
+          type: boolean
+          enum: [true]
+        turnAdvanced:
+          type: boolean
+          enum: [true]
+        chainEntryId:
+          type: string
+        nextParticipantId:
           type: string
           nullable: true
-        status:
-          type: string
-          enum: [valid, invalid, ambiguous]
-        reason:
-          type: string
-          enum:
-            - not_teammate
-            - duplicate
-            - unsupported_league
-            - invalid_format
-            - same_as_last
-            - banned
-            - rule_violation
-            - ambiguous_name
         evidence:
           $ref: "#/components/schemas/TeammateEvidence"
-        disambiguation:
-          $ref: "#/components/schemas/DisambiguationInfo"
-        error:
-          $ref: "#/components/schemas/ErrorResponse"
         resolvedAt:
           type: string
           format: date-time
+    AmbiguousValidationResponse:
+      type: object
+      required: [submissionId, validationStatus, stateChanged, turnAdvanced, disambiguation]
+      properties:
+        submissionId:
+          type: string
+        validationStatus:
+          type: string
+          enum: [ambiguous]
+        stateChanged:
+          type: boolean
+          enum: [false]
+        turnAdvanced:
+          type: boolean
+          enum: [false]
+        disambiguation:
+          $ref: "#/components/schemas/DisambiguationInfo"
+    RejectedValidationResponse:
+      type: object
+      required: [submissionId, validationStatus, stateChanged, turnAdvanced, errors]
+      properties:
+        submissionId:
+          type: string
+        validationStatus:
+          type: string
+          enum: [rejected]
+        stateChanged:
+          type: boolean
+          enum: [false]
+        turnAdvanced:
+          type: boolean
+          enum: [false]
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationError"
     DisambiguationResolutionRequest:
       type: object
-      required: [disambiguationId, candidateId]
+      required: [candidateId]
       properties:
-        disambiguationId:
-          type: string
         candidateId:
           type: string
     DisambiguationInfo:
       type: object
-      required: [disambiguationId, candidates, expiresAt]
+      required: [candidates, expiresAt]
       properties:
-        disambiguationId:
-          type: string
         candidates:
           type: array
           items:
@@ -209,42 +234,43 @@ components:
           format: date-time
     DisambiguationCandidate:
       type: object
-      required: [candidateId, displayName, team, season, position, birthYear, league]
+      required: [candidateId, displayName, teamDisplayName, seasonLabel, position, birthYear]
       properties:
         candidateId:
           type: string
         displayName:
           type: string
-        team:
+        teamDisplayName:
           type: string
-        season:
+        seasonLabel:
           type: string
         position:
           type: string
         birthYear:
           type: integer
-        league:
-          type: string
     TeammateEvidence:
       type: object
-      required: [teamName, seasonRange, league, dataSource]
+      required: [teamId, teamDisplayName, seasonLabel, gameType, dataSource]
       properties:
-        teamName:
+        teamId:
           type: string
-        seasonRange:
+        teamDisplayName:
           type: string
-        league:
+        seasonLabel:
           type: string
-          enum: [NHL]
+        gameType:
+          type: string
+          enum: [regular_season, playoff]
         dataSource:
           type: string
+          enum: [derived_from_nhl_game_records]
     RateLimitInfo:
       type: object
       required: [scope, limit, windowSeconds, cooldownSeconds, retryAfterSeconds]
       properties:
         scope:
           type: string
-          enum: [player_match]
+          enum: [participant_match]
         limit:
           type: integer
         windowSeconds:
@@ -259,47 +285,65 @@ components:
           type: integer
     RateLimitResponse:
       type: object
-      required: [status, reason, rateLimit, error]
+      required: [submissionId, validationStatus, rateLimit]
       properties:
-        status:
+        submissionId:
           type: string
-          enum: [rate_limited]
-        reason:
+        validationStatus:
           type: string
           enum: [rate_limited]
         rateLimit:
           $ref: "#/components/schemas/RateLimitInfo"
-        error:
-          $ref: "#/components/schemas/ErrorResponse"
     ValidationUnavailable:
       type: object
-      required: [status, reason, retryAfterSeconds, error]
+      required: [submissionId, validationStatus, retryContext]
       properties:
-        status:
+        submissionId:
           type: string
-          enum: [unavailable]
-        reason:
+        validationStatus:
           type: string
-          enum: [validation_unavailable, timeout]
+          enum: [validation_unavailable]
+        retryContext:
+          $ref: "#/components/schemas/RetryContext"
+    RetryContext:
+      type: object
+      required: [reasonCode, retryMode, stateExpectation]
+      properties:
+        reasonCode:
+          type: string
+        retryMode:
+          type: string
+          enum: [auto_retry_then_manual, manual_retry_allowed]
+        autoRetryWindowSeconds:
+          type: integer
+          nullable: true
         retryAfterSeconds:
           type: integer
-        error:
-          $ref: "#/components/schemas/ErrorResponse"
+          nullable: true
+        stateExpectation:
+          type: string
+          enum: [match_progress_unchanged]
+    ValidationError:
+      type: object
+      required: [reasonCategory, reasonCode, message, nextStep]
+      properties:
+        reasonCategory:
+          type: string
+        reasonCode:
+          type: string
+        message:
+          type: string
+        nextStep:
+          type: string
+        priorChainEntryId:
+          type: string
+        priorOrderIndex:
+          type: integer
     ErrorResponse:
       type: object
-      required: [errorCode, message, retryable, nextAction, documentationId, correlationId]
+      required: [errorCode, message]
       properties:
         errorCode:
           type: string
         message:
-          type: string
-        detail:
-          type: string
-        retryable:
-          type: boolean
-        nextAction:
-          type: string
-        documentationId:
-          type: string
-        correlationId:
           type: string

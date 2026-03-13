@@ -12,7 +12,7 @@
 - Ensure match state changes are server-authoritative and broadcast to connected participants.
 - Enforce ordered application of updates using authoritative version sequencing.
 - Enforce client version-guard behavior so stale/out-of-order updates are ignored.
-- On reconnect/rejoin, deliver current authoritative state before player interaction continues.
+- On reconnect/resync, deliver current authoritative state before player interaction continues.
 - Keep UI updates automatic on receipt (no manual refresh requirement for live match state).
 
 ## 3. Implement FR-014 / FR-016 / FR-017 Congruence Requirements
@@ -43,7 +43,7 @@
 - Contract tests for:
   - live update event ordering/version behavior
   - stale-version rejection behavior at client/version-guard boundary
-  - action submission outcomes (`accepted`, `rejected_conflict`, `rejected_invalid`, `rejected_outage`)
+  - action submission outcomes (`accepted`, `rejected_conflict`, `rejected_invalid`, `rejected_unavailable`)
   - operational signal retrieval interface behavior
   - reliability-summary quantified policy visibility and compliance calculation fields
   - rejoin allowed vs denied after timer-based loss

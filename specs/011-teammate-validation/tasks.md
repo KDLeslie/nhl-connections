@@ -64,9 +64,9 @@ description: "Task list for Immediate Teammate Validation"
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T013 [P] [US1] Contract test for `POST /matches/{matchId}/validate-teammate` in `backend/tests/contract/validate-teammate.contract.test.ts`
-- [ ] T014 [P] [US1] Contract test for `POST /matches/{matchId}/validate-teammate/resolve` in `backend/tests/contract/validate-teammate-resolve.contract.test.ts`
-- [ ] T015 [P] [US1] Contract test for realtime `validation.resolved`/`validation.disambiguation_required`/`validation.unavailable`/`validation.rate_limited` events in `backend/tests/contract/validation-events.contract.test.ts`
+- [ ] T013 [P] [US1] Contract test for `POST /api/matches/{matchId}/submissions` teammate-validation outcomes in `backend/tests/contract/validate-teammate.contract.test.ts`
+- [ ] T014 [P] [US1] Contract test for `POST /api/matches/{matchId}/submissions/{submissionId}/resolve-ambiguity` in `backend/tests/contract/validate-teammate-resolve.contract.test.ts`
+- [ ] T015 [P] [US1] Contract test for realtime `submission_validation_result` events in `backend/tests/contract/validation-events.contract.test.ts`
 - [ ] T016 [P] [US1] Integration test for valid/invalid/unsupported flows in `backend/tests/integration/teammate-validation.integration.test.ts`
 - [ ] T017 [P] [US1] Integration test for ambiguous + resolution flow in `backend/tests/integration/teammate-validation-disambiguation.test.ts`
 - [ ] T018 [P] [US1] Integration test for validation-unavailable timeout behavior in `backend/tests/integration/teammate-validation-unavailable.test.ts`
@@ -81,7 +81,7 @@ description: "Task list for Immediate Teammate Validation"
 - [ ] T024 [US1] Implement validation API handler in `backend/src/api/validateTeammate.ts`
 - [ ] T025 [US1] Implement disambiguation resolve API handler in `backend/src/api/resolveTeammateDisambiguation.ts`
 - [ ] T026 [US1] Register validation routes with auth + rate limit in `backend/src/api/router.ts`
-- [ ] T027 [US1] Emit validation events (resolved/ambiguous/unavailable/rate_limited) in `backend/src/services/realtime/validationEvents.ts`
+- [ ] T027 [US1] Emit `submission_validation_result` validation events in `backend/src/services/realtime/validationEvents.ts`
 - [ ] T028 [US1] Persist teammate evidence metadata on valid move in `backend/src/services/matchStateService.ts`
 - [ ] T029 [US1] Add validation API client (validate + resolve) in `frontend/src/services/validationService.ts`
 - [ ] T030 [US1] Wire realtime validation events into client state in `frontend/src/services/realtime/validationEvents.ts`
@@ -107,6 +107,13 @@ description: "Task list for Immediate Teammate Validation"
 - [ ] T041 Run quickstart validation steps and record results in `specs/011-teammate-validation/quickstart.md`
 
 ---
+
+## Phase 5: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T042 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [ ] T043 [P] Add component-level test coverage for ChainEntry in `frontend/src/components/ChainEntry.test.tsx`
 
 ## Dependencies & Execution Order
 
@@ -141,8 +148,8 @@ description: "Task list for Immediate Teammate Validation"
 
 ```bash
 # Launch contract tests together:
-Task: "Contract test for POST /matches/{matchId}/validate-teammate in backend/tests/contract/validate-teammate.contract.test.ts"
-Task: "Contract test for POST /matches/{matchId}/validate-teammate/resolve in backend/tests/contract/validate-teammate-resolve.contract.test.ts"
+Task: "Contract test for POST /api/matches/{matchId}/submissions teammate-validation outcomes in backend/tests/contract/validate-teammate.contract.test.ts"
+Task: "Contract test for POST /api/matches/{matchId}/submissions/{submissionId}/resolve-ambiguity in backend/tests/contract/validate-teammate-resolve.contract.test.ts"
 Task: "Contract test for realtime validation events in backend/tests/contract/validation-events.contract.test.ts"
 
 # Launch frontend UI tasks together:

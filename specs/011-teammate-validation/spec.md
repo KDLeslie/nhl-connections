@@ -9,8 +9,8 @@
 
 ### Session 2026-03-11
 
-- Q: Teammate criteria scope? -> A: NHL-only roster overlap.
-- Q: Evidence stored/displayed? -> A: Store team+season; display on demand (tooltip).
+- Q: Teammate criteria scope? -> A: Derive qualifying teammate evidence from NHL game-level participation records.
+- Q: Evidence stored/displayed? -> A: Persist and display the accepted `team + season + gameType` context derived from that source data.
 - Q: Validation latency target & timeout? -> A: 95% within 1s; timeout 2s.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -25,7 +25,7 @@ A player submits a candidate name and needs an immediate, authoritative valid/in
 
 **Acceptance Scenarios**:
 
-1. **Given** a valid teammate relationship exists between the candidate and last player, **When** the player submits the candidate, **Then** the system validates, commits the move, and broadcasts the updated chain exactly once.
+1. **Given** a valid teammate relationship exists between the candidate and last player, **When** the player submits the candidate, **Then** the system derives qualifying team/season/game-type evidence from NHL game records, commits the move, and broadcasts the updated chain exactly once.
 2. **Given** no valid teammate relationship exists, **When** the player submits the candidate, **Then** the system rejects the submission with a clear reason and leaves the chain unchanged.
 3. **Given** multiple player identities match the submitted name, **When** the player submits, **Then** the system returns a disambiguation list and defers validation until a specific identity is chosen.
 4. **Given** the teammate dataset is unavailable or times out, **When** the player submits, **Then** the system rejects with “Validation unavailable,” logs the event, and leaves chain state unchanged.
@@ -47,14 +47,15 @@ A player submits a candidate name and needs an immediate, authoritative valid/in
 - **FR-001**: System MUST normalize submitted names (trim, case fold, remove diacritics if applicable) before identity resolution.
 - **FR-002**: System MUST resolve submitted names to a unique player identity or return a disambiguation list when multiple matches exist.
 - **FR-003**: System MUST enforce rule constraints (no duplicates, not same as last player, not banned) before teammate validation.
--- **FR-004**: System MUST validate teammate relationship using authoritative data and NHL-only roster overlap criteria (team + season).
+- **FR-004**: System MUST validate teammate relationship using authoritative NHL game-level participation data and derive an accepted `team + season + gameType` evidence context from that source data.
 - **FR-005**: System MUST return a definitive valid/invalid result and, if valid, commit the move and broadcast the updated chain exactly once.
 - **FR-006**: System MUST reject submissions when the dataset is unavailable or query times out and return a “validation unavailable” reason without modifying chain state.
 - **FR-007**: System MUST reject submissions that are valid only in unsupported leagues with a clear “unsupported league” reason.
 - **FR-008**: System MUST rate-limit repeated submissions and log suspicious activity for integrity monitoring.
+- **FR-008a**: Rate limiting MUST apply per participant per match after more than 5 submissions within 10 seconds and MUST enforce a 15-second cooldown that returns `retryAfterSeconds`.
 - **FR-009**: System MUST keep validation deterministic and idempotent by deriving an idempotency key from `matchId + turnId + normalizedPlayerId`; repeated submissions that resolve to the same key within the same authoritative turn state MUST return the original validation outcome and MUST NOT create additional commits or broadcasts.
--- **FR-010**: System MUST record teammate-evidence metadata (team + season) per valid move and expose it on demand via tooltip.
--- **FR-011**: System MUST meet a validation latency target of 95% within 1s and enforce a 2s validation timeout with a “validation unavailable” response on timeout.
+- **FR-010**: System MUST record teammate-evidence metadata (`team + season + gameType`) per valid move and expose it on demand via tooltip.
+- **FR-011**: System MUST meet a validation latency target of 95% within 1 second and enforce a 2-second validation timeout with a `validation unavailable` response on timeout.
 
 ### Acceptance Criteria Mapping
 
@@ -66,6 +67,7 @@ A player submits a candidate name and needs an immediate, authoritative valid/in
 - **FR-006**: AT-11-04
 - **FR-007**: AT-11-05
 - **FR-008**: AT-11-06
+- **FR-008a**: AT-11-06
 - **FR-009**: AT-11-07
 - **FR-010**: AT-11-01
 - **FR-011**: AT-11-04
@@ -83,17 +85,18 @@ A player submits a candidate name and needs an immediate, authoritative valid/in
 ### Key Entities *(include if feature involves data)*
 
 - **ValidationRequest**: Submitted name, normalized name, match context, and requester identity.
-- **ValidationResult**: Valid/invalid outcome, reason, and optional evidence metadata.
-- **TeammateEvidence**: Team, season range, league, and data source identifiers for a valid link.
+- **ValidationResult**: Accepted, ambiguous, rejected, or unavailable outcome for a shared move submission.
+- **TeammateEvidence**: Persisted `team + season + gameType` context derived from NHL game-level validation source data.
 
 ## Assumptions
 
-- Authoritative teammate dataset is accessible or cached for NHL-only queries.
+- Authoritative NHL game-participation source data is accessible or cached for validation queries.
 - Disambiguation UI exists or will be provided by UC-06 flows.
+- This feature defines validation semantics for the shared public submission flow and does not introduce a second independent move-submission endpoint.
 
 ## Dependencies
 
-- Teammate data service/Neo4j query layer.
+- Teammate data service/Neo4j query layer backed by NHL game-level source records.
 - Match state service for commit + broadcast.
 - Realtime server for validation outcomes.
 
@@ -106,7 +109,7 @@ A player submits a candidate name and needs an immediate, authoritative valid/in
 
 ### Measurable Outcomes
 
--- **SC-001**: 99% of validation requests return a definitive result within 1 second.
+- **SC-001**: 95% of validation requests return a definitive result within 1 second.
 - **SC-002**: 100% of invalid submissions leave chain state unchanged in test runs.
 - **SC-003**: 0 duplicate commits occur from identical submissions under race conditions in test runs.
 - **SC-004**: 95% of disambiguation requests return within 2 seconds.

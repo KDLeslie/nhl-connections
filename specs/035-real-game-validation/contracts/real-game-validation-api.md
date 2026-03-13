@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define externally visible behavior for active-match connection validation grounded in real NHL game participation, including canonical identity resolution, evidence-backed acceptance, unsupported-connection rejection, and temporary validation-unavailable handling.
+Define externally visible behavior for active-match connection validation grounded in real NHL game participation, including canonical identity resolution, evidence-backed acceptance, unsupported-connection rejection, and temporary validation-unavailable handling within the shared submission endpoint.
 
 ## Roles
 
@@ -21,7 +21,6 @@ Define externally visible behavior for active-match connection validation ground
 #### Request Body
 - `submissionId` (string)
 - `turnId` (string)
-- `currentPlayerId` (string)
 - `submittedPlayerText` (string)
 
 #### Request Policy Rules
@@ -29,6 +28,7 @@ Define externally visible behavior for active-match connection validation ground
 - Submitted player names must resolve to one canonical player identity before final validation.
 - Qualifying teammate overlap exists only when both players appeared in the same regular season or playoff NHL game for the same team.
 - Acceptance requires candidate evidence retrieval followed by NHL game-record verification.
+- Accepted gameplay evidence is persisted and exposed as one deterministic `team + season + gameType` context derived from the qualifying NHL game records.
 
 #### Accepted Response
 - **Status**: `202 Accepted`
@@ -38,10 +38,12 @@ Define externally visible behavior for active-match connection validation ground
   - `canonicalPlayerId` (string)
   - `turnAdvanced` = `true`
   - `stateChanged` = `true`
-  - `evidenceReference` (object, required)
-    - `supportingGameId` (string)
-    - `supportingTeamId` (string)
-    - `supportingGameType` (`regular_season` | `playoff`)
+  - `evidenceSummary` (object, required)
+    - `teamId` (string)
+    - `teamDisplayName` (string, optional)
+    - `seasonLabel` (string)
+    - `gameType` (`regular_season` | `playoff`)
+    - `evidenceSource` = `derived_from_nhl_game_records`
 
 #### Rejected No-Evidence Response
 - **Status**: `409 Conflict`
@@ -54,15 +56,16 @@ Define externally visible behavior for active-match connection validation ground
   - `reasonCode` = `no_qualifying_teammate_overlap`
   - `message` (string; clear invalid-connection feedback with retry guidance)
 
-#### Ambiguous Identity Blocked Response
-- **Status**: `409 Conflict` or `422 Unprocessable Entity`
+#### Ambiguous Identity Response
+- **Status**: `200 OK`
 - **Body**:
   - `submissionId` (string)
-  - `validationStatus` = `blocked_ambiguous_identity`
+  - `validationStatus` = `ambiguous`
   - `turnAdvanced` = `false`
   - `stateChanged` = `false`
-  - `reasonCode` = `ambiguous_player_identity`
-  - `message` (string; validation cannot continue until identity is unambiguous)
+  - `disambiguation` (object)
+    - `candidates` (array)
+    - `expiresAt` (timestamp)
 
 #### Validation Unavailable Response
 - **Status**: `503 Service Unavailable`
@@ -72,25 +75,27 @@ Define externally visible behavior for active-match connection validation ground
   - `turnAdvanced` = `false`
   - `stateChanged` = `false`
   - `reasonCode` = `nhl_validation_temporarily_unavailable`
-  - `retryAllowed` = `true`
-  - `stateExpectation` = `match_progress_unchanged`
+  - `retryContext`
+    - `retryMode` = `auto_retry_then_manual`
+    - `stateExpectation` = `match_progress_unchanged`
   - `message` (string; temporary-unavailable guidance stating that match progress is unchanged and the player may resubmit after recovery)
 
 ### 2) Real-Time Validation Result Event
 
 - **Channel**: `match/{matchId}/submission-feedback`
-- **Event**: `connection_validation_result`
+- **Event**: `submission_validation_result`
 - **Recipients**: active match participants that must converge on the same authoritative validation outcome
 - **Payload**:
   - `submissionId` (string)
   - `participantId` (string)
-  - `validationStatus` (`accepted` | `rejected_no_evidence` | `blocked_ambiguous_identity` | `validation_unavailable`)
+  - `validationStatus` (`accepted` | `rejected` | `ambiguous` | `validation_unavailable`)
   - `canonicalPlayerId` (string, optional)
   - `turnAdvanced` (boolean)
   - `stateChanged` (boolean)
-  - `reasonCode` (string, optional)
-  - `evidenceReference` (object, optional for accepted)
-  - `message` (string, optional for non-accepted outcomes)
+  - `errors` (array, optional for rejected)
+  - `disambiguation` (object, optional for ambiguous)
+  - `evidenceSummary` (object, optional for accepted)
+  - `retryContext` (object, optional for unavailable)
 
 ### 3) Validation Evidence Review
 
@@ -103,17 +108,18 @@ Define externally visible behavior for active-match connection validation ground
 - **Body**:
   - `submissionId` (string)
   - `validationStatus` = `accepted`
-  - `currentPlayerId` (string)
   - `acceptedPlayerId` (string)
-  - `supportingGameId` (string)
-  - `supportingTeamId` (string)
-  - `supportingGameType` (`regular_season` | `playoff`)
+  - `teamId` (string)
+  - `teamDisplayName` (string, nullable)
+  - `seasonLabel` (string)
+  - `gameType` (`regular_season` | `playoff`)
+  - `evidenceSource` = `derived_from_nhl_game_records`
   - `recordedAt` (timestamp)
 
 ## Policy Rules
 
 - Accepted submissions must include one auditable evidence reference.
-- No-evidence, ambiguous-identity, and validation-unavailable outcomes must not mutate authoritative match progression.
+- No-evidence, ambiguous, and validation-unavailable outcomes must not mutate authoritative match progression.
 - Validation-unavailable outcomes must fail closed and never accept unverified moves.
 - The same teammate-overlap rule applies to every submission in the match.
 - Real-time validation-result payloads must reflect the authoritative final outcome for each submission attempt.

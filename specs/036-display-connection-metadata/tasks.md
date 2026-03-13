@@ -158,6 +158,12 @@
 
 ---
 
+## Phase 8: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T049 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

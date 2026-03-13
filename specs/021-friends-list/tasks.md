@@ -107,6 +107,13 @@
 
 ---
 
+## Phase 5: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T054 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [ ] T055 [P] Add component-level test coverage for AddFriendForm, FriendRequests, FriendsList in `frontend/src/components/friends/AddFriendForm.test.tsx` and `frontend/src/components/friends/FriendRequests.test.tsx` and `frontend/src/components/friends/FriendsList.test.tsx`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

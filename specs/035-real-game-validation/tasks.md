@@ -136,6 +136,13 @@
 
 ---
 
+## Phase 7: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T057 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [ ] T058 [P] Add component-level test coverage for ValidationEvidencePanel, ValidationFeedback in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.test.tsx` and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.test.tsx`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

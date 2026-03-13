@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Define externally visible behavior for player submission validation rejections, including multi-message invalid feedback, timer-safe rejection handling, and validation-unavailable retry semantics.
+Define the invalid-feedback branches of the shared match submission contract so players receive clear, immediate, authoritative error messages without altering turn progression.
 
 ## Roles
 
 - `registered_user`: submit player moves and receive validation outcomes.
 - `guest_user`: submit player moves and receive validation outcomes.
-- `admin`: no new UC-44-specific interface; existing admin behavior unchanged.
+- `admin`: no new UC-44-specific public submission path; existing review behavior is unchanged.
 
 ## Interfaces
 
@@ -20,13 +20,8 @@ Define externally visible behavior for player submission validation rejections, 
 
 #### Request Body
 - `submissionId` (string)
-- `submittedPlayer` (string)
 - `turnId` (string)
-
-#### Request Policy Rules
-- Leading/trailing spaces are trimmed before validation.
-- Case normalization is applied before validation lookup/rule checks.
-- Rejection guidance selection must classify next step as either `correct_input` or `choose_different_player`.
+- `submittedPlayerText` (string)
 
 #### Accepted Response
 - **Status**: `202 Accepted`
@@ -45,20 +40,32 @@ Define externally visible behavior for player submission validation rejections, 
   - `turnAdvanced` = `false`
   - `timerBehavior` = `running_unchanged`
   - `errors` (array, one or more)
-    - `reasonCategory` (`player_not_found` | `invalid_connection` | `duplicate_submission` | `powerup_blocked`)
+    - `reasonCategory` (`player_not_found` | `invalid_connection` | `duplicate_submission` | `powerup_blocked` | `unsupported_league` | `rule_violation`)
+    - `reasonCode` (string)
     - `message` (string)
     - `nextStep` (string)
-    - `nextStepClass` (`correct_input` | `choose_different_player`)
+    - `nextStepClass` (`correct_input` | `choose_different_player` | `wait_for_recovery` | `retry_now`)
+    - `blockedPlayerName` (string, optional)
+    - `blockingOpponentDisplayName` (string, optional)
+    - `canonicalPlayerId` (string, optional)
+    - `priorChainEntryId` (string, optional)
+    - `priorOrderIndex` (integer, optional)
   - `messageGroupId` (string)
   - `replacedPriorMessageGroup` (boolean)
   - `replacedPriorMessageGroupId` (string, nullable)
   - `dismissalTimerRestarted` (boolean)
   - `messageAutoDismissSeconds` = `3`
 
-Notes:
-- If multiple invalid reasons apply, all applicable reasons must be included as separate `errors[]` entries.
-- For `powerup_blocked`, message must include blocked player and blocking opponent display name.
-- If a new rejection occurs before prior group dismissal, the prior group must be replaced and `dismissalTimerRestarted=true`.
+#### Ambiguous Identity Response
+- **Status**: `200 OK`
+- **Body**:
+  - `submissionId` (string)
+  - `validationStatus` = `ambiguous`
+  - `stateChanged` = `false`
+  - `turnAdvanced` = `false`
+  - `disambiguation`
+    - `candidates` (array)
+    - `expiresAt` (timestamp)
 
 #### Validation Unavailable Response
 - **Status**: `503 Service Unavailable`
@@ -68,15 +75,12 @@ Notes:
   - `stateChanged` = `false`
   - `turnAdvanced` = `false`
   - `timerBehavior` = `running_unchanged`
-  - `autoRetryWindowSeconds` = `30`
-  - `autoRetryBoundaryInclusiveMs` = `30000`
-  - `manualRetryStartsWhenElapsedMsGt` = `30000`
-  - `manualRetryRequired` (boolean)
-  - `guidanceMessage` (string)
-
-Retry boundary semantics:
-- Auto-retry remains valid while elapsed retry time `<= 30000` ms.
-- Manual retry becomes required when elapsed retry time `> 30000` ms.
+  - `retryContext`
+    - `reasonCode` = `validation_unavailable`
+    - `retryMode` = `auto_retry_then_manual`
+    - `autoRetryWindowSeconds` = `30`
+    - `stateExpectation` = `match_progress_unchanged`
+    - `guidanceMessage` (string)
 
 ### 2) Validation Retry Status
 
@@ -112,17 +116,18 @@ Retry boundary semantics:
 ## Real-Time Feedback Event Contract
 
 - **Channel**: `match/{matchId}/submission-feedback`
-- **Event**: `submission_rejected`
+- **Event**: `submission_validation_result`
 - **Payload**:
   - `submissionId` (string)
-  - `playerId` (string)
-  - `validationStatus` (`rejected` | `validation_unavailable`)
-  - `errors` (array, optional for unavailable path)
-  - `messageGroupId` (string, optional for rejected path)
-  - `replacedPriorMessageGroup` (boolean, optional for rejected path)
-  - `dismissalTimerRestarted` (boolean, optional for rejected path)
-  - `timerBehavior` = `running_unchanged`
-  - `messageAutoDismissSeconds` = `3` (for `rejected`)
+  - `participantId` (string)
+  - `validationStatus` (`accepted` | `ambiguous` | `rejected` | `validation_unavailable` | `canceled`)
+  - `errors` (array, optional)
+  - `messageGroupId` (string, optional)
+  - `replacedPriorMessageGroup` (boolean, optional)
+  - `dismissalTimerRestarted` (boolean, optional)
+  - `timerBehavior` (`running_unchanged`, optional)
+  - `retryContext` (object, optional)
+  - `disambiguation` (object, optional)
 
 ### 4) Operational Signal Query
 
@@ -143,21 +148,13 @@ Retry boundary semantics:
 
 - Rejected and canceled submissions must not mutate authoritative turn progression.
 - Turn timer must continue running during rejection display and retry handling.
-- All applicable invalid reasons must be emitted separately in rejection payloads.
-- Validation-unavailable handling must auto-retry up to 30 seconds, then require manual retry.
-- If rejection groups overlap in time, new rejection replaces prior group and restarts dismissal timer.
+- All applicable invalid reasons must be emitted separately in `errors[]`.
+- Validation-unavailable handling may auto-retry for up to 30 seconds, then require manual retry.
+- If rejection groups overlap in time, a new rejection replaces the prior visible message group and restarts dismissal timing.
 - Normalization (spaces/case) must be applied before validation and reflected in guidance classification.
-- Required operational signals must be queryable for review: rejection reason category, timer-integrity outcome, retry terminal outcome.
-
-## Behavioral Guarantees
-
-- Invalid submissions receive clear, actionable feedback without page refresh or extra navigation.
-- Successful corrected submission after rejection remains possible in same turn context (subject to remaining timer).
-- Unavailable validation path never accepts unvalidated move.
-- Retry-boundary behavior is deterministic at the 30.000-second boundary (`<=30000` auto-retry, `>30000` manual retry required).
 
 ## Error Semantics
 
-- Invalid session/authentication returns authorization/session errors.
+- Invalid session or authentication returns authorization/session errors.
 - Malformed request body returns explicit validation errors.
-- Unknown `submissionId` for retry/cancel endpoints returns not-found error scoped to caller's match/session context.
+- Unknown `submissionId` for retry or cancel endpoints returns match-scoped not-found behavior.

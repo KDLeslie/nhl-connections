@@ -6,7 +6,7 @@
 
 ### MatchSession
 - **Purpose**: Live multiplayer game instance with current state and participants.
-- **Key attributes**: matchId, status (waiting|in_progress|completed), participants, ruleset, timerSettings, chainProgress, lateJoinAllowed.
+- **Key attributes**: matchId, status (forming|active|paused|completed|cancelled), participantIds, ruleset, timerSettings, chainProgress, lateJoinAllowed.
 - **Relationships**: Has many PlayerSlot; may be linked to a Lobby when created from private lobby.
 
 ### Lobby
@@ -21,12 +21,12 @@
 
 ### PlayerSlot
 - **Purpose**: Assigned seat in a MatchSession.
-- **Key attributes**: slotId, matchId, playerId, assignedAt, active (true|false).
+- **Key attributes**: slotId, matchId, participantId, assignedAt, active (true|false).
 - **Relationships**: Belongs to one MatchSession; represents a single player assignment.
 
 ### SessionStateSnapshot
 - **Purpose**: Synchronized state sent to a joining player.
-- **Key attributes**: matchId, participants, ruleset, timerSettings, chainProgress, matchStatus, serverTimestamp.
+- **Key attributes**: matchId, participantIds, ruleset, timerSettings, chainProgress, matchStatus, serverTimestamp.
 - **Relationships**: Derived from MatchSession at join time.
 
 ## Validation Rules
@@ -38,6 +38,6 @@
 
 ## State Transitions
 
-- **JoinRequest**: pending ? accepted | rejected | expired
-- **Lobby**: open ? full | closed
-- **MatchSession**: waiting ? in_progress ? completed
+- **JoinRequest**: pending -> accepted | rejected | expired
+- **Lobby**: open -> full | closed
+- **MatchSession**: forming -> active -> paused -> completed | cancelled

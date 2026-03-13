@@ -5,8 +5,9 @@
 - **Description**: Canonical server-owned state for an active match.
 - **Fields**:
   - `matchId` (string, unique)
+  - `matchStatus` (enum: `forming`, `active`, `paused`, `completed`, `cancelled`)
   - `stateVersion` (integer, monotonic)
-  - `turnOwnerId` (string)
+  - `turnOwnerParticipantId` (string)
   - `timerRemainingMs` (integer)
   - `scoreState` (object)
   - `updatedAt` (timestamp)
@@ -20,14 +21,14 @@
 - **Fields**:
   - `actionId` (string, unique)
   - `matchId` (string)
-  - `playerId` (string)
+  - `participantId` (string)
   - `sessionId` (string)
   - `actionType` (string)
   - `payload` (object)
   - `submittedAt` (timestamp)
   - `fingerprint` (string)
 - **Validation Rules**:
-  - `playerId` and `sessionId` must correspond to an authorized active participant.
+  - `participantId` and `sessionId` must correspond to an authorized active participant.
   - Submission payload must be schema-valid before gameplay-rule validation.
 
 ## Entity: ActionValidationOutcome
@@ -37,9 +38,9 @@
   - `outcomeId` (string, unique)
   - `actionId` (string)
   - `matchId` (string)
-  - `status` (enum: `accepted`, `rejected_invalid`, `rejected_out_of_turn`, `rejected_suspicious`, `rejected_replay`)
+  - `status` (enum: `accepted`, `rejected_invalid`, `rejected_out_of_turn`, `rejected_suspicious`, `rejected_replay`, `rejected_unavailable`)
   - `reasonCode` (string)
-  - `nextActionGuidance` (enum: `retry_allowed`, `wait_for_turn`, `refresh_state`, `reauthenticate`, `blocked_for_security_review`)
+  - `nextActionGuidance` (enum: `retry_allowed`, `retry_after_recovery`, `wait_for_turn`, `refresh_state`, `reauthenticate`, `blocked_for_security_review`)
   - `evaluatedAt` (timestamp)
 - **Validation Rules**:
   - Only `accepted` outcomes can trigger authoritative state transitions.
@@ -77,7 +78,7 @@
   - `auditId` (string, unique)
   - `actionId` (string)
   - `matchId` (string)
-  - `playerId` (string)
+  - `participantId` (string)
   - `sessionId` (string)
   - `reasonCode` (string)
   - `recordedAt` (timestamp)
@@ -95,7 +96,7 @@
   - `highSeverityWindowMinutes` (integer, fixed: 10)
   - `scope` (enum: `player_session`)
 - **Validation Rules**:
-  - Threshold evaluation uses rolling 10-minute window per `playerId + sessionId`.
+  - Threshold evaluation uses rolling 10-minute window per `participantId + sessionId`.
 
 ## Entity: ReconnectResynchronizationSnapshot
 

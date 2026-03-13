@@ -110,6 +110,14 @@ description: "Task list for See Whose Turn It Is"
 
 ---
 
+## Phase 5: Compliance Remediation
+
+**Purpose**: Close constitution and analysis gaps before implementation handoff.
+
+- [ ] T044 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [ ] T045 [P] Validate the feature's success-criteria thresholds and record results in `specs/008-show-current-turn/quickstart.md`
+- [ ] T046 [P] Add component-level test coverage for ResyncBanner, SpectatorInputOverlay in `frontend/src/components/ResyncBanner/ResyncBanner.test.tsx` and `frontend/src/components/SpectatorInputOverlay/SpectatorInputOverlay.test.tsx`
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

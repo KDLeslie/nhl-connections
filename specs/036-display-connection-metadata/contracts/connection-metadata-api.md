@@ -39,6 +39,7 @@ Define externally visible behavior for showing team, season, and game-type metad
 #### Policy Rules
 - Payload is server-authoritative and identical for all active match participants.
 - `primaryMetadata` reflects the selected primary evidence context only.
+- `primaryMetadata` is derived from qualifying NHL game-level source records but persisted as the accepted `team + season + gameType` gameplay context.
 - Missing metadata fields must remain null or explicitly unresolved; they must not be guessed.
 - `transparencyNotice` must state that the connection remains accepted and must identify the missing required metadata fields when any exist.
 

@@ -1,118 +1,38 @@
 # Realtime Events: Teammate Validation
 
-## Event: `validation.resolved`
+Validation is published through the shared submission-feedback stream rather than a separate validation-only channel.
 
-**When**: A validation request resolves with a definitive valid or invalid outcome.
+## Event: `submission_validation_result`
+
+**When**: The authoritative submission pipeline resolves an accepted, ambiguous, rejected, unavailable, or rate-limited validation outcome.
 
 **Payload**:
 
 ```json
 {
-  "matchId": "string",
-  "turnId": "string",
-  "status": "valid",
-  "reason": "string",
-  "normalizedPlayerId": "string",
-  "evidence": {
-    "teamName": "string",
-    "seasonRange": "string",
-    "league": "NHL",
-    "dataSource": "string"
+  "submissionId": "string",
+  "validationStatus": "accepted",
+  "canonicalPlayerId": "string",
+  "stateChanged": true,
+  "turnAdvanced": true,
+  "evidenceSummary": {
+    "teamId": "string",
+    "teamDisplayName": "string",
+    "seasonLabel": "2013-2014",
+    "gameType": "regular_season",
+    "dataSource": "derived_from_nhl_game_records"
   },
-  "error": {
-    "errorCode": "string",
-    "message": "string",
-    "retryable": false,
-    "nextAction": "string",
-    "documentationId": "string",
-    "correlationId": "string"
-  },
+  "errors": [],
+  "retryContext": null,
+  "disambiguation": null,
   "resolvedAt": "2026-03-11T21:05:00Z"
 }
 ```
 
-## Event: `validation.disambiguation_required`
+## Event Semantics
 
-**When**: Multiple player identities match the submitted name and disambiguation is required.
-
-**Payload**:
-
-```json
-{
-  "matchId": "string",
-  "turnId": "string",
-  "status": "ambiguous",
-  "reason": "ambiguous_name",
-  "disambiguation": {
-    "disambiguationId": "string",
-    "expiresAt": "2026-03-11T21:06:00Z",
-    "candidates": [
-      {
-        "candidateId": "string",
-        "displayName": "string",
-        "team": "string",
-        "season": "string",
-        "position": "string",
-        "birthYear": 1989,
-        "league": "NHL"
-      }
-    ]
-  }
-}
-```
-
-## Event: `validation.unavailable`
-
-**When**: Teammate dataset is unavailable or query times out.
-
-**Payload**:
-
-```json
-{
-  "matchId": "string",
-  "turnId": "string",
-  "status": "unavailable",
-  "reason": "validation_unavailable",
-  "retryAfterSeconds": 2,
-  "error": {
-    "errorCode": "VALIDATION_UNAVAILABLE",
-    "message": "string",
-    "retryable": true,
-    "nextAction": "retry_after_backoff",
-    "documentationId": "ERR-VAL-002",
-    "correlationId": "string"
-  }
-}
-```
-
-## Event: `validation.rate_limited`
-
-**When**: Rate limiting blocks submissions.
-
-**Payload**:
-
-```json
-{
-  "matchId": "string",
-  "turnId": "string",
-  "status": "rate_limited",
-  "reason": "rate_limited",
-  "rateLimit": {
-    "scope": "player_match",
-    "limit": 5,
-    "windowSeconds": 10,
-    "cooldownSeconds": 15,
-    "retryAfterSeconds": 15,
-    "currentCount": 6,
-    "remainingInWindow": 0
-  },
-  "error": {
-    "errorCode": "VALIDATION_RATE_LIMITED",
-    "message": "string",
-    "retryable": true,
-    "nextAction": "wait_for_retry_after",
-    "documentationId": "ERR-VAL-003",
-    "correlationId": "string"
-  }
-}
-```
+- `validationStatus=accepted`: includes persisted `team + season + gameType` evidence derived from NHL game-level source data.
+- `validationStatus=ambiguous`: includes `disambiguation.candidates[]` for client resolution.
+- `validationStatus=rejected`: includes one or more structured `errors[]` entries.
+- `validationStatus=validation_unavailable`: includes `retryContext`.
+- `validationStatus=rate_limited`: includes policy-derived retry information.

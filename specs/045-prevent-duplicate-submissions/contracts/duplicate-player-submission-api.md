@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define external behavior for duplicate-player prevention with explicit FR-015 deterministic conflict precedence, FR-016 structured temporary-unavailable guidance semantics, and D-001..D-003 dependency/fallback policy guarantees.
+Define the duplicate-prevention branches of the shared match submission contract, including deterministic conflict precedence and fail-closed dependency-unavailable behavior.
 
 ## Roles
 
@@ -44,32 +44,36 @@ Define external behavior for duplicate-player prevention with explicit FR-015 de
 - **Status**: `409 Conflict`
 - **Body**:
   - `submissionId` (string)
-  - `validationStatus` = `rejected_duplicate`
-  - `canonicalPlayerId` (string)
-  - `duplicateScope` = `match_wide`
+  - `validationStatus` = `rejected`
   - `stateChanged` = `false`
   - `turnAdvanced` = `false`
-  - `message` (string; duplicates not allowed + submit different player)
-  - `conflictResolutionPolicy` = `serverAcceptedAt_then_submissionId_lexicographic`
-  - `wonBySubmissionId` (string, optional)
-  - `tieBreakApplied` (boolean)
-  - `feedbackLatencyTargetMs` = `100`
+  - `timerBehavior` = `running_unchanged`
+  - `errors` (array with one required duplicate entry)
+    - `reasonCategory` = `duplicate_submission`
+    - `reasonCode` = `duplicate_player`
+    - `message` (string; duplicates not allowed + submit different player)
+    - `nextStep` (string)
+    - `nextStepClass` = `choose_different_player`
+    - `canonicalPlayerId` (string)
+    - `priorChainEntryId` (string, optional)
+    - `priorOrderIndex` (integer, optional)
+    - `conflictResolutionPolicy` = `serverAcceptedAt_then_submissionId_lexicographic`
+    - `wonBySubmissionId` (string, optional)
+    - `tieBreakApplied` (boolean)
 
 #### Duplicate Check Unavailable Response
 - **Status**: `503 Service Unavailable`
 - **Body**:
   - `submissionId` (string)
-  - `validationStatus` = `rejected_unavailable`
+  - `validationStatus` = `validation_unavailable`
   - `stateChanged` = `false`
   - `turnAdvanced` = `false`
-  - `retryMode` = `manual_retry_allowed`
-  - `guidance` (object, required)
+  - `timerBehavior` = `running_unchanged`
+  - `retryContext`
     - `reasonCode` = `duplicate_check_temporarily_unavailable`
-    - `reasonText` (string, required)
-    - `nextStepCode` = `retry_now`
-    - `nextStepText` (string, required)
-    - `stateExpectationCode` = `match_progress_unchanged`
-    - `stateExpectationText` (string, required)
+    - `retryMode` = `manual_retry_allowed`
+    - `stateExpectation` = `match_progress_unchanged`
+    - `guidanceMessage` (string)
 
 ### 2) Cancel Pending Submission
 
@@ -92,14 +96,13 @@ Define external behavior for duplicate-player prevention with explicit FR-015 de
 - **Payload**:
   - `submissionId` (string)
   - `participantId` (string)
-  - `validationStatus` (`accepted` | `rejected_duplicate` | `rejected_unavailable` | `canceled`)
+  - `validationStatus` (`accepted` | `rejected` | `validation_unavailable` | `canceled`)
   - `canonicalPlayerId` (string, optional)
   - `serverAcceptedAt` (timestamp, optional)
   - `stateChanged` (boolean)
   - `turnAdvanced` (boolean)
-  - `conflictResolutionPolicy` (string, optional)
-  - `tieBreakApplied` (boolean, optional)
-  - `guidance` (object, optional for unavailable)
+  - `errors` (array, optional for duplicate rejection)
+  - `retryContext` (object, optional for unavailable)
 
 ### 4) Dependency/Fallback Evaluation Query
 
@@ -121,14 +124,7 @@ Define external behavior for duplicate-player prevention with explicit FR-015 de
 
 - **D-001**: Canonical identity resolution availability is required for FR-011 through FR-015 decisions.
 - **D-002**: Session used-player record availability is required for FR-001, FR-006, FR-007, and FR-014 outcomes.
-- **D-003**: If either D-001 or D-002 is unavailable, submission MUST fail closed as `rejected_unavailable` and include full FR-016 structured guidance payload.
-
-## FR Traceability Annotations
-
-- **FR-011/FR-012**: Request policy rules + duplicate scope guarantees.
-- **FR-013/FR-015**: Conflict resolution policy fields and duplicate rejection conflict metadata.
-- **FR-014/FR-016**: `503` unavailable response with required structured guidance object.
-- **D-001/D-002/D-003**: Dependency/fallback query and policy guarantees section.
+- **D-003**: If either D-001 or D-002 is unavailable, submission MUST fail closed as `validation_unavailable` and include full structured retry guidance.
 
 ## Error Semantics
 
