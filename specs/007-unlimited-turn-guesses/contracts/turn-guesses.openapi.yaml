@@ -1,0 +1,79 @@
+openapi: 3.0.3
+info:
+  title: Turn Guess Submissions
+  version: 1.0.0
+servers:
+  - url: /api
+paths:
+  /matches/{matchId}/turns/{turnId}/guesses:
+    post:
+      summary: Submit a guess during an active turn
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: turnId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuessSubmission'
+      responses:
+        '200':
+          description: Guess accepted or rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuessResult'
+        '429':
+          description: Rate limit active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitResult'
+components:
+  schemas:
+    GuessSubmission:
+      type: object
+      required: [inputText]
+      properties:
+        inputText:
+          type: string
+          minLength: 1
+          maxLength: 60
+    GuessResult:
+      type: object
+      required: [status, serverTimestamp]
+      properties:
+        status:
+          type: string
+          enum: [accepted, rejected]
+        reason:
+          type: string
+          nullable: true
+        warningType:
+          type: string
+          nullable: true
+          description: Compact warning marker for repeated invalid guesses.
+        serverTimestamp:
+          type: string
+          format: date-time
+    RateLimitResult:
+      type: object
+      required: [status, cooldownUntil, message]
+      properties:
+        status:
+          type: string
+          enum: [rate_limited]
+        cooldownUntil:
+          type: string
+          format: date-time
+        message:
+          type: string

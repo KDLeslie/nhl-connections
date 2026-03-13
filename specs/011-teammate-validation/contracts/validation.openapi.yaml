@@ -1,0 +1,305 @@
+openapi: 3.0.3
+info:
+  title: Teammate Validation API
+  version: 1.1.0
+  description: Contracts for server-authoritative teammate validation, disambiguation, and rate limiting.
+x-error-catalog:
+  - errorCode: VALIDATION_AMBIGUOUS
+    httpStatus: 200
+    reasonCode: ambiguous_name
+    retryable: true
+    nextAction: select_candidate
+    documentationId: ERR-VAL-001
+  - errorCode: VALIDATION_UNAVAILABLE
+    httpStatus: 503
+    reasonCode: validation_unavailable
+    retryable: true
+    nextAction: retry_after_backoff
+    documentationId: ERR-VAL-002
+  - errorCode: VALIDATION_RATE_LIMITED
+    httpStatus: 429
+    reasonCode: rate_limited
+    retryable: true
+    nextAction: wait_for_retry_after
+    documentationId: ERR-VAL-003
+  - errorCode: VALIDATION_UNSUPPORTED_LEAGUE
+    httpStatus: 200
+    reasonCode: unsupported_league
+    retryable: false
+    nextAction: submit_different_candidate
+    documentationId: ERR-VAL-004
+  - errorCode: VALIDATION_TURN_ADVANCED
+    httpStatus: 409
+    reasonCode: turn_advanced
+    retryable: false
+    nextAction: wait_for_next_turn
+    documentationId: ERR-VAL-005
+paths:
+  /matches/{matchId}/validate-teammate:
+    post:
+      summary: Validate a submitted teammate name
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValidationRequest"
+      responses:
+        "200":
+          description: Validation resolved (valid, invalid, or ambiguous)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResponse"
+        "400":
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "409":
+          description: Turn advanced or submission no longer valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitResponse"
+        "503":
+          description: Validation unavailable or timed out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationUnavailable"
+  /matches/{matchId}/validate-teammate/resolve:
+    post:
+      summary: Resolve an ambiguous validation by selecting a candidate
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisambiguationResolutionRequest"
+      responses:
+        "200":
+          description: Validation resolved after selection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResponse"
+        "400":
+          description: Invalid request payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Disambiguation session not found or expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Turn advanced or submission no longer valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitResponse"
+        "503":
+          description: Validation unavailable or timed out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationUnavailable"
+components:
+  schemas:
+    ValidationRequest:
+      type: object
+      required: [turnId, submittedName]
+      properties:
+        turnId:
+          type: string
+        submittedName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        requestId:
+          type: string
+          description: Optional client request identifier for tracing.
+    ValidationResponse:
+      type: object
+      required: [matchId, turnId, status, resolvedAt]
+      properties:
+        matchId:
+          type: string
+        turnId:
+          type: string
+        normalizedPlayerId:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [valid, invalid, ambiguous]
+        reason:
+          type: string
+          enum:
+            - not_teammate
+            - duplicate
+            - unsupported_league
+            - invalid_format
+            - same_as_last
+            - banned
+            - rule_violation
+            - ambiguous_name
+        evidence:
+          $ref: "#/components/schemas/TeammateEvidence"
+        disambiguation:
+          $ref: "#/components/schemas/DisambiguationInfo"
+        error:
+          $ref: "#/components/schemas/ErrorResponse"
+        resolvedAt:
+          type: string
+          format: date-time
+    DisambiguationResolutionRequest:
+      type: object
+      required: [disambiguationId, candidateId]
+      properties:
+        disambiguationId:
+          type: string
+        candidateId:
+          type: string
+    DisambiguationInfo:
+      type: object
+      required: [disambiguationId, candidates, expiresAt]
+      properties:
+        disambiguationId:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/DisambiguationCandidate"
+        expiresAt:
+          type: string
+          format: date-time
+    DisambiguationCandidate:
+      type: object
+      required: [candidateId, displayName, team, season, position, birthYear, league]
+      properties:
+        candidateId:
+          type: string
+        displayName:
+          type: string
+        team:
+          type: string
+        season:
+          type: string
+        position:
+          type: string
+        birthYear:
+          type: integer
+        league:
+          type: string
+    TeammateEvidence:
+      type: object
+      required: [teamName, seasonRange, league, dataSource]
+      properties:
+        teamName:
+          type: string
+        seasonRange:
+          type: string
+        league:
+          type: string
+          enum: [NHL]
+        dataSource:
+          type: string
+    RateLimitInfo:
+      type: object
+      required: [scope, limit, windowSeconds, cooldownSeconds, retryAfterSeconds]
+      properties:
+        scope:
+          type: string
+          enum: [player_match]
+        limit:
+          type: integer
+        windowSeconds:
+          type: integer
+        cooldownSeconds:
+          type: integer
+        retryAfterSeconds:
+          type: integer
+        currentCount:
+          type: integer
+        remainingInWindow:
+          type: integer
+    RateLimitResponse:
+      type: object
+      required: [status, reason, rateLimit, error]
+      properties:
+        status:
+          type: string
+          enum: [rate_limited]
+        reason:
+          type: string
+          enum: [rate_limited]
+        rateLimit:
+          $ref: "#/components/schemas/RateLimitInfo"
+        error:
+          $ref: "#/components/schemas/ErrorResponse"
+    ValidationUnavailable:
+      type: object
+      required: [status, reason, retryAfterSeconds, error]
+      properties:
+        status:
+          type: string
+          enum: [unavailable]
+        reason:
+          type: string
+          enum: [validation_unavailable, timeout]
+        retryAfterSeconds:
+          type: integer
+        error:
+          $ref: "#/components/schemas/ErrorResponse"
+    ErrorResponse:
+      type: object
+      required: [errorCode, message, retryable, nextAction, documentationId, correlationId]
+      properties:
+        errorCode:
+          type: string
+        message:
+          type: string
+        detail:
+          type: string
+        retryable:
+          type: boolean
+        nextAction:
+          type: string
+        documentationId:
+          type: string
+        correlationId:
+          type: string

@@ -1,0 +1,185 @@
+openapi: 3.0.3
+info:
+  title: Lobby Invite API
+  version: 1.0.0
+  description: Contracts for inviting friends to a lobby and handling acceptance outcomes.
+paths:
+  /lobbies/{lobbyId}/invites:
+    post:
+      summary: Send lobby invites to friends
+      parameters:
+        - name: lobbyId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteRequest"
+      responses:
+        "201":
+          description: Invites created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "409":
+          description: Duplicate invite or friend already in lobby
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitError"
+  /lobbies/{lobbyId}/invites/{inviteId}/accept:
+    post:
+      summary: Accept a lobby invite
+      parameters:
+        - name: lobbyId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: inviteId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invite accepted and join started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteAcceptResponse"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "404":
+          description: Invite not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
+        "409":
+          description: Lobby full or join denied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
+        "410":
+          description: Invite expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
+        "503":
+          description: Realtime connection failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
+components:
+  schemas:
+    InviteRequest:
+      type: object
+      required: [friendIds]
+      properties:
+        friendIds:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+    InviteResponse:
+      type: object
+      required: [lobbyId, invites]
+      properties:
+        lobbyId:
+          type: string
+        invites:
+          type: array
+          items:
+            $ref: "#/components/schemas/InviteStatus"
+    InviteStatus:
+      type: object
+      required: [inviteId, friendId, status, expiresAt]
+      properties:
+        inviteId:
+          type: string
+        friendId:
+          type: string
+        status:
+          type: string
+          enum: [pending, delivered, failed]
+        expiresAt:
+          type: string
+          format: date-time
+        deliveryChannel:
+          type: string
+          enum: [in_app, push]
+    InviteAcceptResponse:
+      type: object
+      required: [inviteId, lobbyId, reservationExpiresAt, joinStatus]
+      properties:
+        inviteId:
+          type: string
+        lobbyId:
+          type: string
+        reservationExpiresAt:
+          type: string
+          format: date-time
+        joinStatus:
+          type: string
+          enum: [connecting, joined]
+    InviteError:
+      type: object
+      required: [errorCode, message, retryable]
+      properties:
+        errorCode:
+          type: string
+          enum:
+            - INVALID_REQUEST
+            - NOT_AUTHORIZED
+            - FRIEND_ALREADY_INVITED
+            - FRIEND_ALREADY_IN_LOBBY
+            - INVITE_EXPIRED
+            - LOBBY_FULL
+            - LATE_JOIN_DENIED
+            - REALTIME_CONNECT_FAILED
+            - DELIVERY_FAILED
+        message:
+          type: string
+        retryable:
+          type: boolean
+        retryAfterSeconds:
+          type: integer
+    RateLimitError:
+      type: object
+      required: [errorCode, message, retryAfterSeconds]
+      properties:
+        errorCode:
+          type: string
+          enum: [RATE_LIMITED]
+        message:
+          type: string
+        retryAfterSeconds:
+          type: integer

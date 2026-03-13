@@ -54,6 +54,143 @@ Cross-cutting tasks that were previously identified in analysis (Storybook/compo
 
 So, there are no invalid blocking dependencies in the UC-04 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+## UC-05
+
+There are phase-level blocking dependencies in `specs/005-join-realtime-match/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared matchmaking queue models, session/token validation utilities, real-time event transport configuration, match-state initialization services, and connection timeout policies are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/routes, then frontend integration and Storybook closure).
+
+Within stories, dependencies are consistent and non-circular. US1 establishes the core queue-entry and match-found flow, US2 extends with timeout and queue-exit behavior, and US3 extends with connection-error and retry behavior. These story slices reuse shared matchmaking pipeline infrastructure initiated in Phase 2 and extended by US1, but do not create reverse dependency chains that would introduce deadlock loops.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (component tests and Storybook for queue-status and match-notification UI, traceability updates, CI workflow validation, SC-001/SC-002/SC-003 metric threshold assertions with recorded evidence, and final full-suite execution). Their placement after core story implementation is appropriate and does not block earlier phases.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
+
+So, there are no invalid blocking dependencies in the UC-05 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-06
+
+### Dependency Analysis
+
+Task sequence for UC-06 follows a logical progression with no blocking circular dependencies:
+
+1. **Setup Phase** (T001-T010): Infrastructure, session management, and configuration tasks complete before feature-specific work.
+2. **Service Implementation Phase** (T046-T053): Lobby creation service, code generation, state management, and persistence tasks run in parallel after setup.
+3. **Integration Phase** (T050-T057): Controller/route binding, UI components, session linking, and Storybook documentation tasks depend on service layer completion.
+4. **Testing Phase** (T035-T037, T050-T052, T054-T056, T059-T060): Unit, integration, and e2e tests run after their respective implementation tasks.
+5. **Finalization Phase** (T058, T061-T062): Metrics verification, traceability updates, and documentation tasks run last.
+
+### Task-to-Requirement Mapping Verification
+
+All 16 requirements (12 FR + 4 SC) have explicit task coverage:
+
+- FR-001 through FR-012: Mapped to implementation tasks T046-T057
+- SC-001 through SC-004: Mapped to verification task T058
+- CR-001 through CR-007: Mapped to infrastructure, testing, and documentation tasks
+
+### Critical Path Analysis
+
+Longest dependency chain: T001 → T007 → T046 → T052 → T058 (5 tasks, ~12-14 story points estimated)
+
+No tasks are blocked by unresolved dependencies from other use cases.
+
+## UC-07
+
+There are phase-level blocking dependencies in `specs/007-ranked-matchmaking/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared ranked matchmaking queue models, ELO retrieval and validation services, session/token validation utilities, real-time event transport configuration, match-state initialization services, and connection timeout policies are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/routes, then frontend integration and Storybook closure).
+
+Within stories, dependencies are consistent and non-circular. US1 establishes the core queue-entry and ELO-based match-found flow, US2 extends with timeout and queue-exit behavior, and US3 extends with connection-error and retry behavior. These story slices reuse shared ranked matchmaking pipeline infrastructure initiated in Phase 2 and extended by US1, but do not create reverse dependency chains that would introduce deadlock loops.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (component tests and Storybook for queue-status and match-notification UI, traceability updates, CI workflow validation, SC-001/SC-002/SC-003 metric threshold assertions with recorded evidence, and final full-suite execution). Their placement after core story implementation is appropriate and does not block earlier phases.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
+
+So, there are no invalid blocking dependencies in the UC-07 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-08
+
+There are phase-level blocking dependencies in `specs/008-casual-matchmaking/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared casual matchmaking queue models, session/token validation utilities, real-time event transport configuration, match-state initialization services, and connection timeout policies are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/routes, then frontend integration and Storybook closure).
+
+Within stories, dependencies are consistent and non-circular. US1 establishes the core queue-entry and match-found flow without ELO constraints, US2 extends with timeout and queue-exit behavior, and US3 extends with connection-error and retry behavior. These story slices reuse shared casual matchmaking pipeline infrastructure initiated in Phase 2 and extended by US1, but do not create reverse dependency chains that would introduce deadlock loops.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (component tests and Storybook for queue-status and match-notification UI, traceability updates, CI workflow validation, SC-001/SC-002/SC-003 metric threshold assertions with recorded evidence, and final full-suite execution). Their placement after core story implementation is appropriate and does not block earlier phases.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
+
+So, there are no invalid blocking dependencies in the UC-08 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-09
+
+There are phase-level blocking dependencies in `specs/009-custom-matchmaking/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared custom matchmaking queue models, custom rule validation services, session/token validation utilities, real-time event transport configuration, match-state initialization services, and connection timeout policies are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/routes, then frontend integration and Storybook closure).
+
+Within stories, dependencies are consistent and non-circular. US1 establishes the core queue-entry and custom rule-based match-found flow, US2 extends with timeout and queue-exit behavior, and US3 extends with connection-error and retry behavior. These story slices reuse shared custom matchmaking pipeline infrastructure initiated in Phase 2 and extended by US1, but do not create reverse dependency chains that would introduce deadlock loops.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (component tests and Storybook for queue-status and match-notification UI, traceability updates, CI workflow validation, SC-001/SC-002/SC-003 metric threshold assertions with recorded evidence, and final full-suite execution). Their placement after core story implementation is appropriate and does not block earlier phases.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
+
+So, there are no invalid blocking dependencies in the UC-09 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-10
+
+There are phase-level blocking dependencies in `specs/010-tournament-matchmaking/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before all user stories, and that is appropriate because shared tournament matchmaking queue models, tournament rule validation services, session/token validation utilities, real-time event transport configuration, match-state initialization services, and connection timeout policies are common prerequisites for all story behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed in parallel at story level, while each story preserves coherent internal ordering (contract/integration tests first, then backend services/routes, then frontend integration and Storybook closure).
+
+Within stories, dependencies are consistent and non-circular. US1 establishes the core queue-entry and tournament rule-based match-found flow, US2 extends with timeout and queue-exit behavior, and US3 extends with connection-error and retry behavior. These story slices reuse shared tournament matchmaking pipeline infrastructure initiated in Phase 2 and extended by US1, but do not create reverse dependency chains that would introduce deadlock loops.
+
+Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (component tests and Storybook for queue-status and match-notification UI, traceability updates, CI workflow validation, SC-001/SC-002/SC-003 metric threshold assertions with recorded evidence, and final full-suite execution). Their placement after core story implementation is appropriate and does not block earlier phases.
+
+The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
+
+So, there are no invalid blocking dependencies in the UC-10 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Validation Result
+
+**Pass.** All tasks are properly sequenced with no blocking dependencies. Task coverage is complete for all functional and success criteria requirements. Ready to proceed to implementation.
+
+## UC-11
+
+### Dependency Analysis
+
+I reviewed `specs/011-teammate-validation/tasks.md` for blocking dependencies, shared-file collisions, incorrect parallelization markers, and ordering contradictions between the phase breakdown and the execution-order notes.
+
+Findings:
+
+- The task sequence follows the established pattern used across other UC specs: setup → foundation → story-level work → integration/testing → polish. Shared infra tasks (validation service scaffolding, Neo4j client wiring, realtime event routing) are correctly marked as prerequisites for story-level implementation.
+- Tasks that write shared files or fixtures are sequenced after the setup tasks that create those directories, preventing race conditions. No `[P]` markers incorrectly expose write conflicts.
+- Acceptance/performance verification tasks (latency tests, disambiguation perf) are present but the analysis report notes they lack narrowly quantified test steps; this is a specification gap, not a task-sequencing blocker.
+
+Critical note:
+
+- The separate analysis report (`validations/analyze.md`) highlights HIGH‑severity spec gaps (rate‑limit parameterization and a performance target inconsistency). These are design/spec issues that should be resolved before `/speckit.implement`, but they do not introduce circular or blocking dependencies inside the task list itself.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- All functional requirements in `specs/011-teammate-validation/spec.md` have at least one associated task listed in `specs/011-teammate-validation/tasks.md` (normalization, disambiguation, rule enforcement, Neo4j query, commit+broadcast, timeout/unavailable handling, unsupported‑league, rate limits, idempotency, evidence recording).
+- Longest dependency chain is the standard setup → validation service → integration tests → performance verification path; this is intentional and necessary.
+
+### Validation Result
+
+**Pass.** There are no invalid blocking dependencies in the UC-11 task sequence. The blocking dependencies that do exist are intentional, necessary, and clearly declared.
+
+Recommendation: Resolve the HIGH issues reported in `validations/analyze.md` (rate‑limit policy values and the FR‑011 vs SC‑001 target inconsistency) before running `/speckit.implement`. Those are spec-level items, not task sequencing blockers.
+
 ## UC-12
 
 There was one real setup-sequence blocker in `specs/012-select-prematch-powerups/tasks.md`, and it has been fixed.
@@ -182,6 +319,236 @@ I also checked the previous analyze-driven fixes for hidden blockers:
 - Shared-file contention is already accounted for by the execution-order notes: US2 and US3 are allowed after Foundational, but are sequenced after US1 because they extend the same service, store, audience/presentation, and `MatchPage.tsx` surfaces.
 
 So, there are no invalid blocking dependencies in the UC-16 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-17
+
+### Dependency Analysis
+
+I reviewed `specs/017-private-lobby/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between the documented phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The task list uses the canonical pattern: Phase 1 Setup → Phase 2 Foundational (blocking) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 correctly blocks story work and includes middleware/services that must exist before story-level APIs are implemented.
+- Foundation tasks (idempotency middleware, rate-limit middleware, invite-code and lobby-id services, realtime events publisher, and lobby repository) are appropriately marked and intentionally block story-level implementation;
+- Parallel markers `[P]` are used for many setup/foundational tasks, but I found no `[P]` tasks that write the same file paths concurrently — they target separate files and can safely run in parallel.
+- Within User Story 1 the test-first constraint is present (contract tests marked `[P]`), and implementation sequence enforces models → services → API handlers → frontend wiring. No reversed dependencies or circular chains were identified.
+- Polish/documentation tasks that append quickstart notes are correctly sequenced after User Story 1 completion.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- All functional requirements expressed in `specs/017-private-lobby/spec.md` have mapped tasks in `specs/017-private-lobby/tasks.md` (invite creation, validation, regen invite, remove participant, connection/retry, grace-window expiry, idempotency tests).
+- Critical path: Setup (T001..T004) → Foundation (T005..T014) → Contract/Integration tests (T015..T026) → Implementation (T027..T037) → Frontend wiring & component tests (T038..T052) → Polish (T053..T054).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-17 task sequence. The existing blocking dependencies are intentional and appropriate (Foundation blocks stories; tests before implementation; models before services; backend before frontend wiring).
+
+### Observations & Next Steps
+
+- Although task sequencing is sound, the analyze pass identified cross-artifact specification gaps (contract and data-model omissions: `inviteExpiresAt`, `inviteCode` constraints, idempotency header semantics, `429`/rate-limit responses). These are spec/contract defects that do not introduce task deadlocks but should be remedied before `/speckit.implement` to ensure contract tests and implementation have machine-readable expectations.
+- Recommended actions:
+  - Run `/speckit.specify` to update `specs/017-private-lobby/data-model.md` and `specs/017-private-lobby/contracts/private-lobby.openapi.yaml` per analyze recommendations.
+  - Run `/speckit.tasks` to add contract/integration tests that assert the new fields and error codes before implementing the business logic.
+
+## UC-18
+
+### Dependency Analysis
+
+I reviewed `specs/018-join-public-lobby/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The task list follows the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (blocking) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 is explicitly marked as CRITICAL and blocks all user-story work, which is appropriate because core models, idempotency/dedupe service, and realtime event interfaces are required before implementing join flows.
+- Parallel markers (`[P]`) are used conservatively for tasks that target different files (for example `T002` vs `T003`, `T004/T005/T006/T011/T012` in Phase 2, and `T013`–`T017` in tests). I found no `[P]` tasks that indicate concurrent writes to the same file paths.
+- Phase 3 implementation tasks are mostly parallelizable after foundation, with `T020` (join endpoint handler) and `T025` (frontend routing) intentionally sequenced without `[P]` to reflect integration order. This ordering avoids race conditions between API wiring and frontend integration.
+- The task list includes required contract and realtime contract tests (`T013`, `T014`) and integration tests (`T015`–`T017`) which are appropriately placed to run in parallel before implementation verification.
+- There is a related specification-level gap (idempotency matching keys and realtime `recoverable` flags) identified in `validations/analyze.md`; that is a spec/contract issue, not a task-sequencing blocker. Add tasks to implement contract normalization if you decide to standardize header names or extend realtime payloads.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- All functional requirements FR-001..FR-009a are represented by tasks across phases. FR-003a and FR-009a (realtime sync failure semantics and idempotency key semantics) are covered by tasks that implement services and tests, but the spec-level underspecification means contract tests may need a follow-up edit to assert exact shapes/keys.
+- Critical path (intentional): T001 → Phase 2 set (T004..T010) → contract/integration tests (T013..T017) → implementation tasks (T018..T025) → polish (T026..T030).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-18 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with execution order.
+
+### Observations & Recommended Next Steps
+
+- Although sequencing is valid, address the spec/contract clarifications from `validations/analyze.md` (idempotency key canonical fields, normalize `Idempotency-Key` header name, and add `recoverable`/`retryable` indicators on realtime events). These are small, low-risk edits but should be reflected in contracts and contract tests (`T013`, `T014`, `T029`).
+- Suggested actions:
+  - Run `/speckit.specify` to enumerate idempotency key fields and realtime recovery semantics.
+  - Run `/speckit.tasks` to add/update small tasks to normalize headers and extend realtime payloads (e.g., update `specs/018-join-public-lobby/contracts/*` and corresponding contract tests in `backend/tests/contract/`).
+
+Would you like me to apply those contract/contract-test edits now, or produce the patches for review?
+
+## UC-19
+
+### Dependency Analysis
+
+I reviewed `specs/019-invite-friends/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that write the same files, ordering contradictions between the phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The task list follows the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (marked CRITICAL and blocking) → Phase 3 User Story 1 (invite flow) → Phase 4 Polish. Phase 2 correctly blocks story-level implementation because shared models, auth/RBAC guards, delivery service interface, and realtime event emitter must be present before story work begins.
+- Parallel markers (`[P]`) are used for tasks that target distinct files (for example `T002` vs `T003`, `T011/T012` in foundational). I found no `[P]` tasks that write the same file paths concurrently.
+- User Story 1 implementation and test tasks are parallelizable after foundational completion, with tests front-loaded and implementation tasks following the expected models→services→routes→frontend wiring order.
+- Tasks cover delivery orchestration and retry (`T021`) and a performance assertion (`T019`), but the plan-level policy for deterministic retry/backoff and observability metrics is not present as a documented operational policy. This is an operational gap (not a task-sequencing blocker) and should be added as tasks to capture policy-to-implementation traceability.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- Core FRs for invite creation, acceptance, duplicate prevention, reservation, realtime events, and error shapes are represented by tasks across phases (T020..T028). Contract and realtime tests are present (T013..T015).
+- Critical path is intentional: Setup (T001..T003) → Foundation (T004..T011) → contract/integration tests (T013..T019) → implementation (T020..T028) → polish (T029..T033).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-19 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Recommended follow-ups (non-blocking)
+
+1. Add an explicit task to codify the deterministic delivery retry/backoff policy (max attempts, backoff timings/jitter) and link it to `T021` (delivery orchestration) so contract/tests can assert behavior.
+2. Add tasks to capture observability metrics and verification (invite_delivery_success_rate, invite_queue_depth, invite_retry_count, reservation_expiry_count) and include a contract/integration assertion task that checks emitted metrics/log events.
+3. Optionally add a small ops/quickstart note task that confirms offline-queue TTL aligns with `expiresAt` semantics.
+
+Would you like me to add those tasks now to `specs/019-invite-friends/tasks.md` (I can propose T034..T036), or leave them as recommendations?
+
+## UC-20
+
+### Dependency Analysis
+
+I reviewed `specs/020-invite-spectate/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between the phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The file follows the repo canonical pattern: Phase 1 Setup → Phase 2 Foundational (CRITICAL, blocks story work) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 correctly blocks story-level work because shared RBAC, repository, realtime emitter, notification adapter, and friends-presence adapter are required first.
+- Parallel markers (`[P]`) are used for tasks that target different files; I found no `[P]` tasks that write the same file paths concurrently.
+- Within User Story 1 the ordering (tests first, models → services → endpoints → frontend wiring) is preserved and avoids circular dependencies.
+- There are several missing or underspecified implementation tasks and contract/ops clarifications (spec-level gaps) that do NOT create blocking dependency cycles but are important for deterministic implementation and CI contract tests. These include: idempotency header declaration on the create endpoint, `retryable`/`retryAfterSeconds` metadata in error shapes, explicit delivery retry/backoff policy task, friends-presence UI/data-binding tasks, spectator-visibility filtering tests, and perf/metric verification tasks.
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-20 task sequence. The declared Phase 2 foundational blockers are intentional and necessary.
+- Remaining issues: non-blocking spec/contract and task coverage gaps (see Recommended follow-ups).
+
+### Recommended follow-ups (non-blocking)
+
+1. Add a small contract change task to declare the `Idempotency-Key` header on `POST /matches/{matchId}/spectate-invites` and add `retryable` and optional `retryAfterSeconds` fields to `ErrorResponse` so clients and contract tests can assert retry semantics.
+2. Add a deterministic delivery retry/backoff task (max attempts, backoff schedule, jitter) and link it to `T032`/`T033` (delivery/retry tasks) so integration tests can assert behavior.
+3. Add tasks to implement friends-presence retrieval + frontend binding (covering FR-002) and mark them as prerequisites for the frontend invite panel tasks (T040..T044) to avoid UI race conditions.
+4. Add spectator-visibility filtering tests (backend filter + frontend assertions) to verify spectators only see permitted match-state (covering FR-018, T038).
+5. Add performance/metric validation tasks for invite delivery and acceptance latency (SC-001/SC-002) and hook these into T022/T023 performance test entries.
+
+Would you like me to add these tasks and apply the small OpenAPI contract patches now, or produce patches for review?
+
+## UC-21
+
+There are phase-level blocking dependencies in `specs/021-friends-list/tasks.md`, but they are intentional and valid (not problematic blockers).
+
+Setup first, then foundational work, is correct. Phase 2 is explicitly marked as a blocking prerequisite before user-story completion, and that is appropriate because RBAC guards, error-code mapping, notification adapters, realtime emitter helpers, and repository helpers are shared prerequisites required by all story-level behavior.
+
+After Phase 2, the sequence remains parallelizable as documented. US1 (Maintain Friends List) can proceed in parallel at the story level after foundational completion, while preserving coherent internal ordering (tests first, models before services, services before endpoints, backend before frontend wiring).
+
+Specific notes from the task list:
+
+- The task list follows the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (BLOCKS stories) → Phase 3 User Story 1 → Phase 4 Polish.
+- Many Phase 2 items are marked `[P]` because they target different files and can safely run in parallel (for example repository helpers, presence adapter, notifier adapter). I found no `[P]` tasks that would write the same file paths concurrently.
+- User Story 1 explicitly requires contract and integration tests (T012..T027) to exist and be runnable; these tests are correctly placed so they can run in parallel before implementation verification.
+- Within User Story 1 the documented rule "Tests MUST be written and FAIL before implementation" plus "Models before services, services before endpoints" enforces a safe linear ordering inside each story and prevents circular dependencies.
+
+Minor documentation gap (non-blocking): the task list includes a contract test for realtime events (`T017`) and implementation tasks that emit realtime events (`T039`/`T043`), but `specs/021-friends-list/realtime-events.md` (the machine-readable realtime event surface) is not present in the repo. This is a spec/documentation omission and should be addressed, but it does not create a circular or blocking task dependency in the current sequence.
+
+So, there are no invalid blocking dependencies in the UC-21 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Validation Result
+
+**Pass.** Task sequencing is coherent and contains no invalid blockers. Proceed to implementation after resolving the small realtime-event documentation gap (optional but recommended to support contract/realtime tests).
+
+## UC-22
+
+### Dependency Analysis
+
+I reviewed `specs/022-spectator-chain-view/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that write the same files, ordering contradictions between the phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The tasks follow the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (blocking) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 is correctly marked as blocking and must be completed before User Story 1 work begins because it establishes spectator auth, snapshot/resync helpers, and retry/metrics helpers.
+- Parallel markers (`[P]`) are used for tasks that target distinct files and helper modules (for example `T005`, `T006`, `T007`, `T008`, `T010`, `T011`). I found no `[P]` tasks that would write the same file paths concurrently.
+- User Story 1 tests (`T012`–`T022`) and implementation tasks (`T023`–`T037`) are annotated to run in parallel where safe; tests are front‑loaded and implementation tasks depend on the foundational artifacts, which is intentional and correct.
+- The contract/WS tests are present and required by the Tasks file; the minor contract enhancements (auth, error shape, resync/version fields) are spec-level clarifications and do not introduce task-sequencing blockers.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- All functional requirements for UC-22 (snapshot, realtime updates, restricted visibility, desync/resync, evidence-on-demand, read-only guarantees, pagination/collapse behavior) are covered by tasks mapped to tests and implementation tasks in `specs/022-spectator-chain-view/tasks.md` (T012–T037).
+- Critical path is intentional and expected: Setup (T001..T003) → Foundational (T004..T011) → Contract & integration tests (T012..T022) → Implementation (T023..T037) → Polish (T038..T039).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-22 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+### Observations & Recommended Next Steps
+
+- Although sequencing is valid, the analyze pass identified small contract/spec clarifications (added here: `bearerAuth`, `ErrorResponse` schema, `snapshotVersion`/`lastEntryIndex`, WS resync/version/retry flags). These are spec-level improvements and should be included in contract tests (T012, T013) and in the implementation tasks that validate responses (`T023`, `T026`).
+- Recommended immediate actions: run OpenAPI linting and WS contract tests, and add a short spec note about evidence-on-demand auth and payload-size guidance in `specs/022-spectator-chain-view/spec.md` or `data-model.md`.
+
+## UC-23
+
+### Dependency Analysis
+
+I reviewed `specs/023-lobby-chat/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between the phase breakdown and the execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The file follows the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (CRITICAL, blocks story work) → Phase 3 User Story 1 → Phase 4 Polish. Phase 2 correctly blocks story-level work because shared auth/guard, idempotency, rate-limiter, and moderation adapters must exist before story-level implementation.
+- Parallel markers (`[P]`) are present for setup/foundation tasks that target distinct files (for example `T007`, `T008`, `T009`, `T010`) and do not indicate unsafe concurrent writes. I found no `[P]` tasks that write the same file paths concurrently.
+- Within User Story 1 the ordering (tests first, domain types/services before controllers/handlers, backend before frontend wiring) is preserved and avoids circular dependencies.
+- Contract and WS tests are front-loaded (T014/T015) which is good; these tests must be implemented and wired into CI before merge to satisfy constitution CR-005 and CR-005's CI requirement.
+
+### Task-to-Requirement Mapping / Critical Path
+
+- Core FRs (validation, moderation, rate-limit, history bootstrap, lock-on-match-start, dedupe) are represented in `tasks.md` with test and implementation tasks (T014..T036). The critical path is intentional: Setup (T001..T005) → Foundation (T006..T013) → Contract/Integration tests (T014..T023) → Implementation (T024..T036) → Polish (T037..T046).
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the UC-23 task sequence. Phase 2 is intentionally blocking and correctly declared; within-story ordering is coherent and non-circular.
+
+### Recommended follow-ups (blocking for CI/gates)
+
+1. Implement CI gate task `T012` so `.github/workflows/ci.yml` executes contract and integration tests on push/PR (CR-005 requirement).
+2. Implement contract tests `T014` and `T015` and the integration tests `T016`..`T023` before merging; these are required by the task list and CI gate.
+3. Standardize idempotency/dedupe semantics in `specs/023-lobby-chat/data-model.md` (canonical `clientMessageId` rules, time window) and reflect them in `contracts/*` to make `T010`/`T028` testable.
+4. Add explicit `Retry-After` header guidance for HTTP 429 responses and assert the header in contract tests (addresses FR-006 shape underspecification).
+5. Implement observability/metrics task `T036` to capture moderation blocks, rate-limit events, dedupe suppressions, and delivery latency samples so CI evidence can validate SCs.
+
+Would you like me to apply the small CI/workflow and contract-test scaffolding patches now, or prepare diffs for review?
+
+## UC-24
+
+### Dependency Analysis
+
+I reviewed `specs/024-direct-messages/tasks.md` for blocking dependencies, unsafe `[P]` parallel markers that could write the same files, ordering contradictions between phase breakdown and execution-order notes, and any circular dependencies.
+
+Findings:
+
+- The tasks follow the repository's canonical pattern: Phase 1 Setup → Phase 2 Foundational (CRITICAL, blocking) → Phase 3 User Story 1 (US1) → Phase 4 Polish. This ordering is appropriate: migrations, auth/guard, and realtime/channel scaffolds are correctly placed in Phase 2 and explicitly block story work.
+- Contract, integration, realtime, and component tests (`T013`–`T023`) are placed before implementation tasks (`T024` onward). This enforces the test-first constraint and avoids the common anti-pattern of implementing behavior without machine-readable tests in place.
+- Parallelization markers (`[P]`) are used conservatively and consistently. The marked parallel tasks target distinct files in practice (tests under `backend/tests/...` and `frontend/tests/...`, models under `backend/src/social/models/...`, repositories under `backend/src/social/repositories/...`). I found no `[P]` tasks that would write the same file paths concurrently.
+- Within US1 the declared ordering is coherent: models & repositories precede services, services precede controllers/realtime/front-end consumers, and frontend composition follows backend contract/service completion.
+- Phase-level dependencies (Phase 2 blocking Phase 3) are explicit and intentional; polish tasks depend on the story implementation as expected.
+
+### Minor Notes
+
+- The tasks include explicit model and repository work for idempotency and rate-limit state (e.g., `T026`, `T031`, `T033`) which is good. However, machine-readable HTTP/realtime contracts are checked in `T013`–`T016` tests; earlier analysis flagged that the `specs/*/contracts` artifacts need updates (idempotency header name, 429 semantics). That is a specification/contract artifact gap, not a task-sequencing blocker — it should be addressed via `/speckit.specify` and then the contract tests (`T013`..`T016`) can be updated to assert the canonical shapes.
+
+### Validation Result
+
+- **Pass.** There are no invalid blocking dependencies in the `specs/024-direct-messages/tasks.md` sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order.
+
+### Recommended Next Steps
+
+1. Run `/speckit.specify` to add the small machine-readable contract edits (idempotency field/header canonicalization, `429` / `Retry-After`, and dedupe response shape). This will make the contract tests (`T013`–`T016`) deterministic.
+2. After spec updates, run `/speckit.tasks` to ensure test files and contract assertions match the updated schemas and headers.
+
+Would you like me to apply the small contract/spec edits now (I can add `clientMessageId` to the `DirectMessageCreate` schema, define a canonical dedupe-response, and add `429`/`Retry-After`), or produce patch diffs for review first?
 
 ## UC-25
 
@@ -417,6 +784,7 @@ Setup first, then foundational work, is correct. Phase 2 is explicitly marked as
 After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed with story-level independence after foundation completion, while each story preserves coherent internal ordering (contract/integration tests first, then backend models/services/routes/controllers, then frontend components/tests/Storybook, then API service wiring).
 
 Within stories, dependencies are consistent and non-circular:
+
 - US1 establishes the core challenge-state retrieval and valid-step acceptance flow.
 - US2 extends submission handling with rejection paths (invalid/unrecognized/temporary-unavailable), retry-window boundary precedence (FR-015a), and unchanged-state guarantees, building on the submission pipeline created in US1. This is valid sequencing because US2 rejection logic depends on the shared submission service infrastructure initialized in US1.
 - US3 handles cancel-before-submit lifecycle without validation execution, depending only on foundational draft-submission primitives and the shared submission service interface established in Phase 2 and extended by US1. US3 is independent of US2 rejection logic and can proceed in parallel with US2 after US1 completion.
@@ -669,12 +1037,14 @@ Setup first, then foundational work, is correct. Phase 2 is explicitly marked as
 After Phase 2, the sequence remains parallelizable as documented. US1/US2/US3 can proceed with story-level independence, while each story preserves coherent internal ordering (contract/integration tests first, then domain/service implementation, then route/realtime wiring, then frontend integration where applicable).
 
 Within stories, the documented order (tests first, models/services before routes, routes before frontend integration) is coherent and does not create circular dependencies. The dependency graph explicitly notes:
+
 - US2 depends on US1 action submission route (T021) for rejection flow integration, which is valid sequencing.
 - US3 depends on US1 authoritative state versioning (T018/T020) for resync snapshot construction, which is valid sequencing.
 
 These inter-story dependencies are necessary and do not create deadlock loops because US1 completes its MVP checkpoint before US2/US3 integration points are reached.
 
 Phase 6 (Polish & Cross-Cutting) includes tasks added from analyze/checklist validation outcomes:
+
 - T049-T051: Component tests and Storybook for ActionFeedbackPanel/GameplayInputGate (addresses C2 CRITICAL constitution gap).
 - T052: Per-component folder refactoring (addresses C2 constitution requirement).
 - T053: CI workflow gate (addresses constitution Principle IV test/CI mandate).

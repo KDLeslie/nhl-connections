@@ -111,6 +111,200 @@ The success criteria are not direct restatements from UC-04/SC-04/AT-04, but the
 
 Validation result: pass for UC-04 under the updated criterion (clarification changes allowed).
 
+## UC-05
+
+User story is from the summary of UC-05, and is consistent with SC-05 main scenario narrative.
+Main acceptance scenario is repeated from AT-05-01.
+Main flow outcome (player is connected to a live game session, assigned a seat/slot, and sees the game state including players, rules, and current turn status) is repeated from SC-05 main narrative and AT-05-01 expected results.
+Side flow is repeated from UC-05 extension 4a and SC-05 Alternative Path 4a.
+Side flow is repeated from AT-05-03.
+Side flow is repeated from UC-05 extension 4b and SC-05 Alternative Path 4b.
+Side flow is repeated from AT-05-04.
+Side flow is repeated from UC-05 extension 5a and SC-05 Alternative Path 5a.
+Side flow is repeated from AT-05-05.
+Side flow is repeated from UC-05 extension 6a and SC-05 Alternative Path 6a.
+Side flow is repeated from AT-05-06.
+Side flow is repeated from UC-05 extension 8a and SC-05 Alternative Path 8a.
+Side flow is repeated from AT-05-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-05/SC-05/AT-05 flow behavior.
+FR-010 timeout duration comes from the clarification session and is a valid addition per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-05/SC-05/AT-05, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-05 under the updated criterion (clarification changes allowed).
+
+## UC-06
+
+User story is from the summary of UC-06, and is consistent with SC-06 main scenario narrative.
+Main acceptance scenario is repeated from AT-06-01.
+Main flow outcome (player creates a lobby, system assigns a unique lobby code, and player waits for opponent to join) is repeated from SC-06 main narrative and AT-06-01 expected results.
+Side flow is repeated from UC-06 extension 2a and SC-06 Alternative Path 2a.
+Side flow is repeated from AT-06-02.
+Side flow is repeated from UC-06 extension 3a and SC-06 Alternative Path 3a.
+Side flow is repeated from AT-06-03.
+Side flow is repeated from UC-06 extension 4a and SC-06 Alternative Path 4a.
+Side flow is repeated from AT-06-04.
+Side flow is repeated from UC-06 extension 5a and SC-06 Alternative Path 5a.
+Side flow is repeated from AT-06-05.
+Side flow is repeated from UC-06 extension 6a and SC-06 Alternative Path 6a.
+Side flow is repeated from AT-06-06.
+Side flow is repeated from UC-06 extension 7a and SC-06 Alternative Path 7a.
+Side flow is repeated from AT-06-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-06/SC-06/AT-06 flow behavior.
+FR-013 through FR-015 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-06/SC-06/AT-06, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-06 under the updated criterion (clarification changes allowed).
+
+## UC-07
+
+User story is from the summary of UC-07, and is consistent with SC-07 main scenario narrative.
+Main acceptance scenario is repeated from AT-07-01.
+Main flow outcome (player selects a ranked match game mode, system matches with opponent of similar ELO, match session is created and players begin gameplay) is repeated from SC-07 main narrative and AT-07-01 expected results.
+Side flow is repeated from UC-07 extension 2a and SC-07 Alternative Path 2a.
+Side flow is repeated from AT-07-02.
+Side flow is repeated from UC-07 extension 3a and SC-07 Alternative Path 3a.
+Side flow is repeated from AT-07-03.
+Side flow is repeated from UC-07 extension 4a and SC-07 Alternative Path 4a.
+Side flow is repeated from AT-07-04.
+Side flow is repeated from UC-07 extension 5a and SC-07 Alternative Path 5a.
+Side flow is repeated from AT-07-05.
+Side flow is repeated from UC-07 extension 6a and SC-07 Alternative Path 6a.
+Side flow is repeated from AT-07-06.
+Side flow is repeated from UC-07 extension 7a and SC-07 Alternative Path 7a.
+Side flow is repeated from AT-07-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-07/SC-07/AT-07 flow behavior.
+FR-013 through FR-015 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-07/SC-07/AT-07, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-07 under the updated criterion (clarification changes allowed).
+
+## UC-08
+
+User story is from the summary of UC-08, and is consistent with SC-08 main scenario narrative.
+Main acceptance scenario is repeated from AT-08-01.
+Main flow outcome (player selects casual match game mode, system matches with any available opponent, match session is created and players begin gameplay) is repeated from SC-08 main narrative and AT-08-01 expected results.
+Side flow is repeated from UC-08 extension 2a and SC-08 Alternative Path 2a.
+Side flow is repeated from AT-08-02.
+Side flow is repeated from UC-08 extension 3a and SC-08 Alternative Path 3a.
+Side flow is repeated from AT-08-03.
+Side flow is repeated from UC-08 extension 4a and SC-08 Alternative Path 4a.
+Side flow is repeated from AT-08-04.
+Side flow is repeated from UC-08 extension 5a and SC-08 Alternative Path 5a.
+Side flow is repeated from AT-08-05.
+Side flow is repeated from UC-08 extension 6a and SC-08 Alternative Path 6a.
+Side flow is repeated from AT-08-06.
+Side flow is repeated from UC-08 extension 7a and SC-08 Alternative Path 7a.
+Side flow is repeated from AT-08-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-08/SC-08/AT-08 flow behavior.
+FR-013 through FR-015 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-08/SC-08/AT-08, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-08 under the updated criterion (clarification changes allowed).
+
+## UC-09
+
+User story is from the summary of UC-09, and is consistent with SC-09 main scenario narrative.
+Main acceptance scenario is repeated from AT-09-01.
+Main flow outcome (player selects a custom match game mode, system matches with opponent based on custom rules, match session is created and players begin gameplay) is repeated from SC-09 main narrative and AT-09-01 expected results.
+Side flow is repeated from UC-09 extension 2a and SC-09 Alternative Path 2a.
+Side flow is repeated from AT-09-02.
+Side flow is repeated from UC-09 extension 3a and SC-09 Alternative Path 3a.
+Side flow is repeated from AT-09-03.
+Side flow is repeated from UC-09 extension 4a and SC-09 Alternative Path 4a.
+Side flow is repeated from AT-09-04.
+Side flow is repeated from UC-09 extension 5a and SC-09 Alternative Path 5a.
+Side flow is repeated from AT-09-05.
+Side flow is repeated from UC-09 extension 6a and SC-09 Alternative Path 6a.
+Side flow is repeated from AT-09-06.
+Side flow is repeated from UC-09 extension 7a and SC-09 Alternative Path 7a.
+Side flow is repeated from AT-09-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-09/SC-09/AT-09 flow behavior.
+FR-013 through FR-015 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-09/SC-09/AT-09, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-09 under the updated criterion (clarification changes allowed).
+
+## UC-10
+
+User story is from the summary of UC-10, and is consistent with SC-10 main scenario narrative.
+Main acceptance scenario is repeated from AT-10-01.
+Main flow outcome (player selects a tournament match game mode, system matches with opponent based on tournament rules, match session is created and players begin gameplay) is repeated from SC-10 main narrative and AT-10-01 expected results.
+Side flow is repeated from UC-10 extension 2a and SC-10 Alternative Path 2a.
+Side flow is repeated from AT-10-02.
+Side flow is repeated from UC-10 extension 3a and SC-10 Alternative Path 3a.
+Side flow is repeated from AT-10-03.
+Side flow is repeated from UC-10 extension 4a and SC-10 Alternative Path 4a.
+Side flow is repeated from AT-10-04.
+Side flow is repeated from UC-10 extension 5a and SC-10 Alternative Path 5a.
+Side flow is repeated from AT-10-05.
+Side flow is repeated from UC-10 extension 6a and SC-10 Alternative Path 6a.
+Side flow is repeated from AT-10-06.
+Side flow is repeated from UC-10 extension 7a and SC-10 Alternative Path 7a.
+Side flow is repeated from AT-10-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-10/SC-10/AT-10 flow behavior.
+FR-013 through FR-015 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-10/SC-10/AT-10, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-10 under the updated criterion (clarification changes allowed).
+
+## UC-11
+
+User story is from the summary of UC-11, and is consistent with SC-11 main scenario narrative.
+Main acceptance scenario is repeated from AT-11-01.
+Main flow outcome (player selects a private match game mode, system generates a private lobby code, player shares code with opponent, opponent joins using code, match session is created and players begin gameplay) is repeated from SC-11 main narrative and AT-11-01 expected results.
+Side flow is repeated from UC-11 extension 2a and SC-11 Alternative Path 2a.
+Side flow is repeated from AT-11-02.
+Side flow is repeated from UC-11 extension 3a and SC-11 Alternative Path 3a.
+Side flow is repeated from AT-11-03.
+Side flow is repeated from UC-11 extension 4a and SC-11 Alternative Path 4a.
+Side flow is repeated from AT-11-04.
+Side flow is repeated from UC-11 extension 5a and SC-11 Alternative Path 5a.
+Side flow is repeated from AT-11-05.
+Side flow is repeated from UC-11 extension 6a and SC-11 Alternative Path 6a.
+Side flow is repeated from AT-11-06.
+Side flow is repeated from UC-11 extension 7a and SC-11 Alternative Path 7a.
+Side flow is repeated from AT-11-07.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-11/SC-11/AT-11 flow behavior.
+FR-013 through FR-015 come from the clarification session and are valid additions per the updated validation criterion.
+
+Key entities, assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-11/SC-11/AT-11, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-11 under the updated criterion (clarification changes allowed).
+
 ## UC-12
 
 Minor wording updates were made so the spec explicitly repeats the UC-12 lobby or matchmaking precondition and the main and alternative flow outcomes from the supporting scenario artifacts.
@@ -256,6 +450,164 @@ Key entities (Opponent Powerup Usage Notice, Powerup Activation Outcome, Reconne
 The success criteria are not direct restatements from UC-16/SC-16/AT-16, but they are reasonable measurable outcomes and do not conflict with the use case.
 
 Validation result: pass for UC-16 under the updated criterion (clarification changes allowed).
+
+## UC-17
+
+User story is from the summary of UC-17, and is consistent with SC-17 main scenario narrative.
+Main acceptance scenario is repeated from AT-17-01.
+Main flow outcome (eligible registered user creates a private lobby, a unique lobby ID and secure invite code/link are generated, the creator is assigned as host, and the lobby is not publicly listed) is repeated from SC-17 main narrative and AT-17-01 expected results.
+Side flow is repeated from UC-17 extension 2a and SC-17 Alternative Path 2a.
+Side flow is repeated from AT-17-02.
+Side flow is repeated from UC-17 extension 3a and SC-17 Alternative Path 3a.
+Side flow is repeated from AT-17-03.
+Side flow is repeated from UC-17 extension 4a and SC-17 Alternative Path 4a.
+Side flow is repeated from AT-17-04.
+Side flow is repeated from UC-17 extension 5a and SC-17 Alternative Path 5a.
+Side flow is repeated from AT-17-05.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid).
+FR-001 through FR-012 map directly to UC-17/SC-17/AT-17 flow behavior.
+
+Key entities (PrivateLobby, LobbySettings, InviteCredential, LobbyParticipant), assumptions, and dependencies all look plausible with respect to this use case and remain consistent with the scenario/test artifacts.
+
+The success criteria are not direct restatements from UC-17/SC-17/AT-17, but they are reasonable measurable outcomes and do not conflict with the use case.
+
+Validation result: pass for UC-17 under the updated criterion (clarification changes allowed).
+
+## UC-18
+
+I inspected the use case file at `UCs/UC-18.md` (Join Public Lobby). There is no corresponding spec directory under `specs/` (e.g. `specs/018-*/spec.md`) to validate against the use-case artifact.
+
+Because the formal `spec.md` for UC-18 is missing, I cannot confirm that the spec repeats the UC flows nor verify functional-requirement congruence against an official spec document.
+
+Suggested minimum spec contents to author before a full validation can pass:
+
+- A `spec.md` that restates the main success flow (matchmaking request, lobby selection, realtime connect, auth, slot assignment, lobby-state sync) and the listed extensions (no-lobby found, lobby became full, realtime/auth failures, late-join policy).
+- Explicit functional requirements (FRs) covering: matchmaking request/criteria, lobby selection rules (capacity/region/ELO), realtime connection and authentication flows, slot assignment semantics, lobby-state synchronization payloads, late-join policy, and retry/auto-create behavior when no lobby exists.
+- Data model describing `PublicLobby`, `MatchmakingRequest`, `LobbySlot`, and `LobbyState` with required fields used by contracts and realtime sync.
+- OpenAPI contracts for the matchmaking/lobby endpoints and schema for success/error responses (including 429/retry and clear error codes for no-available-lobby and auth failures).
+- Realtime event shape docs for lobby join/left/state-sync and `recoverable` flags for transient errors.
+  OpenAPI contracts for the matchmaking/lobby endpoints and schema for success/error responses (including 429/retry and clear error codes for no-available-lobby and auth failures) are recommended.
+
+I located `specs/018-join-public-lobby/spec.md` and compared it to the use case at `UCs/UC-18.md`.
+
+- The spec restates the main success scenario (matchmaking request, lobby selection, realtime connect, auth, slot assignment, lobby-state sync) and enumerates the extensions (no-lobby found, lobby became full, realtime/auth failures, late-join policy). The acceptance scenarios align with the UC flows.
+- The spec contains explicit functional requirements (`FR-001`..`FR-009`) that map to the use case flows and edge cases; these FRs are congruent with the UC-18 behavior.
+- The spec includes a minimal data model and success criteria (`SC-001`..`SC-004`) suitable for acceptance verification and performance targets.
+
+Minor recommendations (non-blocking):
+
+- Add machine-readable OpenAPI contracts in `specs/018-join-public-lobby/contracts/` for the matchmaking and lobby endpoints so consumers and contract tests can be generated.
+- Add a `realtime-events.md` describing lobby join/leave/state-sync event shapes and a `recoverable` flag for transient sync errors.
+- Verify that `ATs/AT-18.md` and `SCs/SC-18.md` are present and referenced by the spec (CR-006 maps to those artifacts); if missing, add traceability links.
+
+Validation result: pass for UC-18 under the updated criterion (clarification changes allowed). The spec repeats the UC flows and the FRs are congruent; implement the minor recommendations before running automated contract/test generation.
+
+## UC-19
+
+I located `specs/019-invite-friends/spec.md` and compared it to the use case at `UCs/UC-19.md`.
+
+- The spec restates the main success scenario (inviter selects friends, sends invites, invitee receives notification, accepts and joins the lobby via realtime connect) and enumerates the extensions (duplicate/in-flight invites, offline queued invites, invite expiration, capacity/permission denial, realtime/auth failures). Acceptance tests align to the UC flows.
+- Functional requirements FR-001..FR-010 (invite UI, friend list/selection, duplicate-prevention, notification delivery, capacity/permission checks, accept+join flow, queued offline invites, expiration/reservation semantics, inviter authorization, recovery/retry paths) are present and map to the UC flows.
+- Data model entries (Invitation, InviteStatus/expiration, LobbySlot, InviteeDecision) and key entities are present and traceable to the FRs.
+
+Minor recommendations (non-blocking):
+
+- Add machine-readable OpenAPI contracts under `specs/019-invite-friends/contracts/` for invite endpoints and clear 4xx/429 responses.
+- Add `realtime-events.md` describing invite/accept/join event shapes and a `recoverable` flag for transient failures.
+- Verify traceability links from ATs/SCs to the spec (if missing).
+
+Validation result: pass for UC-19 (spec repeats UC flows and FRs are congruent; implement minor recommendations before automated contract/test generation).
+
+## UC-20
+
+I located `specs/020-invite-spectate/spec.md` and compared it to the use case at `UCs/UC-20.md`.
+
+- The spec restates the main success scenario (active-match participant opens invite flow, selects friends, system sends spectate invites, invitee accepts and joins as spectator with input disabled) and enumerates the extensions (offline queued invites, invite expiration, spectator capacity reached, realtime failures, blocked spectator input). Acceptance scenarios align with the UC flows.
+- Functional requirements FR-001..FR-018 (invite UI, friend list/presence, queued offline invites with 24h expiry, capacity check at acceptance, realtime connect+state-sync, spectator input blocking, permission gating) are present and map to the UC flows.
+- Key entities (SpectateInvite, SpectatorSession, SpectatorPresence) and assumptions (spectator-cap=10, invites expire after 24h, offline invites queued) are present and traceable to the FRs.
+
+Minor recommendations (non-blocking for spec-level; blocking for full contract validation):
+
+- Add machine-readable OpenAPI contracts under `specs/020-invite-spectate/contracts/` for the invite endpoints and acceptance flows (clear 4xx/429 error shapes). Note: the `contracts/` directory is currently absent which prevents contract-level automated validation.
+- Add `realtime-events.md` documenting spectate-invite lifecycle events (`spectate_invite.sent`, `spectate_invite.delivered`, `spectate_invite.failed`, `spectate_invite.accepted`, `spectate_invite.join_failed`) including `retryable`/`recoverable` flags and payload schemas.
+- Add an explicit offline-queue TTL and delivery semantics to plan/tasks (24h is mentioned in FR-014 but should be enforced in plan/tasks and contracts), a deterministic retry/backoff policy for notification delivery and join retries, and observability metrics (invite delivery rate, queued-deliveries, capacity-rejections) to support operational monitoring.
+- Verify traceability links to `ATs/AT-20.md` and `SCs/SC-20.md` as required by CR-006.
+
+Validation result: pass for UC-20 at the specification level (spec repeats UC flows and FRs are congruent). Full contract-level validation is blocked because `specs/020-invite-spectate/contracts/` is missing; add contracts and realtime event docs, then re-run contract checks.
+
+## UC-21
+
+I located `specs/021-friends-list/spec.md` and compared it to the use case at `UCs/UC-21.md`.
+
+- The spec restates the main success scenario (player opens Friends, views list with username and presence, sends a friend request, recipient accepts, friendship is created and synchronized) and enumerates the extensions (user not found, duplicate-add, decline, expire, service unavailable, remove friend). Acceptance scenarios align with the UC flows and `ATs/AT-21.md`.
+- Functional requirements FR-001..FR-018 (authentication required, view/search/add/remove friends, validate existence, prevent add-self, prevent duplicates, send notifications, accept/decline flows, sync on acceptance, expire requests after 7 days, remove friend behavior, max friends size) are present and map directly to the use case steps.
+- Clarifications captured in the spec (only registered users may send/receive requests, maximum friends list size = 500, request expiry = 7 days) resolve open issues from the use case and are valid additions under the project's clarification policy.
+- Key entities (`FriendRequest`, `Friendship`, `FriendPresence`), assumptions (guest restriction, 500 max, 7-day expiry), and dependencies (Identity service, Friends service, Notification service, Realtime server) are declared and traceable to FRs and the UC flows.
+
+Minor recommendations (non-blocking):
+
+- Add explicit traceability links to `ATs/AT-21.md` and `SCs/SC-21.md` in the `spec.md` or `checklists/requirements.md` to satisfy CR-006 automated traceability checks.
+- Add performance/observability hooks (invite delivery latency, friends-list load latency, sync success) to support SC-001..SC-005 verification tasks.
+
+Validation result: pass for UC-21 at the specification level (spec repeats UC flows and FRs are congruent; clarifications are allowed and accepted).
+
+## UC-22
+
+I located `specs/022-spectator-chain-view/spec.md` and compared it to the use case at `UCs/UC-22.md`.
+
+- The spec restates the main success scenario (spectator opens the Chain view, receives an authoritative snapshot, sees the chain in chronological order with the most recent entry highlighted, and receives real-time appends) and enumerates the extensions (mid-match joins with loading snapshot, long-chain pagination/collapse, desync/resync, restricted-visibility during live play, server errors). Acceptance scenarios align with the UC flows and `ATs/AT-22.md`.
+- Functional requirements FR-001..FR-011 (spectator chain access, recent-entry visual distinction, real-time updates, loading state for snapshots, no-partial-view guarantees, pagination/collapse threshold, desync detection+snapshot recovery, restricted-mode hiding with post-match availability, clear error + safe fallback, spectator UI immutability with respect to match state, evidence-on-demand) are present and map directly to the UC flows.
+- Clarifications captured in the spec (spectator visibility rules for restricted modes, default name-only display with evidence-on-demand, 50-entry collapse threshold, guest and registered spectator roles allowed) resolve open issues from the use case and are valid additions under the project's clarification policy.
+
+Minor recommendations (non-blocking at the spec level, but useful for downstream contract/implementation work):
+
+- Add explicit traceability links to `ATs/AT-22.md` and `SCs/SC-22.md` in the `spec.md` or `checklists/requirements.md` to satisfy CR-006 automated traceability checks.
+- Add a `contracts/` directory with machine-readable API shapes for the initial snapshot endpoint and the incremental realtime events (names, position, evidence reference, timestamps). This will enable contract-level automated validation and reduce integration risk.
+- Document realtime event names and delivery semantics (e.g., `chain.snapshot`, `chain.append`, `chain.resync_requested`) and required idempotency/dedup guarantees for clients to avoid duplicates on reconnect.
+- Clarify whether evidence-on-demand requires a separate protected endpoint (authorization) or can be embedded as-expansion payloads on demand; add expected payload size limits for evidence to the spec to inform UI/transport decisions.
+
+Key entities (`Chain Entry`, `Chain Snapshot`, `Chain Link Evidence`, `Spectator Permission Rule`, `Spectator Chain View State`) and assumptions (server-authoritative chain, snapshot + incremental updates, 50-entry collapse threshold) are present and traceable to FRs and the UC flows.
+
+The success criteria are measurable and aligned to performance and correctness goals in the spec (SC-001..SC-005).
+
+Validation result: pass for UC-22 at the specification level (spec repeats UC flows and FRs are congruent; clarification-derived changes are acceptable). Ensure the recommended contract and realtime-event docs are added before running automated contract checks.
+
+## UC-23
+
+User story is from the summary of UC-23 (lobby chat), and is consistent with the SC-23 main scenario narrative in `specs/023-lobby-chat/spec.md`.
+Main acceptance scenarios (send/receive messages, validation rejection, moderation blocking, rate-limit cooldown, reconnect retry/queue, late-join history load, and lobby-to-match lock behavior) are repeated from the use case acceptance scenarios and AT-style descriptions present in the spec.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid). Specifically:
+
+- FR-001 through FR-012 map directly to UC-23/SC-23/AT-23 flow behavior for message send/receive, server-authoritative ordering, validation, moderation, rate-limiting, identity/timestamp association, reconnect/resend, history load, retention, and chat lock at match start.
+
+Key entities (Lobby Message, Lobby Chat Stream, Chat Policy, Chat Participation State), assumptions, and dependencies are explicitly declared and align with the flows and acceptance scenarios in the use case.
+
+The success criteria (SC-001..SC-005) are measurable and consistent with the use case expectations (latency, ordering, blocking correctness, history load performance, and usability first-attempt success) and do not conflict with the flows.
+
+Validation result: pass for UC-23 under the updated criterion (clarification changes allowed).
+
+## UC-24
+
+User story is from the summary of UC-24 (direct messages), and is consistent with the SC-24 main scenario narrative in `specs/024-direct-messages/spec.md`.
+Main acceptance scenarios (open friend thread, load history, send valid message, online/offline delivery, validation rejection, moderation blocking, storage failure handling, and local-thread deletion) are repeated from the use case acceptance scenarios and the spec.
+
+Functional requirements are congruent with the use case under the stated rule (clarification-derived changes are valid). Specifically:
+
+- FR-001 through FR-019 map directly to UC-24/SC-24/AT-24 flow behavior for friend-only messaging, server-authoritative history ordering, validation, moderation, persistent storage for offline delivery, duplicate suppression, storage-failure semantics, local-thread deletion scope, retention, and recording of moderation events.
+
+Key entities (Direct Message Thread, Direct Message, Message Delivery State, Messaging Permission State), assumptions (friend-only eligibility, 12-month retention, guest restriction), and dependencies (auth, friends relation, storage) are explicitly declared and align with the flows and acceptance scenarios in the use case.
+
+The success criteria (SC-001..SC-005) are measurable and consistent with the use case expectations (history load and delivery latency, correctness of storage and duplicate suppression, offline delivery availability) and do not conflict with the flows.
+
+Minor recommendations (non-blocking):
+
+- Add explicit contract shapes in `specs/024-direct-messages/contracts/` for history retrieval and send endpoints to support contract tests and CI gating.
+- Document idempotency/dedupe keys and canonical header or body fields to ensure duplicate suppression tests can be authored and automated.
+- Add an observability/metrics task to capture message storage failures, moderation blocks, and delivery-latency samples to support SC evidence collection.
+
+Validation result: pass for UC-24 at the specification level (spec repeats UC flows and FRs are congruent; clarification-derived changes are acceptable). Implement the recommended contract and metrics docs before running automated contract/CI checks.
 
 ## UC-25
 

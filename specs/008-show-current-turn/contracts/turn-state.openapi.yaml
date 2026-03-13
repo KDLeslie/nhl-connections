@@ -1,0 +1,63 @@
+openapi: 3.0.3
+info:
+  title: Turn State Snapshot
+  version: 1.0.0
+servers:
+  - url: /api
+paths:
+  /matches/{matchId}/turn-state:
+    get:
+      summary: Get authoritative turn state snapshot
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Turn state snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnStateSnapshot'
+        '503':
+          description: Snapshot unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapshotError'
+components:
+  schemas:
+    TurnStateSnapshot:
+      type: object
+      required: [matchId, turnId, activePlayerId, remainingMs, serverTimestamp]
+      properties:
+        matchId:
+          type: string
+        turnId:
+          type: string
+        activePlayerId:
+          type: string
+        activePlayerName:
+          type: string
+        activePlayerAvatar:
+          type: string
+          nullable: true
+        remainingMs:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+        serverTimestamp:
+          type: string
+          format: date-time
+    SnapshotError:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          type: string
+          enum: [unavailable]
+        message:
+          type: string

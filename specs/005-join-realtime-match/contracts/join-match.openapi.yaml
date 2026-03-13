@@ -1,0 +1,84 @@
+openapi: 3.0.3
+info:
+  title: Join Match API
+  version: 1.0.0
+  description: Contracts for joining a real-time multiplayer match.
+paths:
+  /matches/join:
+    post:
+      summary: Request to join a match or lobby
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRequest'
+      responses:
+        '200':
+          description: Join accepted and placement assigned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinAccepted'
+        '400':
+          description: Join rejected due to invalid input or policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinRejected'
+        '409':
+          description: Join rejected due to capacity or duplicate request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinRejected'
+components:
+  schemas:
+    JoinRequest:
+      type: object
+      required: [matchType]
+      properties:
+        matchType:
+          type: string
+          enum: [random, private]
+        lobbyCode:
+          type: string
+          description: Required when matchType is private
+        clientSessionId:
+          type: string
+          description: Client session identifier for deduplication
+    JoinAccepted:
+      type: object
+      required: [status, matchId, playerSlotId, matchStatus]
+      properties:
+        status:
+          type: string
+          enum: [accepted]
+        matchId:
+          type: string
+        playerSlotId:
+          type: string
+        matchStatus:
+          type: string
+          enum: [waiting, in_progress]
+        realtimeEndpoint:
+          type: string
+          description: Realtime channel endpoint for state sync
+    JoinRejected:
+      type: object
+      required: [status, reason]
+      properties:
+        status:
+          type: string
+          enum: [rejected]
+        reason:
+          type: string
+          enum:
+            - invalid_code
+            - lobby_full
+            - timeout
+            - late_join_disallowed
+            - connection_failed
+            - duplicate_request
+        message:
+          type: string

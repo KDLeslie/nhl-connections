@@ -1,0 +1,289 @@
+openapi: 3.0.3
+info:
+  title: Friends List API
+  version: 1.0.0
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    FriendsListResponse:
+      type: object
+      properties:
+        friends:
+          type: array
+          items:
+            $ref: '#/components/schemas/FriendSummary'
+    FriendSummary:
+      type: object
+      properties:
+        userId:
+          type: string
+        username:
+          type: string
+        isOnline:
+          type: boolean
+        activity:
+          type: string
+          nullable: true
+    UserSearchResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserSearchResult'
+    UserSearchResult:
+      type: object
+      properties:
+        userId:
+          type: string
+        username:
+          type: string
+    FriendRequestCreateRequest:
+      type: object
+      required: [username]
+      properties:
+        username:
+          type: string
+    FriendRequest:
+      type: object
+      properties:
+        requestId:
+          type: string
+        requesterUserId:
+          type: string
+        recipientUserId:
+          type: string
+        status:
+          type: string
+          enum: [pending, accepted, declined, expired]
+        expiresAt:
+          type: string
+          format: date-time
+    Friendship:
+      type: object
+      properties:
+        userIdA:
+          type: string
+        userIdB:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    FriendshipRemoveResponse:
+      type: object
+      properties:
+        removed:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - NOT_AUTHORIZED
+            - INVALID_REQUEST
+            - USER_NOT_FOUND
+            - ALREADY_FRIENDS
+            - DUPLICATE_REQUEST
+            - SELF_ADD_NOT_ALLOWED
+            - REQUEST_EXPIRED
+            - MAX_FRIENDS_REACHED
+            - NOT_FRIENDS
+        message:
+          type: string
+paths:
+  /friends:
+    get:
+      summary: Get friends list
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Friends list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendsListResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /friends/search:
+    get:
+      summary: Search users by username
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSearchResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /friends/requests:
+    post:
+      summary: Send friend request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FriendRequestCreateRequest'
+      responses:
+        '201':
+          description: Request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequest'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /friends/requests/{requestId}/accept:
+    post:
+      summary: Accept friend request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Friendship'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Request not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /friends/requests/{requestId}/decline:
+    post:
+      summary: Decline friend request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request declined
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendRequest'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Request not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /friends/{friendUserId}:
+    delete:
+      summary: Remove friend
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: friendUserId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Friend removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendshipRemoveResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not friends
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'

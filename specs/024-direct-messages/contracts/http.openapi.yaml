@@ -1,0 +1,363 @@
+openapi: 3.0.3
+info:
+  title: Direct Messages API
+  version: 1.0.0
+  description: >
+    Machine-readable contract for friend-only direct-message thread retrieval,
+    message sending, and local thread deletion.
+servers:
+  - url: /api
+security:
+  - sessionAuth: []
+paths:
+  /friends/{friendId}/dm-thread:
+    get:
+      summary: Load a direct-message thread with a confirmed friend
+      operationId: getDirectMessageThread
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: friendId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Thread history loaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectMessageThreadResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Messaging not permitted for this actor or relationship state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Eligible friend thread not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Chat history unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      summary: Hide a direct-message thread from the requesting player's view
+      operationId: hideDirectMessageThread
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: friendId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Thread hidden locally for the requester
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Requester cannot manage this thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /friends/{friendId}/dm-thread/messages:
+    post:
+      summary: Send a direct message to a confirmed friend
+      operationId: createDirectMessage
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: friendId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DirectMessageCreate"
+      responses:
+        "201":
+          description: Direct message accepted and stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectMessage"
+        "400":
+          description: Validation failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Messaging blocked by relationship, role, or moderation policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Duplicate send suppressed and mapped to the first accepted message for this clientMessageId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DedupedMessageResponse"
+        "429":
+          description: Sender exceeded the direct-message rate limit
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds until the sender may retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorResponse"
+        "503":
+          description: Message storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/direct-message-moderation-events/{eventId}:
+    get:
+      summary: Retrieve moderation audit metadata for a blocked direct-message send
+      operationId: getDirectMessageModerationEvent
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Moderation audit event loaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModerationEvent"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Requester lacks moderation audit access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Moderation event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: header
+      name: X-Session-Token
+  schemas:
+    DirectMessageThreadResponse:
+      type: object
+      required:
+        - threadId
+        - friendId
+        - messages
+      properties:
+        threadId:
+          type: string
+        friendId:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectMessage"
+    DirectMessageCreate:
+      type: object
+      required:
+        - clientMessageId
+        - content
+      properties:
+        clientMessageId:
+          type: string
+          description: Client-generated identifier used for duplicate-send suppression.
+          maxLength: 64
+        content:
+          type: string
+          maxLength: 500
+    DirectMessage:
+      type: object
+      required:
+        - messageId
+        - threadId
+        - senderId
+        - recipientId
+        - clientMessageId
+        - content
+        - createdAt
+        - deliveryState
+      properties:
+        messageId:
+          type: string
+        threadId:
+          type: string
+        senderId:
+          type: string
+        recipientId:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        clientMessageId:
+          type: string
+        deliveryState:
+          type: string
+          enum:
+            - delivered_online
+            - pending_offline_delivery
+            - presented_after_reconnect
+    DedupedMessageResponse:
+      type: object
+      required:
+        - errorCode
+        - message
+        - existingMessageId
+        - threadId
+        - clientMessageId
+        - dedupeWindowSeconds
+      properties:
+        errorCode:
+          type: string
+          enum:
+            - DUPLICATE_MESSAGE
+        message:
+          type: string
+        existingMessageId:
+          type: string
+        threadId:
+          type: string
+        clientMessageId:
+          type: string
+        dedupeWindowSeconds:
+          type: integer
+        retryable:
+          type: boolean
+          enum:
+            - false
+    RateLimitErrorResponse:
+      type: object
+      required:
+        - errorCode
+        - message
+        - retryAfterSeconds
+        - limitWindowSeconds
+        - maxAcceptedMessages
+      properties:
+        errorCode:
+          type: string
+          enum:
+            - RATE_LIMITED
+        message:
+          type: string
+        retryAfterSeconds:
+          type: integer
+        limitWindowSeconds:
+          type: integer
+          enum:
+            - 60
+        maxAcceptedMessages:
+          type: integer
+          enum:
+            - 20
+        retryable:
+          type: boolean
+          enum:
+            - true
+    ModerationEvent:
+      type: object
+      required:
+        - eventId
+        - senderId
+        - recipientId
+        - occurredAt
+        - reasonCode
+        - reviewStatus
+        - contentFingerprint
+        - policyVersion
+      properties:
+        eventId:
+          type: string
+        threadId:
+          type: string
+        senderId:
+          type: string
+        recipientId:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        reasonCode:
+          type: string
+        reviewStatus:
+          type: string
+          enum:
+            - pending_review
+            - reviewed_upheld
+            - reviewed_overturned
+        contentFingerprint:
+          type: string
+        redactedPreview:
+          type: string
+          nullable: true
+        policyVersion:
+          type: string
+    ErrorResponse:
+      type: object
+      required:
+        - errorCode
+        - message
+      properties:
+        errorCode:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+        retryAfterSeconds:
+          type: integer
+        moderationEventId:
+          type: string
