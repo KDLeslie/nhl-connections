@@ -2219,7 +2219,7 @@ Suggested commands:
 - Rationale: these changes make resync semantics machine-readable, enable deterministic client retry behavior, and provide explicit auth scheme for contract testing and client implementation.
 - Recommended next steps: run OpenAPI linting and contract tests; add a short note in `spec.md` and `data-model.md` documenting evidence-on-demand auth and payload-size guidance; and add server-side enforcement of `snapshotVersion`/lastEntryIndex ordering.
 
-## UC-23
+# UC-23
 
 ### Specification Analysis Report
 
@@ -2352,7 +2352,7 @@ Updated rerun metrics:
 - Duplication Count: **0**
 - Critical Issues Count: **0**
 
-## UC-23
+# UC-23
 
 ## Specification Analysis Report
 
@@ -2406,7 +2406,7 @@ Updated rerun metrics:
 
 ---
 
-## UC-24
+# UC-24
 
 ### Specification Analysis Report
 
@@ -2553,6 +2553,482 @@ Justification:
 Would you like me to apply the recommended `spec` + `contracts` patches now (small, focused edits: add `clientMessageId`, dedupe-window note, dedupe response schema, and `429` response), or produce patch diffs for review first?
 
 ---
+
+# UC-25 Analyze Validation
+
+**Feature**: `025-maintain-player-elo`  
+**Date**: 2026-03-08  
+**Artifacts Reviewed**:
+
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/025-maintain-player-elo/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/025-maintain-player-elo/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/025-maintain-player-elo/tasks.md`
+
+## Previous `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID  | Category               | Severity | Location(s)                                                         | Summary                                                                                                                                                                                                                          | Recommendation                                                                                                                             |
+| --- | ---------------------- | -------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| C1  | Constitution Alignment | CRITICAL | `spec.md:128`, `plan.md:28`, `tasks.md:62`, `tasks.md:111`          | Active ranked match display was in scope, but `tasks.md` had no explicit task for enforcing server-authoritative, read-only match-context ELO behavior. The constitution requires explicit tasks for this concern when in scope. | Add an explicit backend task and a validating test for server-authoritative match-context ELO projection and client non-mutation.          |
+| C2  | Constitution Alignment | CRITICAL | `.specify/memory/constitution.md:47`, `plan.md:106`, `tasks.md:123` | The constitution requires source-file purpose comments and function-level docs for non-trivial logic, and the plan called this out, but no task covered those source-code documentation updates.                                 | Add a cross-cutting task covering required file header comments and non-trivial function documentation for changed backend/frontend files. |
+| G1  | Coverage Gap           | HIGH     | `spec.md:178`, `plan.md:18`, `tasks.md:127`                         | The 3s/5s visibility target was measurable in spec and plan, but no task implemented or validated it. The final phase only ran generic test/lint commands.                                                                       | Add a performance-focused validation task and evidence capture for the visible-rating SLA.                                                 |
+| G2  | Coverage Gap           | HIGH     | `spec.md:121`, `plan.md:15`, `tasks.md:33`, `tasks.md:112`          | `FR-015` required operational incidents, and tasks implemented logging, but there was no test or validation task proving emission, payload redaction, or reviewability.                                                          | Add contract/integration coverage plus validation evidence for operational-event behavior.                                                 |
+| I1  | Inconsistency          | MEDIUM   | `plan.md:64`, `tasks.md:19`, `tasks.md:62`                          | The plan’s source tree listed `CompetitiveProfilePage.tsx` and `RankedQueuePage.tsx` but not `MatchPage.tsx`, while the spec and tasks depended on an active ranked match surface.                                               | Align `plan.md` with the actual active-match file path, or retarget tasks to the intended ranked-match page/component.                     |
+| G3  | Coverage Gap           | MEDIUM   | `spec.md:52`, `tasks.md:46`, `tasks.md:63`                          | US1 said the newly created baseline ELO was visible in profile, queue, and active match context, but US1 test tasks covered profile/queue only.                                                                                  | Add a US1 test for first-time post-init match-context visibility, or narrow the US1 independent-test wording.                              |
+| A1  | Ambiguity              | LOW      | `tasks.md:19`                                                       | `T004` used “create or align” across six files, so completion criteria were not fully objective.                                                                                                                                 | Split it into narrower scaffold tasks or define what “align” means in the task text.                                                       |
+
+### Coverage Summary Table
+
+| Requirement Key                                         | Has Task? | Task IDs                                           | Notes                                                          |
+| ------------------------------------------------------- | --------- | -------------------------------------------------- | -------------------------------------------------------------- |
+| `check-existing-rating`                                 | Yes       | `T007`, `T016`, `T017`, `T027`, `T028`             | Core ensure/read path covered                                  |
+| `assign-baseline-rating`                                | Yes       | `T016`, `T017`                                     | Covered                                                        |
+| `persist-baseline-rating`                               | Yes       | `T007`, `T016`, `T017`                             | Covered                                                        |
+| `display-rating-in-three-contexts`                      | Yes       | `T018`, `T020`, `T021`, `T022`, `T030`             | Match-context test coverage was lighter in US1                 |
+| `reuse-existing-rating`                                 | Yes       | `T024`, `T025`, `T027`, `T028`, `T029`, `T030`     | Covered                                                        |
+| `protect-invalid-existing-record`                       | Yes       | `T026`, `T028`, `T035`, `T040`                     | Covered                                                        |
+| `suppress-duplicate-init`                               | Yes       | `T015`, `T016`, `T040`                             | Covered                                                        |
+| `keep-cross-context-consistency`                        | Yes       | `T025`, `T029`, `T030`, `T031`                     | Covered                                                        |
+| `forbid-guest-persistence`                              | Yes       | `T032`, `T034`, `T036`                             | Covered                                                        |
+| `show-account-required-message`                         | Yes       | `T032`, `T034`, `T037`, `T039`, `T041`             | Covered                                                        |
+| `suppress-guest-rating-payload`                         | Yes       | `T032`, `T036`                                     | Covered                                                        |
+| `show-temp-warning-on-create-failure`                   | Yes       | `T033`, `T035`, `T037`, `T039`                     | Covered                                                        |
+| `allow-profile-warning-state`                           | Yes       | `T033`, `T037`, `T039`, `T041`                     | Covered                                                        |
+| `avoid-false-confirmed-rating`                          | Yes       | `T033`, `T035`, `T037`, `T039`                     | Covered                                                        |
+| `block-ranked-entry-until-persisted`                    | Yes       | `T033`, `T036`, `T039`, `T041`                     | Covered                                                        |
+| `retry-single-baseline-after-recovery`                  | Yes       | `T034`, `T035`, `T036`                             | Covered                                                        |
+| `allow-ranked-retry-after-recovery`                     | Yes       | `T034`, `T036`, `T039`                             | Covered                                                        |
+| `limit-exposure-to-own-contexts`                        | Yes       | `T008`, `T032`, `T036`                             | Security tasking was implicit rather than route-guard explicit |
+| `exclude-post-match-rating-updates`                     | Yes       | `T028`, `T043`                                     | Coverage was indirect                                          |
+| `record-secret-safe-operational-incidents`              | Yes       | `T009`, `T040`                                     | Validation missing                                             |
+| `preserve-frontend-backend-boundaries`                  | Yes       | `T001`, `T002`, `T007`, `T016`, `T018`             | Covered                                                        |
+| `keep-sqlite-ownership`                                 | Yes       | `T007`, `T016`, `T027`                             | Covered                                                        |
+| `enforce-account-scoped-access`                         | Yes       | `T008`, `T010`, `T017`, `T028`, `T036`             | Could be more explicit about session/token middleware          |
+| `preserve-server-authoritative-read-only-match-display` | Yes       | `T022`, `T029`, `T039`                             | Weak; lacked explicit authoritative-validation task            |
+| `include-automated-coverage-before-merge`               | Yes       | `T013-T015`, `T024-T026`, `T032-T034`, `T046-T047` | Performance and operational-event validation were still thin   |
+| `maintain-uc-sc-at-traceability`                        | Yes       | `T042`, `T044`                                     | Covered                                                        |
+| `document-player-facing-rating-guidance`                | Yes       | `T042`, `T045`                                     | Source-code documentation requirement was still missing        |
+
+### Constitution Alignment Issues
+
+- `C1`: explicit server-authoritative tasking was missing for the active-match slice.
+- `C2`: explicit source-file/function documentation tasking was missing.
+
+### Unmapped Tasks
+
+- None found. Every task mapped to at least one story or requirement cluster.
+
+### Metrics
+
+- Total Requirements: `27`
+- Total Tasks: `48`
+- Coverage %: `100%`
+- Ambiguity Count: `1`
+- Duplication Count: `0`
+- Critical Issues Count: `2`
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/025-maintain-player-elo/plan.md` to align the implementation plan with the intended active-match surface and validation scope:
+   - Added `MatchPage.tsx` to the planned source tree.
+   - Added an explicit server-authoritative, read-only active-match projection bullet.
+   - Added explicit timing-validation scope for the 3-second/5-second visibility targets.
+   - Expanded the testing bullet to include active-match read-only projection behavior.
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/025-maintain-player-elo/tasks.md` to close the reported task-layer gaps:
+   - Clarified `T004` so it now has objective completion criteria instead of “create or align”.
+   - Added `T011` for the server-authoritative read-only active-match projection service.
+   - Added `T017` for first-time active-match visibility coverage and `T029` for read-only authoritative match-projection validation.
+   - Added `T039` and `T053` for operational-event emission, redaction, and recorded evidence.
+   - Added `T051` for constitution-required source-file purpose comments and non-trivial function documentation.
+   - Added `T052` for explicit `SC-001` / plan performance-goal validation.
+   - Renumbered and revalidated the full task list, preserving strict checklist formatting across all task lines.
+
+3. Left `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/025-maintain-player-elo/spec.md` unchanged because the issues identified in the previous analysis were plan/task execution and validation gaps rather than requirement defects.
+
+## Post-Remediation Status
+
+| Finding ID | Outcome  |
+| ---------- | -------- |
+| C1         | Resolved |
+| C2         | Resolved |
+| G1         | Resolved |
+| G2         | Resolved |
+| I1         | Resolved |
+| G3         | Resolved |
+| A1         | Resolved |
+
+Updated metrics after remediation:
+
+- Total Requirements: `27`
+- Total Tasks: `56`
+- Coverage %: `100%`
+- Ambiguity Count: `0`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+Primarily setup and polish tasks not tied to a single FR key, which is expected and acceptable:
+
+- `T001`, `T002`, `T003`, `T004`, `T047`, `T048`, `T049`, `T050`, `T051`, `T052`, `T053`, `T054`, `T055`, `T056`
+
+Recommendation after remediation:
+
+- UC-25 is ready to proceed to implementation from the perspective of cross-artifact consistency, coverage, and constitution alignment.
+
+# UC-26 Analyze Validation
+
+**Feature**: `026-update-match-elo`  
+**Date**: 2026-03-08  
+**Artifacts Reviewed**:
+
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/026-update-match-elo/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/026-update-match-elo/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/026-update-match-elo/tasks.md`
+
+## Previous `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID  | Category               | Severity | Location(s)                                                                | Summary                                                                                                                                                                                                                                                                                                       | Recommendation                                                                                                                                                                            |
+| --- | ---------------------- | -------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment | HIGH     | `spec.md:131`, `plan.md:27`, `tasks.md:39`, `tasks.md:58`, `tasks.md:85`   | `CR-003` requires explicit role-scoped behavior for `registered_user`, `guest_user`, and `admin`, but task coverage only explicitly tested self-only or non-participant retrieval. There was no explicit task verifying `guest_user` denial on retrieval or `system`-only access for the processing endpoint. | Add contract and integration tasks for `guest_user`, non-participant `registered_user`, `admin`, and `system` caller-role enforcement on both interfaces.                                 |
+| G1  | Coverage Gap           | HIGH     | `spec.md:124`, `spec.md:174`, `tasks.md:58`, `tasks.md:60`, `tasks.md:66`  | `FR-015` said only the two match participants may be affected and unrelated players must not change, but no task explicitly verified third-party ELO isolation.                                                                                                                                               | Add one integration test and one repository or orchestrator task that asserts a non-participant account remains unchanged after processing.                                               |
+| G2  | Coverage Gap           | MEDIUM   | `spec.md:181`, `spec.md:186`, `plan.md:18`, `tasks.md:138`, `tasks.md:140` | Success criteria included a measurable 5-second visibility target and a moderated-review comprehension target, but the tasks only ran generic validation, tests, and lint. No task captured latency evidence or moderated-review evidence.                                                                    | Add explicit validation tasks for latency measurement and moderated user-comprehension review, or reduce the spec's success criteria to what the task plan actually intended to validate. |
+| U1  | Underspecification     | MEDIUM   | `spec.md:107`, `plan.md:13`, `tasks.md:35`, `tasks.md:42`, `tasks.md:94`   | `FR-002` required retrieval and validation of every participant's current rating state before delta calculation, but the task list only implied this inside the orchestrator and model setup.                                                                                                                 | Add a dedicated retrieval and validation service task and an explicit test covering missing or invalid rating state before any computation begins.                                        |
+| I1  | Inconsistency          | MEDIUM   | `spec.md:139`, `spec.md:141`, `plan.md:90`, `tasks.md:35`, `tasks.md:67`   | Spec entity names drifted from design and task names: `Ranked Match Rating Update` vs `MatchRatingProcessingRequest`, and `Post-Match Rating Presentation` vs `PostMatchRatingOutcome`.                                                                                                                       | Normalize terminology across artifacts or add alias language in spec and plan so implementers can trace entities cleanly.                                                                 |
+| I2  | Inconsistency          | MEDIUM   | `plan.md:14`, `tasks.md:38`, `tasks.md:42`, `tasks.md:95`                  | The plan said session-domain runtime or state-management services coordinate in-flight processing, but the tasks only allocated repository-backed persistence and service classes. The runtime coordination piece was not represented explicitly.                                                             | Either add a task for the runtime coordination layer or clarify in `plan.md` that repository-backed services satisfy this responsibility.                                                 |
+| U2  | Underspecification     | MEDIUM   | `spec.md:135`, `plan.md:31`, `tasks.md:68`, `tasks.md:97`, `tasks.md:137`  | `CR-007` required player-facing guidance for finalized, pending, adjudication, and provisional states, but the tasks mostly mentioned UI rendering, Storybook, and quickstart notes. That was weaker than explicit user guidance.                                                                             | Add an explicit in-app copy/help task or clarify that the page and component messaging itself is the intended guidance.                                                                   |
+
+### Coverage Summary Table
+
+| Requirement Key                                          | Has Task? | Task IDs                                           | Notes                                                                  |
+| -------------------------------------------------------- | --------- | -------------------------------------------------- | ---------------------------------------------------------------------- |
+| authoritative-final-outcome-before-processing            | Yes       | `T012`, `T020`, `T032`                             | Covered by orchestrator and hold logic                                 |
+| retrieve-all-participant-rating-state-before-calculation | Yes       | `T005`, `T020`, `T031`                             | Coverage was implicit and needed explicit retrieval/validation tasking |
+| apply-standard-rating-policy                             | Yes       | `T019`, `T020`                                     | Covered                                                                |
+| apply-provisional-rating-policy                          | Yes       | `T040`, `T042`, `T043`                             | Covered                                                                |
+| persist-outcome-driven-elo-change                        | Yes       | `T008`, `T020`, `T043`                             | Covered                                                                |
+| expose-updated-elo-in-later-contexts                     | Yes       | `T017`, `T024`                                     | Covered                                                                |
+| show-self-only-finalized-outcome                         | Yes       | `T016`, `T021`, `T022`, `T024`                     | Covered                                                                |
+| show-self-only-non-final-status                          | Yes       | `T027`, `T031`, `T034`, `T035`, `T037`             | Covered                                                                |
+| withhold-elo-during-invalidation                         | Yes       | `T026`, `T028`, `T032`                             | Covered                                                                |
+| rollback-after-mid-processing-invalidation               | Yes       | `T028`, `T032`                                     | Covered                                                                |
+| show-pending-or-review-instead-of-final                  | Yes       | `T027`, `T034`, `T035`, `T037`                     | Covered                                                                |
+| resume-after-adjudication-resolution                     | Yes       | `T030`, `T032`, `T034`                             | Covered                                                                |
+| mark-persistence-failures-pending-and-retryable          | Yes       | `T026`, `T029`, `T033`                             | Covered                                                                |
+| only-storage-failure-auto-retries                        | Yes       | `T029`, `T031`, `T033`                             | Covered                                                                |
+| retain-reconciliation-state                              | Yes       | `T006`, `T008`, `T033`                             | Covered                                                                |
+| apply-match-result-at-most-once                          | Yes       | `T018`, `T020`, `T030`, `T033`                     | Covered                                                                |
+| replace-pending-with-final-self-only-result              | Yes       | `T027`, `T029`, `T034`, `T037`                     | Covered                                                                |
+| hold-whole-match-on-missing-rating-state                 | Yes       | `T026`, `T031`, `T033`, `T034`                     | Covered                                                                |
+| affect-only-the-two-match-participants                   | No        | —                                                  | Explicit isolation task was missing                                    |
+| record-secret-safe-operational-incidents                 | Yes       | `T010`, `T038`                                     | Covered                                                                |
+| preserve-frontend-backend-boundaries                     | Yes       | `T001`, `T002`, `T008`, `T011`, `T013`, `T014`     | Covered                                                                |
+| keep-elo-in-sqlite-and-neo4j-unchanged                   | Yes       | `T008`, `T020`, `T033`                             | Covered                                                                |
+| enforce-role-scoped-access                               | Yes       | `T009`, `T016`, `T026`, `T027`                     | Partial verification only                                              |
+| keep-server-authoritative-result-source                  | Yes       | `T012`, `T020`, `T032`                             | Covered                                                                |
+| include-automated-tests-and-ci-checks                    | Yes       | `T015-T018`, `T026-T031`, `T039-T041`, `T053-T055` | Covered                                                                |
+| maintain-traceability-to-uc-sc-at                        | Yes       | `T017`, `T028`, `T029`, `T040`, `T047`, `T052`     | Covered                                                                |
+| provide-player-facing-guidance                           | Yes       | `T022`, `T035`, `T044`, `T050`                     | Partial and needed explicit guidance wording                           |
+
+### Constitution Alignment Issues
+
+- No direct constitution MUST violation was present in the artifacts as written.
+- The main constitution risk was incomplete task-level verification of the explicit role matrix required by Constitution II and `CR-003`.
+
+### Unmapped Tasks
+
+- None obvious. Setup and polish tasks were largely architectural, documentation, CI, and traceability work.
+
+### Metrics
+
+- Total Requirements: `27`
+- Total Tasks: `55`
+- Coverage %: `96.3%` (`26/27`)
+- Ambiguity Count: `2`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/026-update-match-elo/spec.md` to normalize terminology between the business-facing specification and the design artifacts:
+   - Added canonical design-artifact aliases for `Ranked Match Rating Update`, `Participant Rating State`, `Post-Match Rating Presentation`, and `Rating Reconciliation Item`.
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/026-update-match-elo/plan.md` to resolve design/task interpretation drift:
+   - Clarified that repository-backed orchestration and reconciliation services satisfy the feature's in-flight runtime coordination needs without adding a separate runtime store.
+   - Clarified that `data-model.md` uses canonical design entity names.
+   - Expanded documentation expectations to include in-product player guidance for finalized, pending, adjudication, and provisional outcomes.
+
+3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/026-update-match-elo/tasks.md` to close the coverage and underspecification gaps:
+   - Strengthened `T009`, `T015`, `T016`, `T026`, and `T027` so caller-role and access-control coverage is explicit for `system`, `registered_user`, `guest_user`, and `admin`.
+   - Strengthened `T017` and `T020` so participant-only ELO mutation and unrelated-player isolation are explicitly implemented and tested.
+   - Strengthened `T012` and `T031` so participant rating-state retrieval and validation before computation are explicit in both implementation and testing.
+   - Strengthened `T037`, `T044`, and `T050` so player-facing guidance is explicitly part of the frontend deliverable, not just implied by rendering.
+   - Strengthened `T051` and `T052` so the 5-second visibility target and `SC-006` moderated comprehension evidence are explicitly captured.
+
+## Post-Remediation Status
+
+| Finding ID | Outcome  |
+| ---------- | -------- |
+| C1         | Resolved |
+| G1         | Resolved |
+| G2         | Resolved |
+| U1         | Resolved |
+| I1         | Resolved |
+| I2         | Resolved |
+| U2         | Resolved |
+
+Updated metrics after remediation:
+
+- Total Requirements: `27`
+- Total Tasks: `55`
+- Coverage %: `100%`
+- Ambiguity Count: `0`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+
+### Constitution Alignment Issues
+
+- None.
+
+### Unmapped Tasks
+
+Primarily setup and polish tasks not tied to a single requirement key, which is expected and acceptable:
+
+- `T001`, `T002`, `T003`, `T004`, `T047`, `T048`, `T049`, `T050`, `T051`, `T052`, `T053`, `T054`, `T055`
+
+Recommendation after remediation:
+
+- UC-26 is ready to proceed to implementation from the perspective of cross-artifact consistency, coverage, and constitution alignment.
+
+# UC-27 Analyze Validation
+
+**Feature**: `027-view-opponent-elo`  
+**Date**: 2026-03-08  
+**Artifacts Reviewed**:
+
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/tasks.md`
+
+## Previous `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID  | Category               | Severity | Location(s)                                                               | Summary                                                                                                                                                                                                                                                                                             | Recommendation                                                                                                                                                                                      |
+| --- | ---------------------- | -------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| K1  | Constitution Alignment | CRITICAL | `constitution.md:43`, `plan.md:15`, `tasks.md:140`                        | The constitution requires CI build and test checks on every push or merge, but the UC-27 plan/tasks only called out `npm test` and `npm run lint`; no build verification or CI evidence task was present.                                                                                           | Add an explicit build or CI validation requirement to the plan and a corresponding task in `tasks.md` before implementation.                                                                        |
+| C1  | Coverage Gap           | HIGH     | `spec.md:120`, `spec.md:131`, `plan.md:27`, `tasks.md:38`, `tasks.md:57`  | Role-based access was specified for `registered_user`, `guest_user`, and no new `admin` override, but task coverage was only explicit for policy validation and non-participant denial. There was no explicit guest-success test or admin-denial test.                                              | Add contract or integration tasks that prove allowed guest-in-match access and denied admin override access.                                                                                        |
+| C2  | Coverage Gap           | HIGH     | `spec.md:123`, `plan.md:15`, `tasks.md:39`, `tasks.md:111`                | `FR-014` requires operational failure recording, and the plan explicitly mentioned validating temporary-unavailable operational-event behavior, but the task list only implemented logging. No task explicitly verified emission or redaction behavior.                                             | Add an integration task for operational-event creation and secret-safe metadata redaction on temporary-unavailable and policy-failure paths.                                                        |
+| C3  | Coverage Gap           | HIGH     | `spec.md:135`, `plan.md:31`, `tasks.md:136`, `tasks.md:138`               | `CR-007` requires player-facing match-roster guidance or competitive-rating help-text updates. The tasks only mentioned quickstart, contract examples, and Storybook copy, which were not clearly the same as end-user guidance.                                                                    | Add a concrete task targeting the actual player-facing help or guidance surface that fulfills `CR-007`.                                                                                             |
+| A1  | Ambiguity              | MEDIUM   | `spec.md:113`, `spec.md:189`, `tasks.md:120`                              | “Keep the roster usable” remained vague. The artifacts implied names remain visible and retry controls work, but the minimum operable behaviors during outage were not stated as one normalized acceptance target.                                                                                  | Tighten the spec or plan to define outage usability explicitly, for example: names remain visible, panel can close, retry remains operable, and other participants' visible states remain readable. |
+| D1  | Duplication            | MEDIUM   | `spec.md:111`, `spec.md:112`, `spec.md:113`, `spec.md:114`, `spec.md:117` | The restricted-display rule was split across `FR-005` and `FR-006`, and temporary-unavailable obligations were spread across `FR-007`, `FR-007a`, and `FR-009`. The requirements were not contradictory, but they were partially overlapping and harder to map cleanly to implementation and tests. | Consolidate or cross-reference the stronger requirement in each cluster and keep one statement as the primary normative rule.                                                                       |
+| C4  | Coverage Gap           | MEDIUM   | `spec.md:192`, `tasks.md:139`                                             | `SC-006` requires a moderated player-comprehension review with 20 players, but no task captured that evidence. The polish tasks only ran generic validation, tests, and lint.                                                                                                                       | Add a validation or evidence task for `SC-006`, or explicitly defer or remove that success criterion for this increment.                                                                            |
+
+### Coverage Summary Table
+
+| Requirement Key                        | Has Task? | Task IDs                                                               | Notes                                                                                 |
+| -------------------------------------- | --------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `match-scoped-rating-view`             | Yes       | `T007`, `T010`, `T014`, `T018`, `T019`                                 | Core roster-scope retrieval was covered.                                              |
+| `request-before-display`               | Yes       | `T012`, `T013`, `T018`, `T020`, `T023`                                 | Covered through client/server orchestration.                                          |
+| `loading-without-stale-values`         | Yes       | `T011`, `T016`, `T020`, `T021`, `T024`                                 | Explicitly covered.                                                                   |
+| `ranked-exact-display`                 | Yes       | `T014`, `T015`, `T018`, `T019`, `T021`, `T023`                         | Explicitly covered.                                                                   |
+| `provisional-unrated-labeling`         | Yes       | `T025`, `T026`, `T028`, `T030`, `T032`                                 | Explicitly covered.                                                                   |
+| `restricted-rating-hidden`             | Yes       | `T034`, `T036`, `T039`, `T045`, `T047`                                 | Explicitly covered.                                                                   |
+| `temporary-unavailable-retry-recovery` | Yes       | `T035`, `T037`, `T038`, `T040`, `T041`, `T042`, `T044`, `T047`, `T048` | Explicitly covered.                                                                   |
+| `read-only-current-match-access`       | Yes       | `T008`, `T014`, `T018`, `T019`                                         | Coverage existed, but role-matrix evidence was incomplete.                            |
+| `participant-identity-alignment`       | Yes       | `T009`, `T017`, `T038`, `T040`                                         | Explicitly covered.                                                                   |
+| `operational-failure-logging`          | Yes       | `T009`, `T040`                                                         | Implementation existed, but verification was missing.                                 |
+| `accessible-canonical-labels`          | Yes       | `T011`, `T030`, `T042`, `T043`, `T046`, `T051`                         | Coverage was present but mostly implicit.                                             |
+| `architecture-and-data-boundaries`     | Yes       | `T001`, `T002`, `T007`, `T018`, `T039`, `T050`, `T051`                 | Constitution-aligned.                                                                 |
+| `test-and-traceability-gates`          | Yes       | `T003`, `T014-T017`, `T025-T027`, `T034-T038`, `T052-T056`             | Build or CI check was the main gap.                                                   |
+| `player-facing-guidance`               | Partial   | `T049`, `T051`                                                         | Storybook and quickstart updates were not clearly equivalent to in-product help text. |
+| `player-comprehension-review`          | No        | —                                                                      | `SC-006` had no evidence task.                                                        |
+
+### Metrics
+
+- Total Requirements: `23`
+- Total Tasks: `56`
+- Coverage %: `100%` of listed requirement families had at least one mapped task, but several had only implicit or incomplete evidence
+- Ambiguity Count: `1`
+- Duplication Count: `1`
+- Critical Issues Count: `1`
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/spec.md` to resolve ambiguity and overlap in the normative requirements:
+   - Reworded `FR-006` so it explicitly enforces `FR-005` rather than restating the same restricted-display rule independently.
+   - Reworded `FR-007` to define “usable” concretely as participant names remaining visible, already available participant rating states remaining readable, panel close behavior remaining operable, and retry actions remaining operable.
+   - Reworded `FR-009` so it explicitly extends `FR-007` and `FR-007a` rather than standing as an isolated overlapping temporary-unavailable rule.
+   - Tightened User Story 3 Scenario 2, Edge Case 5, and `SC-004` to use the same concrete outage-usability language instead of the vague phrase “keep the roster usable.”
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/plan.md` to close the constitution and coverage gaps:
+   - Expanded the testing line to include the project build command(s) required by CI, role-matrix validation for `registered_user`, `guest_user`, and `admin`, temporary-unavailable operational-event validation, and `SC-006` player-comprehension evidence capture.
+   - Tightened the performance-goal wording so outage usability is stated in concrete operability terms rather than as a generic usability promise.
+   - Strengthened the Quality Gate and Documentation Gate so CI build/test/lint expectations and actual player-facing roster-guidance/help surfaces are explicit.
+   - Clarified that quickstart validation now includes evidence expected for the player-comprehension review.
+
+3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/027-view-opponent-elo/tasks.md` to add explicit task coverage for every previously flagged gap:
+   - Strengthened `T014` and `T015` so contract and integration coverage now explicitly include allowed `guest_user` success paths and `admin` override denial.
+   - Strengthened `T037` so the temporary-unavailable integration test now verifies secret-safe operational-event emission, not just UI recovery behavior.
+   - Strengthened `T049` so role-matrix scenarios are explicitly reflected in quickstart and contract example maintenance.
+   - Strengthened `T051` so player-facing roster-help copy is explicitly updated in the actual roster UI surfaces, including `ParticipantRatingStatusNotice.tsx`, `PreMatchRoomPage.tsx`, and `MatchPage.tsx`, rather than only in Storybook/supporting artifacts.
+   - Added `T054` for `SC-006` moderated player-comprehension review evidence capture.
+   - Added `T055` for running the CI-required build command(s).
+   - Added `T056` for recording CI gate evidence for build, contract tests, integration tests, and lint.
+   - Shifted the validation command tasks to `T057-T059`, bringing the total task count to `59`.
+
+## Post-Remediation Status
+
+| Finding ID | Outcome  |
+| ---------- | -------- |
+| K1         | Resolved |
+| C1         | Resolved |
+| C2         | Resolved |
+| C3         | Resolved |
+| A1         | Resolved |
+| D1         | Resolved |
+| C4         | Resolved |
+
+Updated status after remediation:
+
+- Total Tasks: `59`
+- All previously missing build/CI, role-matrix, operational-event, player-guidance, and `SC-006` evidence coverage is now explicit.
+- No previously reported critical or high-severity issue remains open.
+- No automated tests were run during this remediation; this was a documentation and task-package correction pass.
+
+Recommendation after remediation:
+
+- UC-27 is ready to proceed to implementation from the perspective of cross-artifact consistency, constitution alignment, and task coverage.
+
+# UC-28 Analyze Validation
+
+**Feature**: `028-elo-matchmaking`  
+**Date**: 2026-03-08  
+**Artifacts Reviewed**:
+
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/spec.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/plan.md`
+- `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/tasks.md`
+
+## Previous `/speckit.analyze` Output
+
+## Specification Analysis Report
+
+| ID  | Category                | Severity | Location(s)                                                                                | Summary                                                                                                                                                                                                                           | Recommendation                                                                                                                                  |
+| --- | ----------------------- | -------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | Constitution Alignment  | CRITICAL | `constitution.md:48,52-54`, `spec.md:35,137`, `plan.md:13,19,28`, `tasks.md:43,91,131,140` | The feature used real-time matchmaking events, but disconnect or reconnect or resync behavior while queued was not specified or tasked. Constitution Principle III makes deterministic disconnect handling mandatory per feature. | Add explicit spec, plan, and task coverage for event-stream disconnect, reconnect, and status resync while queued.                              |
+| I1  | Inconsistency           | HIGH     | `spec.md:35,137`, `plan.md:13,19`, `tasks.md:43,91,131,140`                                | `spec.md` said real-time notifications “MAY” be provided, but dependencies, plan, and tasks treated them as part of the baseline design.                                                                                          | Make delivery mode consistent: either require real-time notifications in the spec, or relax the plan and tasks to truly optional event support. |
+| E1  | Coverage Gap            | HIGH     | `spec.md:123,151`, `tasks.md:39,57-60`                                                     | Ranked-access denial was required, but tasks only covered implementation enforcement; there was no explicit negative-path contract or integration test for guest or unauthenticated or ineligible entry rejection.                | Add denial-path contract and integration tasks for `FR-001a` and `CR-003`.                                                                      |
+| E2  | Coverage Gap            | MEDIUM   | `spec.md:145,211`, `tasks.md:92-94,116-117,141-142,152`                                    | Accessibility was mentioned, but localization-safe terminology and player-comprehension validation were only partially reflected in tasks. `SC-007` had no explicit validation task.                                              | Add tasks for localized terminology review and a usability or moderated validation pass for queue-state comprehension.                          |
+| E3  | Coverage Gap            | MEDIUM   | `spec.md:115,131-132`, `tasks.md:83-94,131-145`                                            | Fresh re-entry after timeout was specified as an edge case, but no task explicitly validated that a post-timeout retry creates a new request rather than reusing an expired one.                                                  | Add a timeout re-entry test and, if needed, an implementation task for new-request enforcement after terminal timeout.                          |
+| A1  | Ambiguity / Duplication | LOW      | `spec.md:138-139`                                                                          | `FR-011` and `FR-011a` overlapped heavily; the outcome and sequencing rules were split but partly restated the same preserved-progress behavior.                                                                                  | Tighten wording so `FR-011` owns recovery outcome and `FR-011a` owns automatic next-cycle re-entry semantics only.                              |
+| E4  | Coverage Gap            | MEDIUM   | `plan.md:15`, `constitution.md:58-63,97-98`, `tasks.md:154-155`                            | The plan required `npm test`, `npm run lint`, and build checks, but the task list only named quickstart and automated suite execution. Lint or build evidence was implicit, not explicit.                                         | Add explicit lint/build/CI-evidence tasks or make `T052` name those checks directly.                                                            |
+
+### Coverage Summary Table
+
+| Requirement Key                                     | Has Task? | Task IDs                                                      | Notes                                          |
+| --------------------------------------------------- | --------- | ------------------------------------------------------------- | ---------------------------------------------- |
+| `fr-001-ranked-entry`                               | Yes       | `T009`,`T012`,`T014`,`T020`,`T021`                            | Good.                                          |
+| `fr-001a-deny-ineligible-entry`                     | Yes       | `T009`,`T012`                                                 | Test coverage was weak before remediation.     |
+| `fr-002-read-rating-status`                         | Yes       | `T005`,`T018`,`T036`,`T037`                                   | Good.                                          |
+| `fr-003-search-eligible-active-queue`               | Yes       | `T018`,`T019`,`T027`                                          | Good.                                          |
+| `fr-004-select-in-band-opponent`                    | Yes       | `T016`,`T018`,`T019`                                          | Good.                                          |
+| `fr-004a-prefer-best-connection`                    | Yes       | `T017`,`T018`                                                 | Good.                                          |
+| `fr-004b-tie-break-by-elo-diff`                     | Yes       | `T017`,`T018`                                                 | Good.                                          |
+| `fr-005-create-match-after-confirmation`            | Yes       | `T016`,`T019`,`T020`                                          | Good.                                          |
+| `fr-006-expand-search-band`                         | Yes       | `T024`,`T025`,`T027`,`T028`,`T029`                            | Good.                                          |
+| `fr-006a-preserve-progress-on-requeue`              | Yes       | `T041`,`T045`,`T046`,`T047`                                   | Good.                                          |
+| `fr-007-timeout-without-match`                      | Yes       | `T024`,`T026`,`T027`,`T028`,`T030`                            | Good.                                          |
+| `fr-008-apply-provisional-rules`                    | Yes       | `T033`,`T034`,`T036`,`T037`                                   | Good.                                          |
+| `fr-008a-prefer-provisional-first`                  | Yes       | `T034`,`T035`,`T036`                                          | Good.                                          |
+| `fr-009-do-not-fabricate-established-elo`           | Yes       | `T035`,`T036`,`T037`,`T038`                                   | Good.                                          |
+| `fr-010-notify-selected-players`                    | Yes       | `T015`,`T016`,`T019`,`T022`                                   | Good.                                          |
+| `fr-010a-authoritative-status-and-canonical-states` | Yes       | `T010`,`T011`,`T012`,`T013`,`T020`,`T029`,`T046`              | Alignment test had been missing.               |
+| `fr-011-recover-after-creation-failure`             | Yes       | `T040`,`T041`,`T045`,`T046`,`T047`                            | Good.                                          |
+| `fr-011a-auto-reenter-next-cycle`                   | Yes       | `T041`,`T045`,`T046`                                          | Good.                                          |
+| `fr-012-prevent-duplicate-assignment`               | Yes       | `T042`,`T044`,`T045`                                          | Good.                                          |
+| `fr-013-abandon-on-availability-change`             | Yes       | `T043`,`T044`                                                 | Good.                                          |
+| `fr-014-no-rating-mutation`                         | Yes       | `T005`,`T008`,`T019`                                          | No explicit negative test before remediation.  |
+| `fr-015-operational-review-without-secrets`         | Yes       | `T007`,`T045`,`T050`                                          | Good.                                          |
+| `fr-016-consistent-player-terminology`              | Yes       | `T010`,`T030`,`T038`,`T046`,`T047`,`T049`                     | Good.                                          |
+| `fr-016a-accessible-localization-safe-messaging`    | Yes       | `T030`,`T032`,`T038`,`T048`,`T049`                            | Localization validation had been weak.         |
+| `cr-001-architecture-boundaries`                    | Yes       | `T001`,`T002`,`T005-T013`                                     | Good.                                          |
+| `cr-002-data-boundaries`                            | Yes       | `T005`,`T008`,`T018`,`T045`                                   | Good.                                          |
+| `cr-003-security-rbac`                              | Yes       | `T009`,`T012`                                                 | Negative-path tests had been missing.          |
+| `cr-004-server-authoritative-integrity`             | Yes       | `T018`,`T019`,`T044`,`T045`,`T046`                            | Reconnect or resync handling had been missing. |
+| `cr-005-tests-and-ci`                               | Yes       | `T014-T017`,`T024-T026`,`T033-T035`,`T040-T043`,`T051`,`T052` | Lint/build had been implicit.                  |
+| `cr-006-traceability`                               | Yes       | `T051`,`T052`                                                 | Artifact traceability existed.                 |
+| `cr-007-documentation`                              | Yes       | `T049`                                                        | Good.                                          |
+
+### Metrics
+
+- Total Requirements: `31`
+- Total Tasks: `52`
+- Coverage %: `100%` with at least one mapped task
+- Ambiguity Count: `2`
+- Duplication Count: `1`
+- Critical Issues Count: `1`
+
+## Actions Taken
+
+1. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/spec.md` to resolve the constitution and consistency gaps:
+   - Added an explicit dependency for queue-notification reconnect or resync recovery and added User Story 2 Scenario 4 plus a matching reconnect edge case.
+   - Changed `FR-010a` so real-time queue and assignment notifications are required rather than optional, matching the existing plan and task intent.
+   - Added `FR-010b` for deterministic queue-notification reconnect or resync recovery without duplicate or contradictory outcomes.
+   - Tightened `FR-011` so it owns recovery outcome semantics, while `FR-011a` remains focused on automatic next-cycle re-entry semantics.
+   - Expanded the traceability matrix to cover `FR-010b` and corrected the edge-case count row.
+   - Added `SC-008` for measurable reconnect or resync recovery behavior.
+
+2. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/plan.md` to make the architectural and quality implications explicit:
+   - Added reconnect or resync orchestration to the primary dependency set.
+   - Expanded the testing line to include ranked-access denial, reconnect or resync recovery, timeout re-entry as a fresh request, and CI build checks.
+   - Added a measurable reconnect-recovery performance goal.
+   - Tightened the constraints, research summary, quality gate, and documentation gate so real-time reconnect handling, canonical terminology, and CI-required checks are explicit rather than implied.
+
+3. Updated `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/tasks.md` to close the coverage gaps without changing the phase structure:
+   - Strengthened `T014` and `T016` so denial-path contract and integration coverage for `FR-001a` and `CR-003` are explicit.
+   - Strengthened `T024-T032` so User Story 2 now explicitly covers status or event resync, reconnect behavior, timeout re-entry as a fresh request, reconnect-safe event publishing, and localized canonical queue-state validation.
+   - Strengthened `T038-T039`, `T049`, and `T051` so localization-safe terminology and moderated queue-state comprehension validation for `SC-007` are explicit.
+   - Strengthened `T052` so the CI-required `npm test`, `npm run lint`, and build command(s) are named explicitly.
+
+4. Updated supporting design artifacts for congruence:
+   - `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/contracts/elo-matchmaking-api.md` now defines reconnect or resync recovery rules and maps them to `FR-010b`.
+   - `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/data-model.md` now states reconnect or resync must not create duplicate terminal outcomes for the same queue request.
+   - `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/028-elo-matchmaking/quickstart.md` now includes denial validation, reconnect-resync validation, timeout re-entry validation, moderated queue-state comprehension review, and explicit CI build command coverage.
+
+## Post-Remediation Status
+
+| Finding ID | Outcome  |
+| ---------- | -------- |
+| C1         | Resolved |
+| I1         | Resolved |
+| E1         | Resolved |
+| E2         | Resolved |
+| E3         | Resolved |
+| A1         | Resolved |
+| E4         | Resolved |
+
+Updated status after remediation:
+
+- Total Requirements: `32` (`25` functional requirements including `FR-010b`, plus `7` constitutional requirements)
+- Total Tasks: `52`
+- Coverage %: `100%` of requirements have explicit or direct task coverage
+- Ambiguity Count: `0`
+- Duplication Count: `0`
+- Critical Issues Count: `0`
+- No automated tests were run during this remediation; this was a documentation and task-package correction pass.
+
+Recommendation after remediation:
+
+- UC-28 is ready to proceed to implementation from the perspective of cross-artifact consistency, constitution alignment, and task coverage.
 
 # UC-29
 
@@ -5371,4 +5847,4 @@ Primarily scaffolding/cross-cutting tasks not tied to a single requirement key (
 
 Suggested commands:
 
-- `Run /speckit.implement
+- `Run /speckit.implement`

@@ -442,11 +442,9 @@ Suggested rerun:
 
 Result: **Pass** for standard PR review gate.
 
-Reason: All previously open checklist items were reso### UC-05 Checked Checklist (ux.md)
+Reason: All previously open checklist items were resolved by targeted spec updates that clarified boundary conditions, traceability, and acceptance criteria.
 
-- [x] CHK001 Are requirements specified for both Random Match and Private Lobby join paths? [Completeness, Spec §User Scenarios & Testing, Spec §FR-001]
-- [x] CHK002 Are lobby code validation requirements fully specified (format, existence, capacity)? [Completeness, Spec §FR-002]
-- [x] CHK003 Are player-facing outcomes defined for all join rejection reasons (invalid code, full, connection failure, timeo## UC-06 Checked Checklist (ux.md)
+## UC-05 Checked Checklist (ux.md)
 
 - [x] CHK001 Are requirements specified for both Random Match and Private Lobby join paths? [Completeness, Spec §User Scenarios & Testing, Spec §FR-001]
 - [x] CHK002 Are lobby code validation requirements fully specified (format, existence, capacity)? [Completeness, Spec §FR-002]
@@ -472,6 +470,55 @@ Reason: All previously open checklist items were reso### UC-05 Checked Checklist
 - [ ] CHK022 Are dependency assumptions (matchmaking, session placement, identity validation) documented as enforceable requirements or constraints? [Dependency, Assumption, Spec §Dependencies, Spec §Assumptions]
 - [ ] CHK023 Are guest vs registered join-flow differences explicitly defined (permissions, limits, messaging)? [Ambiguity, Gap, Spec §FR-003, Spec §Assumptions]
 - [x] CHK024 Is spectate behavior explicitly out of scope beyond suggestion language? [Consistency, Spec §Out of Scope, Spec §FR-011]
+
+## UC-06 Checked Checklist (validation.md)
+
+- [x] CHK001 Is the primary success scenario explicitly defined and mapped to an acceptance test? [Completeness, Spec §User Stories, AT-06-01]
+- [x] CHK002 Is basic input validation specified (format, length, allowed characters)? [Clarity, Spec §FR-002]
+- [x] CHK003 Is identity disambiguation required and are candidate fields specified? [Completeness, Spec §FR-003]
+- [x] CHK004 Is teammate-relationship validation against an authoritative dataset required? [Completeness, Spec §FR-004]
+- [x] CHK005 Are non-teammate rejection rules and user-visible reasons specified? [Completeness, Spec §FR-005]
+- [x] CHK006 Are duplicate-detection and duplicate-rejection rules described? [Completeness, Spec §FR-006]
+- [x] CHK007 Is behavior when the validation dataset is unavailable defined (validation-unavailable)? [Completeness, Spec §FR-007, AT-06-06]
+- [x] CHK008 Is an accepted submission required to be appended exactly once and record move metadata? [Completeness, Spec §FR-008, SC-004]
+- [x] CHK009 Are broadcast and next-turn advance requirements specified after a valid submission? [Completeness, Spec §FR-009, FR-010]
+- [x] CHK010 Is skip-disconnected-player behavior referenced for turn advancement? [Completeness, Spec §FR-011]
+- [x] CHK011 Is the player kept on turn after invalid/duplicate/unavailable outcomes? [Completeness, Spec §FR-012]
+- [x] CHK012 Are acceptance-test mappings provided for the key flows (AT-06-01..AT-06-07)? [Traceability, Spec §Acceptance Criteria Mapping]
+- [x] CHK013 Are measurable success criteria present (SC-001..SC-004)? [Measurability, Spec §Success Criteria]
+- [ ] CHK014 Are idempotency and transport/duplicate-suppression semantics (clientMessageId / Idempotency-Key) specified for submissions? [Gap, Ambiguity]
+- [ ] CHK015 Are observability and logging requirements for validation failures and duplicate events specified? [Gap, Non-Functional]
+- [ ] CHK016 Are canonical error/rejection message contents or quality criteria defined for reviewer/pass-fail? [Gap, Clarity]
+- [ ] CHK017 Is the disconnect-handling policy unambiguous (skip vs pause) across spec and quickstart? [Gap, Conflict]
+- [ ] CHK018 Is the duplicate-matching algorithm (identity match criteria vs name-only) precisely defined? [Gap, Ambiguity]
+- [ ] CHK019 Are machine-readable API/contract schemas present for the submission endpoint and realtime events? [Gap, Tooling]
+- [ ] CHK020 Are automated, runnable tests (contract/integration) included in the repo/CI for AT-06 items? [Gap, Testing]
+- [ ] CHK021 Are operator/administrative recovery or alerting requirements defined for prolonged validation-unavailable incidents? [Gap, Operational]
+- [x] CHK022 Are disambiguation candidate display fields explicitly listed (team, season, position, birth year)? [Clarity, Spec §FR-003]
+- [x] CHK023 Is timer behavior during invalid/duplicate/unavailable outcomes explicitly stated (timer continues)? [Consistency, Spec §Edge Cases]
+- [ ] CHK024 Is the duplicate rejection response required to include a reference to the prior occurrence in a machine-readable form? [Gap, Consistency]
+
+### UC-06 validation outcome
+
+Result: **Did not pass** for a standard PR review gate.
+
+Reason: While the functional flows, acceptance tests, and measurable success criteria are well-specified (FR-001..FR-012, AT-06-01..AT-06-07, SC-001..SC-004), several machine-readable, operational, and test-harness gaps prevent deterministic reviewer validation and CI gating.
+
+### Incomplete items and necessity for the project
+
+- **CHK014 (Idempotency semantics)**: **Necessary = Yes.** Without idempotency/transport dedupe guidance (e.g., `clientMessageId` or `Idempotency-Key`) the system cannot deterministically suppress duplicate client retries across network faults; this is required for exact-once append guarantees and automated contract tests.
+- **CHK015 (Observability/logging)**: **Necessary = Yes.** Production observability (validation failures, duplicate suppression counts, dataset outages) is required to validate SLOs and to troubleshoot test/CI failures; reviewers need this to accept non-functional requirements.
+- **CHK016 (Canonical error messages)**: **Necessary = Yes.** Test automation and UX acceptance depend on objective rejection messages or quality criteria rather than free-text; without this reviewers cannot write stable assertions for acceptance tests.
+- **CHK017 (Disconnect policy clarity)**: **Necessary = Yes.** Spec currently references both skipping and pausing; the project needs a single, authoritative policy (or explicit precedence rules) so that implementation and ATs behave deterministically.
+- **CHK018 (Duplicate matching criteria)**: **Necessary = Yes.** The spec must state whether duplicates are identity-based (resolved identity IDs) or name-based; this affects prevention logic and acceptance-test expectations.
+- **CHK019 (Machine-readable contracts)**: **Necessary = Yes.** OpenAPI/realtime schemas are required so contract tests and CI can run deterministically; prose-only contracts block automated validation.
+- **CHK020 (Runnable automated tests)**: **Necessary = Yes.** Acceptance tests are present as prose, but runnable integration/contract tests must be added to CI to satisfy CR-005 and to gate PRs.
+- **CHK021 (Operational recovery/alerts)**: **Necessary = No (low).** While useful, immediate CI gating can proceed without detailed alerting rules; however, at least a minimal logging requirement should remain.
+- **CHK024 (Duplicate response reference format)**: **Necessary = Yes.** The ATs expect a referenced prior occurrence; the response shape must be machine-readable so clients and tests can assert on it.
+
+### Recommendation
+
+Address CHK014, CHK016, CHK018, CHK019, CHK020, and CHK024 (idempotency, machine-readable contracts, duplicate-match definition, test harness, and duplicate response schema). Also add CHK015 (observability) and a minimal CHK016-quality guideline for rejection messages. After these edits, rerun the checklist validation and add runnable acceptance tests to CI.
 
 ## UC-07
 
@@ -4041,3 +4088,40 @@ Suggested rerun:
 - [x] CHK024 Is requirement traceability explicit enough for reviewers to map major disconnect policies to UC/SC/AT artifacts end-to-end? [Traceability, Spec §CR-006, Quickstart §Traceability]
 
 #### Summary: 24/24 items checked complete.
+
+### UC-06 Recheck (ux.md)
+
+- [x] CHK001 Are requirements specified for turn highlight and most-recent player display? [Completeness, Spec §FR-001]
+- [x] CHK002 Are input-format validation rules fully specified (length and allowed characters)? [Completeness, Spec §FR-002]
+- [x] CHK003 Are disambiguation requirements defined, including which identifiers are presented? [Completeness, Spec §FR-003]
+- [x] CHK004 Are teammate-validation requirements explicit before acceptance? [Completeness, Spec §FR-004]
+- [x] CHK005 Are rejection reasons defined for non-teammate, duplicate, ambiguous, invalid-format, and validation-unavailable outcomes? [Completeness, Spec §FR-005..FR-007, Spec §User Scenarios & Testing]
+- [x] CHK006 Are chain-append and move-metadata recording requirements explicit? [Completeness, Spec §FR-008]
+- [x] CHK007 Are broadcast and turn-advance requirements explicit for successful submissions? [Completeness, Spec §FR-009..FR-010]
+- [x] CHK008 Are disconnected-player handling and pause rules specified? [Completeness, Spec §FR-011]
+- [x] CHK009 Are on-turn persistence rules explicit for invalid/duplicate/unavailable outcomes? [Completeness, Spec §FR-012]
+- [x] CHK010 Is "highlight the current player's turn" described with clear UX expectations? [Clarity, Spec §FR-001]
+- [x] CHK011 Is "clear reason" for rejections defined with objective content requirements? [Clarity, Ambiguity, Spec §User Scenarios & Testing]
+- [x] CHK012 Is "block further submissions until validation recovers" unambiguous about what user actions are allowed during the block? [Clarity, Spec §FR-007]
+- [x] CHK013 Is "earlier occurrence reference" defined with specific details (e.g., chain position or player)? [Clarity, Spec §FR-006]
+- [x] CHK014 Do duplicate-handling requirements align between FR-006, edge cases, and acceptance scenario 5? [Consistency, Spec §FR-006, Spec §Edge Cases, Spec §User Scenarios & Testing]
+- [x] CHK015 Do validation-unavailable requirements align between FR-007 and acceptance scenario 6? [Consistency, Spec §FR-007, Spec §User Scenarios & Testing]
+- [x] CHK016 Do turn-advance rules align between FR-010, FR-011, and acceptance scenario 7? [Consistency, Spec §FR-010..FR-011, Spec §User Scenarios & Testing]
+- [x] CHK017 Are acceptance scenarios written with objective pass/fail outcomes and no subjective wording? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK018 Are success criteria measurable and directly tied to turn-submission outcomes? [Acceptance Criteria, Spec §Success Criteria]
+- [x] CHK019 Are primary, alternate, exception, and recovery scenarios covered by explicit requirements? [Coverage, Spec §User Scenarios & Testing, Spec §FR-001..FR-015]
+- [x] CHK020 Are disambiguation, duplicate, and validation-unavailable flows each fully represented in requirements and scenarios? [Coverage, Spec §User Scenarios & Testing, Spec §FR-003/FR-006/FR-007]
+- [x] CHK021 Are concurrent duplicate submissions during the same turn explicitly addressed? [Edge Case, Spec §Edge Cases]
+- [x] CHK022 Are boundary conditions for ambiguous name resolution (no option selected) specified or explicitly out of scope? [Edge Case, Gap]
+- [x] CHK023 Are latency targets in SC-001/SC-002 measurable and aligned with the turn flow? [Non-Functional, Spec §Success Criteria]
+- [x] CHK024 Are reliability expectations for validation-unavailable handling specified or intentionally excluded? [Gap, Non-Functional]
+- [x] CHK025 Are assumptions about global duplicate rule and authoritative dataset explicitly documented and validated as dependencies? [Assumption, Spec §Assumptions, Spec §Dependencies]
+- [x] CHK026 Are any terms (e.g., "clear reason," "pause match") defined to avoid conflicting interpretations? [Ambiguity, Spec §FR-011, Spec §User Scenarios & Testing]
+
+#### Summary: 26/26 items checked complete.
+
+### UC-06 recheck validation outcome
+
+Result: **Pass** for a standard PR review gate.
+
+Reason: All previously open items are now resolved through explicit same-turn idempotency semantics, identity-based duplicate matching, machine-readable duplicate references, actionable rejection-message requirements, explicit validation-outage observability and operator alerting, and a single deterministic skip-then-pause turn-advance rule across the spec and supporting artifacts.

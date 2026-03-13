@@ -1,4 +1,4 @@
-openapi: 3.0.3
+﻿openapi: 3.0.3
 info:
   title: Turn Submission API
   version: 1.0.0
@@ -21,7 +21,7 @@ paths:
               $ref: '#/components/schemas/TurnSubmissionRequest'
       responses:
         '200':
-          description: Submission accepted
+          description: Submission accepted or idempotent retry of an accepted submission
           content:
             application/json:
               schema:
@@ -70,22 +70,28 @@ components:
   schemas:
     TurnSubmissionRequest:
       type: object
-      required: [inputText]
+      required: [inputText, clientSubmissionId]
       properties:
         inputText:
           type: string
           minLength: 1
           maxLength: 60
           pattern: "^[A-Za-z' -]+$"
+        clientSubmissionId:
+          type: string
+          description: Client-generated identifier used for same-turn idempotent retries.
     DisambiguationRequest:
       type: object
-      required: [candidateId]
+      required: [candidateId, clientSubmissionId]
       properties:
         candidateId:
           type: string
+        clientSubmissionId:
+          type: string
+          description: Reuses the original submission identifier while resolving an ambiguous name.
     TurnSubmissionAccepted:
       type: object
-      required: [status, matchId, chainEntryId, nextPlayerId]
+      required: [status, matchId, chainEntryId, nextPlayerId, clientSubmissionId]
       properties:
         status:
           type: string
@@ -96,9 +102,11 @@ components:
           type: string
         nextPlayerId:
           type: string
+        clientSubmissionId:
+          type: string
     TurnSubmissionRejected:
       type: object
-      required: [status, reason]
+      required: [status, reason, message, clientSubmissionId]
       properties:
         status:
           type: string
@@ -112,6 +120,9 @@ components:
             - duplicate
             - validation_unavailable
         message:
+          type: string
+          description: Actionable user-facing explanation paired with the rejection class.
+        clientSubmissionId:
           type: string
         disambiguationOptions:
           type: array
