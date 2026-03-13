@@ -24,7 +24,7 @@
 
 - [x] CHK012 Is the NHL-only scope expressed without conflicting interpretations? [Clarity, Spec §FR-004, Spec §Assumptions]
 - [x] CHK013 Are “validation unavailable” cases unambiguous in when they occur? [Clarity, Spec §FR-006, Spec §FR-011]
-- [ ] CHK014 Is “deterministic/idempotent” defined with a clear idempotency key? [Clarity, Spec §FR-009, Research §Decision 4]
+- [x] CHK014 Is “deterministic/idempotent” defined with a clear idempotency key? [Clarity, Spec §FR-009, Research §Decision 4]
 - [x] CHK015 Is evidence tooltip behavior defined clearly enough for UX implementation? [Clarity, Spec §FR-010, Spec §Clarifications]
 
 ## Requirement Consistency

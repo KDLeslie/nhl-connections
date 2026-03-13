@@ -22,7 +22,7 @@ As a player in an active match, I want to invite friends to spectate so they can
 
 **Why this priority**: Spectator invitations enable social engagement and learning during matches.
 
-**Independent Test**: Can be fully tested by inviting spectators, handling offline friends, delivery failures, spectator capacity limits, match-end before join, realtime failures, and blocked spectator input.
+**Independent Test**: Can be fully tested by inviting spectators, handling offline friends, delivery failures, spectator capacity limits, match-end before join, realtime failures, blocked spectator input, and unauthorized invite attempts.
 
 **Acceptance Scenarios**:
 
@@ -33,6 +33,7 @@ As a player in an active match, I want to invite friends to spectate so they can
 5. **Given** the match ends before the friend accepts, **When** the friend accepts, **Then** the system rejects the join and shows match results if available.
 6. **Given** realtime connection fails, **When** the friend accepts the invite, **Then** the friend is not added and may retry without altering match state.
 7. **Given** a spectator attempts gameplay interaction, **When** input is submitted, **Then** the system blocks the input and shows a spectator-mode disabled message.
+8. **Given** a guest user or a user without `spectate_invite` permission attempts to send a spectate invite, **When** invite submission is requested, **Then** the system rejects the request with an authorization error and does not create an invite record.
 
 ---
 
@@ -43,6 +44,7 @@ As a player in an active match, I want to invite friends to spectate so they can
 - Spectator capacity changes between invite and acceptance; system enforces capacity at acceptance.
 - Notification service outage persists; system allows retries without duplicating invites.
 - Spectator tries to join after match ended; system denies and shows results if available.
+- Inviter permission changes between invite flow open and send/retry; system re-checks authorization and blocks unauthorized actions.
 
 ## Requirements *(mandatory)*
 
@@ -62,7 +64,8 @@ As a player in an active match, I want to invite friends to spectate so they can
 - **FR-012**: System MUST keep match state consistent and avoid partial/ghost spectators on realtime connection failure.
 - **FR-013**: System MUST allow invited spectators to retry joining if realtime connection fails.
 - **FR-014**: System MUST expire spectate invites after 24 hours and inform the friend if expired.
-- **FR-015**: System MUST restrict spectate invite creation to users with `spectate_invite` permission and return an error for unauthorized attempts.
+- **FR-015**: System MUST require an authenticated session and enforce RBAC invite policy: `admin` and `registered_user` may create spectate invites only when they are active match participants and have `spectate_invite`; `guest_user` MUST be denied.
+- **FR-015a**: System MUST revalidate invite authorization at send time and retry time; if permission is revoked or missing, the system MUST reject with an authorization error and MUST NOT create or resend an invite.
 - **FR-016**: System MUST enforce a spectator capacity limit of 10 concurrent spectators per match.
 - **FR-017**: Offline spectate invites MUST be queued until invite expiration and delivered on next login.
 - **FR-018**: Spectators MUST see match state only and MUST NOT access validation details or private chat.
@@ -120,8 +123,32 @@ As a player in an active match, I want to invite friends to spectate so they can
 
 | Requirement | UC/SC/AT Mapping |
 |-------------|------------------|
-| FR-001..FR-021 | `UCs/UC-20.md`, `SCs/SC-20.md`, `ATs/AT-20.md` |
-| SC-001..SC-004 | `SCs/SC-20.md`, `ATs/AT-20.md` |
+| FR-001 | `UCs/UC-20.md` Main Success Scenario 1-2; `SCs/SC-20.md` Main Success Scenario; `ATs/AT-20.md` AT-20-01 |
+| FR-002 | `UCs/UC-20.md` Main Success Scenario 3; `SCs/SC-20.md` Main Success Scenario; `ATs/AT-20.md` AT-20-01 |
+| FR-003 | `UCs/UC-20.md` Main Success Scenario 4-5; `SCs/SC-20.md` Main Success Scenario; `ATs/AT-20.md` AT-20-01 |
+| FR-004 | `UCs/UC-20.md` Main Success Scenario 6-7; `SCs/SC-20.md` Main Success Scenario; `ATs/AT-20.md` AT-20-01 |
+| FR-005 | `UCs/UC-20.md` Extensions 5a, 11a + Edge Cases; `SCs/SC-20.md` Alternative Paths 5a and 11a; `ATs/AT-20.md` AT-20-03, AT-20-07 |
+| FR-006 | `UCs/UC-20.md` Extension 5a; `SCs/SC-20.md` Alternative Path 5a; `ATs/AT-20.md` AT-20-03 |
+| FR-007 | `UCs/UC-20.md` Extension 9a; `SCs/SC-20.md` Alternative Path 9a; `ATs/AT-20.md` AT-20-04 |
+| FR-008 | `UCs/UC-20.md` Extension 9b; `SCs/SC-20.md` Alternative Path 9b; `ATs/AT-20.md` AT-20-05 |
+| FR-009 | `UCs/UC-20.md` Main Success Scenario 10; `SCs/SC-20.md` Main Success Scenario + Alternative Path 10a; `ATs/AT-20.md` AT-20-01, AT-20-06 |
+| FR-010 | `UCs/UC-20.md` Main Success Scenario 12; `SCs/SC-20.md` Main Success Scenario; `ATs/AT-20.md` AT-20-01 |
+| FR-011 | `UCs/UC-20.md` Extension 11a; `SCs/SC-20.md` Alternative Path 11a; `ATs/AT-20.md` AT-20-07 |
+| FR-012 | `UCs/UC-20.md` Extension 10a; `SCs/SC-20.md` Alternative Path 10a; `ATs/AT-20.md` AT-20-06 |
+| FR-013 | `UCs/UC-20.md` Extension 10a2; `SCs/SC-20.md` Alternative Path 10a; `ATs/AT-20.md` AT-20-06 |
+| FR-014 | `UCs/UC-20.md` Edge Cases (invite expiry); `SCs/SC-20.md` Alternative Paths 3a and 5a context; `ATs/AT-20.md` AT-20-02 |
+| FR-015 | `UCs/UC-20.md` Preconditions (permission to invite) + Main Success Scenario actor constraints; `SCs/SC-20.md` Main Success Scenario; `ATs/AT-20.md` AT-20-01 preconditions |
+| FR-015a | `UCs/UC-20.md` Edge Cases (permission change) + Extensions 5a/10a retry behavior; `SCs/SC-20.md` Alternative Paths 5a and 10a; `ATs/AT-20.md` AT-20-03 retry path |
+| FR-016 | `UCs/UC-20.md` Extension 9a; `SCs/SC-20.md` Alternative Path 9a; `ATs/AT-20.md` AT-20-04 |
+| FR-017 | `UCs/UC-20.md` Extension 3a; `SCs/SC-20.md` Alternative Path 3a; `ATs/AT-20.md` AT-20-02 |
+| FR-018 | `UCs/UC-20.md` Success End Condition + Extension 11a; `SCs/SC-20.md` Main Success Scenario + Alternative Path 11a; `ATs/AT-20.md` AT-20-01, AT-20-07 |
+| FR-019 | `UCs/UC-20.md` Main Success Scenario 6-7 + Extension 5a; `SCs/SC-20.md` Main Success Scenario + Alternative Path 5a; `ATs/AT-20.md` AT-20-01, AT-20-03 |
+| FR-020 | `UCs/UC-20.md` Preconditions (spectator mode enabled); `SCs/SC-20.md` Main Success Scenario validation stage; `ATs/AT-20.md` AT-20-01 preconditions |
+| FR-021 | `UCs/UC-20.md` Failed End Condition + Extensions 3a/5a/10a; `SCs/SC-20.md` Alternative Paths 3a, 5a, 10a; `ATs/AT-20.md` AT-20-02, AT-20-03, AT-20-06 |
+| SC-001 | `SCs/SC-20.md` Main Success Scenario + Alternative Path 3a; `ATs/AT-20.md` AT-20-01, AT-20-02 |
+| SC-002 | `SCs/SC-20.md` Main Success Scenario + Alternative Paths 9a/9b/10a; `ATs/AT-20.md` AT-20-01, AT-20-04, AT-20-05, AT-20-06 |
+| SC-003 | `SCs/SC-20.md` Alternative Path 5a + Edge Cases; `ATs/AT-20.md` AT-20-03 |
+| SC-004 | `SCs/SC-20.md` Main Success Scenario authorization preconditions; `ATs/AT-20.md` AT-20-01 preconditions |
 
 ### Out of Scope
 

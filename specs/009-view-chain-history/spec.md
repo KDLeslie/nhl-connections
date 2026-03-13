@@ -24,7 +24,7 @@ A player wants to view the ordered history of named players during a match so th
 
 **Acceptance Scenarios**:
 
-1. **Given** an active match with a known chain order, **When** a player opens the chain panel, **Then** the full chain is shown in chronological order from first to most recent with the most recent entry clearly distinguished.
+1. **Given** an active match with a known chain order, **When** a player opens the chain panel, **Then** the full chain is shown in chronological order from first to most recent, and the most recent entry shows a `Newest` badge plus an accent highlight style not used by older entries.
 2. **Given** a valid move is committed, **When** the server updates the authoritative chain, **Then** all clients show the new entry appended exactly once without a manual refresh.
 3. **Given** a long chain, **When** the player scrolls or expands older entries, **Then** the chain remains ordered and usable with the newest entry still identifiable.
 4. **Given** the client detects a chain mismatch, **When** it requests a snapshot, **Then** the local chain is replaced to match the authoritative server state with no stale entries.
@@ -42,7 +42,7 @@ A player wants to view the ordered history of named players during a match so th
 ### Functional Requirements
 
 - **FR-001**: System MUST display the chain in correct chronological order from the first entry to the most recent.
-- **FR-002**: System MUST visually distinguish the most recent chain entry.
+- **FR-002**: System MUST visually distinguish the most recent chain entry by showing a `Newest` text badge and an accent highlight style (background or border) that is not used by older entries; when a new move is appended, both cues MUST move to the new last entry and be removed from the previous last entry in the same update.
 - **FR-003**: System MUST update the chain in real time for all clients when a valid move is committed.
 - **FR-004**: System MUST support long chains by collapsing or paginating older entries beyond a defined threshold of 50 entries while preserving order.
 - **FR-005**: System MUST detect chain mismatch and replace local state with an authoritative server snapshot.

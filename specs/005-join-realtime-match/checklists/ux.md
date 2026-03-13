@@ -8,54 +8,54 @@
 
 ## Requirement Completeness
 
-- [ ] CHK001 Are requirements specified for both Random Match and Private Lobby join paths? [Completeness, Spec §User Scenarios & Testing, Spec §FR-001]
-- [ ] CHK002 Are lobby code validation requirements fully specified (format, existence, capacity)? [Completeness, Spec §FR-002]
-- [ ] CHK003 Are player-facing outcomes defined for all join rejection reasons (invalid code, full, connection failure, timeout, late-join disallowed)? [Completeness, Spec §FR-007..FR-011, Spec §User Scenarios & Testing]
-- [ ] CHK004 Are synchronization payload expectations defined for participants, rules, timer settings, and chain progress? [Completeness, Spec §FR-005]
-- [ ] CHK005 Are requirements explicit about single-slot assignment and duplicate join suppression? [Completeness, Spec §FR-004, Spec §FR-012]
+- [x] CHK001 Are requirements specified for both Random Match and Private Lobby join paths? [Completeness, Spec §User Scenarios & Testing, Spec §FR-001]
+- [x] CHK002 Are lobby code validation requirements fully specified (format, existence, capacity)? [Completeness, Spec §FR-002]
+- [x] CHK003 Are player-facing outcomes defined for all join rejection reasons (invalid code, full, connection failure, timeout, late-join disallowed)? [Completeness, Spec §FR-007..FR-011, Spec §User Scenarios & Testing]
+- [x] CHK004 Are synchronization payload expectations defined for participants, rules, timer settings, and chain progress? [Completeness, Spec §FR-005]
+- [x] CHK005 Are requirements explicit about single-slot assignment and duplicate join suppression? [Completeness, Spec §FR-004, Spec §FR-012]
 
 ## Requirement Clarity
 
-- [ ] CHK006 Is “clear error message” defined with objective content or quality criteria? [Clarity, Ambiguity, Spec §FR-007..FR-011]
-- [ ] CHK007 Are “offer alternatives” outcomes specified with explicit allowed next actions? [Clarity, Spec §FR-008/FR-010/FR-011, Spec §User Scenarios & Testing]
-- [ ] CHK008 Is “synchronized match state” defined with required fields and freshness expectations? [Clarity, Spec §FR-005]
-- [ ] CHK009 Is the duplicate-join scope defined (same session vs same account vs same device)? [Clarity, Gap, Spec §FR-012]
+- [x] CHK006 Is “clear error message” defined with objective content or quality criteria? [Clarity, Ambiguity, Spec §FR-007..FR-011]
+- [x] CHK007 Are “offer alternatives” outcomes specified with explicit allowed next actions? [Clarity, Spec §FR-008/FR-010/FR-011, Spec §User Scenarios & Testing]
+- [x] CHK008 Is “synchronized match state” defined with required fields and freshness expectations? [Clarity, Spec §FR-005]
+- [x] CHK009 Is the duplicate-join scope defined (same session vs same account vs same device)? [Clarity, Gap, Spec §FR-012]
 
 ## Requirement Consistency
 
-- [ ] CHK010 Do timeout requirements remain consistent across clarifications, scenarios, and FR-010 (60 seconds)? [Consistency, Spec §Clarifications, Spec §User Scenarios & Testing, Spec §FR-010]
-- [ ] CHK011 Do edge-case statements align with FR-012 on duplicate join handling? [Consistency, Spec §Edge Cases, Spec §FR-012]
-- [ ] CHK012 Do success criteria align with functional requirements without conflicting timing targets? [Consistency, Spec §Success Criteria, Spec §FR-005/FR-009/FR-010]
+- [x] CHK010 Do timeout requirements remain consistent across clarifications, scenarios, and FR-010 (60 seconds)? [Consistency, Spec §Clarifications, Spec §User Scenarios & Testing, Spec §FR-010]
+- [x] CHK011 Do edge-case statements align with FR-012 on duplicate join handling? [Consistency, Spec §Edge Cases, Spec §FR-012]
+- [x] CHK012 Do success criteria align with functional requirements without conflicting timing targets? [Consistency, Spec §Success Criteria, Spec §FR-005/FR-009/FR-010]
 
 ## Acceptance Criteria Quality
 
-- [ ] CHK013 Are acceptance scenarios written with objective pass/fail outcomes (no subjective wording)? [Acceptance Criteria, Spec §User Scenarios & Testing]
-- [ ] CHK014 Are success criteria measurable and directly tied to join outcomes? [Acceptance Criteria, Spec §Success Criteria]
-- [ ] CHK015 Is FR-to-AT traceability explicit for all functional requirements? [Traceability, Spec §Acceptance Criteria Mapping, Spec §CR-006]
+- [x] CHK013 Are acceptance scenarios written with objective pass/fail outcomes (no subjective wording)? [Acceptance Criteria, Spec §User Scenarios & Testing]
+- [x] CHK014 Are success criteria measurable and directly tied to join outcomes? [Acceptance Criteria, Spec §Success Criteria]
+- [x] CHK015 Is FR-to-AT traceability explicit for all functional requirements? [Traceability, Spec §Acceptance Criteria Mapping, Spec §CR-006]
 
 ## Scenario Coverage
 
-- [ ] CHK016 Are primary, alternate, exception, and recovery flows all covered by requirements (invalid code, full lobby, connection fail, timeout, late-join disallowed)? [Coverage, Spec §User Scenarios & Testing]
-- [ ] CHK017 Are retry flows after connection failure and timeout explicitly defined? [Coverage, Spec §FR-009/FR-010, Spec §User Scenarios & Testing]
+- [x] CHK016 Are primary, alternate, exception, and recovery flows all covered by requirements (invalid code, full lobby, connection fail, timeout, late-join disallowed)? [Coverage, Spec §User Scenarios & Testing]
+- [x] CHK017 Are retry flows after connection failure and timeout explicitly defined? [Coverage, Spec §FR-009/FR-010, Spec §User Scenarios & Testing]
 
 ## Edge Case Coverage
 
-- [ ] CHK018 Are boundary conditions defined for late-join disallowed cases (timing of in-progress detection)? [Edge Case, Gap, Spec §FR-011]
-- [ ] CHK019 Are concurrent duplicate submissions and race conditions explicitly addressed? [Edge Case, Spec §Edge Cases, Spec §FR-012]
+- [x] CHK018 Are boundary conditions defined for late-join disallowed cases (timing of in-progress detection)? [Edge Case, Gap, Spec §FR-011]
+- [x] CHK019 Are concurrent duplicate submissions and race conditions explicitly addressed? [Edge Case, Spec §Edge Cases, Spec §FR-012]
 
 ## Non-Functional Requirements
 
-- [ ] CHK020 Are join success and failure latency targets explicitly stated and measurable? [Non-Functional, Spec §Success Criteria]
-- [ ] CHK021 Are reliability/availability expectations for matchmaking and realtime dependencies specified or explicitly excluded? [Gap, Non-Functional, Spec §Dependencies]
+- [x] CHK020 Are join success and failure latency targets explicitly stated and measurable? [Non-Functional, Spec §Success Criteria]
+- [x] CHK021 Are reliability/availability expectations for matchmaking and realtime dependencies specified or explicitly excluded? [Gap, Non-Functional, Spec §Dependencies]
 
 ## Dependencies & Assumptions
 
-- [ ] CHK022 Are dependency assumptions (matchmaking, session placement, identity validation) documented as enforceable requirements or constraints? [Dependency, Assumption, Spec §Dependencies, Spec §Assumptions]
+- [x] CHK022 Are dependency assumptions (matchmaking, session placement, identity validation) documented as enforceable requirements or constraints? [Dependency, Assumption, Spec §Dependencies, Spec §Assumptions]
 
 ## Ambiguities & Conflicts
 
-- [ ] CHK023 Are guest vs registered join-flow differences explicitly defined (permissions, limits, messaging)? [Ambiguity, Gap, Spec §FR-003, Spec §Assumptions]
-- [ ] CHK024 Is spectate behavior explicitly out of scope beyond suggestion language? [Consistency, Spec §Out of Scope, Spec §FR-011]
+- [x] CHK023 Are guest vs registered join-flow differences explicitly defined (permissions, limits, messaging)? [Ambiguity, Gap, Spec §FR-003, Spec §Assumptions]
+- [x] CHK024 Is spectate behavior explicitly out of scope beyond suggestion language? [Consistency, Spec §Out of Scope, Spec §FR-011]
 
 ## Notes
 

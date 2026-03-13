@@ -22,8 +22,8 @@ A player wants to clearly see whose turn it is and how much time remains, with u
 
 **Acceptance Scenarios**:
 
-1. **Given** a match is active and Player A is on turn, **When** any participant views the match screen, **Then** the system shows a Current Turn indicator for Player A, highlights Player A in the participant list, and displays a visible countdown timer.
-2. **Given** Player A completes a valid turn and the server advances to Player B, **When** the update is received, **Then** all clients update the indicator and highlight to Player B with a refreshed timer and no duplicate active indicators.
+1. **Given** a match is active and Player A is on turn, **When** any participant views the match screen, **Then** the system shows a Current Turn indicator for Player A, shows an `On Turn` label and accent highlight on Player A in the participant list, and displays a visible countdown timer.
+2. **Given** Player A completes a valid turn and the server advances to Player B, **When** the update is received, **Then** all clients move the `On Turn` label and accent highlight to Player B with a refreshed timer and no duplicate active indicators.
 3. **Given** Player C reconnects or joins mid-match, **When** the client receives the authoritative turn snapshot, **Then** the indicator and timer immediately match the server state without stale UI.
 4. **Given** a client misses realtime updates, **When** a desync is detected, **Then** the client requests a snapshot and replaces local turn state with the authoritative state.
 5. **Given** the active player disconnects during their turn, **When** the server applies its turn policy, **Then** the UI reflects the resulting paused/skip status and timer behavior with a clear message.
@@ -40,7 +40,7 @@ A player wants to clearly see whose turn it is and how much time remains, with u
 ### Functional Requirements
 
 - **FR-001**: System MUST display a Current Turn indicator showing the active player identity (name/avatar) and a visible countdown timer.
-- **FR-002**: System MUST highlight the active player in the participant list using a distinct visual indicator.
+- **FR-002**: System MUST highlight the active player in the participant list by showing an `On Turn` text label next to the active player name and an accent highlight style (row background or border) that is not used for inactive participants; when the turn changes, both cues MUST be removed from the previous active player and applied to the new active player in the same update.
 - **FR-003**: System MUST update the Current Turn indicator and highlight for all participants when the server advances the turn, without duplicate active indicators.
 - **FR-004**: System MUST synchronize turn state on reconnect/join by requesting and applying an authoritative snapshot immediately.
 - **FR-005**: System MUST detect desynchronization, show a visible resyncing state, and replace local turn state with the authoritative snapshot.

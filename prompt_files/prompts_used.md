@@ -60,12 +60,12 @@ Please analyze and go through the created checklist, and check off the items tha
 For UC-XX, please check the following. You can find all the relevent files in a subfolder named `XXX-description-of-branch`, where XXX is the use case number. Then, following the pattern seen in `validations/checklists.md`, please write your own validations into the file for UC-XX. Once that is done, please respond to me here with your opinion of whether we are good to go onto the next step, or if the validation did not pass. If the validation did not pass, please tell me why, so I can rerun the correct prompts in speckit.
 
 "For any checklist items not completed, record what they were and 
-check that those items are necessary for the CMS. Justify your answers."
+check that those items are necessary. Justify your answers."
 ```
 
 ### If checklist validation did not pass:
 
-/prompts:speckit.specify UC-XX. It already exists, just has to be updated. Look at the unchecked items in the generated checklist, and resolve these issues in the spec. Then, re-check the checklist for me, and tell me whether all items are now checked. If they are, you are finished. If they are not all checked, please do this prompt recursively until successful. Please actually edit the checklist file, and put your fixes in the validation file, following the template shown in the other use cases. Do not overwrite the checklist there; append your analysis instead.
+/prompts:speckit.specify UC-XX. It already exists, just has to be updated. Look at the unchecked items in the generated checklists, and resolve these issues in the spec. Then, re-check the checklists for me, and tell me whether all items are now checked. If they are, you are finished. If they are not all checked, please do this prompt recursively until successful. Please actually edit the checklist files, and put your fixes in the validation file, following the template shown in the other use cases. Do not overwrite the checklists there; append your analysis instead.
 
 ```
 For UC-XX, please check the following. You can find all the relevent files in a subfolder named `XXX-description-of-branch`, where XXX is the use case number. Then, following the pattern seen in `validations/plans.md`, please write your own validations into the file for UC-XX. Once that is done, please respond to me here with your opinion of whether we are good to go onto the next step, or if the validation did not pass. If the validation did not pass, please tell me why, so I can rerun the correct prompts in speckit.

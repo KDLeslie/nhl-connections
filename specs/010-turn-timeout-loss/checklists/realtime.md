@@ -23,7 +23,7 @@
 - [x] CHK010 Is “valid move before expiry” defined with objective timing comparison (server timestamp)? [Clarity, Spec §FR-003]
 - [x] CHK011 Is “broadcast within 1 second” clearly tied to SC-001 without ambiguity? [Clarity, Spec §SC-001]
 - [x] CHK012 Is elimination vs match-end rule expressed without conflicting interpretations? [Clarity, Spec §FR-006, Spec §Assumptions]
-- [ ] CHK013 Is “idempotent resolution” defined with a clear dedupe expectation? [Clarity, Spec §FR-010]
+- [x] CHK013 Is “idempotent resolution” defined with a clear dedupe expectation? [Clarity, Spec §FR-010]
 
 ## Requirement Consistency
 

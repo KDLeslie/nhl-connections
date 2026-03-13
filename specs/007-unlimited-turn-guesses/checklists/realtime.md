@@ -8,51 +8,51 @@
 
 ## Requirement Completeness
 
-- [ ] CHK001 Are requirements defined for unlimited submissions during an active turn without elimination? [Completeness, Spec §FR-001]
-- [ ] CHK002 Are requirements defined to keep the turn timer running during invalid guesses and validation delays? [Completeness, Spec §FR-002]
-- [ ] CHK003 Are requirements defined for the validating indicator threshold and behavior? [Completeness, Spec §FR-003, Spec §Clarifications]
-- [ ] CHK004 Are rate-limit thresholds and cooldown duration explicitly specified? [Completeness, Spec §FR-006]
-- [ ] CHK005 Are requirements defined for repeated invalid guess handling (full-screen vs compact warning)? [Completeness, Spec §FR-007]
+- [x] CHK001 Are requirements defined for unlimited submissions during an active turn without elimination? [Completeness, Spec ï¿½FR-001]
+- [x] CHK002 Are requirements defined to keep the turn timer running during invalid guesses and validation delays? [Completeness, Spec ï¿½FR-002]
+- [x] CHK003 Are requirements defined for the validating indicator threshold and behavior? [Completeness, Spec ï¿½FR-003, Spec ï¿½Clarifications]
+- [x] CHK004 Are rate-limit thresholds and cooldown duration explicitly specified? [Completeness, Spec ï¿½FR-006]
+- [x] CHK005 Are requirements defined for repeated invalid guess handling (full-screen vs compact warning)? [Completeness, Spec ï¿½FR-007]
 
 ## Requirement Clarity
 
-- [ ] CHK006 Is the phrase “clear reason” for rejection specified with objective expectations or examples? [Clarity, Spec §FR-004]
-- [ ] CHK007 Is “compact warning” defined with criteria distinguishing it from full-screen errors? [Clarity, Spec §FR-007, Spec §Acceptance Scenario 5]
-- [ ] CHK008 Is “server time wins” defined with explicit ordering rules at expiry boundaries? [Clarity, Spec §FR-008, Spec §Acceptance Scenario 6]
-- [ ] CHK009 Is “short cooldown” unambiguous by referencing the explicit 2-second value? [Clarity, Spec §FR-006, Spec §Acceptance Scenario 4]
+- [x] CHK006 Is the phrase ï¿½clear reasonï¿½ for rejection specified with objective expectations or examples? [Clarity, Spec ï¿½FR-004]
+- [x] CHK007 Is ï¿½compact warningï¿½ defined with criteria distinguishing it from full-screen errors? [Clarity, Spec ï¿½FR-007, Spec ï¿½Acceptance Scenario 5]
+- [x] CHK008 Is ï¿½server time winsï¿½ defined with explicit ordering rules at expiry boundaries? [Clarity, Spec ï¿½FR-008, Spec ï¿½Acceptance Scenario 6]
+- [x] CHK009 Is ï¿½short cooldownï¿½ unambiguous by referencing the explicit 2-second value? [Clarity, Spec ï¿½FR-006, Spec ï¿½Acceptance Scenario 4]
 
 ## Requirement Consistency
 
-- [ ] CHK010 Do acceptance scenarios align with FR-001 through FR-008 without conflicting outcomes? [Consistency, Spec §Acceptance Scenarios, Spec §FR-001..FR-008]
-- [ ] CHK011 Do edge cases align with functional requirements for timer continuity and late validation handling? [Consistency, Spec §Edge Cases, Spec §FR-002/FR-008]
-- [ ] CHK012 Do timer-authority assumptions remain consistent with real-time integrity requirements? [Consistency, Spec §Assumptions, Spec §CR-004]
+- [x] CHK010 Do acceptance scenarios align with FR-001 through FR-008 without conflicting outcomes? [Consistency, Spec ï¿½Acceptance Scenarios, Spec ï¿½FR-001..FR-008]
+- [x] CHK011 Do edge cases align with functional requirements for timer continuity and late validation handling? [Consistency, Spec ï¿½Edge Cases, Spec ï¿½FR-002/FR-008]
+- [x] CHK012 Do timer-authority assumptions remain consistent with real-time integrity requirements? [Consistency, Spec ï¿½Assumptions, Spec ï¿½CR-004]
 
 ## Acceptance Criteria Quality
 
-- [ ] CHK013 Are SC-001 and SC-002 measurable and clearly tied to invalid/valid submission behavior? [Measurability, Spec §SC-001/SC-002]
-- [ ] CHK014 Is SC-003 measurable with a clear basis for rate-limit blocking? [Measurability, Spec §SC-003]
-- [ ] CHK015 Is SC-004 objectively testable without implementation-specific interpretation? [Measurability, Spec §SC-004]
+- [x] CHK013 Are SC-001 and SC-002 measurable and clearly tied to invalid/valid submission behavior? [Measurability, Spec ï¿½SC-001/SC-002]
+- [x] CHK014 Is SC-003 measurable with a clear basis for rate-limit blocking? [Measurability, Spec ï¿½SC-003]
+- [x] CHK015 Is SC-004 objectively testable without implementation-specific interpretation? [Measurability, Spec ï¿½SC-004]
 
 ## Scenario Coverage
 
-- [ ] CHK016 Are alternate and exception scenarios explicitly covered for rate limiting and repeated invalid guesses? [Coverage, Spec §Acceptance Scenarios 4-5]
-- [ ] CHK017 Are boundary scenarios covered for near-expiry acceptance vs timeout outcomes? [Coverage, Spec §Acceptance Scenario 6]
-- [ ] CHK018 Are recovery paths covered for cooldown expiry while the turn remains active? [Coverage, Spec §Edge Cases]
+- [x] CHK016 Are alternate and exception scenarios explicitly covered for rate limiting and repeated invalid guesses? [Coverage, Spec ï¿½Acceptance Scenarios 4-5]
+- [x] CHK017 Are boundary scenarios covered for near-expiry acceptance vs timeout outcomes? [Coverage, Spec ï¿½Acceptance Scenario 6]
+- [x] CHK018 Are recovery paths covered for cooldown expiry while the turn remains active? [Coverage, Spec ï¿½Edge Cases]
 
 ## Edge Case Coverage
 
-- [ ] CHK019 Are requirements explicit for validation responses arriving after timer expiry? [Edge Case, Spec §Edge Cases, Spec §FR-008]
-- [ ] CHK020 Are repeated identical invalid guess suppression boundaries defined? [Edge Case, Spec §FR-007, Spec §Acceptance Scenario 5]
+- [x] CHK019 Are requirements explicit for validation responses arriving after timer expiry? [Edge Case, Spec ï¿½Edge Cases, Spec ï¿½FR-008]
+- [x] CHK020 Are repeated identical invalid guess suppression boundaries defined? [Edge Case, Spec ï¿½FR-007, Spec ï¿½Acceptance Scenario 5]
 
 ## Non-Functional Requirements
 
-- [ ] CHK021 Are observability/monitoring requirements for rate limiting and validation delay explicitly specified or intentionally excluded? [Gap, Non-Functional]
-- [ ] CHK022 Are performance targets for validation feedback expressed in measurable, user-facing terms? [Non-Functional, Spec §SC-001/SC-002]
+- [x] CHK021 Are observability/monitoring requirements for rate limiting and validation delay explicitly specified or intentionally excluded? [Gap, Non-Functional]
+- [x] CHK022 Are performance targets for validation feedback expressed in measurable, user-facing terms? [Non-Functional, Spec ï¿½SC-001/SC-002]
 
 ## Dependencies & Assumptions
 
-- [ ] CHK023 Are dependencies on the validation service and timer service documented as requirements? [Dependency, Spec §Dependencies]
-- [ ] CHK024 Are data-ownership boundaries for runtime turn attempts and timer state documented? [Dependency, Spec §CR-002]
+- [x] CHK023 Are dependencies on the validation service and timer service documented as requirements? [Dependency, Spec ï¿½Dependencies]
+- [x] CHK024 Are data-ownership boundaries for runtime turn attempts and timer state documented? [Dependency, Spec ï¿½CR-002]
 
 ## Notes
 

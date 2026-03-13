@@ -52,7 +52,7 @@ A player submits a candidate name and needs an immediate, authoritative valid/in
 - **FR-006**: System MUST reject submissions when the dataset is unavailable or query times out and return a “validation unavailable” reason without modifying chain state.
 - **FR-007**: System MUST reject submissions that are valid only in unsupported leagues with a clear “unsupported league” reason.
 - **FR-008**: System MUST rate-limit repeated submissions and log suspicious activity for integrity monitoring.
-- **FR-009**: System MUST keep validation deterministic and idempotent for identical inputs under identical state.
+- **FR-009**: System MUST keep validation deterministic and idempotent by deriving an idempotency key from `matchId + turnId + normalizedPlayerId`; repeated submissions that resolve to the same key within the same authoritative turn state MUST return the original validation outcome and MUST NOT create additional commits or broadcasts.
 -- **FR-010**: System MUST record teammate-evidence metadata (team + season) per valid move and expose it on demand via tooltip.
 -- **FR-011**: System MUST meet a validation latency target of 95% within 1s and enforce a 2s validation timeout with a “validation unavailable” response on timeout.
 

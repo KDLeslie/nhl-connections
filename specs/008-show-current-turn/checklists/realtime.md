@@ -8,56 +8,56 @@
 
 ## Requirement Completeness
 
-- [ ] CHK001 Are requirements defined for current-turn indicator content (player identity + timer)? [Completeness, Spec §FR-001]
-- [ ] CHK002 Are requirements defined for active-player highlighting in the participant list? [Completeness, Spec §FR-002]
-- [ ] CHK003 Are requirements defined for real-time turn-advance updates without duplicate indicators? [Completeness, Spec §FR-003]
-- [ ] CHK004 Are requirements defined for reconnect/join snapshot synchronization? [Completeness, Spec §FR-004]
-- [ ] CHK005 Are requirements defined for desync detection + resyncing state? [Completeness, Spec §FR-005]
-- [ ] CHK006 Are requirements defined for disconnect policy UI behavior? [Completeness, Spec §FR-006]
-- [ ] CHK007 Are requirements defined for spectator visibility + input disablement? [Completeness, Spec §FR-007]
-- [ ] CHK008 Are requirements defined for resync failure error + retry behavior? [Completeness, Spec §FR-008]
-- [ ] CHK009 Are timer accuracy requirements explicitly stated? [Completeness, Spec §FR-009]
+- [x] CHK001 Are requirements defined for current-turn indicator content (player identity + timer)? [Completeness, Spec §FR-001]
+- [x] CHK002 Are requirements defined for active-player highlighting in the participant list? [Completeness, Spec §FR-002]
+- [x] CHK003 Are requirements defined for real-time turn-advance updates without duplicate indicators? [Completeness, Spec §FR-003]
+- [x] CHK004 Are requirements defined for reconnect/join snapshot synchronization? [Completeness, Spec §FR-004]
+- [x] CHK005 Are requirements defined for desync detection + resyncing state? [Completeness, Spec §FR-005]
+- [x] CHK006 Are requirements defined for disconnect policy UI behavior? [Completeness, Spec §FR-006]
+- [x] CHK007 Are requirements defined for spectator visibility + input disablement? [Completeness, Spec §FR-007]
+- [x] CHK008 Are requirements defined for resync failure error + retry behavior? [Completeness, Spec §FR-008]
+- [x] CHK009 Are timer accuracy requirements explicitly stated? [Completeness, Spec §FR-009]
 
 ## Requirement Clarity
 
-- [ ] CHK010 Is “Current Turn indicator” defined with explicit required fields and visual presence? [Clarity, Spec §FR-001]
-- [ ] CHK011 Is “distinct visual indicator” for active-player highlight unambiguous? [Clarity, Spec §FR-002]
-- [ ] CHK012 Is “pause the turn” display behavior defined clearly for disconnect cases? [Clarity, Spec §FR-006, Spec §Clarifications]
-- [ ] CHK013 Is “resyncing state” defined with a clear visible UI expectation? [Clarity, Spec §FR-005, Spec §Clarifications]
+- [x] CHK010 Is “Current Turn indicator” defined with explicit required fields and visual presence? [Clarity, Spec §FR-001]
+- [x] CHK011 Is “distinct visual indicator” for active-player highlight unambiguous? [Clarity, Spec §FR-002]
+- [x] CHK012 Is “pause the turn” display behavior defined clearly for disconnect cases? [Clarity, Spec §FR-006, Spec §Clarifications]
+- [x] CHK013 Is “resyncing state” defined with a clear visible UI expectation? [Clarity, Spec §FR-005, Spec §Clarifications]
 
 ## Requirement Consistency
 
-- [ ] CHK014 Do acceptance scenarios align with FR-001..FR-009 without conflicts? [Consistency, Spec §Acceptance Scenarios]
-- [ ] CHK015 Do edge cases align with reconnect/resync requirements? [Consistency, Spec §Edge Cases, Spec §FR-004..FR-008]
-- [ ] CHK016 Do assumptions and dependencies align with server-authoritative requirements? [Consistency, Spec §Assumptions, Spec §CR-004]
+- [x] CHK014 Do acceptance scenarios align with FR-001..FR-009 without conflicts? [Consistency, Spec §Acceptance Scenarios]
+- [x] CHK015 Do edge cases align with reconnect/resync requirements? [Consistency, Spec §Edge Cases, Spec §FR-004..FR-008]
+- [x] CHK016 Do assumptions and dependencies align with server-authoritative requirements? [Consistency, Spec §Assumptions, Spec §CR-004]
 
 ## Acceptance Criteria Quality
 
-- [ ] CHK017 Are SC-001 and SC-002 measurable and clearly tied to turn-advance and reconnect flows? [Measurability, Spec §SC-001/SC-002]
-- [ ] CHK018 Is SC-003 objectively testable for spectator input disablement? [Measurability, Spec §SC-003]
-- [ ] CHK019 Is SC-004 objectively testable for duplicate-indicator absence? [Measurability, Spec §SC-004]
+- [x] CHK017 Are SC-001 and SC-002 measurable and clearly tied to turn-advance and reconnect flows? [Measurability, Spec §SC-001/SC-002]
+- [x] CHK018 Is SC-003 objectively testable for spectator input disablement? [Measurability, Spec §SC-003]
+- [x] CHK019 Is SC-004 objectively testable for duplicate-indicator absence? [Measurability, Spec §SC-004]
 
 ## Scenario Coverage
 
-- [ ] CHK020 Are reconnect and resync scenarios explicitly covered in acceptance scenarios? [Coverage, Spec §Acceptance Scenarios 3-4]
-- [ ] CHK021 Are disconnect policy outcomes explicitly covered in acceptance scenarios? [Coverage, Spec §Acceptance Scenario 5]
-- [ ] CHK022 Is spectator mode explicitly covered in acceptance scenarios? [Coverage, Spec §Acceptance Scenario 6]
+- [x] CHK020 Are reconnect and resync scenarios explicitly covered in acceptance scenarios? [Coverage, Spec §Acceptance Scenarios 3-4]
+- [x] CHK021 Are disconnect policy outcomes explicitly covered in acceptance scenarios? [Coverage, Spec §Acceptance Scenario 5]
+- [x] CHK022 Is spectator mode explicitly covered in acceptance scenarios? [Coverage, Spec §Acceptance Scenario 6]
 
 ## Edge Case Coverage
 
-- [ ] CHK023 Are conflicting update scenarios addressed in edge cases? [Edge Case, Spec §Edge Cases]
-- [ ] CHK024 Are timer-expiry-during-desync scenarios addressed in edge cases? [Edge Case, Spec §Edge Cases]
-- [ ] CHK025 Are resync failure scenarios addressed with user-visible outcomes? [Edge Case, Spec §Edge Cases, Spec §FR-008]
+- [x] CHK023 Are conflicting update scenarios addressed in edge cases? [Edge Case, Spec §Edge Cases]
+- [x] CHK024 Are timer-expiry-during-desync scenarios addressed in edge cases? [Edge Case, Spec §Edge Cases]
+- [x] CHK025 Are resync failure scenarios addressed with user-visible outcomes? [Edge Case, Spec §Edge Cases, Spec §FR-008]
 
 ## Non-Functional Requirements
 
-- [ ] CHK026 Are performance targets for turn updates measurable and user-facing? [Non-Functional, Spec §SC-001/SC-002]
-- [ ] CHK027 Are reliability requirements specified for consistent turn indicator state? [Non-Functional, Spec §SC-004]
+- [x] CHK026 Are performance targets for turn updates measurable and user-facing? [Non-Functional, Spec §SC-001/SC-002]
+- [x] CHK027 Are reliability requirements specified for consistent turn indicator state? [Non-Functional, Spec §SC-004]
 
 ## Dependencies & Assumptions
 
-- [ ] CHK028 Are dependencies on realtime session manager and timer service explicitly documented? [Dependency, Spec §Dependencies]
-- [ ] CHK029 Are spectator role assumptions documented as enforceable requirements? [Assumption, Spec §Assumptions, Spec §FR-007]
+- [x] CHK028 Are dependencies on realtime session manager and timer service explicitly documented? [Dependency, Spec §Dependencies]
+- [x] CHK029 Are spectator role assumptions documented as enforceable requirements? [Assumption, Spec §Assumptions, Spec §FR-007]
 
 ## Notes
 

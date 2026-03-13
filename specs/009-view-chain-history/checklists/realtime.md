@@ -21,7 +21,7 @@
 ## Requirement Clarity
 
 - [x] CHK010 Is “real time” defined with measurable timing expectations rather than a qualitative term? [Clarity, Spec §FR-003, Spec §SC-001]
-- [ ] CHK011 Is “visually distinguish the most recent entry” defined with measurable or objective UI criteria? [Clarity, Ambiguity, Spec §FR-002]
+- [x] CHK011 Is “visually distinguish the most recent entry” defined with measurable or objective UI criteria? [Clarity, Ambiguity, Spec §FR-002]
 - [x] CHK012 Is the collapse/pagination behavior defined clearly enough to avoid multiple interpretations? [Clarity, Spec §FR-004, Spec §Edge Cases]
 - [x] CHK013 Is the “details unavailable” message requirement unambiguous in when it should appear? [Clarity, Spec §FR-006]
 

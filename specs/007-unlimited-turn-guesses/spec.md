@@ -11,6 +11,10 @@
 
 - Q: Should the �validating�� indicator appear at 500 ms as written, or use a different threshold? ? A: Keep 500 ms
 
+### Session 2026-03-12
+
+- Q: Are observability requirements for rate limiting and validation-delay behavior in scope for this feature? ? A: Yes, include explicit operational monitoring requirements.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Unlimited Guesses During Turn (Priority: P1)
@@ -48,6 +52,7 @@ A player wants to submit multiple candidate names during their turn without bein
 - **FR-006**: System MUST apply rate limiting after more than 5 submissions within 3 seconds, enforcing a 2-second cooldown while the timer continues.
 - **FR-007**: System MUST handle repeated identical invalid guesses by suppressing repeated full-screen errors after the first occurrence and showing a compact warning instead. Compact warnings are non-blocking, appear inline or as a small banner, and include the reason category without interrupting input.
 - **FR-008**: System MUST resolve near-expiry submissions using authoritative server timestamps. Accept if serverTimestamp < expiresAt; reject if serverTimestamp >= expiresAt.
+- **FR-009**: System MUST record and expose operational observability signals for (a) validation delays exceeding 500 ms and (b) rate-limit cooldown activations, including per-match counts and timestamps, so operators can diagnose timer-integrity and anti-spam behavior.
 
 ### Acceptance Criteria Mapping
 
@@ -59,6 +64,7 @@ A player wants to submit multiple candidate names during their turn without bein
 - **FR-006**: AT-07-04
 - **FR-007**: AT-07-05
 - **FR-008**: AT-07-06
+- **FR-009**: AT-07-03, AT-07-04
 
 ### Constitutional Requirements *(mandatory)*
 
@@ -88,6 +94,7 @@ A player wants to submit multiple candidate names during their turn without bein
 - Validation service for teammate checks (UC-11).
 - Timer service provides authoritative expiry timestamps.
 - Realtime server broadcasts timer and validation updates.
+- Operational monitoring services can ingest validation-delay and rate-limit observability signals.
 
 ## Out of Scope
 
@@ -103,3 +110,4 @@ A player wants to submit multiple candidate names during their turn without bein
 - **SC-002**: At least 95% of valid guesses commit and end the turn within 2 seconds of submission.
 - **SC-003**: Rate limiting blocks >99% of submissions that exceed the configured threshold during cooldown.
 - **SC-004**: 100% of near-expiry decisions are resolved deterministically by server timestamp ordering.
+- **SC-005**: At least 99% of validation delays over 500 ms and rate-limit cooldown activations generate observable operational records within 5 seconds of occurrence.

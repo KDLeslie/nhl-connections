@@ -27,7 +27,7 @@ As a player in a lobby with invite permissions, I want to invite specific friend
 **Acceptance Scenarios**:
 
 1. **Given** a player is in a lobby with invite permissions and a friend is online, **When** the player sends an invite, **Then** the friend receives the invite and can join the lobby successfully.
-2. **Given** a friend is offline, **When** the player sends an invite, **Then** the system marks the friend as offline and either queues the invite or informs the player delivery is unavailable (per configured behavior).
+2. **Given** a friend is offline, **When** the player sends an invite, **Then** the system marks the friend as offline, queues the invite until expiry, and delivers it on next login.
 3. **Given** a player selects a friend already in the lobby or already invited, **When** the player sends an invite, **Then** the system blocks the duplicate and explains why.
 4. **Given** notification delivery fails, **When** the player sends an invite, **Then** the system reports the failure and allows retry without changing lobby state.
 5. **Given** the lobby becomes full before the friend joins, **When** the friend accepts the invite, **Then** the system rejects the join and informs the friend the lobby is full.
@@ -52,6 +52,7 @@ As a player in a lobby with invite permissions, I want to invite specific friend
 - **FR-002**: System MUST display the players friends list with online/offline status.
 - **FR-003**: System MUST allow selecting one or more friends and confirming the invite.
 - **FR-004**: System MUST send lobby invitation notifications to selected friends and record delivery status.
+- **FR-004a**: For offline friends, system MUST queue invites until the earlier of next login or invite expiration and MUST expose queued delivery status to the inviter.
 - **FR-005**: System MUST prevent duplicate invitations for friends already in the lobby or already invited.
 - **FR-006**: System MUST support invitation retries when notification delivery fails without creating duplicate invites.
 - **FR-007**: System MUST validate lobby capacity when an invited friend accepts and reject the join if the lobby is full.
@@ -83,6 +84,12 @@ As a player in a lobby with invite permissions, I want to invite specific friend
 - **InviteDelivery**: Notification delivery attempts and outcomes for an invite.
 - **FriendPresence**: Friend online/offline status used to inform invite flow behavior.
 
+### Terminology
+
+- **Invite permission**: Entitlement granted only to the lobby host or a lobby member explicitly granted invite rights.
+- **Queued invite**: An invite for an offline friend that is stored for deferred delivery until next login or invite expiration.
+- **Reservation window**: The 2-minute period starting when the invite is accepted and ending when the invitee joins or the reservation expires.
+
 ### Assumptions
 
 - Invite permissions are granted to the lobby host and any member explicitly granted invite rights.
@@ -99,6 +106,17 @@ As a player in a lobby with invite permissions, I want to invite specific friend
 - Realtime service for connection and state sync.
 - Identity/authentication service for permission checks.
 - Dependency failures MUST return a retryable error within 5 seconds and allow invite retry without duplicate creation.
+
+### Requirement Traceability
+
+| Requirement Group | UC/SC Mapping | Acceptance Test Mapping |
+|-------------------|---------------|--------------------------|
+| User Story 1 + FR-001..FR-004a (invite flow, permission entry, friend selection, delivery/queue behavior) | `UCs/UC-19.md` main flow steps 1-7, `SCs/SC-19.md` main narrative + Alternative 3a | `ATs/AT-19.md` AT-19-01, AT-19-02 |
+| FR-005..FR-006 (duplicate prevention and delivery retry) | `UCs/UC-19.md` Extensions 4a and 6a, `SCs/SC-19.md` Alternative 4a and 6a | `ATs/AT-19.md` AT-19-03, AT-19-04 |
+| FR-007..FR-008 (capacity and late-join policy validation) | `UCs/UC-19.md` Extensions 9a and 9b, `SCs/SC-19.md` Alternative 9a and 9b | `ATs/AT-19.md` AT-19-05, AT-19-06 |
+| FR-009..FR-011a (realtime join gating, no ghost participants, retry window) | `UCs/UC-19.md` Main step 10 and Extension 10a, `SCs/SC-19.md` main narrative + Alternative 10a | `ATs/AT-19.md` AT-19-01, AT-19-07 |
+| FR-012..FR-016 + CR-001..CR-007 (invite lifecycle, authorization, channels, reservation, dependency failure behavior, constitution constraints) | `UCs/UC-19.md` preconditions/failed-end conditions and scenario constraints, `SCs/SC-19.md` full scenario set | `ATs/AT-19.md` AT-19-01 through AT-19-07 |
+| SC-001..SC-004 (latency, duplicate suppression, unauthorized rejection outcomes) | `SCs/SC-19.md` measurable scenario outcomes | `ATs/AT-19.md` AT-19-01 through AT-19-07 |
 
 ### Out of Scope
 
