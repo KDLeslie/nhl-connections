@@ -13,10 +13,10 @@
 
 **Purpose**: Establish frontend/backend folder layout and test harness structure used by this feature.
 
-- [ ] T001 Create backend and frontend base folders per plan in `backend/src/`, `backend/tests/`, `frontend/src/`, and `frontend/tests/`
-- [ ] T002 Create backend subfolders for this feature in `backend/src/api/guest/`, `backend/src/services/guest/`, and `backend/src/models/guest/`
-- [ ] T003 [P] Create backend test folders in `backend/tests/contract/guest/` and `backend/tests/integration/guest/`
-- [ ] T004 [P] Create frontend guest UI folders in `frontend/src/pages/guest/` and `frontend/src/services/guest/`
+- [X] T001 Create backend and frontend base folders per plan in `backend/src/`, `backend/tests/`, `frontend/src/`, and `frontend/tests/`
+- [X] T002 Create backend subfolders for this feature in `backend/src/api/guest/`, `backend/src/services/guest/`, and `backend/src/models/guest/`
+- [X] T003 [P] Create backend test folders in `backend/tests/contract/guest/` and `backend/tests/integration/guest/`
+- [X] T004 [P] Create frontend guest UI folders in `frontend/src/pages/guest/` and `frontend/src/services/guest/`
 
 ---
 
@@ -26,15 +26,15 @@
 
 **⚠️ CRITICAL**: No user-story completion before this phase is done.
 
-- [ ] T005 Create guest session lifecycle state model in `backend/src/models/guest/guestSessionModel.js`
-- [ ] T006 [P] Create guest session throttle policy model in `backend/src/models/guest/guestThrottlePolicyModel.js`
-- [ ] T007 [P] Create operational event model with secret-safe metadata rules in `backend/src/models/guest/guestOperationalEventModel.js`
-- [ ] T008 Implement shared guest session manager (create/terminate/non-reuse) in `backend/src/services/guest/guestSessionManager.js`
-- [ ] T009 Implement retry-window policy helper (one attempt, 3-minute expiry) in `backend/src/services/guest/retryWindowPolicy.js`
-- [ ] T010 Implement cooldown policy helper (3 failures/5 minutes, 2-minute cooldown) in `backend/src/services/guest/cooldownPolicy.js`
-- [ ] T011 Implement guest observability event logger in `backend/src/services/guest/guestOperationalEventService.js`
-- [ ] T012 Define guest API route skeleton and error schema constants in `backend/src/api/guest/guestSessionRoutes.js`
-- [ ] T013 [P] Add traceability mapping note for UC/SC/AT to feature docs in `specs/002-guest-play/quickstart.md`
+- [X] T005 Create guest session lifecycle state model in `backend/src/models/guest/guestSessionModel.js`
+- [X] T006 [P] Create guest session throttle policy model in `backend/src/models/guest/guestThrottlePolicyModel.js`
+- [X] T007 [P] Create operational event model with secret-safe metadata rules in `backend/src/models/guest/guestOperationalEventModel.js`
+- [X] T008 Implement shared guest session manager (create/terminate/non-reuse) in `backend/src/services/guest/guestSessionManager.js`
+- [X] T009 Implement retry-window policy helper (one attempt, 3-minute expiry) in `backend/src/services/guest/retryWindowPolicy.js`
+- [X] T010 Implement cooldown policy helper (3 failures/5 minutes, 2-minute cooldown) in `backend/src/services/guest/cooldownPolicy.js`
+- [X] T011 Implement guest observability event logger in `backend/src/services/guest/guestOperationalEventService.js`
+- [X] T012 Define guest API route skeleton and error schema constants in `backend/src/api/guest/guestSessionRoutes.js`
+- [X] T013 [P] Add traceability mapping note for UC/SC/AT to feature docs in `specs/002-guest-play/quickstart.md`
 
 **Checkpoint**: Foundational lifecycle, policy, and route scaffolding is ready.
 
@@ -48,43 +48,43 @@
 
 ### Tests for User Story 1 (REQUIRED) ⚠️
 
-- [ ] T014 [P] [US1] Add contract test for `POST /api/guest/sessions` success, creation failure, throttling, and game-start-failure safe retry state in `backend/tests/contract/guest/test_post_guest_sessions.contract.test.js`
-- [ ] T015 [P] [US1] Add contract test for `POST /api/guest/sessions/{guestSessionId}/retry-start` success/failure/410-termination behavior in `backend/tests/contract/guest/test_post_guest_retry_start.contract.test.js`
-- [ ] T016 [P] [US1] Add contract test for `DELETE /api/guest/sessions/{guestSessionId}` and terminated-session non-reuse behavior in `backend/tests/contract/guest/test_delete_guest_session.contract.test.js`
-- [ ] T017 [P] [US1] Add integration test for AT-02-01 successful guest start/play/exit flow in `backend/tests/integration/guest/test_at02_01_guest_success.integration.test.js`
-- [ ] T018 [P] [US1] Add integration test for AT-02-02 creation failure and retry-capable error state in `backend/tests/integration/guest/test_at02_02_creation_failure.integration.test.js`
-- [ ] T019 [P] [US1] Add integration test for AT-02-03 initial game-start failure with safe retry state and cleanup in `backend/tests/integration/guest/test_at02_03_start_failure.integration.test.js`
-- [ ] T020 [P] [US1] Add integration test for AT-02-04 retry success within retry window in `backend/tests/integration/guest/test_at02_04_retry_success.integration.test.js`
-- [ ] T021 [P] [US1] Add integration test for AT-02-05 exit terminates session and blocks reuse in `backend/tests/integration/guest/test_at02_05_exit_termination.integration.test.js`
-- [ ] T022 [P] [US1] Add integration test asserting safe retry state is returned within 5 seconds after game-start failure detection in `backend/tests/integration/guest/test_safe_retry_state_timing.integration.test.js`
-- [ ] T023 [P] [US1] Add contract test enforcing `retryAfterSeconds` payload and `guest_user` access controls on guest-session endpoints in `backend/tests/contract/guest/test_guest_authz_and_retry_after.contract.test.js`
-- [ ] T045 [P] [US1] Add integration test verifying guest users can enter ranked competitive mode and other enabled gameplay modes in `backend/tests/integration/guest/test_guest_mode_scope.integration.test.js`
-- [ ] T046 [P] [US1] Add integration test asserting no inactivity timeout while guest session state is `active` in `backend/tests/integration/guest/test_guest_no_inactivity_timeout.integration.test.js`
-- [ ] T047 [P] [US1] Add integration test asserting retry-after-creation-failure is blocked during cooldown and allowed immediately after cooldown expiry in `backend/tests/integration/guest/test_guest_retry_vs_cooldown.integration.test.js`
-- [ ] T048 [P] [US1] Add integration test for server-authoritative guest multiplayer validation plus deterministic disconnect/resync behavior in `backend/tests/integration/guest/test_guest_multiplayer_integrity.integration.test.js`
-- [ ] T049 [P] [US1] Add integration test verifying required operational events are emitted with secret-safe payload redaction in `backend/tests/integration/guest/test_guest_operational_events.integration.test.js`
+- [X] T014 [P] [US1] Add contract test for `POST /api/guest/sessions` success, creation failure, throttling, and game-start-failure safe retry state in `backend/tests/contract/guest/test_post_guest_sessions.contract.test.js`
+- [X] T015 [P] [US1] Add contract test for `POST /api/guest/sessions/{guestSessionId}/retry-start` success/failure/410-termination behavior in `backend/tests/contract/guest/test_post_guest_retry_start.contract.test.js`
+- [X] T016 [P] [US1] Add contract test for `DELETE /api/guest/sessions/{guestSessionId}` and terminated-session non-reuse behavior in `backend/tests/contract/guest/test_delete_guest_session.contract.test.js`
+- [X] T017 [P] [US1] Add integration test for AT-02-01 successful guest start/play/exit flow in `backend/tests/integration/guest/test_at02_01_guest_success.integration.test.js`
+- [X] T018 [P] [US1] Add integration test for AT-02-02 creation failure and retry-capable error state in `backend/tests/integration/guest/test_at02_02_creation_failure.integration.test.js`
+- [X] T019 [P] [US1] Add integration test for AT-02-03 initial game-start failure with safe retry state and cleanup in `backend/tests/integration/guest/test_at02_03_start_failure.integration.test.js`
+- [X] T020 [P] [US1] Add integration test for AT-02-04 retry success within retry window in `backend/tests/integration/guest/test_at02_04_retry_success.integration.test.js`
+- [X] T021 [P] [US1] Add integration test for AT-02-05 exit terminates session and blocks reuse in `backend/tests/integration/guest/test_at02_05_exit_termination.integration.test.js`
+- [X] T022 [P] [US1] Add integration test asserting safe retry state is returned within 5 seconds after game-start failure detection in `backend/tests/integration/guest/test_safe_retry_state_timing.integration.test.js`
+- [X] T023 [P] [US1] Add contract test enforcing `retryAfterSeconds` payload and `guest_user` access controls on guest-session endpoints in `backend/tests/contract/guest/test_guest_authz_and_retry_after.contract.test.js`
+- [X] T045 [P] [US1] Add integration test verifying guest users can enter ranked competitive mode and other enabled gameplay modes in `backend/tests/integration/guest/test_guest_mode_scope.integration.test.js`
+- [X] T046 [P] [US1] Add integration test asserting no inactivity timeout while guest session state is `active` in `backend/tests/integration/guest/test_guest_no_inactivity_timeout.integration.test.js`
+- [X] T047 [P] [US1] Add integration test asserting retry-after-creation-failure is blocked during cooldown and allowed immediately after cooldown expiry in `backend/tests/integration/guest/test_guest_retry_vs_cooldown.integration.test.js`
+- [X] T048 [P] [US1] Add integration test for server-authoritative guest multiplayer validation plus deterministic disconnect/resync behavior in `backend/tests/integration/guest/test_guest_multiplayer_integrity.integration.test.js`
+- [X] T049 [P] [US1] Add integration test verifying required operational events are emitted with secret-safe payload redaction in `backend/tests/integration/guest/test_guest_operational_events.integration.test.js`
 
 ### Implementation for User Story 1
 
-- [ ] T024 [US1] Implement `POST /api/guest/sessions` controller with success, creation-failure, throttling, and game-start-failure safe retry state responses in `backend/src/api/guest/guestSessionRoutes.js`
-- [ ] T025 [US1] Implement initial game-start failure cleanup and safe retry state construction in `backend/src/services/guest/guestStartFlowService.js`
-- [ ] T026 [US1] Implement `POST /api/guest/sessions/{guestSessionId}/retry-start` flow with one-attempt/3-minute window enforcement in `backend/src/api/guest/guestSessionRoutes.js`
-- [ ] T027 [US1] Implement `DELETE /api/guest/sessions/{guestSessionId}` flow with guest-state deletion and credential invalidation in `backend/src/api/guest/guestSessionRoutes.js`
-- [ ] T028 [US1] Implement terminated-session reuse rejection guard in `backend/src/services/guest/guestSessionManager.js`
-- [ ] T029 [US1] Implement cooldown trigger accounting and `retryAfterSeconds` response payload generation in `backend/src/services/guest/cooldownPolicy.js`
-- [ ] T030 [US1] Implement frontend guest entry service bindings for start/retry/end operations in `frontend/src/services/guest/guestSessionApiClient.ts`
-- [ ] T031 [US1] Implement frontend guest entry page behavior for safe retry state, cooldown messaging, and retry action in `frontend/src/pages/guest/GuestEntryPage/GuestEntryPage.tsx`
-- [ ] T032 [US1] Add frontend integration test for guest entry safe-retry-state and cooldown messaging behavior in `frontend/tests/guest/guestEntryPage.integration.test.tsx`
-- [ ] T033 [US1] Implement backend authorization guard and route-level `guest_user` boundary enforcement for guest-session endpoints in `backend/src/api/guest/guestAuthzGuard.js`
-- [ ] T034 [US1] Implement safe-retry-state timing instrumentation/guardrail to enforce NFR-001 5-second threshold in `backend/src/services/guest/guestStartFlowService.js`
-- [ ] T035 [US1] Implement guest-entry route wrapper that mounts the component from the per-component subfolder in `frontend/src/pages/guest/GuestEntryPage.tsx`
-- [ ] T036 [US1] Add Storybook stories for guest entry and cooldown/retry states in `frontend/src/pages/guest/GuestEntryPage/GuestEntryPage.stories.tsx`
-- [ ] T037 [US1] Add component-level test coverage for the guest entry component in `frontend/src/pages/guest/GuestEntryPage/GuestEntryPage.test.tsx`
-- [ ] T038 [US1] Update API route composition to apply `guestAuthzGuard` before guest-session handlers in `backend/src/api/guest/guestSessionRoutes.js`
-- [ ] T050 [US1] Implement backend mode-scope policy wiring so guest sessions can enter all enabled gameplay modes, including ranked, in `backend/src/services/guest/guestStartFlowService.js`
-- [ ] T051 [US1] Implement explicit active-state inactivity-timeout bypass while preserving retry-window expiry rules for post-failure state in `backend/src/services/guest/guestSessionManager.js`
-- [ ] T052 [US1] Integrate server-authoritative gameplay validation and deterministic disconnect/resync handling for guest multiplayer entry in `backend/src/services/guest/guestRealtimeIntegrityService.js`
-- [ ] T053 [US1] Implement cooldown-aware retry-after-creation-failure response semantics (FR-011a) in `backend/src/api/guest/guestSessionRoutes.js`
+- [X] T024 [US1] Implement `POST /api/guest/sessions` controller with success, creation-failure, throttling, and game-start-failure safe retry state responses in `backend/src/api/guest/guestSessionRoutes.js`
+- [X] T025 [US1] Implement initial game-start failure cleanup and safe retry state construction in `backend/src/services/guest/guestStartFlowService.js`
+- [X] T026 [US1] Implement `POST /api/guest/sessions/{guestSessionId}/retry-start` flow with one-attempt/3-minute window enforcement in `backend/src/api/guest/guestSessionRoutes.js`
+- [X] T027 [US1] Implement `DELETE /api/guest/sessions/{guestSessionId}` flow with guest-state deletion and credential invalidation in `backend/src/api/guest/guestSessionRoutes.js`
+- [X] T028 [US1] Implement terminated-session reuse rejection guard in `backend/src/services/guest/guestSessionManager.js`
+- [X] T029 [US1] Implement cooldown trigger accounting and `retryAfterSeconds` response payload generation in `backend/src/services/guest/cooldownPolicy.js`
+- [X] T030 [US1] Implement frontend guest entry service bindings for start/retry/end operations in `frontend/src/services/guest/guestSessionApiClient.ts`
+- [X] T031 [US1] Implement frontend guest entry page behavior for safe retry state, cooldown messaging, and retry action in `frontend/src/pages/guest/GuestEntryPage/GuestEntryPage.tsx`
+- [X] T032 [US1] Add frontend integration test for guest entry safe-retry-state and cooldown messaging behavior in `frontend/tests/guest/guestEntryPage.integration.test.tsx`
+- [X] T033 [US1] Implement backend authorization guard and route-level `guest_user` boundary enforcement for guest-session endpoints in `backend/src/api/guest/guestAuthzGuard.js`
+- [X] T034 [US1] Implement safe-retry-state timing instrumentation/guardrail to enforce NFR-001 5-second threshold in `backend/src/services/guest/guestStartFlowService.js`
+- [X] T035 [US1] Implement guest-entry route wrapper that mounts the component from the per-component subfolder in `frontend/src/pages/guest/GuestEntryPage.tsx`
+- [X] T036 [US1] Add Storybook stories for guest entry and cooldown/retry states in `frontend/src/pages/guest/GuestEntryPage/GuestEntryPage.stories.tsx`
+- [X] T037 [US1] Add component-level test coverage for the guest entry component in `frontend/src/pages/guest/GuestEntryPage/GuestEntryPage.test.tsx`
+- [X] T038 [US1] Update API route composition to apply `guestAuthzGuard` before guest-session handlers in `backend/src/api/guest/guestSessionRoutes.js`
+- [X] T050 [US1] Implement backend mode-scope policy wiring so guest sessions can enter all enabled gameplay modes, including ranked, in `backend/src/services/guest/guestStartFlowService.js`
+- [X] T051 [US1] Implement explicit active-state inactivity-timeout bypass while preserving retry-window expiry rules for post-failure state in `backend/src/services/guest/guestSessionManager.js`
+- [X] T052 [US1] Integrate server-authoritative gameplay validation and deterministic disconnect/resync handling for guest multiplayer entry in `backend/src/services/guest/guestRealtimeIntegrityService.js`
+- [X] T053 [US1] Implement cooldown-aware retry-after-creation-failure response semantics (FR-011a) in `backend/src/api/guest/guestSessionRoutes.js`
 
 **Checkpoint**: User Story 1 is independently functional and testable as MVP.
 
@@ -94,14 +94,14 @@
 
 **Purpose**: Finalize documentation, quality checks, and cross-cutting consistency.
 
-- [ ] T039 [P] Update contract narrative and examples for safe retry state consistency in `specs/002-guest-play/contracts/guest-session-api.md`
-- [ ] T040 [P] Update quickstart traceability references for implemented tests and FR/NFR mapping in `specs/002-guest-play/quickstart.md`
-- [ ] T041 [P] Add CI workflow gate for contract and integration tests on push and pull_request in `.github/workflows/guest-play-quality-gate.yml`
-- [ ] T042 [P] Add source-file purpose/function documentation updates for changed backend/frontend files in `specs/002-guest-play/quickstart.md`
-- [ ] T043 Validate spec/plan/tasks/contract terminology consistency for "safe retry state" and "retry window" in `specs/002-guest-play/spec.md`
-- [ ] T044 Run full guest test suite and record results in `specs/002-guest-play/quickstart.md`
-- [ ] T054 [P] Add quality-gate checklist in quickstart that enforces source-file purpose comments and non-trivial function documentation for all changed files in `specs/002-guest-play/quickstart.md`
-- [ ] T055 [P] Run `.specify/scripts/bash/update-agent-context.sh codex` and record completion note in `specs/002-guest-play/quickstart.md`
+- [X] T039 [P] Update contract narrative and examples for safe retry state consistency in `specs/002-guest-play/contracts/guest-session-api.md`
+- [X] T040 [P] Update quickstart traceability references for implemented tests and FR/NFR mapping in `specs/002-guest-play/quickstart.md`
+- [X] T041 [P] Add CI workflow gate for contract and integration tests on push and pull_request in `.github/workflows/guest-play-quality-gate.yml`
+- [X] T042 [P] Add source-file purpose/function documentation updates for changed backend/frontend files in `specs/002-guest-play/quickstart.md`
+- [X] T043 Validate spec/plan/tasks/contract terminology consistency for "safe retry state" and "retry window" in `specs/002-guest-play/spec.md`
+- [X] T044 Run full guest test suite and record results in `specs/002-guest-play/quickstart.md`
+- [X] T054 [P] Add quality-gate checklist in quickstart that enforces source-file purpose comments and non-trivial function documentation for all changed files in `specs/002-guest-play/quickstart.md`
+- [X] T055 [P] Run `.specify/scripts/bash/update-agent-context.sh codex` and record completion note in `specs/002-guest-play/quickstart.md`
 
 ---
 

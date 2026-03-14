@@ -1,6 +1,6 @@
 /* Purpose: Verify the shared API client sends JSON requests and parses JSON responses. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { postJson } from './apiClient';
+import { deleteJson, postJson } from './apiClient';
 
 describe('postJson', () => {
   afterEach(() => {
@@ -28,6 +28,29 @@ describe('postJson', () => {
     expect(response).toEqual({
       data: { ok: true },
       status: 201
+    });
+  });
+
+  it('sends delete requests without a JSON body', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, {
+        status: 204
+      })
+    );
+
+    const response = await deleteJson('/api/guest/sessions/guest-1', {
+      'x-guest-session-id': 'guest-1'
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/guest/sessions/guest-1', {
+      headers: {
+        'x-guest-session-id': 'guest-1'
+      },
+      method: 'DELETE'
+    });
+    expect(response).toEqual({
+      data: {},
+      status: 204
     });
   });
 

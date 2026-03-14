@@ -96,9 +96,9 @@ npm test && npm run lint
 JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend): Follow standard conventions
 
 ## Recent Changes
+- 002-guest-play: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, guest/session lifecycle services, token/session validation utilities
 - 039-explain-valid-connection: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, authoritative match-state service, connection-validation/evidence service, match-history retrieval service, session/token validation utilities, real-time match transport, React gameplay explanation UI, Storybook-backed frontend component folders
 - 038-daily-connection-refresh: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, scheduled refresh job orchestration, NHL source ingestion client, normalization and validation services, Neo4j graph-update layer, validation-version routing service, operational alerting/logging hooks, session/token validation utilities for approved admin controls
-- 037-player-relationship-graph: Added JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, ingestion orchestration service, canonical player identity resolution service, Neo4j graph-access layer, validation query service, operational alerting/logging hooks, session/token validation utilities for approved admin controls
 
 
 <!-- MANUAL ADDITIONS START -->

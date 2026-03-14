@@ -6,18 +6,25 @@ export interface ApiClientResponse<TResponse> {
 }
 
 /**
- * Send a JSON POST request and return both the parsed body and the HTTP status.
+ * Send a JSON request and return both the parsed body and the HTTP status.
  */
-export async function postJson<TResponse>(
+async function requestJson<TResponse>(
   path: string,
-  payload: unknown
+  method: 'DELETE' | 'POST',
+  payload?: unknown,
+  headers: Record<string, string> = {}
 ): Promise<ApiClientResponse<TResponse>> {
+  const requestHeaders =
+    payload === undefined
+      ? headers
+      : {
+          'content-type': 'application/json',
+          ...headers
+        };
   const response = await fetch(path, {
-    body: JSON.stringify(payload),
-    headers: {
-      'content-type': 'application/json'
-    },
-    method: 'POST'
+    ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+    headers: requestHeaders,
+    method
   });
 
   const text = await response.text();
@@ -27,4 +34,25 @@ export async function postJson<TResponse>(
     data,
     status: response.status
   };
+}
+
+/**
+ * Send a JSON POST request and return both the parsed body and the HTTP status.
+ */
+export async function postJson<TResponse>(
+  path: string,
+  payload: unknown,
+  headers: Record<string, string> = {}
+): Promise<ApiClientResponse<TResponse>> {
+  return requestJson(path, 'POST', payload, headers);
+}
+
+/**
+ * Send a JSON DELETE request and return both the parsed body and the HTTP status.
+ */
+export async function deleteJson<TResponse>(
+  path: string,
+  headers: Record<string, string> = {}
+): Promise<ApiClientResponse<TResponse>> {
+  return requestJson(path, 'DELETE', undefined, headers);
 }

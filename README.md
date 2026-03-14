@@ -4,9 +4,10 @@ On bash, run `export CODEX_HOME="$PWD/.codex"` before development.
 
 ## Workspace Setup
 
-1. Install dependencies from the repository root with `npm install`.
-2. Copy `backend/.env.example` to `backend/.env` if you need local overrides.
-3. Run the main checks from the repository root:
+1. Use Node.js `v20.20.1` for this repository. If you use `nvm`, run `nvm use` from the repository root.
+2. Install dependencies from the repository root with `npm install`.
+3. Copy `backend/.env.example` to `backend/.env` if you need local overrides.
+4. Run the main checks from the repository root:
    - `npm test`
    - `npm run test:coverage`
    - `npm run lint`

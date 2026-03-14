@@ -1,6 +1,33 @@
-#!/bin/sh
+#!/usr/bin/env bash
 
-set -eu
+set -euo pipefail
 
-printf '%s\n' 'Running pre-push checks...'
+hook_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "$hook_dir/.." && pwd)"
+required_node_version="$(tr -d '[:space:]' < "$repo_root/.node-version")"
+
+activate_repo_node() {
+  if [[ "$(node -p 'process.versions.node')" == "$required_node_version" ]]; then
+    return 0
+  fi
+
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+    # Load nvm in the non-interactive Git hook shell.
+    . "$NVM_DIR/nvm.sh"
+    nvm use --silent "$required_node_version" >/dev/null
+    return 0
+  fi
+
+  return 1
+}
+
+if ! activate_repo_node; then
+  printf '%s\n' "Pre-push requires Node $required_node_version, but the hook could not activate it."
+  printf '%s\n' 'Install/use the pinned version from .node-version or run `npm run hooks:install` again after your Node manager is configured.'
+  exit 1
+fi
+
+cd "$repo_root"
+printf '%s\n' "Running pre-push checks with Node $(node -p 'process.versions.node')..."
 npm run prepush

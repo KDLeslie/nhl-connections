@@ -1,0 +1,69 @@
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const repoRoot = path.resolve(__dirname, '..');
+
+const missingDependencyPatterns = [
+  /ERR_MODULE_NOT_FOUND/i,
+  /Cannot find package/i
+];
+
+const nativeModuleMismatchPatterns = [
+  /ERR_DLOPEN_FAILED/i,
+  /NODE_MODULE_VERSION/i,
+  /compiled against a different Node\.js version/i,
+  /invalid ELF header/i
+];
+
+async function verifyBackendModules() {
+  await import('argon2');
+  await import('better-sqlite3');
+  await import('node-mocks-http');
+}
+
+function matchesAnyPattern(error, patterns) {
+  const details = `${error?.code ?? ''}\n${error?.message ?? ''}`;
+  return patterns.some((pattern) => pattern.test(details));
+}
+
+function runNpmCommand(args, description) {
+  console.log(`[backend] ${description}...`);
+
+  const result = spawnSync('npm', args, {
+    cwd: repoRoot,
+    stdio: 'inherit'
+  });
+
+  if (result.status !== 0) {
+    throw new Error(`[backend] Failed while attempting to ${description}.`);
+  }
+}
+
+async function ensureBackendModules() {
+  try {
+    await verifyBackendModules();
+    return;
+  } catch (error) {
+    if (matchesAnyPattern(error, missingDependencyPatterns)) {
+      runNpmCommand(['install', '-w', 'backend'], 'install backend dependencies');
+      await verifyBackendModules();
+      return;
+    }
+
+    if (matchesAnyPattern(error, nativeModuleMismatchPatterns)) {
+      runNpmCommand(
+        ['rebuild', '-w', 'backend', 'argon2', 'better-sqlite3'],
+        'rebuild backend native modules for the active Node.js version'
+      );
+      await verifyBackendModules();
+      return;
+    }
+
+    throw error;
+  }
+}
+
+await ensureBackendModules();

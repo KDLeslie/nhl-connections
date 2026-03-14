@@ -26,7 +26,7 @@ export default [
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['backend/**/*.js', '.github/**/*.js'],
+    files: ['backend/**/*.js', '.github/**/*.js', 'scripts/**/*.{js,mjs}'],
     languageOptions: {
       ecmaVersion: 'latest',
       globals: {

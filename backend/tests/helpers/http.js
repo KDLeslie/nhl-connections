@@ -14,20 +14,30 @@ export async function startTestServer(app) {
 }
 
 /**
- * Submit a JSON request and parse the JSON response body.
- * @param {import('express').Express} baseUrl
- * @param {Record<string, unknown>} payload
- * @param {Record<string, string>} headers
+ * Submit an in-process request and parse the JSON response body when present.
+ * @param {{
+ *   baseUrl: import('express').Express,
+ *   body?: Record<string, unknown>,
+ *   headers?: Record<string, string>,
+ *   method: string,
+ *   url: string
+ * }} options
  */
-export async function postRegistration(baseUrl, payload, headers = {}) {
+async function sendJsonRequest({
+  baseUrl,
+  body = {},
+  headers = {},
+  method,
+  url
+}) {
   const request = httpMocks.createRequest({
-    body: payload,
+    body,
     headers: {
-      'content-type': 'application/json',
-      ...headers
+      ...headers,
+      ...(method === 'POST' ? { 'content-type': 'application/json' } : {})
     },
-    method: 'POST',
-    url: '/api/players/register'
+    method,
+    url
   });
   const response = httpMocks.createResponse({
     eventEmitter: EventEmitter
@@ -43,4 +53,66 @@ export async function postRegistration(baseUrl, payload, headers = {}) {
     body: response._isJSON() ? response._getJSONData() : {},
     status: response.statusCode
   };
+}
+
+/**
+ * Submit a JSON request to the guest-session start endpoint.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postGuestSession(baseUrl, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/guest/sessions'
+  });
+}
+
+/**
+ * Submit a retry-start request for an existing guest session.
+ * @param {import('express').Express} baseUrl
+ * @param {string} guestSessionId
+ * @param {Record<string, string>} headers
+ */
+export async function postGuestRetryStart(baseUrl, guestSessionId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'POST',
+    url: `/api/guest/sessions/${guestSessionId}/retry-start`
+  });
+}
+
+/**
+ * End an existing guest session.
+ * @param {import('express').Express} baseUrl
+ * @param {string} guestSessionId
+ * @param {Record<string, string>} headers
+ */
+export async function deleteGuestSession(baseUrl, guestSessionId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'DELETE',
+    url: `/api/guest/sessions/${guestSessionId}`
+  });
+}
+
+/**
+ * Submit a JSON request and parse the JSON response body.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postRegistration(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/players/register'
+  });
 }

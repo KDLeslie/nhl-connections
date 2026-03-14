@@ -5,20 +5,22 @@
  */
 export class ApiError extends Error {
   /**
-   * @param {{
-   *   status: number,
-   *   errorCode: string,
-   *   message: string,
-   *   fieldErrors?: Array<{ field: string, reason: string, message: string }>,
-   *   retryAfterHuman?: string,
-   *   retryAfterSeconds?: number,
-   *   retryable?: boolean
+ * @param {{
+  *   status: number,
+  *   errorCode: string,
+  *   message: string,
+  *   details?: Record<string, unknown>,
+  *   fieldErrors?: Array<{ field: string, reason: string, message: string }>,
+  *   retryAfterHuman?: string,
+  *   retryAfterSeconds?: number,
+  *   retryable?: boolean
    * }} options
    */
   constructor({
     status,
     errorCode,
     message,
+    details = {},
     fieldErrors = [],
     retryAfterHuman,
     retryAfterSeconds,
@@ -28,6 +30,7 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = status;
     this.errorCode = errorCode;
+    this.details = details;
     this.fieldErrors = fieldErrors;
     this.retryAfterHuman = retryAfterHuman;
     this.retryAfterSeconds = retryAfterSeconds;
@@ -43,7 +46,8 @@ export function toErrorResponse(error) {
   if (error instanceof ApiError) {
     const body = {
       errorCode: error.errorCode,
-      message: error.message
+      message: error.message,
+      ...error.details
     };
 
     if (error.fieldErrors.length > 0) {

@@ -104,6 +104,7 @@ As a player, I want to start and play a game without creating an account so I ca
 - **Temporary guest session**: A non-persistent player session that is deleted at termination and cannot be reused.
 - **Safe retry state**: Non-playable state at guest entry point/main menu with retry action available and no active gameplay instance.
 - **Retry window**: One retry attempt allowed within 3 minutes after game-start failure.
+- This specification uses the terms **safe retry state** and **retry window** consistently across plan, contract, tasks, and quickstart artifacts.
 
 ### Key Entities *(include if feature involves data)*
 

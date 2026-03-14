@@ -36,6 +36,23 @@ Define externally visible backend contract behavior for starting guest play, han
     - `remainingAttempts` (`1` on first failure)
     - `expiresInSeconds` (number, required; max 180)
 
+**Example**:
+
+```json
+{
+  "errorCode": "GAME_START_FAILED_INITIAL",
+  "guestSessionId": "guest_123",
+  "guestSessionStatus": "retry_pending",
+  "message": "The game could not be started yet. You can retry from the guest entry point.",
+  "retryWindow": {
+    "allowedAttempts": 1,
+    "remainingAttempts": 1,
+    "expiresInSeconds": 180
+  },
+  "safeRetryState": true
+}
+```
+
 #### Guest Session Creation Failure
 
 - **Status**: `503 Service Unavailable`
@@ -51,6 +68,16 @@ Define externally visible backend contract behavior for starting guest play, han
   - `errorCode` = `GUEST_SESSION_THROTTLED`
   - `message` (string)
   - `retryAfterSeconds` (number, required)
+
+**Example**:
+
+```json
+{
+  "errorCode": "GUEST_SESSION_THROTTLED",
+  "message": "Guest play is temporarily unavailable. Please retry when the cooldown ends.",
+  "retryAfterSeconds": 120
+}
+```
 
 ### 2) Retry Game Start for Existing Guest Session
 
@@ -82,6 +109,16 @@ Define externally visible backend contract behavior for starting guest play, han
   - `message` (string)
   - `retryable` (`false` when retry window exhausted or retry attempt consumed)
 
+**Example**:
+
+```json
+{
+  "errorCode": "GAME_START_FAILED",
+  "message": "The guest game session could not be started again.",
+  "retryable": false
+}
+```
+
 ### 3) End Guest Session
 
 - **Method**: `DELETE`
@@ -110,3 +147,4 @@ Define externally visible backend contract behavior for starting guest play, han
 - Terminated guest session IDs/tokens are invalid for subsequent gameplay access.
 - Guest flow must not escalate role to `registered_user` or `admin`.
 - Observability events for create failure, cooldown trigger, retry-window expiry, and terminated-session reuse attempts are recorded without secret/plaintext credential data.
+- Retry failure responses explicitly return `retryable: false`, and cooldown responses explicitly return `retryAfterSeconds`.

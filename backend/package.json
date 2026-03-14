@@ -2,6 +2,9 @@
   "name": "@ece493/backend",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "20.20.1"
+  },
   "scripts": {
     "build": "node -e \"console.log('No backend build step is required for this package.')\"",
     "coverage": "c8 --check-coverage --branches 100 --functions 100 --lines 100 --statements 100 node --test --test-concurrency=1 tests/**/*.test.js",

@@ -24,7 +24,13 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  * @param {{
  *   hashPasswordImplementation?: (password: string) => Promise<string>,
  *   now?: () => Date,
- *   testControls?: { failNextCreation?: boolean }
+ *   testControls?: {
+ *     afterGuestStartFailure?: () => void,
+ *     failNextCreation?: boolean,
+ *     guestCreationFailuresRemaining?: number,
+ *     initialGameStartFailuresRemaining?: number,
+ *     retryGameStartFailuresRemaining?: number
+ *   }
  * }} options
  */
 export function createTestApp(options = {}) {
@@ -34,9 +40,19 @@ export function createTestApp(options = {}) {
     now: options.now,
     testControls: options.testControls
   });
+  const registrationContext = app.locals.registrationContext;
+  const guestContext = app.locals.guestContext;
 
   return {
     app,
-    context: app.locals.registrationContext
+    context: {
+      ...registrationContext,
+      guest: guestContext,
+      models: {
+        ...registrationContext.models,
+        ...guestContext.models
+      },
+      services: guestContext.services
+    }
   };
 }

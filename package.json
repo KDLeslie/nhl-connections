@@ -1,6 +1,9 @@
 {
   "name": "ece493-2026w-group09",
   "private": true,
+  "engines": {
+    "node": "20.20.1"
+  },
   "workspaces": [
     "backend",
     "frontend"
@@ -11,7 +14,7 @@
     "dev:backend": "npm run dev -w backend",
     "hooks:install": "node scripts/install-git-hooks.mjs",
     "lint": "eslint .",
-    "prepush": "npm run build && npm run lint && npm run test:coverage",
+    "prepush": "node scripts/ensure-backend-native-modules.mjs && npm run build && npm run lint && npm run test:coverage",
     "prepare": "npm run hooks:install",
     "preview:frontend": "npm run preview -w frontend",
     "storybook": "npm run storybook -w frontend",

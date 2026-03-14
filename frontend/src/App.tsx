@@ -1,21 +1,28 @@
 /* Purpose: Mount the optional account registration flow as a runnable frontend app. */
 import { RegisterPage } from './components/RegisterPage/RegisterPage';
+import { GuestEntryPage } from './pages/guest/GuestEntryPage';
 import './app.css';
 
 export function App() {
   return (
     <main className="app-shell">
-      <section className="hero-card">
+      <section className="hero-card hero-card--wide">
         <p className="eyebrow">ECE 493 Demo</p>
-        <h1>Optional Player Accounts</h1>
+        <h1>Guest Play and Optional Accounts</h1>
         <p className="hero-copy">
-          Register a persistent player account to keep your competitive rating and match history
-          attached to a real identity instead of a temporary guest session.
+          Start a temporary guest session in one action from the main menu, or create an
+          optional account to preserve your identity, ELO, and match history long term.
         </p>
         <div className="status-row">
-          <span className="status-pill">Frontend Demo</span>
-          <span className="status-copy">Proxying `/api` requests to the backend on port 3100.</span>
+          <span className="status-pill">Guest Flow Live</span>
+          <span className="status-copy">
+            Proxying `/api` requests to the backend on port 3100.
+          </span>
         </div>
+      </section>
+
+      <section className="panel-card">
+        <GuestEntryPage />
       </section>
 
       <section className="panel-card">

@@ -7,11 +7,22 @@ import { createSecurityEventLogger } from '../observability/security-events.js';
 import { createRegistrationMetrics } from '../observability/registration-metrics.js';
 import { createSqliteConnection } from '../db/sqlite.js';
 import { errorHandler } from './error-handler.js';
+import { createGuestAuthzGuard } from './guest/guestAuthzGuard.js';
+import { createGuestSessionRouter } from './guest/guestSessionRoutes.js';
 import { createRegistrationRouter } from './routes/registration.routes.js';
+import { createGuestOperationalEventModel } from '../models/guest/guestOperationalEventModel.js';
+import { createGuestSessionModel } from '../models/guest/guestSessionModel.js';
+import { createGuestThrottlePolicyModel } from '../models/guest/guestThrottlePolicyModel.js';
 import { createPlayerAccountModel } from '../models/player-account.js';
 import { createPlayerCompetitiveProfileModel } from '../models/player-competitive-profile.js';
 import { createRegistrationAttemptWindowModel } from '../models/registration-attempt-window.js';
 import { createRegistrationIdempotencyModel } from '../models/registration-idempotency.js';
+import { createCooldownPolicy } from '../services/guest/cooldownPolicy.js';
+import { createGuestOperationalEventService } from '../services/guest/guestOperationalEventService.js';
+import { createGuestRealtimeIntegrityService } from '../services/guest/guestRealtimeIntegrityService.js';
+import { createGuestSessionManager } from '../services/guest/guestSessionManager.js';
+import { createGuestStartFlowService } from '../services/guest/guestStartFlowService.js';
+import { createRetryWindowPolicy } from '../services/guest/retryWindowPolicy.js';
 import { createRegistrationCreateService } from '../services/registration-create-service.js';
 import { createRegistrationThrottleService } from '../services/registration-throttle-service.js';
 import { createRegistrationTransactionService } from '../services/registration-transaction-service.js';
@@ -37,7 +48,13 @@ function createClock(options = {}) {
  *   now?: () => Date,
  *   securityEventLogger?: ReturnType<typeof createSecurityEventLogger>,
  *   metricCollector?: ReturnType<typeof createRegistrationMetrics>,
- *   testControls?: { failNextCreation?: boolean }
+ *   testControls?: {
+ *     afterGuestStartFailure?: () => void,
+ *     failNextCreation?: boolean,
+ *     guestCreationFailuresRemaining?: number,
+ *     initialGameStartFailuresRemaining?: number,
+ *     retryGameStartFailuresRemaining?: number
+ *   }
  * }} options
  */
 export function createApp(options = {}) {
@@ -52,6 +69,9 @@ export function createApp(options = {}) {
 
   const securityEventLogger = options.securityEventLogger ?? createSecurityEventLogger();
   const metricCollector = options.metricCollector ?? createRegistrationMetrics();
+  const guestSessionModel = createGuestSessionModel();
+  const guestThrottlePolicyModel = createGuestThrottlePolicyModel();
+  const guestOperationalEventModel = createGuestOperationalEventModel();
 
   const playerAccountModel = createPlayerAccountModel({ db });
   const playerCompetitiveProfileModel = createPlayerCompetitiveProfileModel({ db });
@@ -87,8 +107,45 @@ export function createApp(options = {}) {
   const registrationValidationService = createRegistrationValidationService({
     playerAccountModel
   });
+  const retryWindowPolicy = createRetryWindowPolicy({ clock });
+  const guestOperationalEventService = createGuestOperationalEventService({
+    clock,
+    guestOperationalEventModel
+  });
+  const guestSessionManager = createGuestSessionManager({
+    clock,
+    guestOperationalEventService,
+    guestSessionModel,
+    retryWindowPolicy,
+    testControls: options.testControls
+  });
+  const guestRealtimeIntegrityService = createGuestRealtimeIntegrityService({
+    clock,
+    testControls: options.testControls
+  });
+  const cooldownPolicy = createCooldownPolicy({
+    clock,
+    guestOperationalEventService,
+    guestThrottlePolicyModel
+  });
+  const guestStartFlowService = createGuestStartFlowService({
+    afterSafeRetryFailure: options.testControls?.afterGuestStartFailure,
+    clock,
+    guestRealtimeIntegrityService,
+    guestSessionManager,
+    retryWindowPolicy
+  });
+  const guestAuthzGuard = createGuestAuthzGuard();
 
   app.use(express.json());
+  app.use('/api/guest', createGuestSessionRouter({
+    cooldownPolicy,
+    guestAuthzGuard,
+    guestOperationalEventService,
+    guestRealtimeIntegrityService,
+    guestSessionManager,
+    guestStartFlowService
+  }));
   app.use('/api/players', createRegistrationRouter({
     clock,
     metricCollector,
@@ -110,6 +167,23 @@ export function createApp(options = {}) {
       registrationIdempotencyModel
     },
     securityEventLogger
+  };
+  app.locals.guestContext = {
+    clock,
+    models: {
+      guestOperationalEventModel,
+      guestSessionModel,
+      guestThrottlePolicyModel
+    },
+    services: {
+      cooldownPolicy,
+      guestOperationalEventService,
+      guestRealtimeIntegrityService,
+      guestSessionManager,
+      guestStartFlowService,
+      retryWindowPolicy
+    },
+    testControls: options.testControls
   };
 
   return app;
