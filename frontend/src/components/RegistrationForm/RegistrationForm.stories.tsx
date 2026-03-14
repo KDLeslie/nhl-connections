@@ -1,6 +1,5 @@
 /* Purpose: Document the registration form states required by the optional account flow. */
 import type { Meta, StoryObj } from '@storybook/react';
-import React from 'react';
 import { RegistrationForm } from './RegistrationForm';
 
 const meta = {

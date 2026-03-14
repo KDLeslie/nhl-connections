@@ -1,6 +1,5 @@
 /* Purpose: Document the register page entry point for the optional-account experience. */
 import type { Meta, StoryObj } from '@storybook/react';
-import React from 'react';
 import { RegisterPage } from './RegisterPage';
 
 const meta = {

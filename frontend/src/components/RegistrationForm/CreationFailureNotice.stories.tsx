@@ -1,6 +1,5 @@
 /* Purpose: Document the retryable error notice shown when account creation fails. */
 import type { Meta, StoryObj } from '@storybook/react';
-import React from 'react';
 import { CreationFailureNotice } from './CreationFailureNotice';
 
 const meta = {

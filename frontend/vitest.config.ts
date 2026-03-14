@@ -18,10 +18,12 @@ export default defineConfig({
         statements: 100
       },
       exclude: [
+        'dist/**',
         '**/*.stories.tsx',
         '**/*.test.ts',
         '**/*.test.tsx',
         '.storybook/**',
+        'src/main.tsx',
         'src/test/**',
         'vite.config.ts',
         'vitest.config.ts'

@@ -1,6 +1,5 @@
 /* Purpose: Document the cooldown notice shown when registration throttling activates. */
 import type { Meta, StoryObj } from '@storybook/react';
-import React from 'react';
 import { ThrottleNotice } from './ThrottleNotice';
 
 const meta = {

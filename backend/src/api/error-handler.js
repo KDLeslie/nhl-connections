@@ -82,9 +82,11 @@ export function toErrorResponse(error) {
  * @param {unknown} error
  * @param {import('express').Request} _request
  * @param {import('express').Response} response
- * @param {import('express').NextFunction} _next
+ * @param {import('express').NextFunction} next
  */
-export function errorHandler(error, _request, response, _next) {
+export function errorHandler(error, _request, response, next) {
+  // Keep the four-argument signature so Express recognizes this as error middleware.
+  void next;
   const { status, body } = toErrorResponse(error);
   response.status(status).json(body);
 }
