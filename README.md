@@ -1,3 +1,30 @@
-## For Developers:
+# ECE493 NHL Connections
 
 On bash, run `export CODEX_HOME="$PWD/.codex"` before development.
+
+## Workspace Setup
+
+1. Install dependencies from the repository root with `npm install`.
+2. Copy `backend/.env.example` to `backend/.env` if you need local overrides.
+3. Run the main checks from the repository root:
+   - `npm test`
+   - `npm run test:coverage`
+   - `npm run lint`
+   - `npm run build`
+
+## Focused Commands
+
+- Backend only:
+  - `npm run test -w backend`
+  - `npm run coverage -w backend`
+  - `npm run dev -w backend`
+- Frontend only:
+  - `npm run test -w frontend`
+  - `npm run coverage -w frontend`
+  - `npm run build -w frontend`
+
+## Feature Scope
+
+This repository currently includes the UC-01 optional player account implementation
+scaffold under `backend/` and `frontend/`, with automated contract, integration,
+acceptance, and component tests mapped to the feature artifacts in `specs/001-optional-player-account/`.

@@ -66,6 +66,18 @@ web_modules/
 # Output of 'npm pack'
 *.tgz
 
+# SQLite development data
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Temporary files
+*.tmp
+
+# Local app data
+backend/.data/
+storybook-static/
+
 # Yarn Integrity file
 .yarn-integrity
 

@@ -34,6 +34,7 @@ Define the externally visible contract for creating an optional player account a
 - **Status**: `201 Created`
 - **Body**:
   - `accountId` (string)
+  - `idempotentReplay` (`false`)
   - `role` (`registered_user`)
   - `status` (`active`)
   - `eloTrackingEnabled` (`true`)
@@ -46,23 +47,25 @@ Define the externally visible contract for creating an optional player account a
 - **Body**:
   - `accountId` (string)
   - `idempotentReplay` (`true`)
+  - `role` (`registered_user`)
   - `message` (string indicating existing outcome returned)
 
 ## Validation Failure Response
 
 - **Status**: `400 Bad Request` (format/completeness), `409 Conflict` (duplicate username/email)
 - **Body**:
-  - `errorCode` (string)
+  - `errorCode` (string; `validation_failed`, `missing_required_field`, `invalid_format`, `password_policy_violation`, `duplicate_username`, or `duplicate_email`)
   - `message` (string)
-  - `fieldErrors` (array of `{ field, reason }` when applicable)
+  - `fieldErrors` (array of `{ field, reason, message }` when applicable)
 
 ## Throttling Response
 
 - **Status**: `429 Too Many Requests`
 - **Body**:
-  - `errorCode` = `REGISTRATION_THROTTLED`
+  - `errorCode` = `throttled`
   - `message` (string)
   - `retryAfterSeconds` (number, required)
+  - `retryAfterHuman` (string, required)
 
 ## System Failure Response
 
@@ -77,4 +80,4 @@ Define the externally visible contract for creating an optional player account a
 - Account is active immediately on successful creation (no verification gate).
 - On failure during creation, no usable partial account is persisted and caller remains `guest_user`.
 - Registration side effects do not modify multiplayer turn/timer/game state.
-- Security and observability events for validation failures, throttling, idempotent suppression, and creation failures are recorded without plaintext credential values.
+- Security and observability events for validation failures, throttling, idempotent suppression, creation failures, and creation recovery are recorded without plaintext credential values.

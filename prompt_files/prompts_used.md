@@ -111,3 +111,7 @@ For UC-XX please check the following. You can find all the relevent files within
 
 "After completing the analysis of the analyze table, check that there are no blocking dependencies within the task sequence in validations/tasks.md"
 ```
+
+## Implementation
+
+/prompts:speckit.implement UC-XX. Please implement what is detailed in the `XXX-branch-name` folder. Be sure to remember what is in the constitution, spec, plan, and tasks. In addition, please write unit and integration tests. These need to have a 100% branch coverage, and all must pass. Please implement the acceptance test suite in AT-XX as well, as automatic tests. When finished, let me run the test to save tokens.
