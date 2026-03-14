@@ -1,0 +1,111 @@
+/* Purpose: Seed reusable secure-login accounts, profiles, and sessions for backend auth tests. */
+import { randomUUID } from 'node:crypto';
+import { fastHashPassword } from './registration-fixtures.js';
+
+/**
+ * Verify a fast test hash against a plaintext value.
+ * @param {string} storedHash
+ * @param {string} value
+ */
+export async function verifyFastHash(storedHash, value) {
+  return storedHash === (await fastHashPassword(value));
+}
+
+/**
+ * Seed a registered player account and optional profile for auth tests.
+ * @param {ReturnType<import('./test-app.js').createTestApp>['context']} context
+ * @param {{
+ *   accountId?: string,
+ *   createdAt?: string,
+ *   createProfile?: boolean,
+ *   email?: string,
+ *   eloRating?: number,
+ *   lockoutUntil?: string | null,
+ *   matchHistoryEnabled?: boolean,
+ *   mfaCode?: string,
+ *   mfaEnabled?: boolean,
+ *   password?: string,
+ *   role?: string,
+ *   status?: string,
+ *   suffix?: string,
+ *   username?: string
+ * }} options
+ */
+export async function seedRegisteredAccount(context, options = {}) {
+  const suffix = options.suffix ?? 'auth-player';
+  const createdAt = options.createdAt ?? '2026-03-14T12:00:00.000Z';
+  const accountId = options.accountId ?? `account-${suffix}`;
+  const password = options.password ?? `Strong${suffix.replace(/[^a-z0-9]/gi, '')}1`;
+  const email = options.email ?? `${suffix}@example.com`;
+  const username = options.username ?? `user_${suffix.replace(/[^a-z0-9]/gi, '_')}`;
+  const mfaCode = options.mfaCode ?? '246810';
+  const passwordHash = await fastHashPassword(password);
+  const mfaCodeHash = options.mfaEnabled ? await fastHashPassword(mfaCode) : null;
+
+  const account = context.models.registeredPlayerAccountModel.create({
+    accountId,
+    consecutiveFailedCount: 0,
+    createdAt,
+    creationSource: 'seeded_test',
+    emailCanonical: email.toLowerCase(),
+    lockoutUntil: options.lockoutUntil ?? null,
+    mfaCodeHash,
+    mfaEnabled: options.mfaEnabled ?? false,
+    passwordHash,
+    role: options.role ?? 'registered_user',
+    status: options.status ?? 'active',
+    updatedAt: createdAt,
+    username
+  });
+
+  if (options.createProfile !== false) {
+    context.models.playerCompetitiveProfileModel.create({
+      accountId,
+      eloRating: options.eloRating ?? 1000,
+      initializedAt: createdAt,
+      matchHistoryEnabled: options.matchHistoryEnabled ?? true,
+      profileId: `profile-${suffix}`
+    });
+  }
+
+  return {
+    ...account,
+    email,
+    mfaCode,
+    password
+  };
+}
+
+/**
+ * Seed an authenticated session for protected-route tests.
+ * @param {ReturnType<import('./test-app.js').createTestApp>['context']} context
+ * @param {{
+ *   accountId: string,
+ *   createdAt?: string,
+ *   rememberMe?: boolean,
+ *   role?: string,
+ *   sessionId?: string,
+ *   status?: string,
+ *   supersededBySessionId?: string | null,
+ *   terminatedAt?: string | null,
+ *   terminationReason?: string | null
+ * }} options
+ */
+export function seedSession(context, options) {
+  const createdAt = options.createdAt ?? '2026-03-14T12:00:00.000Z';
+  return context.models.authenticatedSessionModel.create({
+    accountId: options.accountId,
+    createdAt,
+    lastAuthenticatedAt: createdAt,
+    rememberMe: options.rememberMe ?? false,
+    rememberMeExpiresAt: null,
+    rememberMeTokenHash: null,
+    role: options.role ?? 'registered_user',
+    sessionId: options.sessionId ?? randomUUID(),
+    status: options.status ?? 'active',
+    supersededBySessionId: options.supersededBySessionId ?? null,
+    terminatedAt: options.terminatedAt ?? null,
+    terminationReason: options.terminationReason ?? null,
+    updatedAt: createdAt
+  });
+}

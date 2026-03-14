@@ -1,0 +1,55 @@
+name: Secure Login Quality Gate
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'specs/003-secure-login/**'
+      - '.github/workflows/ci.yml'
+  push:
+    branches:
+      - '**'
+
+jobs:
+  secure-login-quality-gate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20.20.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.20.1
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build workspaces
+        run: npm run build
+
+      - name: Lint repository
+        run: npm run lint
+
+      - name: Run secure-login backend suites
+        run: >
+          node --test --test-concurrency=1
+          backend/tests/unit/auth-services.test.js
+          backend/tests/unit/auth-coverage.test.js
+          backend/tests/contract/auth/*.test.js
+          backend/tests/integration/auth/*.test.js
+          backend/tests/acceptance/auth.at-03.acceptance.test.js
+
+      - name: Run secure-login frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/authClient.test.ts
+          src/components/auth/LoginForm/LoginForm.test.tsx
+          src/components/auth/MfaChallengeForm/MfaChallengeForm.test.tsx
+          src/components/auth/ConcurrentSessionNotice/ConcurrentSessionNotice.test.tsx
+          src/components/auth/ProfileRetryNotice/ProfileRetryNotice.test.tsx
+          src/pages/auth/LoginPage.test.tsx
+          src/App.test.tsx

@@ -26,10 +26,13 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  *   now?: () => Date,
  *   testControls?: {
  *     afterGuestStartFailure?: () => void,
+ *     authVerifyPasswordImplementation?: (storedHash: string, password: string) => Promise<boolean>,
  *     failNextCreation?: boolean,
  *     guestCreationFailuresRemaining?: number,
  *     initialGameStartFailuresRemaining?: number,
- *     retryGameStartFailuresRemaining?: number
+ *     profileLoadModeByAccountId?: Record<string, string>,
+ *     retryGameStartFailuresRemaining?: number,
+ *     verifyMfaSecretImplementation?: (storedHash: string, value: string) => Promise<boolean>
  *   }
  * }} options
  */
@@ -41,18 +44,24 @@ export function createTestApp(options = {}) {
     testControls: options.testControls
   });
   const registrationContext = app.locals.registrationContext;
+  const authContext = app.locals.authContext;
   const guestContext = app.locals.guestContext;
 
   return {
     app,
     context: {
+      auth: authContext,
       ...registrationContext,
       guest: guestContext,
       models: {
+        ...authContext.models,
         ...registrationContext.models,
         ...guestContext.models
       },
-      services: guestContext.services
+      services: {
+        ...authContext.services,
+        ...guestContext.services
+      }
     }
   };
 }

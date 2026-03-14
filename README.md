@@ -12,6 +12,8 @@ On bash, run `export CODEX_HOME="$PWD/.codex"` before development.
    - `npm run test:coverage`
    - `npm run lint`
    - `npm run build`
+   - `npm run prepush` for the pre-push hook gate: build, lint, and coverage-backed tests
+   - `npm run prepush:full` as an alias for the same full gate
 
 ## Focused Commands
 

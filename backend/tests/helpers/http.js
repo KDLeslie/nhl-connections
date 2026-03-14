@@ -1,6 +1,5 @@
 /* Purpose: Send in-process HTTP requests against the Express app without opening sockets. */
-import { EventEmitter } from 'node:events';
-import httpMocks from 'node-mocks-http';
+import { createMockRequest, createMockResponse } from './mock-http.js';
 
 /**
  * Create a request target for integration and contract tests.
@@ -30,7 +29,7 @@ async function sendJsonRequest({
   method,
   url
 }) {
-  const request = httpMocks.createRequest({
+  const request = createMockRequest({
     body,
     headers: {
       ...headers,
@@ -39,9 +38,9 @@ async function sendJsonRequest({
     method,
     url
   });
-  const response = httpMocks.createResponse({
-    eventEmitter: EventEmitter
-  });
+  const response = createMockResponse();
+  request.res = response;
+  response.req = request;
 
   await new Promise((resolve, reject) => {
     response.on('finish', resolve);
@@ -114,5 +113,67 @@ export async function postRegistration(baseUrl, payload, headers = {}) {
     headers,
     method: 'POST',
     url: '/api/players/register'
+  });
+}
+
+/**
+ * Submit a secure-login request.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postLogin(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/auth/login'
+  });
+}
+
+/**
+ * Submit a one-time MFA verification request.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMfaVerify(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/auth/login/mfa/verify'
+  });
+}
+
+/**
+ * Submit a logout request for an authenticated session.
+ * @param {import('express').Express} baseUrl
+ * @param {string} sessionId
+ */
+export async function postLogout(baseUrl, sessionId) {
+  return sendJsonRequest({
+    baseUrl,
+    headers: {
+      'x-session-id': sessionId
+    },
+    method: 'POST',
+    url: '/api/auth/logout'
+  });
+}
+
+/**
+ * Request the protected gameplay route with the provided headers.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function getProtectedGameplay(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: '/api/auth/protected/gameplay'
   });
 }

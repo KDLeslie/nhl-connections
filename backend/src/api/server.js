@@ -3,12 +3,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
+import { createAuthRouter } from './auth/routes.js';
 import { createSecurityEventLogger } from '../observability/security-events.js';
 import { createRegistrationMetrics } from '../observability/registration-metrics.js';
+import { getAuthPolicy } from '../config/authPolicy.js';
 import { createSqliteConnection } from '../db/sqlite.js';
 import { errorHandler } from './error-handler.js';
 import { createGuestAuthzGuard } from './guest/guestAuthzGuard.js';
 import { createGuestSessionRouter } from './guest/guestSessionRoutes.js';
+import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSession.js';
+import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
+import { createMfaChallengeModel } from '../models/auth/MfaChallenge.js';
+import { createRegisteredPlayerAccountModel } from '../models/auth/RegisteredPlayerAccount.js';
 import { createRegistrationRouter } from './routes/registration.routes.js';
 import { createGuestOperationalEventModel } from '../models/guest/guestOperationalEventModel.js';
 import { createGuestSessionModel } from '../models/guest/guestSessionModel.js';
@@ -23,10 +29,19 @@ import { createGuestRealtimeIntegrityService } from '../services/guest/guestReal
 import { createGuestSessionManager } from '../services/guest/guestSessionManager.js';
 import { createGuestStartFlowService } from '../services/guest/guestStartFlowService.js';
 import { createRetryWindowPolicy } from '../services/guest/retryWindowPolicy.js';
+import { createAuthOperationalEventLogger } from '../services/auth/AuthOperationalEventLogger.js';
+import { createLockoutPolicyService } from '../services/auth/LockoutPolicyService.js';
+import { createLoginService } from '../services/auth/LoginService.js';
+import { createMfaVerificationService } from '../services/auth/MfaVerificationService.js';
+import { createProfileCompletenessService } from '../services/auth/ProfileCompletenessService.js';
 import { createRegistrationCreateService } from '../services/registration-create-service.js';
 import { createRegistrationThrottleService } from '../services/registration-throttle-service.js';
 import { createRegistrationTransactionService } from '../services/registration-transaction-service.js';
 import { createRegistrationValidationService } from '../services/registration-validation-service.js';
+import { createRoleAccessService } from '../services/auth/RoleAccessService.js';
+import { createSessionReplacementService } from '../services/auth/SessionReplacementService.js';
+import { createSessionValidityGuard } from '../services/auth/SessionValidityGuard.js';
+import { verifyPassword } from '../security/password-hasher.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,10 +65,13 @@ function createClock(options = {}) {
  *   metricCollector?: ReturnType<typeof createRegistrationMetrics>,
  *   testControls?: {
  *     afterGuestStartFailure?: () => void,
+ *     authVerifyPasswordImplementation?: (storedHash: string, password: string) => Promise<boolean>,
  *     failNextCreation?: boolean,
  *     guestCreationFailuresRemaining?: number,
  *     initialGameStartFailuresRemaining?: number,
- *     retryGameStartFailuresRemaining?: number
+ *     profileLoadModeByAccountId?: Record<string, string>,
+ *     retryGameStartFailuresRemaining?: number,
+ *     verifyMfaSecretImplementation?: (storedHash: string, value: string) => Promise<boolean>
  *   }
  * }} options
  */
@@ -67,7 +85,10 @@ export function createApp(options = {}) {
       path.resolve(__dirname, '../../.data/registration.sqlite')
   });
 
+  const authPolicy = getAuthPolicy();
   const securityEventLogger = options.securityEventLogger ?? createSecurityEventLogger();
+  const authOperationalEventLogger =
+    options.authOperationalEventLogger ?? createAuthOperationalEventLogger();
   const metricCollector = options.metricCollector ?? createRegistrationMetrics();
   const guestSessionModel = createGuestSessionModel();
   const guestThrottlePolicyModel = createGuestThrottlePolicyModel();
@@ -75,6 +96,10 @@ export function createApp(options = {}) {
 
   const playerAccountModel = createPlayerAccountModel({ db });
   const playerCompetitiveProfileModel = createPlayerCompetitiveProfileModel({ db });
+  const registeredPlayerAccountModel = createRegisteredPlayerAccountModel({ db });
+  const authenticationAttemptModel = createAuthenticationAttemptModel({ db });
+  const authenticatedSessionModel = createAuthenticatedSessionModel({ db });
+  const mfaChallengeModel = createMfaChallengeModel({ db });
   const registrationAttemptWindowModel = createRegistrationAttemptWindowModel({ db });
   const registrationIdempotencyModel = createRegistrationIdempotencyModel({ db });
   const registrationTransactionService = createRegistrationTransactionService({
@@ -107,6 +132,52 @@ export function createApp(options = {}) {
   const registrationValidationService = createRegistrationValidationService({
     playerAccountModel
   });
+  const roleAccessService = createRoleAccessService();
+  const lockoutPolicyService = createLockoutPolicyService({
+    authenticationAttemptModel,
+    clock,
+    policy: authPolicy,
+    registeredPlayerAccountModel
+  });
+  const profileCompletenessService = createProfileCompletenessService({
+    clock,
+    playerCompetitiveProfileModel,
+    testControls: options.testControls
+  });
+  const sessionReplacementService = createSessionReplacementService({
+    authenticatedSessionModel,
+    clock,
+    logger: authOperationalEventLogger,
+    policy: authPolicy
+  });
+  const loginService = createLoginService({
+    authenticatedSessionModel,
+    clock,
+    lockoutPolicyService,
+    logger: authOperationalEventLogger,
+    mfaChallengeModel,
+    policy: authPolicy,
+    profileCompletenessService,
+    registeredPlayerAccountModel,
+    roleAccessService,
+    sessionReplacementService,
+    verifyPasswordImplementation:
+      options.testControls?.authVerifyPasswordImplementation ?? verifyPassword
+  });
+  const mfaVerificationService = createMfaVerificationService({
+    clock,
+    loginService,
+    logger: authOperationalEventLogger,
+    mfaChallengeModel,
+    policy: authPolicy,
+    registeredPlayerAccountModel,
+    verifySecretImplementation:
+      options.testControls?.verifyMfaSecretImplementation ?? verifyPassword
+  });
+  const sessionValidityGuard = createSessionValidityGuard({
+    authenticatedSessionModel,
+    roleAccessService
+  });
   const retryWindowPolicy = createRetryWindowPolicy({ clock });
   const guestOperationalEventService = createGuestOperationalEventService({
     clock,
@@ -138,6 +209,11 @@ export function createApp(options = {}) {
   const guestAuthzGuard = createGuestAuthzGuard();
 
   app.use(express.json());
+  app.use('/api/auth', createAuthRouter({
+    loginService,
+    mfaVerificationService,
+    sessionValidityGuard
+  }));
   app.use('/api/guest', createGuestSessionRouter({
     cooldownPolicy,
     guestAuthzGuard,
@@ -167,6 +243,26 @@ export function createApp(options = {}) {
       registrationIdempotencyModel
     },
     securityEventLogger
+  };
+  app.locals.authContext = {
+    clock,
+    logger: authOperationalEventLogger,
+    models: {
+      authenticatedSessionModel,
+      authenticationAttemptModel,
+      mfaChallengeModel,
+      registeredPlayerAccountModel
+    },
+    policy: authPolicy,
+    services: {
+      lockoutPolicyService,
+      loginService,
+      mfaVerificationService,
+      profileCompletenessService,
+      roleAccessService,
+      sessionReplacementService,
+      sessionValidityGuard
+    }
   };
   app.locals.guestContext = {
     clock,
@@ -201,7 +297,7 @@ export function startServer() {
   const port = Number(process.env.PORT ?? 3100);
   const app = createApp();
   const server = app.listen(port, () => {
-    console.log(`Registration API listening on port ${port}.`);
+    console.log(`Feature API listening on port ${port}.`);
   });
 
   return server;

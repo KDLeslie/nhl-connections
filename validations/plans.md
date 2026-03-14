@@ -141,6 +141,23 @@ Gap closure check:
 
 Conclusion: previously reported UC-03 congruence gaps are fixed; plan/design artifacts are now congruent with FR-012b, FR-016a, and FR-017a.
 
+### UC-03 implementation validation
+
+Status: **implementation complete; repository-wide final test gate pending manual user run**
+
+Implementation evidence recorded on 2026-03-14:
+
+- Build passes via `npm run build`.
+- Lint passes via `npm run lint`.
+- Backend auth coverage passes via `npm run coverage -w backend` at 100% statements, branches, functions, and lines.
+- Acceptance automation exists in `backend/tests/acceptance/auth.at-03.acceptance.test.js` and covers `AT-03-01`, `AT-03-02`, `AT-03-03`, `AT-03-04`, `AT-03-05`, `AT-03-06`, `AT-03-07`, `AT-03-08`, `AT-03-10`, `AT-03-11`, and clarified `AT-03-12`.
+- Observability evidence passes via `backend/tests/contract/auth/observability-redaction.contract.test.js` and `backend/tests/integration/auth/observability-redaction.integration.test.js`, covering lockout, MFA failure, concurrent-session replacement, profile-denial, and secret redaction requirements.
+- Route-authorization and server-authoritative session validity evidence passes via `backend/tests/contract/auth/role-gating.contract.test.js`, `backend/tests/integration/auth/role-gating.integration.test.js`, `backend/tests/contract/auth/session-validity.contract.test.js`, and `backend/tests/integration/auth/session-validity.integration.test.js`.
+
+Manual follow-up retained per user request:
+
+- Run `npm run test:coverage` from repo root to execute the full workspace coverage gate without spending additional assistant tokens.
+
 ## UC-04
 
 ### plan.md check
