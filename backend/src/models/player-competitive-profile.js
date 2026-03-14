@@ -20,6 +20,13 @@ export function createPlayerCompetitiveProfileModel({ db }) {
       @initializedAt
     )
   `);
+  const updateStatement = db.prepare(`
+    UPDATE player_competitive_profiles
+    SET
+      elo_rating = @eloRating,
+      match_history_enabled = @matchHistoryEnabled
+    WHERE account_id = @accountId
+  `);
 
   const findByAccountIdStatement = db.prepare(`
     SELECT
@@ -53,6 +60,14 @@ export function createPlayerCompetitiveProfileModel({ db }) {
             matchHistoryEnabled: Boolean(row.matchHistoryEnabled)
           }
         : null;
+    },
+    updateByAccountId(profile) {
+      updateStatement.run({
+        accountId: profile.accountId,
+        eloRating: profile.eloRating,
+        matchHistoryEnabled: profile.matchHistoryEnabled ? 1 : 0
+      });
+      return this.findByAccountId(profile.accountId);
     }
   };
 }

@@ -42,7 +42,20 @@
   - `GET /api/profile/summary` success (registered/guest), partial-data, invalid-session, unavailable, and post-expiry refresh denial cases
   - `GET /api/profile/history` registered success and guest-forbidden behavior
 
-## 5. Validate Quality and Traceability
+## 5. Run The Targeted Feature Suites
+
+- Backend targeted suite:
+  - `npm run test:profile -w backend`
+- Frontend targeted suite:
+  - `npm run test:profile -w frontend`
+- Full coverage gates when ready:
+  - `npm run coverage -w backend`
+  - `npm run coverage -w frontend`
+- Storybook review surfaces:
+  - `frontend/src/components/ProfilePage/ProfilePage.stories.tsx`
+  - `frontend/src/components/RecentGamesList/RecentGamesList.stories.tsx`
+
+## 6. Validate Quality and Traceability
 
 - Run required project checks: `npm test && npm run lint`.
 - Verify requirement traceability against:

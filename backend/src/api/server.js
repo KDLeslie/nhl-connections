@@ -11,6 +11,7 @@ import { createSqliteConnection } from '../db/sqlite.js';
 import { errorHandler } from './error-handler.js';
 import { createGuestAuthzGuard } from './guest/guestAuthzGuard.js';
 import { createGuestSessionRouter } from './guest/guestSessionRoutes.js';
+import { createProfileRouter } from './profileRoutes.js';
 import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSession.js';
 import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
 import { createMfaChallengeModel } from '../models/auth/MfaChallenge.js';
@@ -21,6 +22,7 @@ import { createGuestSessionModel } from '../models/guest/guestSessionModel.js';
 import { createGuestThrottlePolicyModel } from '../models/guest/guestThrottlePolicyModel.js';
 import { createPlayerAccountModel } from '../models/player-account.js';
 import { createPlayerCompetitiveProfileModel } from '../models/player-competitive-profile.js';
+import { createPlayerMatchHistoryModel } from '../models/player-match-history.js';
 import { createRegistrationAttemptWindowModel } from '../models/registration-attempt-window.js';
 import { createRegistrationIdempotencyModel } from '../models/registration-idempotency.js';
 import { createCooldownPolicy } from '../services/guest/cooldownPolicy.js';
@@ -28,6 +30,10 @@ import { createGuestOperationalEventService } from '../services/guest/guestOpera
 import { createGuestRealtimeIntegrityService } from '../services/guest/guestRealtimeIntegrityService.js';
 import { createGuestSessionManager } from '../services/guest/guestSessionManager.js';
 import { createGuestStartFlowService } from '../services/guest/guestStartFlowService.js';
+import { createProfileDataAccessService } from '../services/profileDataAccessService.js';
+import { createProfileErrorStateService } from '../services/profileErrorStateService.js';
+import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
+import { createProfileSummaryService } from '../services/profileSummaryService.js';
 import { createRetryWindowPolicy } from '../services/guest/retryWindowPolicy.js';
 import { createAuthOperationalEventLogger } from '../services/auth/AuthOperationalEventLogger.js';
 import { createLockoutPolicyService } from '../services/auth/LockoutPolicyService.js';
@@ -70,6 +76,7 @@ function createClock(options = {}) {
  *     guestCreationFailuresRemaining?: number,
  *     initialGameStartFailuresRemaining?: number,
  *     profileLoadModeByAccountId?: Record<string, string>,
+ *     profileSummaryModeByAccountId?: Record<string, string>,
  *     retryGameStartFailuresRemaining?: number,
  *     verifyMfaSecretImplementation?: (storedHash: string, value: string) => Promise<boolean>
  *   }
@@ -96,6 +103,7 @@ export function createApp(options = {}) {
 
   const playerAccountModel = createPlayerAccountModel({ db });
   const playerCompetitiveProfileModel = createPlayerCompetitiveProfileModel({ db });
+  const playerMatchHistoryModel = createPlayerMatchHistoryModel({ db });
   const registeredPlayerAccountModel = createRegisteredPlayerAccountModel({ db });
   const authenticationAttemptModel = createAuthenticationAttemptModel({ db });
   const authenticatedSessionModel = createAuthenticatedSessionModel({ db });
@@ -178,6 +186,21 @@ export function createApp(options = {}) {
     authenticatedSessionModel,
     roleAccessService
   });
+  const profileDataAccessService = createProfileDataAccessService({
+    clock,
+    playerCompetitiveProfileModel,
+    playerMatchHistoryModel,
+    testControls: options.testControls
+  });
+  const profileErrorStateService = createProfileErrorStateService();
+  const profileSessionValidationService = createProfileSessionValidationService({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
+  const profileSummaryService = createProfileSummaryService({
+    clock,
+    profileDataAccessService
+  });
   const retryWindowPolicy = createRetryWindowPolicy({ clock });
   const guestOperationalEventService = createGuestOperationalEventService({
     clock,
@@ -222,6 +245,11 @@ export function createApp(options = {}) {
     guestSessionManager,
     guestStartFlowService
   }));
+  app.use('/api/profile', createProfileRouter({
+    profileErrorStateService,
+    profileSessionValidationService,
+    profileSummaryService
+  }));
   app.use('/api/players', createRegistrationRouter({
     clock,
     metricCollector,
@@ -243,6 +271,19 @@ export function createApp(options = {}) {
       registrationIdempotencyModel
     },
     securityEventLogger
+  };
+  app.locals.profileContext = {
+    clock,
+    models: {
+      playerCompetitiveProfileModel,
+      playerMatchHistoryModel
+    },
+    services: {
+      profileDataAccessService,
+      profileErrorStateService,
+      profileSessionValidationService,
+      profileSummaryService
+    }
   };
   app.locals.authContext = {
     clock,

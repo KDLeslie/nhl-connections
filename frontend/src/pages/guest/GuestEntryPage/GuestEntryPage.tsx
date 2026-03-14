@@ -11,6 +11,8 @@ import {
 
 export interface GuestEntryPageProps {
   endSession?: (guestSessionId: string) => Promise<{ kind: 'ended' }>;
+  onSessionActivated?: (session: { guestSessionId: string; playerType: 'guest_user' }) => void;
+  onSessionCleared?: () => void;
   retrySession?: (
     guestSessionId: string
   ) => Promise<
@@ -53,6 +55,8 @@ export interface GuestEntryPageProps {
  */
 export function GuestEntryPage({
   endSession = endGuestSession,
+  onSessionActivated,
+  onSessionCleared,
   retrySession = retryGuestSessionStart,
   startSession = startGuestSession
 }: GuestEntryPageProps) {
@@ -78,6 +82,10 @@ export function GuestEntryPage({
       startTransition(() => {
         if (result.kind === 'success') {
           setActiveSession(result);
+          onSessionActivated?.({
+            guestSessionId: result.guestSessionId,
+            playerType: 'guest_user'
+          });
           return;
         }
 
@@ -115,6 +123,10 @@ export function GuestEntryPage({
         if (result.kind === 'success') {
           setActiveSession(result);
           setSafeRetryState(null);
+          onSessionActivated?.({
+            guestSessionId: result.guestSessionId,
+            playerType: 'guest_user'
+          });
           return;
         }
 
@@ -142,6 +154,7 @@ export function GuestEntryPage({
         setFeedbackMessage('Guest session ended. Start a new guest session whenever you are ready.');
         setSafeRetryState(null);
       });
+      onSessionCleared?.();
     } catch {
       startTransition(() => {
         setFeedbackMessage('The guest session could not be ended cleanly. Please try again.');

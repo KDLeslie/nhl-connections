@@ -31,6 +31,7 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  *     guestCreationFailuresRemaining?: number,
  *     initialGameStartFailuresRemaining?: number,
  *     profileLoadModeByAccountId?: Record<string, string>,
+ *     profileSummaryModeByAccountId?: Record<string, string>,
  *     retryGameStartFailuresRemaining?: number,
  *     verifyMfaSecretImplementation?: (storedHash: string, value: string) => Promise<boolean>
  *   }
@@ -46,20 +47,24 @@ export function createTestApp(options = {}) {
   const registrationContext = app.locals.registrationContext;
   const authContext = app.locals.authContext;
   const guestContext = app.locals.guestContext;
+  const profileContext = app.locals.profileContext;
 
   return {
     app,
     context: {
       auth: authContext,
       ...registrationContext,
+      profile: profileContext,
       guest: guestContext,
       models: {
         ...authContext.models,
+        ...profileContext.models,
         ...registrationContext.models,
         ...guestContext.models
       },
       services: {
         ...authContext.services,
+        ...profileContext.services,
         ...guestContext.services
       }
     }

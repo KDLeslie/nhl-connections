@@ -8,6 +8,8 @@ import { LoginPage } from './LoginPage';
 describe('LoginPage', () => {
   it('shows the success state, concurrent-session notice, and logout flow', async () => {
     const user = userEvent.setup();
+    const onSessionActivated = vi.fn();
+    const onSessionCleared = vi.fn();
     const login = vi.fn().mockResolvedValue({
       accountId: 'account-1',
       displacedSessionAt: '2026-03-14T12:00:00.000Z',
@@ -22,7 +24,14 @@ describe('LoginPage', () => {
     });
     const logout = vi.fn().mockResolvedValue(undefined);
 
-    render(<LoginPage login={login} logout={logout} />);
+    render(
+      <LoginPage
+        login={login}
+        logout={logout}
+        onSessionActivated={onSessionActivated}
+        onSessionCleared={onSessionCleared}
+      />
+    );
 
     await user.type(screen.getByLabelText(/^email$/i), 'player@example.com');
     await user.type(screen.getByLabelText(/^password$/i), 'StrongPass1');
@@ -40,6 +49,12 @@ describe('LoginPage', () => {
       expect(screen.getByText('You have been logged out.')).toBeInTheDocument();
     });
     expect(logout).toHaveBeenCalledWith('session-1');
+    expect(onSessionActivated).toHaveBeenCalledWith({
+      accountId: 'account-1',
+      playerType: 'registered_user',
+      sessionId: 'session-1'
+    });
+    expect(onSessionCleared).toHaveBeenCalledTimes(1);
   });
 
   it('handles MFA retry, expiry, and profile retry branches', async () => {

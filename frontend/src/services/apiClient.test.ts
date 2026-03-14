@@ -1,6 +1,6 @@
 /* Purpose: Verify the shared API client sends JSON requests and parses JSON responses. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deleteJson, postJson } from './apiClient';
+import { deleteJson, getJson, postJson } from './apiClient';
 
 describe('postJson', () => {
   afterEach(() => {
@@ -64,6 +64,29 @@ describe('postJson', () => {
     await expect(postJson('/empty', {})).resolves.toEqual({
       data: {},
       status: 204
+    });
+  });
+
+  it('sends get requests without a JSON body', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200
+      })
+    );
+
+    const response = await getJson<{ ok: boolean }>('/api/profile/summary', {
+      'x-session-id': 'session-1'
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/profile/summary', {
+      headers: {
+        'x-session-id': 'session-1'
+      },
+      method: 'GET'
+    });
+    expect(response).toEqual({
+      data: { ok: true },
+      status: 200
     });
   });
 });

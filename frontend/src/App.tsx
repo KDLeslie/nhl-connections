@@ -1,10 +1,15 @@
-/* Purpose: Mount the optional account registration flow as a runnable frontend app. */
+/* Purpose: Mount the guest, registration, login, and profile flows as one runnable frontend shell. */
+import React, { startTransition, useState } from 'react';
 import { RegisterPage } from './components/RegisterPage/RegisterPage';
-import { GuestEntryPage } from './pages/guest/GuestEntryPage';
 import { LoginPage } from './pages/auth/LoginPage';
+import { GuestEntryPage } from './pages/guest/GuestEntryPage';
+import { ProfilePage } from './pages/ProfilePage';
+import type { ProfileSessionContext } from './services/profileApiClient';
 import './app.css';
 
 export function App() {
+  const [profileSessionContext, setProfileSessionContext] = useState<ProfileSessionContext | null>(null);
+
   return (
     <main className="app-shell">
       <section className="hero-card hero-card--wide">
@@ -24,7 +29,20 @@ export function App() {
       </section>
 
       <section className="panel-card">
-        <GuestEntryPage />
+        <GuestEntryPage
+          onSessionActivated={(session) => {
+            startTransition(() => {
+              setProfileSessionContext(session);
+            });
+          }}
+          onSessionCleared={() => {
+            startTransition(() => {
+              setProfileSessionContext((current) =>
+                current?.playerType === 'guest_user' ? null : current
+              );
+            });
+          }}
+        />
       </section>
 
       <section className="panel-card">
@@ -32,7 +50,24 @@ export function App() {
       </section>
 
       <section className="panel-card">
-        <LoginPage />
+        <LoginPage
+          onSessionActivated={(session) => {
+            startTransition(() => {
+              setProfileSessionContext(session);
+            });
+          }}
+          onSessionCleared={() => {
+            startTransition(() => {
+              setProfileSessionContext((current) =>
+                current?.playerType === 'registered_user' ? null : current
+              );
+            });
+          }}
+        />
+      </section>
+
+      <section className="panel-card">
+        <ProfilePage sessionContext={profileSessionContext} />
       </section>
     </main>
   );

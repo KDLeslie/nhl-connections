@@ -1,4 +1,4 @@
-name: Secure Login Quality Gate
+name: Auth And Profile Quality Gate
 
 on:
   pull_request:
@@ -6,6 +6,7 @@ on:
       - 'backend/**'
       - 'frontend/**'
       - 'specs/003-secure-login/**'
+      - 'specs/004-view-player-profile/**'
       - '.github/workflows/ci.yml'
   push:
     branches:
@@ -53,3 +54,19 @@ jobs:
           src/components/auth/ProfileRetryNotice/ProfileRetryNotice.test.tsx
           src/pages/auth/LoginPage.test.tsx
           src/App.test.tsx
+
+      - name: Run profile backend suites
+        run: >
+          node --test --test-concurrency=1
+          backend/tests/unit/profile-services.test.js
+          backend/tests/contract/profile-summary.contract.test.js
+          backend/tests/integration/profile-summary.integration.test.js
+          backend/tests/acceptance/profile.at-04.acceptance.test.js
+
+      - name: Run profile frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/profileApiClient.test.ts
+          src/components/RecentGamesList/RecentGamesList.test.tsx
+          src/components/ProfilePage/ProfilePage.test.tsx
+          tests/integration/profile-page.integration.test.tsx

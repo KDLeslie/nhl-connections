@@ -15,6 +15,12 @@ import { ProfileRetryNotice } from '../../components/auth/ProfileRetryNotice/Pro
 export interface LoginPageProps {
   login?: (payload: LoginCredentialsPayload | { rememberMeToken: string }) => Promise<LoginResult>;
   logout?: (sessionId: string) => Promise<void>;
+  onSessionActivated?: (session: {
+    accountId: string;
+    playerType: 'registered_user';
+    sessionId: string;
+  }) => void;
+  onSessionCleared?: () => void;
   verifyMfa?: (payload: { mfaChallengeId: string; oneTimeCode: string }) => Promise<LoginResult>;
 }
 
@@ -24,6 +30,8 @@ export interface LoginPageProps {
 export function LoginPage({
   login = loginPlayer,
   logout = logoutPlayer,
+  onSessionActivated,
+  onSessionCleared,
   verifyMfa = verifyMfaChallenge
 }: LoginPageProps) {
   const [concurrentNotice, setConcurrentNotice] = useState<{
@@ -60,6 +68,11 @@ export function LoginPage({
     setMfaError(null);
     setSuccessState({
       accountId: result.accountId,
+      sessionId: result.sessionId
+    });
+    onSessionActivated?.({
+      accountId: result.accountId,
+      playerType: 'registered_user',
       sessionId: result.sessionId
     });
   }
@@ -150,6 +163,7 @@ export function LoginPage({
       setConcurrentNotice(null);
       setSubmissionError('You have been logged out.');
     });
+    onSessionCleared?.();
   }
 
   return (

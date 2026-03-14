@@ -21,11 +21,11 @@
 
 **Purpose**: Create baseline project structure for backend/frontend profile feature work.
 
-- [ ] T001 Verify/create repository roots and manifests for `backend/` and `frontend/`, then create backend profile feature folders in `backend/src/api`, `backend/src/services`, `backend/src/models`, `backend/tests/contract`, and `backend/tests/integration`
-- [ ] T002 Create frontend profile feature folders in `frontend/src/pages`, `frontend/src/components`, `frontend/src/services`, `frontend/tests/integration`, `frontend/src/components/ProfilePage/`, and `frontend/src/components/RecentGamesList/`
-- [ ] T003 [P] Add profile feature test placeholders in `backend/tests/contract/profile-summary.contract.test.js` and `backend/tests/integration/profile-summary.integration.test.js`
-- [ ] T004 [P] Add frontend profile integration test placeholder in `frontend/tests/integration/profile-page.integration.test.tsx`
-- [ ] T044 [P] Add ProfilePage component placeholders in `frontend/src/components/ProfilePage/ProfilePage.tsx`, `frontend/src/components/ProfilePage/ProfilePage.test.tsx`, and `frontend/src/components/ProfilePage/ProfilePage.stories.tsx`
+- [X] T001 Verify/create repository roots and manifests for `backend/` and `frontend/`, then create backend profile feature folders in `backend/src/api`, `backend/src/services`, `backend/src/models`, `backend/tests/contract`, and `backend/tests/integration`
+- [X] T002 Create frontend profile feature folders in `frontend/src/pages`, `frontend/src/components`, `frontend/src/services`, `frontend/tests/integration`, `frontend/src/components/ProfilePage/`, and `frontend/src/components/RecentGamesList/`
+- [X] T003 [P] Add profile feature test placeholders in `backend/tests/contract/profile-summary.contract.test.js` and `backend/tests/integration/profile-summary.integration.test.js`
+- [X] T004 [P] Add frontend profile integration test placeholder in `frontend/tests/integration/profile-page.integration.test.tsx`
+- [X] T044 [P] Add ProfilePage component placeholders in `frontend/src/components/ProfilePage/ProfilePage.tsx`, `frontend/src/components/ProfilePage/ProfilePage.test.tsx`, and `frontend/src/components/ProfilePage/ProfilePage.stories.tsx`
 
 ---
 
@@ -35,14 +35,14 @@
 
 **⚠️ CRITICAL**: No user story work begins until this phase is complete.
 
-- [ ] T005 Define shared profile summary domain types in `backend/src/models/profileSummaryModel.js`
-- [ ] T006 [P] Define shared server-authoritative session validation guard for registered/guest contexts in `backend/src/services/profileSessionValidationService.js` and require its use for all profile summary/history requests
-- [ ] T007 [P] Define profile data retrieval adapter interface in `backend/src/services/profileDataAccessService.js`
-- [ ] T008 Create shared profile error response builder in `backend/src/services/profileErrorStateService.js`
-- [ ] T009 [P] Create API route scaffold for summary/history in `backend/src/api/profileRoutes.js`
-- [ ] T010 [P] Create frontend profile API client scaffold in `frontend/src/services/profileApiClient.ts`
-- [ ] T011 Add explicit traceability mapping comments for UC-04/SC-04/AT-04 (including AT-04-05 session-invalid and session-expiry variants) in `backend/src/api/profileRoutes.js` and `frontend/src/components/ProfilePage/ProfilePage.tsx`
-- [ ] T012 Configure test runner entries for new backend/frontend profile suites in `backend/package.json` and `frontend/package.json`
+- [X] T005 Define shared profile summary domain types in `backend/src/models/profileSummaryModel.js`
+- [X] T006 [P] Define shared server-authoritative session validation guard for registered/guest contexts in `backend/src/services/profileSessionValidationService.js` and require its use for all profile summary/history requests
+- [X] T007 [P] Define profile data retrieval adapter interface in `backend/src/services/profileDataAccessService.js`
+- [X] T008 Create shared profile error response builder in `backend/src/services/profileErrorStateService.js`
+- [X] T009 [P] Create API route scaffold for summary/history in `backend/src/api/profileRoutes.js`
+- [X] T010 [P] Create frontend profile API client scaffold in `frontend/src/services/profileApiClient.ts`
+- [X] T011 Add explicit traceability mapping comments for UC-04/SC-04/AT-04 (including AT-04-05 session-invalid and session-expiry variants) in `backend/src/api/profileRoutes.js` and `frontend/src/components/ProfilePage/ProfilePage.tsx`
+- [X] T012 Configure test runner entries for new backend/frontend profile suites in `backend/package.json` and `frontend/package.json`
 
 **Checkpoint**: Foundation ready - user story implementation can now begin.
 
@@ -56,19 +56,19 @@
 
 ### Tests for User Story 1 (REQUIRED) ⚠️
 
-- [ ] T013 [P] [US1] Add contract tests for `GET /api/profile/summary` registered success and `GET /api/profile/history` registered success in `backend/tests/contract/profile-summary.contract.test.js`
-- [ ] T014 [P] [US1] Add integration tests for static while-open, refresh/revisit behavior, and registered full-history retrieval in `backend/tests/integration/profile-summary.integration.test.js`
-- [ ] T015 [P] [US1] Add frontend integration tests for registered profile snapshot rendering and explicit absence of filtering/sorting controls in `frontend/tests/integration/profile-page.integration.test.tsx`
+- [X] T013 [P] [US1] Add contract tests for `GET /api/profile/summary` registered success and `GET /api/profile/history` registered success in `backend/tests/contract/profile-summary.contract.test.js`
+- [X] T014 [P] [US1] Add integration tests for static while-open, refresh/revisit behavior, and registered full-history retrieval in `backend/tests/integration/profile-summary.integration.test.js`
+- [X] T015 [P] [US1] Add frontend integration tests for registered profile snapshot rendering and explicit absence of filtering/sorting controls in `frontend/tests/integration/profile-page.integration.test.tsx`
 
 ### Implementation for User Story 1
 
-- [ ] T016 [P] [US1] Implement registered summary retrieval and 5-game cap logic in `backend/src/services/profileSummaryService.js`
-- [ ] T017 [US1] Implement registered summary route handler in `backend/src/api/profileRoutes.js`
-- [ ] T018 [P] [US1] Implement full history route handler for registered users and guest-forbidden history response in `backend/src/api/profileRoutes.js`
-- [ ] T019 [P] [US1] Implement frontend registered profile fetch flow for summary and full history retrieval in `frontend/src/services/profileApiClient.ts`
-- [ ] T020 [US1] Implement registered snapshot UI section and full-history view entry without filter/sort controls in `frontend/src/components/ProfilePage/ProfilePage.tsx`, with route wiring in `frontend/src/pages/ProfilePage.tsx`
-- [ ] T021 [US1] Implement explicit refresh trigger (manual action) and revisit trigger (navigation return) handling in `frontend/src/components/ProfilePage/ProfilePage.tsx`
-- [ ] T022 [US1] Add RecentGamesList component bundle in `frontend/src/components/RecentGamesList/RecentGamesList.tsx`, `frontend/src/components/RecentGamesList/RecentGamesList.test.tsx`, and `frontend/src/components/RecentGamesList/RecentGamesList.stories.tsx`
+- [X] T016 [P] [US1] Implement registered summary retrieval and 5-game cap logic in `backend/src/services/profileSummaryService.js`
+- [X] T017 [US1] Implement registered summary route handler in `backend/src/api/profileRoutes.js`
+- [X] T018 [P] [US1] Implement full history route handler for registered users and guest-forbidden history response in `backend/src/api/profileRoutes.js`
+- [X] T019 [P] [US1] Implement frontend registered profile fetch flow for summary and full history retrieval in `frontend/src/services/profileApiClient.ts`
+- [X] T020 [US1] Implement registered snapshot UI section and full-history view entry without filter/sort controls in `frontend/src/components/ProfilePage/ProfilePage.tsx`, with route wiring in `frontend/src/pages/ProfilePage.tsx`
+- [X] T021 [US1] Implement explicit refresh trigger (manual action) and revisit trigger (navigation return) handling in `frontend/src/components/ProfilePage/ProfilePage.tsx`
+- [X] T022 [US1] Add RecentGamesList component bundle in `frontend/src/components/RecentGamesList/RecentGamesList.tsx`, `frontend/src/components/RecentGamesList/RecentGamesList.test.tsx`, and `frontend/src/components/RecentGamesList/RecentGamesList.stories.tsx`
 
 **Checkpoint**: User Story 1 is independently functional and testable (MVP).
 
@@ -82,16 +82,16 @@
 
 ### Tests for User Story 2 (REQUIRED) ⚠️
 
-- [ ] T023 [P] [US2] Add contract tests for `GET /api/profile/summary` guest success payload and `GET /api/profile/history` guest forbidden behavior in `backend/tests/contract/profile-summary.contract.test.js`
-- [ ] T024 [P] [US2] Add integration test for guest summary behavior in `backend/tests/integration/profile-summary.integration.test.js`
-- [ ] T025 [P] [US2] Add frontend integration test for guest profile rendering in `frontend/tests/integration/profile-page.integration.test.tsx`
+- [X] T023 [P] [US2] Add contract tests for `GET /api/profile/summary` guest success payload and `GET /api/profile/history` guest forbidden behavior in `backend/tests/contract/profile-summary.contract.test.js`
+- [X] T024 [P] [US2] Add integration test for guest summary behavior in `backend/tests/integration/profile-summary.integration.test.js`
+- [X] T025 [P] [US2] Add frontend integration test for guest profile rendering in `frontend/tests/integration/profile-page.integration.test.tsx`
 
 ### Implementation for User Story 2
 
-- [ ] T026 [P] [US2] Implement guest summary mapping logic (default ELO, 0-0, no recent games) in `backend/src/services/profileSummaryService.js`
-- [ ] T027 [US2] Implement guest-aware summary route branching in `backend/src/api/profileRoutes.js`
-- [ ] T028 [P] [US2] Implement frontend guest profile formatting logic in `frontend/src/services/profileApiClient.ts`
-- [ ] T029 [US2] Implement guest snapshot UI state in `frontend/src/components/ProfilePage/ProfilePage.tsx`
+- [X] T026 [P] [US2] Implement guest summary mapping logic (default ELO, 0-0, no recent games) in `backend/src/services/profileSummaryService.js`
+- [X] T027 [US2] Implement guest-aware summary route branching in `backend/src/api/profileRoutes.js`
+- [X] T028 [P] [US2] Implement frontend guest profile formatting logic in `frontend/src/services/profileApiClient.ts`
+- [X] T029 [US2] Implement guest snapshot UI state in `frontend/src/components/ProfilePage/ProfilePage.tsx`
 
 **Checkpoint**: User Story 2 is independently functional and testable.
 
@@ -105,18 +105,18 @@
 
 ### Tests for User Story 3 (REQUIRED) ⚠️
 
-- [ ] T030 [P] [US3] Add contract tests for partial (`206`) and unavailable (`503`) responses in `backend/tests/contract/profile-summary.contract.test.js`
-- [ ] T031 [P] [US3] Add contract tests for invalid/expired session denial (`401`) and post-expiry refresh denial in `backend/tests/contract/profile-summary.contract.test.js`
-- [ ] T032 [P] [US3] Add backend integration tests for retrieval failure and partial-data flows in `backend/tests/integration/profile-summary.integration.test.js`
-- [ ] T033 [P] [US3] Add frontend integration tests for error/partial/recovery UI states in `frontend/tests/integration/profile-page.integration.test.tsx`
+- [X] T030 [P] [US3] Add contract tests for partial (`206`) and unavailable (`503`) responses in `backend/tests/contract/profile-summary.contract.test.js`
+- [X] T031 [P] [US3] Add contract tests for invalid/expired session denial (`401`) and post-expiry refresh denial in `backend/tests/contract/profile-summary.contract.test.js`
+- [X] T032 [P] [US3] Add backend integration tests for retrieval failure and partial-data flows in `backend/tests/integration/profile-summary.integration.test.js`
+- [X] T033 [P] [US3] Add frontend integration tests for error/partial/recovery UI states in `frontend/tests/integration/profile-page.integration.test.tsx`
 
 ### Implementation for User Story 3
 
-- [ ] T034 [P] [US3] Implement partial and unavailable outcome mapping in `backend/src/services/profileErrorStateService.js`
-- [ ] T035 [US3] Implement invalid/expired session denial and recovery-action payloads in `backend/src/api/profileRoutes.js`
-- [ ] T036 [US3] Implement session-expiry-while-open enforcement on next refresh/revisit in `backend/src/services/profileSummaryService.js`
-- [ ] T037 [P] [US3] Implement frontend error and partial-data rendering states in `frontend/src/components/ProfilePage/ProfilePage.tsx`
-- [ ] T038 [US3] Implement frontend invalid-session and session-expiry recovery prompts in `frontend/src/components/ProfilePage/ProfilePage.tsx`
+- [X] T034 [P] [US3] Implement partial and unavailable outcome mapping in `backend/src/services/profileErrorStateService.js`
+- [X] T035 [US3] Implement invalid/expired session denial and recovery-action payloads in `backend/src/api/profileRoutes.js`
+- [X] T036 [US3] Implement session-expiry-while-open enforcement on next refresh/revisit in `backend/src/services/profileSummaryService.js`
+- [X] T037 [P] [US3] Implement frontend error and partial-data rendering states in `frontend/src/components/ProfilePage/ProfilePage.tsx`
+- [X] T038 [US3] Implement frontend invalid-session and session-expiry recovery prompts in `frontend/src/components/ProfilePage/ProfilePage.tsx`
 
 **Checkpoint**: User Story 3 is independently functional and testable.
 
@@ -126,11 +126,11 @@
 
 **Purpose**: Final consistency, documentation, and end-to-end quality checks across all stories.
 
-- [ ] T039 [P] Update feature documentation and traceability notes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/004-view-player-profile/quickstart.md` and add Storybook usage notes in `frontend/src/components/RecentGamesList/RecentGamesList.stories.tsx`
-- [ ] T040 [P] Add/refresh API contract examples for all profile outcomes (including history success/forbidden and session-expiry variants) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/004-view-player-profile/contracts/profile-summary-api.md`
+- [X] T039 [P] Update feature documentation and traceability notes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/004-view-player-profile/quickstart.md` and add Storybook usage notes in `frontend/src/components/RecentGamesList/RecentGamesList.stories.tsx`
+- [X] T040 [P] Add/refresh API contract examples for all profile outcomes (including history success/forbidden and session-expiry variants) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/004-view-player-profile/contracts/profile-summary-api.md`
 - [ ] T041 Run full backend and frontend test suites from `backend/` and `frontend/` using `npm test`
 - [ ] T042 Run lint checks from `backend/` and `frontend/` using `npm run lint`
-- [ ] T043 Run final requirements traceability review and publish `specs/004-view-player-profile/traceability-evidence.md` mapping FR-to-scenarios-to-AT coverage against `specs/004-view-player-profile/spec.md` and `ATs/AT-04.md`
+- [X] T043 Run final requirements traceability review and publish `specs/004-view-player-profile/traceability-evidence.md` mapping FR-to-scenarios-to-AT coverage against `specs/004-view-player-profile/spec.md` and `ATs/AT-04.md`
 
 ---
 
@@ -138,8 +138,8 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T045 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
-- [ ] T046 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [X] T045 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [X] T046 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
 
 ## Dependencies & Execution Order
 

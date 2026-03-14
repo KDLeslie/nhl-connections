@@ -109,3 +109,50 @@ export function seedSession(context, options) {
     updatedAt: createdAt
   });
 }
+
+/**
+ * Seed guest session state for protected guest-profile tests.
+ * @param {ReturnType<import('./test-app.js').createTestApp>['context']} context
+ * @param {{
+ *   createdAt?: string,
+ *   guestSessionId?: string,
+ *   modeAccess?: string[],
+ *   preferredMode?: string,
+ *   role?: 'guest_user'
+ * }} options
+ */
+export function seedGuestSession(context, options = {}) {
+  const createdAt = options.createdAt ?? '2026-03-14T12:00:00.000Z';
+  return context.models.guestSessionModel.create({
+    createdAt,
+    guestSessionId: options.guestSessionId,
+    modeAccess: options.modeAccess ?? ['ranked', 'casual', 'practice'],
+    preferredMode: options.preferredMode ?? 'ranked',
+    role: options.role ?? 'guest_user'
+  });
+}
+
+/**
+ * Seed deterministic match history for profile summary and history tests.
+ * @param {ReturnType<import('./test-app.js').createTestApp>['context']} context
+ * @param {{
+ *   accountId: string,
+ *   games: Array<{
+ *     gameId: string,
+ *     opponentLabel: string,
+ *     outcome: string,
+ *     playedAt: string
+ *   }>
+ * }} options
+ */
+export function seedMatchHistory(context, options) {
+  return options.games.map((game) =>
+    context.models.playerMatchHistoryModel.create({
+      accountId: options.accountId,
+      gameId: game.gameId,
+      opponentLabel: game.opponentLabel,
+      outcome: game.outcome,
+      playedAt: game.playedAt
+    })
+  );
+}

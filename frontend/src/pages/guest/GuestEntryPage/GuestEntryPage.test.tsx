@@ -8,6 +8,8 @@ import { GuestEntryPage } from './GuestEntryPage';
 describe('GuestEntryPage', () => {
   it('starts a guest session successfully and ends it from the active state', async () => {
     const user = userEvent.setup();
+    const onSessionActivated = vi.fn();
+    const onSessionCleared = vi.fn();
     const startSession = vi.fn().mockResolvedValue({
       gameSessionId: 'game-1',
       gameStatus: 'active',
@@ -20,7 +22,14 @@ describe('GuestEntryPage', () => {
       kind: 'ended'
     });
 
-    render(<GuestEntryPage endSession={endSession} startSession={startSession} />);
+    render(
+      <GuestEntryPage
+        endSession={endSession}
+        onSessionActivated={onSessionActivated}
+        onSessionCleared={onSessionCleared}
+        startSession={startSession}
+      />
+    );
 
     await user.selectOptions(screen.getByLabelText(/gameplay mode/i), 'casual');
     await user.click(screen.getByRole('button', { name: /play as guest/i }));
@@ -40,6 +49,11 @@ describe('GuestEntryPage', () => {
       ).toBeInTheDocument();
     });
     expect(endSession).toHaveBeenCalledWith('guest-1');
+    expect(onSessionActivated).toHaveBeenCalledWith({
+      guestSessionId: 'guest-1',
+      playerType: 'guest_user'
+    });
+    expect(onSessionCleared).toHaveBeenCalledTimes(1);
   });
 
   it('handles retry failure and termination states gracefully', async () => {
@@ -133,6 +147,54 @@ describe('GuestEntryPage', () => {
       expect(
         screen.getByText('The guest retry could not be completed. Start a new guest session.')
       ).toBeInTheDocument();
+    });
+  });
+
+  it('activates the guest session after a successful retry', async () => {
+    const user = userEvent.setup();
+    const onSessionActivated = vi.fn();
+    const startSession = vi.fn().mockResolvedValue({
+      errorCode: 'GAME_START_FAILED_INITIAL',
+      guestSessionId: 'guest-safe-retry-success',
+      guestSessionStatus: 'retry_pending',
+      kind: 'safe_retry',
+      message: 'Retry from the guest entry point.',
+      retryWindow: {
+        allowedAttempts: 2,
+        expiresInSeconds: 180,
+        remainingAttempts: 1
+      },
+      safeRetryState: true
+    });
+    const retrySession = vi.fn().mockResolvedValue({
+      gameSessionId: 'game-retried',
+      gameStatus: 'active',
+      guestSessionId: 'guest-safe-retry-success',
+      kind: 'success',
+      modeAccess: ['ranked'],
+      role: 'guest_user'
+    });
+
+    render(
+      <GuestEntryPage
+        onSessionActivated={onSessionActivated}
+        retrySession={retrySession}
+        startSession={startSession}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /play as guest/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('guest-safe-retry-state')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /retry game start/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('guest-active-state')).toBeInTheDocument();
+    });
+    expect(onSessionActivated).toHaveBeenCalledWith({
+      guestSessionId: 'guest-safe-retry-success',
+      playerType: 'guest_user'
     });
   });
 

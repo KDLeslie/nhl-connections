@@ -1,10 +1,119 @@
-/* Purpose: Verify the runnable frontend app renders the guest, registration, and login shell. */
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+/* Purpose: Verify the runnable frontend app wires guest and registered session context into the profile shell. */
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('./components/RegisterPage/RegisterPage', () => ({
+  RegisterPage() {
+    return <h1>Create Optional Account</h1>;
+  }
+}));
+
+vi.mock('./pages/guest/GuestEntryPage', () => ({
+  GuestEntryPage({
+    onSessionActivated,
+    onSessionCleared
+  }: {
+    onSessionActivated?: (session: { guestSessionId: string; playerType: 'guest_user' }) => void;
+    onSessionCleared?: () => void;
+  }) {
+    return (
+      <section>
+        <h1>Play as Guest</h1>
+        <button
+          onClick={() => {
+            onSessionActivated?.({
+              guestSessionId: 'guest-1',
+              playerType: 'guest_user'
+            });
+          }}
+          type="button"
+        >
+          Activate Guest
+        </button>
+        <button
+          onClick={() => {
+            onSessionCleared?.();
+          }}
+          type="button"
+        >
+          Clear Guest
+        </button>
+      </section>
+    );
+  }
+}));
+
+vi.mock('./pages/auth/LoginPage', () => ({
+  LoginPage({
+    onSessionActivated,
+    onSessionCleared
+  }: {
+    onSessionActivated?: (session: {
+      accountId: string;
+      playerType: 'registered_user';
+      sessionId: string;
+    }) => void;
+    onSessionCleared?: () => void;
+  }) {
+    return (
+      <section>
+        <h1>Secure Login</h1>
+        <button
+          onClick={() => {
+            onSessionActivated?.({
+              accountId: 'account-1',
+              playerType: 'registered_user',
+              sessionId: 'session-1'
+            });
+          }}
+          type="button"
+        >
+          Activate Registered
+        </button>
+        <button
+          onClick={() => {
+            onSessionCleared?.();
+          }}
+          type="button"
+        >
+          Clear Registered
+        </button>
+      </section>
+    );
+  }
+}));
+
+vi.mock('./pages/ProfilePage', () => ({
+  ProfilePage({
+    sessionContext
+  }: {
+    sessionContext?:
+      | {
+          guestSessionId: string;
+          playerType: 'guest_user';
+        }
+      | {
+          playerType: 'registered_user';
+          sessionId: string;
+        }
+      | null;
+  }) {
+    return (
+      <section>
+        <h1>Player Profile</h1>
+        <p data-testid="profile-context">
+          {sessionContext ? JSON.stringify(sessionContext) : 'none'}
+        </p>
+      </section>
+    );
+  }
+}));
+
 import { App } from './App';
 
 describe('App', () => {
-  it('renders the guest entry, registration, and login demo shell', () => {
+  it('renders the guest entry, registration, login, and profile demo shell', () => {
     render(<App />);
 
     expect(
@@ -19,5 +128,31 @@ describe('App', () => {
       screen.getByRole('heading', { level: 1, name: /create optional account/i })
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^secure login$/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /^player profile$/i })).toBeInTheDocument();
+  });
+
+  it('updates and clears the profile session context for guest and registered flows', () => {
+    render(<App />);
+
+    expect(screen.getByTestId('profile-context')).toHaveTextContent('none');
+
+    fireEvent.click(screen.getByRole('button', { name: /activate guest/i }));
+    expect(screen.getByTestId('profile-context')).toHaveTextContent('"playerType":"guest_user"');
+
+    fireEvent.click(screen.getByRole('button', { name: /clear registered/i }));
+    expect(screen.getByTestId('profile-context')).toHaveTextContent('"playerType":"guest_user"');
+
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+    expect(screen.getByTestId('profile-context')).toHaveTextContent('"playerType":"registered_user"');
+
+    fireEvent.click(screen.getByRole('button', { name: /clear guest/i }));
+    expect(screen.getByTestId('profile-context')).toHaveTextContent('"playerType":"registered_user"');
+
+    fireEvent.click(screen.getByRole('button', { name: /clear registered/i }));
+    expect(screen.getByTestId('profile-context')).toHaveTextContent('none');
+
+    fireEvent.click(screen.getByRole('button', { name: /activate guest/i }));
+    fireEvent.click(screen.getByRole('button', { name: /clear guest/i }));
+    expect(screen.getByTestId('profile-context')).toHaveTextContent('none');
   });
 });

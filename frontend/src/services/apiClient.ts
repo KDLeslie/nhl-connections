@@ -10,7 +10,7 @@ export interface ApiClientResponse<TResponse> {
  */
 async function requestJson<TResponse>(
   path: string,
-  method: 'DELETE' | 'POST',
+  method: 'DELETE' | 'GET' | 'POST',
   payload?: unknown,
   headers: Record<string, string> = {}
 ): Promise<ApiClientResponse<TResponse>> {
@@ -55,4 +55,14 @@ export async function deleteJson<TResponse>(
   headers: Record<string, string> = {}
 ): Promise<ApiClientResponse<TResponse>> {
   return requestJson(path, 'DELETE', undefined, headers);
+}
+
+/**
+ * Send a JSON GET request and return both the parsed body and the HTTP status.
+ */
+export async function getJson<TResponse>(
+  path: string,
+  headers: Record<string, string> = {}
+): Promise<ApiClientResponse<TResponse>> {
+  return requestJson(path, 'GET', undefined, headers);
 }

@@ -24,6 +24,27 @@ Define externally visible profile-view contract behavior for registered and gues
   - `snapshotCapturedAt` (timestamp)
   - `autoRefreshEnabled` = `false`
 
+**Example**
+
+```json
+{
+  "playerType": "registered_user",
+  "eloRating": 1460,
+  "wins": 9,
+  "losses": 4,
+  "recentGames": [
+    {
+      "gameId": "game-123",
+      "playedAt": "2026-03-14T12:00:00.000Z",
+      "outcome": "win",
+      "opponentLabel": "Recent Opponent"
+    }
+  ],
+  "snapshotCapturedAt": "2026-03-14T12:05:00.000Z",
+  "autoRefreshEnabled": false
+}
+```
+
 #### Success Response: Guest Player
 
 - **Status**: `200 OK`
@@ -36,6 +57,20 @@ Define externally visible profile-view contract behavior for registered and gues
   - `snapshotCapturedAt` (timestamp)
   - `autoRefreshEnabled` = `false`
 
+**Example**
+
+```json
+{
+  "playerType": "guest_user",
+  "eloRating": 1000,
+  "wins": 0,
+  "losses": 0,
+  "recentGames": [],
+  "snapshotCapturedAt": "2026-03-14T12:05:00.000Z",
+  "autoRefreshEnabled": false
+}
+```
+
 #### Partial Data Response
 
 - **Status**: `206 Partial Content`
@@ -46,6 +81,24 @@ Define externally visible profile-view contract behavior for registered and gues
   - `message` (string indicating unavailable profile portions)
   - `snapshotCapturedAt` (timestamp)
 
+**Example**
+
+```json
+{
+  "playerType": "registered_user",
+  "availableData": {
+    "eloRating": 1400,
+    "wins": 6,
+    "losses": 2
+  },
+  "missingFields": [
+    "recentGames"
+  ],
+  "message": "Some profile details are currently unavailable.",
+  "snapshotCapturedAt": "2026-03-14T12:10:00.000Z"
+}
+```
+
 #### Invalid or Expired Session
 
 - **Status**: `401 Unauthorized`
@@ -53,6 +106,16 @@ Define externally visible profile-view contract behavior for registered and gues
   - `errorCode` = `PROFILE_ACCESS_DENIED_SESSION_INVALID`
   - `message` (string)
   - `recoveryAction` (`relogin` or `start_new_guest_session`)
+
+**Example**
+
+```json
+{
+  "errorCode": "PROFILE_ACCESS_DENIED_SESSION_INVALID",
+  "message": "Your registered session is invalid or expired. Please log in again to view your profile.",
+  "recoveryAction": "relogin"
+}
+```
 
 #### Profile Retrieval Failure
 
@@ -62,6 +125,17 @@ Define externally visible profile-view contract behavior for registered and gues
   - `message` (string)
   - `retryable` = `true`
   - `retryHint` = `refresh_or_revisit_profile`
+
+**Example**
+
+```json
+{
+  "errorCode": "PROFILE_UNAVAILABLE",
+  "message": "Profile data is temporarily unavailable.",
+  "retryable": true,
+  "retryHint": "refresh_or_revisit_profile"
+}
+```
 
 ### 2) Get Full Profile Game History
 
@@ -77,12 +151,38 @@ Define externally visible profile-view contract behavior for registered and gues
   - `games` (array of all historical game records)
   - `retrievedAt` (timestamp)
 
+**Example**
+
+```json
+{
+  "accountId": "account-1",
+  "games": [
+    {
+      "gameId": "game-123",
+      "playedAt": "2026-03-14T12:00:00.000Z",
+      "outcome": "win",
+      "opponentLabel": "Recent Opponent"
+    }
+  ],
+  "retrievedAt": "2026-03-14T12:30:00.000Z"
+}
+```
+
 #### Guest Access Rejected
 
 - **Status**: `403 Forbidden`
 - **Body**:
   - `errorCode` = `PROFILE_HISTORY_REGISTERED_ONLY`
   - `message` (string)
+
+**Example**
+
+```json
+{
+  "errorCode": "PROFILE_HISTORY_REGISTERED_ONLY",
+  "message": "Only registered players can view full profile history."
+}
+```
 
 ## Quantified Policy Rules
 

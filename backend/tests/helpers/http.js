@@ -177,3 +177,31 @@ export async function getProtectedGameplay(baseUrl, headers = {}) {
     url: '/api/auth/protected/gameplay'
   });
 }
+
+/**
+ * Request the player profile summary with the provided session headers.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function getProfileSummary(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: '/api/profile/summary'
+  });
+}
+
+/**
+ * Request the player full profile history with the provided session headers.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function getProfileHistory(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: '/api/profile/history'
+  });
+}
