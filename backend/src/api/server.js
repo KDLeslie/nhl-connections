@@ -5,6 +5,10 @@ import dotenv from 'dotenv';
 import express from 'express';
 import { createAuthRouter } from './auth/routes.js';
 import { createGraphIngestionRouter } from './admin/graph-ingestion-routes.js';
+import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
+import { createMatchRouter } from './matches/routes.js';
+import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
+import { createSubmissionsController } from './matches/submissionsController.js';
 import { createSecurityEventLogger } from '../observability/security-events.js';
 import { createRegistrationMetrics } from '../observability/registration-metrics.js';
 import { getAuthPolicy } from '../config/authPolicy.js';
@@ -41,6 +45,13 @@ import { createGraphIngestionService } from '../services/graph-ingestion-service
 import { createGraphMaintenanceObservabilityService } from '../services/graph-maintenance-observability-service.js';
 import { createGraphMaintenanceRequestValidator } from '../services/graph-maintenance-request-validator.js';
 import { createGraphRecoveryService } from '../services/graph-recovery-service.js';
+import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
+import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
+import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
+import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
+import { createPlayerIdentityResolutionService } from '../services/validation/playerIdentityResolutionService.js';
+import { createValidationEvidenceService } from '../services/validation/validationEvidenceService.js';
+import { createValidationLatencyMetricsService } from '../services/validation/validationLatencyMetricsService.js';
 import { createProfileDataAccessService } from '../services/profileDataAccessService.js';
 import { createProfileErrorStateService } from '../services/profileErrorStateService.js';
 import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
@@ -275,6 +286,41 @@ export function createApp(options = {}) {
     graphIngestionService,
     playerRelationshipRepository
   });
+  const matchRuntimeService = createMatchRuntimeService({
+    clock
+  });
+  const playerIdentityResolutionService = createPlayerIdentityResolutionService({
+    playerRelationshipRepository
+  });
+  const nhlEvidenceLookupService = createNhlEvidenceLookupService({
+    graphIngestionService,
+    playerRelationshipRepository
+  });
+  const validationEvidenceService = createValidationEvidenceService({
+    clock
+  });
+  const connectionValidationPublisher = createConnectionValidationPublisher();
+  const validationLatencyMetricsService = createValidationLatencyMetricsService();
+  const connectionValidationService = createConnectionValidationService({
+    clock,
+    connectionValidationPublisher,
+    matchRuntimeService,
+    nhlEvidenceLookupService,
+    playerIdentityResolutionService,
+    validationEvidenceService,
+    validationLatencyMetricsService
+  });
+  const matchSubmissionAuthGuard = createMatchSubmissionAuthGuard({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchRuntimeService
+  });
+  const submissionsController = createSubmissionsController({
+    connectionValidationService
+  });
+  const evidenceReferenceController = createEvidenceReferenceController({
+    connectionValidationService
+  });
 
   app.use(express.json());
   app.use('/api/admin/graph-ingestion', createGraphIngestionRouter({
@@ -303,6 +349,11 @@ export function createApp(options = {}) {
   app.use('/api/internal/validation', createValidationRelationshipRouter({
     graphMaintenanceRequestValidator,
     playerRelationshipQueryService
+  }));
+  app.use('/api/matches', createMatchRouter({
+    evidenceReferenceController,
+    matchSubmissionAuthGuard,
+    submissionsController
   }));
   app.use('/api/players', createRegistrationRouter({
     clock,
@@ -390,6 +441,21 @@ export function createApp(options = {}) {
       graphMaintenanceRequestValidator,
       graphRecoveryService,
       playerRelationshipQueryService
+    }
+  };
+  app.locals.validationContext = {
+    clock,
+    realtime: {
+      connectionValidationPublisher
+    },
+    services: {
+      connectionValidationService,
+      matchRuntimeService,
+      matchSubmissionAuthGuard,
+      nhlEvidenceLookupService,
+      playerIdentityResolutionService,
+      validationEvidenceService,
+      validationLatencyMetricsService
     }
   };
 

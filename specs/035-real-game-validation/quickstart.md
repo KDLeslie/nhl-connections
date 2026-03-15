@@ -92,3 +92,25 @@ Expected:
 - Research: `specs/035-real-game-validation/research.md`
 - Data model: `specs/035-real-game-validation/data-model.md`
 - Contract: `specs/035-real-game-validation/contracts/real-game-validation-api.md`
+
+## Implemented Surface
+
+- Submission endpoint: `POST /api/matches/{matchId}/submissions`
+- Evidence review endpoint: `GET /api/matches/{matchId}/submissions/{submissionId}/evidence-reference`
+- Authoritative event channel: `match/{matchId}/submission-feedback` with `submission_validation_result`
+
+## Automated Verification Map
+
+- `AT-35-01` acceptance and evidence review: `tests/contract/uc35-submit-accepted.contract.test.js`, `tests/integration/uc35-accept-evidence.int.test.js`, `tests/integration/uc35-evidence-review.int.test.js`, `tests/integration/uc35-accepted-convergence.int.test.js`
+- `AT-35-02` unsupported-connection rejection: `tests/contract/uc35-submit-rejected.contract.test.js`, `tests/integration/uc35-reject-and-ambiguity.int.test.js`
+- `AT-35-03` ambiguity blocking: `tests/contract/uc35-submit-ambiguous.contract.test.js`, `tests/integration/uc35-reject-and-ambiguity.int.test.js`
+- `AT-35-04` temporary-unavailable fail-closed behavior: `tests/contract/uc35-submit-unavailable.contract.test.js`, `tests/contract/uc35-validation-event.contract.test.js`, `tests/integration/uc35-unavailable-retry.int.test.js`, `tests/integration/uc35-unavailable-convergence.int.test.js`
+- `SC-006` latency instrumentation: `tests/integration/uc35-validation-latency.int.test.js` plus `backend/src/services/validation/validationLatencyMetricsService.js`
+- Player-facing UI/state coverage: `frontend/src/services/connectionValidationApi.test.ts`, `frontend/src/state/connectionValidationStore.test.ts`, `frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.accepted.test.tsx`, `frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.rejected.test.tsx`, `frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.unavailable.test.tsx`, `frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.test.tsx`, `frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.test.tsx`
+
+## Reviewer Commands
+
+```bash
+npm run test:coverage
+npm run lint
+```

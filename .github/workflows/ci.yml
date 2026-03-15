@@ -1,4 +1,4 @@
-name: Auth And Profile Quality Gate
+name: Repository Quality Gate
 
 on:
   pull_request:
@@ -78,6 +78,24 @@ jobs:
           backend/tests/unit/graph-maintenance.test.js
           backend/tests/contract/player-relationship-graph/*.test.js
           backend/tests/integration/player-relationship-graph/*.test.js
+
+      - name: Run UC-35 validation backend suites
+        run: >
+          node --test --test-concurrency=1
+          backend/tests/unit/uc35-validation-services.test.js
+          tests/contract/uc35-*.test.js
+          tests/integration/uc35-*.test.js
+
+      - name: Run UC-35 validation frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/connectionValidationApi.test.ts
+          src/state/connectionValidationStore.test.ts
+          src/components/gameplay/ValidationFeedback/ValidationFeedback.accepted.test.tsx
+          src/components/gameplay/ValidationFeedback/ValidationFeedback.rejected.test.tsx
+          src/components/gameplay/ValidationFeedback/ValidationFeedback.unavailable.test.tsx
+          src/components/gameplay/ValidationFeedback/ValidationFeedback.test.tsx
+          src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.test.tsx
 
       - name: Run backend coverage gate
         run: npm run coverage -w backend

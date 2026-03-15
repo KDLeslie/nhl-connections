@@ -11,10 +11,10 @@
 
 **Purpose**: Initialize UC-35 implementation scaffolding and shared test layout.
 
-- [ ] T001 Create UC-35 backend feature folders in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime`
-- [ ] T002 Create UC-35 frontend gameplay folders in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/services`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state`
-- [ ] T003 [P] Create UC-35 contract test files in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-accepted.contract.test.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-rejected.contract.test.js`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-unavailable.contract.test.js`
-- [ ] T004 [P] Create UC-35 integration test files in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-accept-evidence.int.test.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-reject-and-ambiguity.int.test.js`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-unavailable-retry.int.test.js`
+- [X] T001 Create UC-35 backend feature folders in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime`
+- [X] T002 Create UC-35 frontend gameplay folders in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/services`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state`
+- [X] T003 [P] Create UC-35 contract test files in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-accepted.contract.test.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-rejected.contract.test.js`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-unavailable.contract.test.js`
+- [X] T004 [P] Create UC-35 integration test files in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-accept-evidence.int.test.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-reject-and-ambiguity.int.test.js`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-unavailable-retry.int.test.js`
 
 ---
 
@@ -24,16 +24,16 @@
 
 **⚠️ CRITICAL**: Complete before any user story implementation begins.
 
-- [ ] T005 Implement UC-35 request/response schema definitions in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/schemas/connectionValidationSchemas.js`
-- [ ] T006 [P] Implement active-match session and role guard middleware in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/middleware/matchSubmissionAuthGuard.js`
-- [ ] T007 [P] Implement canonical identity normalization and resolution utility in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/playerIdentityResolutionService.js`
-- [ ] T008 [P] Implement NHL evidence lookup adapter in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/nhlEvidenceLookupService.js`
-- [ ] T009 Implement evidence-reference persistence service in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/validationEvidenceService.js`
-- [ ] T010 Implement authoritative validation outcome publisher in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
-- [ ] T011 Implement shared connection validation orchestration service in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`
-- [ ] T012 Implement frontend submission/result API client in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/services/connectionValidationApi.ts`
-- [ ] T013 [P] Implement frontend validation-result state store in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
-- [ ] T014 [P] Add UC-35 traceability notes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/035-real-game-validation/quickstart.md`
+- [X] T005 Implement UC-35 request/response schema definitions in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/schemas/connectionValidationSchemas.js`
+- [X] T006 [P] Implement active-match session and role guard middleware in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/middleware/matchSubmissionAuthGuard.js`
+- [X] T007 [P] Implement canonical identity normalization and resolution utility in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/playerIdentityResolutionService.js`
+- [X] T008 [P] Implement NHL evidence lookup adapter in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/nhlEvidenceLookupService.js`
+- [X] T009 Implement evidence-reference persistence service in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/validationEvidenceService.js`
+- [X] T010 Implement authoritative validation outcome publisher in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
+- [X] T011 Implement shared connection validation orchestration service in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`
+- [X] T012 Implement frontend submission/result API client in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/services/connectionValidationApi.ts`
+- [X] T013 [P] Implement frontend validation-result state store in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
+- [X] T014 [P] Add UC-35 traceability notes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/035-real-game-validation/quickstart.md`
 
 **Checkpoint**: Foundation complete; user stories can proceed.
 
@@ -47,26 +47,26 @@
 
 ### Tests for User Story 1 (REQUIRED)
 
-- [ ] T015 [P] [US1] Add contract test for accepted submission payload and evidence reference in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-accepted.contract.test.js`
-- [ ] T016 [P] [US1] Add integration test for evidence-backed acceptance and chain advancement in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-accept-evidence.int.test.js`
-- [ ] T017 [P] [US1] Add integration test for SC-006 timing measurement on accepted/rejected outcomes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-validation-latency.int.test.js`
-- [ ] T018 [P] [US1] Add component test for accepted validation feedback state in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.accepted.test.tsx`
-- [ ] T049 [P] [US1] Add contract test for participant and admin evidence-reference access rules in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-evidence-reference-access.contract.test.js`
-- [ ] T050 [P] [US1] Add integration test for participant evidence-review display flow in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-evidence-review.int.test.js`
-- [ ] T051 [P] [US1] Add integration test for authoritative multi-client acceptance convergence in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-accepted-convergence.int.test.js`
+- [X] T015 [P] [US1] Add contract test for accepted submission payload and evidence reference in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-accepted.contract.test.js`
+- [X] T016 [P] [US1] Add integration test for evidence-backed acceptance and chain advancement in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-accept-evidence.int.test.js`
+- [X] T017 [P] [US1] Add integration test for SC-006 timing measurement on accepted/rejected outcomes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-validation-latency.int.test.js`
+- [X] T018 [P] [US1] Add component test for accepted validation feedback state in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.accepted.test.tsx`
+- [X] T049 [P] [US1] Add contract test for participant and admin evidence-reference access rules in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-evidence-reference-access.contract.test.js`
+- [X] T050 [P] [US1] Add integration test for participant evidence-review display flow in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-evidence-review.int.test.js`
+- [X] T051 [P] [US1] Add integration test for authoritative multi-client acceptance convergence in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-accepted-convergence.int.test.js`
 
 ### Implementation for User Story 1
 
-- [ ] T019 [US1] Implement qualifying-evidence retrieval and acceptance path in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`
-- [ ] T020 [US1] Implement accepted submission endpoint behavior in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/submissionsController.js`
-- [ ] T021 [US1] Implement evidence-reference review endpoint in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/evidenceReferenceController.js`
-- [ ] T022 [US1] Emit authoritative accepted-result event and evidence metadata in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
-- [ ] T023 [US1] Implement ValidationFeedback component for accepted outcomes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.tsx`
-- [ ] T024 [US1] Add ValidationFeedback Storybook story for accepted evidence-backed outcomes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.stories.tsx`
-- [ ] T025 [US1] Integrate accepted validation-result state and evidence-reference fetch flow in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
-- [ ] T052 [US1] Implement participant/admin evidence-reference authorization checks in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/evidenceReferenceController.js`
-- [ ] T053 [US1] Implement player-facing evidence-review panel and open/close flow in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.tsx`
-- [ ] T054 [US1] Add Storybook story for the evidence-review panel in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.stories.tsx`
+- [X] T019 [US1] Implement qualifying-evidence retrieval and acceptance path in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`
+- [X] T020 [US1] Implement accepted submission endpoint behavior in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/submissionsController.js`
+- [X] T021 [US1] Implement evidence-reference review endpoint in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/evidenceReferenceController.js`
+- [X] T022 [US1] Emit authoritative accepted-result event and evidence metadata in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
+- [X] T023 [US1] Implement ValidationFeedback component for accepted outcomes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.tsx`
+- [X] T024 [US1] Add ValidationFeedback Storybook story for accepted evidence-backed outcomes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.stories.tsx`
+- [X] T025 [US1] Integrate accepted validation-result state and evidence-reference fetch flow in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
+- [X] T052 [US1] Implement participant/admin evidence-reference authorization checks in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/evidenceReferenceController.js`
+- [X] T053 [US1] Implement player-facing evidence-review panel and open/close flow in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.tsx`
+- [X] T054 [US1] Add Storybook story for the evidence-review panel in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.stories.tsx`
 
 **Checkpoint**: US1 is independently functional and testable (MVP).
 
@@ -80,19 +80,19 @@
 
 ### Tests for User Story 2 (REQUIRED)
 
-- [ ] T026 [P] [US2] Add contract test for no-evidence rejection semantics in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-rejected.contract.test.js`
-- [ ] T027 [P] [US2] Add contract test for ambiguous-identity blocked semantics in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-ambiguous.contract.test.js`
-- [ ] T028 [P] [US2] Add integration test for unsupported-connection rejection with unchanged state in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-reject-and-ambiguity.int.test.js`
-- [ ] T029 [P] [US2] Add component test for rejected and ambiguous validation feedback in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.rejected.test.tsx`
+- [X] T026 [P] [US2] Add contract test for no-evidence rejection semantics in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-rejected.contract.test.js`
+- [X] T027 [P] [US2] Add contract test for ambiguous-identity blocked semantics in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-ambiguous.contract.test.js`
+- [X] T028 [P] [US2] Add integration test for unsupported-connection rejection with unchanged state in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-reject-and-ambiguity.int.test.js`
+- [X] T029 [P] [US2] Add component test for rejected and ambiguous validation feedback in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.rejected.test.tsx`
 
 ### Implementation for User Story 2
 
-- [ ] T030 [US2] Implement no-evidence rejection and non-qualifying-candidate handling in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`
-- [ ] T031 [US2] Implement safe canonical-identity resolution and ambiguity blocking rules in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/playerIdentityResolutionService.js`
-- [ ] T032 [US2] Implement rejected and ambiguous submission endpoint responses in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/submissionsController.js`
-- [ ] T033 [US2] Emit rejected and blocked authoritative validation-result events in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
-- [ ] T034 [US2] Implement rejected and ambiguous feedback rendering in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.tsx`
-- [ ] T035 [US2] Integrate rejected and ambiguous validation state transitions in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
+- [X] T030 [US2] Implement no-evidence rejection and non-qualifying-candidate handling in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`
+- [X] T031 [US2] Implement safe canonical-identity resolution and ambiguity blocking rules in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/playerIdentityResolutionService.js`
+- [X] T032 [US2] Implement rejected and ambiguous submission endpoint responses in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/submissionsController.js`
+- [X] T033 [US2] Emit rejected and blocked authoritative validation-result events in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
+- [X] T034 [US2] Implement rejected and ambiguous feedback rendering in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.tsx`
+- [X] T035 [US2] Integrate rejected and ambiguous validation state transitions in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
 
 **Checkpoint**: US2 is independently functional and testable.
 
@@ -106,19 +106,19 @@
 
 ### Tests for User Story 3 (REQUIRED)
 
-- [ ] T036 [P] [US3] Add contract test for temporary-unavailable response semantics in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-unavailable.contract.test.js`
-- [ ] T037 [P] [US3] Add contract test for real-time validation-unavailable event payload in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-validation-event.contract.test.js`
-- [ ] T038 [P] [US3] Add integration test for unavailable outcome and unchanged authoritative state in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-unavailable-retry.int.test.js`
-- [ ] T039 [P] [US3] Add component test for temporary-unavailable feedback and recovery guidance in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.unavailable.test.tsx`
-- [ ] T055 [P] [US3] Add integration test for authoritative multi-client unavailable convergence in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-unavailable-convergence.int.test.js`
+- [X] T036 [P] [US3] Add contract test for temporary-unavailable response semantics in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-submit-unavailable.contract.test.js`
+- [X] T037 [P] [US3] Add contract test for real-time validation-unavailable event payload in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/contract/uc35-validation-event.contract.test.js`
+- [X] T038 [P] [US3] Add integration test for unavailable outcome and unchanged authoritative state in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-unavailable-retry.int.test.js`
+- [X] T039 [P] [US3] Add component test for temporary-unavailable feedback and recovery guidance in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.unavailable.test.tsx`
+- [X] T055 [P] [US3] Add integration test for authoritative multi-client unavailable convergence in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/tests/integration/uc35-unavailable-convergence.int.test.js`
 
 ### Implementation for User Story 3
 
-- [ ] T040 [US3] Implement temporary-unavailable dependency failure path in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`
-- [ ] T041 [US3] Implement temporary-unavailable endpoint response behavior in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/submissionsController.js`
-- [ ] T042 [US3] Emit temporary-unavailable authoritative validation-result events in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
-- [ ] T043 [US3] Implement temporary-unavailable feedback and resubmission guidance in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.tsx`
-- [ ] T044 [US3] Integrate temporary-unavailable and recovery-ready state handling in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
+- [X] T040 [US3] Implement temporary-unavailable dependency failure path in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`
+- [X] T041 [US3] Implement temporary-unavailable endpoint response behavior in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/submissionsController.js`
+- [X] T042 [US3] Emit temporary-unavailable authoritative validation-result events in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
+- [X] T043 [US3] Implement temporary-unavailable feedback and resubmission guidance in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.tsx`
+- [X] T044 [US3] Integrate temporary-unavailable and recovery-ready state handling in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
 
 **Checkpoint**: US3 is independently functional and testable.
 
@@ -128,11 +128,11 @@
 
 **Purpose**: Close cross-story quality, documentation, and validation gaps.
 
-- [ ] T045 [P] Add source-file purpose headers and function-level documentation in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/submissionsController.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/evidenceReferenceController.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/playerIdentityResolutionService.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/nhlEvidenceLookupService.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/validationEvidenceService.js`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
-- [ ] T046 [P] Add source-file purpose headers and component-level documentation in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.accepted.test.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.rejected.test.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.unavailable.test.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.stories.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.stories.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/services/connectionValidationApi.ts`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
-- [ ] T047 [P] Update reviewer-facing validation scenarios and traceability notes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/035-real-game-validation/quickstart.md`
-- [ ] T056 Implement authoritative validation latency instrumentation aligned to FR-014a in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/validationLatencyMetricsService.js`
-- [ ] T048 Run the UC-35 contract and integration suites and record execution notes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/validations/plans.md`
+- [X] T045 [P] Add source-file purpose headers and function-level documentation in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/submissionsController.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/api/matches/evidenceReferenceController.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/connectionValidationService.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/playerIdentityResolutionService.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/nhlEvidenceLookupService.js`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/validationEvidenceService.js`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/realtime/connectionValidationPublisher.js`
+- [X] T046 [P] Add source-file purpose headers and component-level documentation in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.accepted.test.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.rejected.test.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.unavailable.test.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.stories.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.stories.tsx`, `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/services/connectionValidationApi.ts`, and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/state/connectionValidationStore.ts`
+- [X] T047 [P] Update reviewer-facing validation scenarios and traceability notes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/035-real-game-validation/quickstart.md`
+- [X] T056 Implement authoritative validation latency instrumentation aligned to FR-014a in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/backend/src/services/validation/validationLatencyMetricsService.js`
+- [X] T048 Run the UC-35 contract and integration suites and record execution notes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/validations/plans.md`
 
 ---
 
@@ -140,8 +140,8 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T057 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
-- [ ] T058 [P] Add component-level test coverage for ValidationEvidencePanel, ValidationFeedback in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.test.tsx` and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.test.tsx`
+- [X] T057 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [X] T058 [P] Add component-level test coverage for ValidationEvidencePanel, ValidationFeedback in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.test.tsx` and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/frontend/src/components/gameplay/ValidationFeedback/ValidationFeedback.test.tsx`
 
 ## Dependencies & Execution Order
 
