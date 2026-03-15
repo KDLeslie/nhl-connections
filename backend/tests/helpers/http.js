@@ -424,6 +424,22 @@ export async function postPrivateLobbyConnect(baseUrl, lobbyId, headers = {}) {
 }
 
 /**
+ * Create a new public lobby.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postPublicLobbyCreate(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/lobbies/public'
+  });
+}
+
+/**
  * Submit a public-lobby matchmaking request.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, unknown>} payload

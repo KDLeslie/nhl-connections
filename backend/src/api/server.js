@@ -77,6 +77,7 @@ import { createLobbyInviteService } from '../services/lobbyInviteService.js';
 import { createLobbyParticipantService } from '../services/lobbyParticipantService.js';
 import { createLobbyRepository } from '../services/lobbyRepository.js';
 import { createMatchmakingService } from '../services/matchmakingService.js';
+import { createPublicLobbyCreateService } from '../services/publicLobbyCreateService.js';
 import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js';
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
@@ -361,6 +362,12 @@ export function createApp(options = {}) {
     publicLobbyEventsPublisher,
     testControls: options.testControls
   });
+  const publicLobbyCreateService = createPublicLobbyCreateService({
+    clock,
+    lobbyIdService,
+    lobbyRepository,
+    publicLobbyEventsPublisher
+  });
   const lobbyConnectService = createLobbyConnectService({
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
@@ -549,6 +556,7 @@ export function createApp(options = {}) {
   }));
   app.use('/api', createPublicLobbyRouter({
     idempotencyKeyMiddleware,
+    publicLobbyCreateService,
     joinAttemptService,
     lobbyRateLimitMiddleware,
     publicLobbyAuthGuard
@@ -668,6 +676,7 @@ export function createApp(options = {}) {
       lobbyRateLimitMiddleware,
       lobbyRepository,
       publicLobbyAuthGuard,
+      publicLobbyCreateService,
       requireRole
     }
   };

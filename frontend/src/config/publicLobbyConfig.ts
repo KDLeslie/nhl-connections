@@ -19,6 +19,7 @@ export const publicLobbyOptionLabels: Record<PublicLobbyNoLobbyOption, string> =
 export const PUBLIC_LOBBY_FRONTEND_CONFIG = Object.freeze({
   allowGuestContinuationOnAuthFailure: true,
   endpoints: {
+    create: '/api/lobbies/public',
     join: '/api/lobbies/public/join'
   },
   joinButtonLabel: 'Join Public Lobby',

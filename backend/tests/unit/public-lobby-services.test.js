@@ -20,8 +20,10 @@ import {
 } from '../../src/models/publicLobbyErrors.js';
 import { ROLES } from '../../src/security/roles.js';
 import { createJoinAttemptService } from '../../src/services/joinAttemptService.js';
+import { createLobbyIdService } from '../../src/services/lobbyIdService.js';
 import { createLobbyRepository } from '../../src/services/lobbyRepository.js';
 import { createMatchmakingService } from '../../src/services/matchmakingService.js';
+import { createPublicLobbyCreateService } from '../../src/services/publicLobbyCreateService.js';
 import {
   createPublicLobbyEventsPublisher,
   createPublicLobbyStreamId
@@ -903,4 +905,193 @@ test('join-attempt service falls back to the default clock when no override is s
 
   assert.equal(response.result, 'no_lobby');
   assert.equal(joinAttemptService.listMatchmakingRequests().length, 1);
+});
+
+test('public-lobby create service creates joinable lobbies, replays fresh idempotent requests, and rejects mismatches', () => {
+  const clock = createFakeClock('2026-03-15T18:00:00.000Z');
+  const publisher = createPublicLobbyEventsPublisher();
+  const repository = createLobbyRepository();
+  const lobbyIds = ['PUBLIC-CREATE-1', 'PUBLIC-CREATE-2', 'PUBLIC-CREATE-3'];
+  const createService = createPublicLobbyCreateService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyIdService: createLobbyIdService({
+      generateValue: () => lobbyIds.shift() ?? 'PUBLIC-FALLBACK'
+    }),
+    lobbyRepository: repository,
+    publicLobbyEventsPublisher: publisher
+  });
+
+  const guestCreated = createService.createPublicLobby({
+    idempotencyKey: 'create-key-1',
+    player: {
+      displayName: 'Guest-Skate',
+      guestSessionId: 'guest-1',
+      role: ROLES.GUEST_USER
+    },
+    preferences: createPreferences()
+  });
+
+  assert.equal(guestCreated.result, 'assigned');
+  assert.equal(guestCreated.assignment.lobbyId, 'PUBLIC-CREATE-1');
+  assert.equal(guestCreated.assignment.stateSnapshot.participants.length, 1);
+  assert.equal(repository.countLobbies(), 1);
+  assert.equal(
+    publisher.listPublishedEvents(createPublicLobbyStreamId({
+      guestSessionId: 'guest-1',
+      role: ROLES.GUEST_USER
+    })).length,
+    2
+  );
+
+  const replayed = createService.createPublicLobby({
+    idempotencyKey: 'create-key-1',
+    player: {
+      displayName: 'Guest-Skate',
+      guestSessionId: 'guest-1',
+      role: ROLES.GUEST_USER
+    },
+    preferences: createPreferences()
+  });
+  assert.deepEqual(replayed, guestCreated);
+  assert.equal(repository.countLobbies(), 1);
+
+  assert.throws(
+    () => {
+      createService.createPublicLobby({
+        idempotencyKey: 'create-key-1',
+        player: {
+          displayName: 'Guest-Skate',
+          guestSessionId: 'guest-1',
+          role: ROLES.GUEST_USER
+        },
+        preferences: createPreferences('us-east')
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.DUPLICATE_REQUEST, 409);
+      return true;
+    }
+  );
+
+  clock.advanceByMilliseconds(31_000);
+  const registeredCreated = createService.createPublicLobby({
+    idempotencyKey: 'create-key-1',
+    player: {
+      accountId: 'account-1',
+      displayName: 'account-1',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences()
+  });
+  assert.equal(registeredCreated.result, 'assigned');
+  assert.equal(registeredCreated.assignment.lobbyId, 'PUBLIC-CREATE-2');
+  assert.equal(repository.countLobbies(), 2);
+
+  const staleKeyGuestCreated = createService.createPublicLobby({
+    idempotencyKey: 'create-key-1',
+    player: {
+      displayName: 'Guest-Skate',
+      guestSessionId: 'guest-1',
+      role: ROLES.GUEST_USER
+    },
+    preferences: createPreferences()
+  });
+  assert.equal(staleKeyGuestCreated.assignment.lobbyId, 'PUBLIC-CREATE-3');
+  assert.equal(repository.countLobbies(), 3);
+});
+
+test('public-lobby create service reports service-unavailable errors when lobby creation cannot complete', () => {
+  const clock = createFakeClock('2026-03-15T18:00:00.000Z');
+  const publisher = createPublicLobbyEventsPublisher();
+  const player = {
+    accountId: 'account-1',
+    displayName: 'account-1',
+    role: ROLES.REGISTERED_USER
+  };
+
+  const collisionService = createPublicLobbyCreateService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyIdService: {
+      generateUniqueLobbyId() {
+        throw new Error('LOBBY_ID_COLLISION');
+      }
+    },
+    lobbyRepository: createLobbyRepository(),
+    publicLobbyEventsPublisher: publisher
+  });
+
+  assert.throws(
+    () => {
+      collisionService.createPublicLobby({
+        player,
+        preferences: createPreferences()
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.SERVICE_UNAVAILABLE, 503);
+      return true;
+    }
+  );
+
+  const failedCreateService = createPublicLobbyCreateService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyIdService: {
+      generateUniqueLobbyId() {
+        return 'PUBLIC-FAIL';
+      }
+    },
+    lobbyRepository: {
+      createLobby() {
+        return null;
+      },
+      exists() {
+        return false;
+      }
+    },
+    publicLobbyEventsPublisher: publisher
+  });
+
+  assert.throws(
+    () => {
+      failedCreateService.createPublicLobby({
+        player,
+        preferences: createPreferences()
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.SERVICE_UNAVAILABLE, 503);
+      return true;
+    }
+  );
+});
+
+test('public-lobby create service falls back to the default clock when no override is supplied', () => {
+  const publisher = createPublicLobbyEventsPublisher();
+  const createService = createPublicLobbyCreateService({
+    lobbyIdService: {
+      generateUniqueLobbyId() {
+        return 'PUBLIC-DEFAULT-CLOCK';
+      }
+    },
+    lobbyRepository: createLobbyRepository(),
+    publicLobbyEventsPublisher: publisher
+  });
+
+  const response = createService.createPublicLobby({
+    player: {
+      accountId: 'account-default-clock',
+      displayName: 'account-default-clock',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences()
+  });
+
+  assert.equal(response.result, 'assigned');
+  assert.equal(response.assignment.lobbyId, 'PUBLIC-DEFAULT-CLOCK');
 });

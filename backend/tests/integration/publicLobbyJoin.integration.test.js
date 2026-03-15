@@ -1,7 +1,7 @@
 /* Purpose: Verify UC-18 join-public-lobby success, no-lobby, auth, retry, and cleanup flows end to end. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { postPublicLobbyJoin } from '../helpers/http.js';
+import { postPublicLobbyCreate, postPublicLobbyJoin } from '../helpers/http.js';
 import { createPublicLobbyHarness } from '../helpers/public-lobby-harness.js';
 
 test('registered and guest players can join a compatible public lobby and receive synchronized state', async () => {
@@ -64,6 +64,56 @@ test('registered and guest players can join a compatible public lobby and receiv
     assert.equal(guestJoin.status, 200);
     assert.equal(guestJoin.body.result, 'assigned');
     assert.equal(guestJoin.body.assignment.stateSnapshot.participants.length, 3);
+  } finally {
+    await harness.close();
+  }
+});
+
+test('guest players can create a public lobby that another session can join', async () => {
+  const harness = await createPublicLobbyHarness();
+
+  try {
+    const createdLobby = await postPublicLobbyCreate(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      harness.guestHeaders
+    );
+
+    assert.equal(createdLobby.status, 201);
+    assert.equal(createdLobby.body.result, 'assigned');
+    assert.equal(createdLobby.body.assignment.stateSnapshot.participants.length, 1);
+
+    const joinedLobby = await postPublicLobbyJoin(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      harness.registeredHeaders
+    );
+
+    assert.equal(joinedLobby.status, 200);
+    assert.equal(joinedLobby.body.result, 'assigned');
+    assert.equal(
+      joinedLobby.body.assignment.lobbyId,
+      createdLobby.body.assignment.lobbyId
+    );
+    assert.equal(joinedLobby.body.assignment.stateSnapshot.participants.length, 2);
   } finally {
     await harness.close();
   }

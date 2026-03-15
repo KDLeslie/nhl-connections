@@ -1,4 +1,4 @@
-/* Purpose: Map UC-18 public-lobby join responses into stable UI-friendly result unions. */
+/* Purpose: Map UC-18 public-lobby join and create responses into stable UI-friendly result unions. */
 import { defaultPublicLobbyPreferences, PUBLIC_LOBBY_FRONTEND_CONFIG } from '../config/publicLobbyConfig';
 import type { ProfileSessionContext } from './profileApiClient';
 import { postJson } from './apiClient';
@@ -95,14 +95,15 @@ function mapErrorResponse(
   };
 }
 
-/**
- * Join a public lobby using the supplied player session and matchmaking preferences.
- */
-export async function joinPublicLobby({
+async function postPublicLobbyRequest({
+  endpoint,
+  expectedSuccessStatuses,
   idempotencyKey,
-  preferences = defaultPublicLobbyPreferences,
+  preferences,
   sessionContext
 }: {
+  endpoint: string;
+  expectedSuccessStatuses: number[];
   idempotencyKey?: string;
   preferences?: PublicLobbyMatchmakingPreferences;
   sessionContext: ProfileSessionContext | null;
@@ -118,7 +119,7 @@ export async function joinPublicLobby({
   const response = await postJson<
     PublicLobbyJoinApiErrorPayload | PublicLobbyJoinApiSuccessPayload
   >(
-    PUBLIC_LOBBY_FRONTEND_CONFIG.endpoints.join,
+    endpoint,
     {
       preferences
     },
@@ -128,7 +129,7 @@ export async function joinPublicLobby({
     }
   );
 
-  if (response.status === 200) {
+  if (expectedSuccessStatuses.includes(response.status)) {
     return mapSuccessResponse(response.data as PublicLobbyJoinApiSuccessPayload);
   }
 
@@ -140,4 +141,46 @@ export async function joinPublicLobby({
   }
 
   throw new Error('Unexpected public lobby join response received from the server.');
+}
+
+/**
+ * Join a public lobby using the supplied player session and matchmaking preferences.
+ */
+export async function joinPublicLobby({
+  idempotencyKey,
+  preferences = defaultPublicLobbyPreferences,
+  sessionContext
+}: {
+  idempotencyKey?: string;
+  preferences?: PublicLobbyMatchmakingPreferences;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PublicLobbyJoinResult> {
+  return postPublicLobbyRequest({
+    endpoint: PUBLIC_LOBBY_FRONTEND_CONFIG.endpoints.join,
+    expectedSuccessStatuses: [200],
+    idempotencyKey,
+    preferences,
+    sessionContext
+  });
+}
+
+/**
+ * Create a public lobby with the supplied player session and preferences.
+ */
+export async function createPublicLobby({
+  idempotencyKey,
+  preferences = defaultPublicLobbyPreferences,
+  sessionContext
+}: {
+  idempotencyKey?: string;
+  preferences?: PublicLobbyMatchmakingPreferences;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PublicLobbyJoinResult> {
+  return postPublicLobbyRequest({
+    endpoint: PUBLIC_LOBBY_FRONTEND_CONFIG.endpoints.create,
+    expectedSuccessStatuses: [200, 201],
+    idempotencyKey,
+    preferences,
+    sessionContext
+  });
 }

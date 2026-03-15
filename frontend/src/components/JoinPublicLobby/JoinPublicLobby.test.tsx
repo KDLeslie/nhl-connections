@@ -76,6 +76,7 @@ describe('JoinPublicLobby', () => {
       message: 'No compatible public lobby is available right now.',
       options: ['continue_search', 'create_new_lobby', 'return_main_menu'] as const
     };
+    const createLobby = vi.fn().mockResolvedValue(createAssignedResult(1, 4));
     const joinLobby = vi
       .fn()
       .mockResolvedValueOnce(noLobbyResult)
@@ -87,6 +88,7 @@ describe('JoinPublicLobby', () => {
 
     render(
       <JoinPublicLobby
+        createLobby={createLobby}
         joinLobby={joinLobby}
         onCreatePublicLobby={onCreatePublicLobby}
         onReturnToMainMenu={onReturnToMainMenu}
@@ -116,6 +118,10 @@ describe('JoinPublicLobby', () => {
       screen.getByText(/creating a new public lobby requires explicit confirmation/i)
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /confirm create public lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('public-lobby-assignment')).toBeInTheDocument();
+    });
+    expect(createLobby).toHaveBeenCalledTimes(1);
     expect(onCreatePublicLobby).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
@@ -125,6 +131,49 @@ describe('JoinPublicLobby', () => {
     await user.click(screen.getByRole('button', { name: /return to main menu/i }));
     expect(onReturnToMainMenu).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/returned to the main menu/i)).toBeInTheDocument();
+  });
+
+  it('renders create-lobby failures without firing the success callback', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue({
+      kind: 'no_lobby' as const,
+      message: 'No compatible public lobby is available right now.',
+      options: ['create_new_lobby'] as const
+    });
+    const createLobby = vi.fn().mockResolvedValue({
+      errorCode: 'SERVICE_UNAVAILABLE',
+      kind: 'error' as const,
+      message: 'Unable to create a public lobby right now.',
+      retryable: true
+    });
+    const onCreatePublicLobby = vi.fn();
+
+    render(
+      <JoinPublicLobby
+        createLobby={createLobby}
+        joinLobby={joinLobby}
+        onCreatePublicLobby={onCreatePublicLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /create new lobby/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /create new lobby/i }));
+    await user.click(screen.getByRole('button', { name: /confirm create public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /unable to create a public lobby right now/i
+      );
+    });
+    expect(onCreatePublicLobby).not.toHaveBeenCalled();
   });
 
   it('shows retry UI for late-join denials and full-lobby assignments', async () => {

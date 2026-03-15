@@ -1,6 +1,6 @@
 /* Purpose: Verify the public-lobby API client maps registered, guest, retry, and auth-failure branches. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { joinPublicLobby } from './publicLobbyApi';
+import { createPublicLobby, joinPublicLobby } from './publicLobbyApi';
 
 describe('publicLobbyApi', () => {
   afterEach(() => {
@@ -113,6 +113,106 @@ describe('publicLobbyApi', () => {
             timerRules: 'standard'
           },
           stateVersion: 2
+        }
+      },
+      kind: 'assigned'
+    });
+  });
+
+  it('creates a public lobby for a guest player and accepts 201 responses', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          assignment: {
+            assignmentId: 'assignment-create-1',
+            connectToken: 'connect-create-1',
+            idempotencyWindowSeconds: 30,
+            lobbyId: 'PUBLIC-CREATE-1',
+            participantId: 'participant-create-1',
+            stateSnapshot: {
+              capturedAt: '2026-03-15T18:00:00.000Z',
+              lobbyId: 'PUBLIC-CREATE-1',
+              participants: [
+                {
+                  displayName: 'Guest-Skate',
+                  participantId: 'participant-create-1',
+                  ready: false
+                }
+              ],
+              readyStatus: {
+                'participant-create-1': false
+              },
+              settings: {
+                maxPlayers: 4,
+                ruleVariants: ['captains_pick'],
+                timerRules: 'standard'
+              },
+              stateVersion: 1
+            }
+          },
+          result: 'assigned'
+        }),
+        {
+          status: 201
+        }
+      )
+    );
+    const customPreferences = {
+      region: 'us-east',
+      settings: {
+        maxPlayers: 4,
+        ruleVariants: ['captains_pick'] as const,
+        timerRules: 'standard' as const
+      }
+    };
+
+    const result = await createPublicLobby({
+      idempotencyKey: 'create-public-1',
+      preferences: customPreferences,
+      sessionContext: {
+        guestSessionId: 'guest-1',
+        playerType: 'guest_user'
+      }
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/lobbies/public', {
+      body: JSON.stringify({
+        preferences: customPreferences
+      }),
+      headers: {
+        'Idempotency-Key': 'create-public-1',
+        'content-type': 'application/json',
+        'x-guest-session-id': 'guest-1',
+        'x-player-role': 'guest_user'
+      },
+      method: 'POST'
+    });
+    expect(result).toEqual({
+      assignment: {
+        assignmentId: 'assignment-create-1',
+        connectToken: 'connect-create-1',
+        idempotencyWindowSeconds: 30,
+        lobbyId: 'PUBLIC-CREATE-1',
+        participantId: 'participant-create-1',
+        stateSnapshot: {
+          capturedAt: '2026-03-15T18:00:00.000Z',
+          lobbyId: 'PUBLIC-CREATE-1',
+          participants: [
+            {
+              displayName: 'Guest-Skate',
+              participantId: 'participant-create-1',
+              ready: false
+            }
+          ],
+          readyStatus: {
+            'participant-create-1': false
+          },
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          },
+          stateVersion: 1
         }
       },
       kind: 'assigned'

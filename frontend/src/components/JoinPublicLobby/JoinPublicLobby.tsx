@@ -5,7 +5,10 @@ import {
   publicLobbyOptionLabels,
   PUBLIC_LOBBY_FRONTEND_CONFIG
 } from '../../config/publicLobbyConfig';
-import { joinPublicLobby as joinPublicLobbyRequest } from '../../services/publicLobbyApi';
+import {
+  createPublicLobby as createPublicLobbyRequest,
+  joinPublicLobby as joinPublicLobbyRequest
+} from '../../services/publicLobbyApi';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
 import type {
   PublicLobbyAssignment,
@@ -15,6 +18,7 @@ import type {
 } from '../../types/publicLobby';
 
 export interface JoinPublicLobbyProps {
+  createLobby?: typeof createPublicLobbyRequest;
   createIdempotencyKey?: () => string;
   joinLobby?: typeof joinPublicLobbyRequest;
   onContinueAsGuest?: () => void;
@@ -42,6 +46,7 @@ function describeAssignment(assignment: PublicLobbyAssignment) {
  * Render the join-public-lobby control surface for both guest and registered players.
  */
 export function JoinPublicLobby({
+  createLobby = createPublicLobbyRequest,
   createIdempotencyKey = () => `public-lobby-${Date.now()}`,
   joinLobby = joinPublicLobbyRequest,
   onContinueAsGuest,
@@ -149,10 +154,25 @@ export function JoinPublicLobby({
     setFeedbackMessage('Returned to the main menu.');
   }
 
-  function confirmCreatePublicLobby() {
-    onCreatePublicLobby?.();
-    setPendingCreateConfirmation(false);
-    setFeedbackMessage('Public lobby creation was requested.');
+  async function confirmCreatePublicLobby() {
+    setIsJoining(true);
+
+    try {
+      const result = await createLobby({
+        idempotencyKey: createIdempotencyKey(),
+        preferences: defaultPublicLobbyPreferences,
+        sessionContext
+      });
+
+      startTransition(() => {
+        applyJoinResult(result);
+        if (result.kind === 'assigned') {
+          onCreatePublicLobby?.();
+        }
+      });
+    } finally {
+      setIsJoining(false);
+    }
   }
 
   const showRetryButton =
@@ -228,7 +248,13 @@ export function JoinPublicLobby({
         {pendingCreateConfirmation ? (
           <div className="public-lobby-confirmation">
             <p>Confirm that you want to leave matchmaking and create a new public lobby.</p>
-            <button onClick={confirmCreatePublicLobby} type="button">
+            <button
+              disabled={isJoining}
+              onClick={() => {
+                void confirmCreatePublicLobby();
+              }}
+              type="button"
+            >
               Confirm Create Public Lobby
             </button>
           </div>
