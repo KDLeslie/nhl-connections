@@ -8,12 +8,14 @@
  */
 export function createRelationshipRecoveryJob({ graphRecoveryService }) {
   return {
-    runRetry({ batchId, failedRecordIds, retryMode }) {
-      return graphRecoveryService.retryFailedRecords({
+    async runRetry({ batchId, failedRecordIds, retryMode }) {
+      const retryResult = graphRecoveryService.retryFailedRecords({
         batchId,
         failedRecordIds,
         retryMode
       });
+      await graphRecoveryService.waitForPersistence();
+      return retryResult;
     }
   };
 }

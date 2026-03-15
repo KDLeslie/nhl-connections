@@ -29,11 +29,13 @@ export function createGraphIngestionRouter({
 }) {
   const router = express.Router();
 
-  router.post('/batches', (request, response, next) => {
+  router.post('/batches', async (request, response, next) => {
     try {
       assertPrivilegedCaller(request);
       const input = graphMaintenanceRequestValidator.validateBatchSubmission(request.body);
-      response.status(202).json(graphIngestionService.submitBatch(input));
+      const acceptedBatch = graphIngestionService.submitBatch(input);
+      await graphIngestionService.waitForPersistence();
+      response.status(202).json(acceptedBatch);
     } catch (error) {
       next(error);
     }
@@ -49,14 +51,15 @@ export function createGraphIngestionRouter({
     }
   });
 
-  router.post('/batches/:batchId/retry-failures', (request, response, next) => {
+  router.post('/batches/:batchId/retry-failures', async (request, response, next) => {
     try {
       assertPrivilegedCaller(request);
       const retryRequest = graphMaintenanceRequestValidator.validateRetryRequest(
         request.params.batchId,
         request.body
       );
-      response.status(202).json(relationshipRecoveryJob.runRetry(retryRequest));
+      const retryResult = await relationshipRecoveryJob.runRetry(retryRequest);
+      response.status(202).json(retryResult);
     } catch (error) {
       next(error);
     }

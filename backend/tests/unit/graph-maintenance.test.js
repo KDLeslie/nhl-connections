@@ -118,6 +118,8 @@ function createGraphServices(testControls = {}) {
 test('graph maintenance config reads defaults and parses explicit environment overrides', () => {
   const originalEnv = {
     GRAPH_INDEX_LAG_THRESHOLD_MINUTES: process.env.GRAPH_INDEX_LAG_THRESHOLD_MINUTES,
+    GRAPH_NEO4J_DATABASE: process.env.GRAPH_NEO4J_DATABASE,
+    GRAPH_NEO4J_ENABLED: process.env.GRAPH_NEO4J_ENABLED,
     GRAPH_NEO4J_PASSWORD: process.env.GRAPH_NEO4J_PASSWORD,
     GRAPH_NEO4J_URI: process.env.GRAPH_NEO4J_URI,
     GRAPH_NEO4J_USERNAME: process.env.GRAPH_NEO4J_USERNAME,
@@ -126,6 +128,8 @@ test('graph maintenance config reads defaults and parses explicit environment ov
 
   try {
     delete process.env.GRAPH_INDEX_LAG_THRESHOLD_MINUTES;
+    delete process.env.GRAPH_NEO4J_DATABASE;
+    delete process.env.GRAPH_NEO4J_ENABLED;
     delete process.env.GRAPH_RECOVERY_MAX_ATTEMPTS;
     delete process.env.GRAPH_NEO4J_URI;
     delete process.env.GRAPH_NEO4J_USERNAME;
@@ -133,6 +137,8 @@ test('graph maintenance config reads defaults and parses explicit environment ov
 
     assert.deepEqual(getGraphMaintenanceConfig(), {
       indexLagThresholdMinutes: 5,
+      neo4jDatabase: 'neo4j',
+      neo4jEnabled: false,
       neo4jPassword: 'change_me',
       neo4jUri: 'neo4j://localhost:7687',
       neo4jUsername: 'neo4j',
@@ -140,6 +146,8 @@ test('graph maintenance config reads defaults and parses explicit environment ov
     });
 
     process.env.GRAPH_INDEX_LAG_THRESHOLD_MINUTES = '8';
+    process.env.GRAPH_NEO4J_DATABASE = 'player-graph';
+    process.env.GRAPH_NEO4J_ENABLED = 'true';
     process.env.GRAPH_RECOVERY_MAX_ATTEMPTS = '4';
     process.env.GRAPH_NEO4J_URI = 'neo4j://graph.example:7687';
     process.env.GRAPH_NEO4J_USERNAME = 'graph-user';
@@ -147,6 +155,8 @@ test('graph maintenance config reads defaults and parses explicit environment ov
 
     assert.deepEqual(getGraphMaintenanceConfig(), {
       indexLagThresholdMinutes: 8,
+      neo4jDatabase: 'player-graph',
+      neo4jEnabled: true,
       neo4jPassword: 'graph-pass',
       neo4jUri: 'neo4j://graph.example:7687',
       neo4jUsername: 'graph-user',
@@ -682,6 +692,12 @@ test('graph batch, lag, failure, player, and teammate models expose stable lifec
 test('repository and observability services keep current and query-ready graph state separate', () => {
   const repository = createPlayerRelationshipRepository();
   const observability = createGraphMaintenanceObservabilityService();
+  assert.deepEqual(repository.getPersistenceState(), {
+    enabled: false,
+    lastError: null,
+    pendingWrites: 0,
+    status: 'disabled'
+  });
   assert.equal(repository.findCanonicalPlayer('missing-player'), null);
   const player = createCanonicalPlayerRecord({
     canonicalPlayerId: '8478402',
@@ -1042,7 +1058,7 @@ test('request validator and identity resolver enforce malformed-input and duplic
   );
 });
 
-test('ingestion, recovery, jobs, and query services cover duplicate, missing-player, lag, and retry branches', () => {
+test('ingestion, recovery, jobs, and query services cover duplicate, missing-player, lag, and retry branches', async () => {
   const controls = {
     graphFailureModesByGameId: {
       'game-fail-1': 'write_failure'
@@ -1110,7 +1126,7 @@ test('ingestion, recovery, jobs, and query services cover duplicate, missing-pla
   const retryJob = createRelationshipRecoveryJob({
     graphRecoveryService: services.recoveryService
   });
-  const unresolvedRetry = retryJob.runRetry({
+  const unresolvedRetry = await retryJob.runRetry({
     batchId: 'batch-recovery',
     failedRecordIds: [],
     retryMode: 'all_pending'
@@ -1227,7 +1243,7 @@ test('ingestion, recovery, jobs, and query services cover duplicate, missing-pla
   const recoveryJob = createRelationshipRecoveryJob({
     graphRecoveryService: retriableServices.recoveryService
   });
-  const recoveryResult = recoveryJob.runRetry({
+  const recoveryResult = await recoveryJob.runRetry({
     batchId: 'batch-recovery',
     failedRecordIds: [],
     retryMode: 'all_pending'

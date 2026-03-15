@@ -283,6 +283,52 @@ export async function getValidationPlayerRelationship(baseUrl, query, headers = 
 }
 
 /**
+ * Submit a dataset-refresh start request.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postDatasetRefreshRun(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/admin/dataset-refresh/runs'
+  });
+}
+
+/**
+ * Fetch one dataset-refresh status payload.
+ * @param {import('express').Express} baseUrl
+ * @param {string} refreshRunId
+ * @param {Record<string, string>} headers
+ */
+export async function getDatasetRefreshRunStatus(baseUrl, refreshRunId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/admin/dataset-refresh/runs/${refreshRunId}`
+  });
+}
+
+/**
+ * Fetch the authoritative dataset selected for a validation context.
+ * @param {import('express').Express} baseUrl
+ * @param {{ matchId?: string, requestContext: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getActiveValidationDataset(baseUrl, query, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/internal/validation/active-dataset${createQueryString(query)}`
+  });
+}
+
+/**
  * Submit a UC-35 match connection for authoritative validation.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

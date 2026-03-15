@@ -2,6 +2,8 @@
 
 ## Environment
 
+- `GRAPH_NEO4J_ENABLED=true` turns on the live Neo4j mirror for UC-37/UC-38 graph data.
+- `GRAPH_NEO4J_DATABASE` selects the target Neo4j database name.
 - `GRAPH_NEO4J_URI`, `GRAPH_NEO4J_USERNAME`, and `GRAPH_NEO4J_PASSWORD` reserve the production graph connection settings.
 - `GRAPH_INDEX_LAG_THRESHOLD_MINUTES` controls when indexing degrades to `last_query_ready_state`.
 - `GRAPH_RECOVERY_MAX_ATTEMPTS` reserves the retry budget for failed relationship writes.
@@ -34,6 +36,7 @@
 2. Run `npm run coverage -w backend` to keep backend branch coverage at 100%.
 3. Run `npm run lint` from the repository root.
 4. Execute the UC-37 quickstart scenarios in [quickstart.md](/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/037-player-relationship-graph/quickstart.md) against the in-process test harness or a local backend instance.
+5. For a live graph test, start Neo4j, set `GRAPH_NEO4J_ENABLED=true`, and verify the backend can flush ingestion writes before the batch endpoint returns.
 
 ## Recovery And Lag Notes
 
