@@ -231,6 +231,29 @@ test('auth models cover empty lookups and list/update branches', () => {
     });
     assert.equal(attemptModel.getLatestForAccount('account-model').result, 'locked');
     assert.equal(attemptModel.listByAccountId('account-model')[1].lockoutTriggered, true);
+    attemptModel.create({
+      accountId: 'account-model',
+      attemptId: 'attempt-3',
+      attemptedAt: '2026-03-14T12:02:00.000Z',
+      consecutiveFailedCount: 3,
+      lockoutTriggered: false,
+      result: 'invalid_credentials'
+    });
+    attemptModel.create({
+      accountId: 'account-model',
+      attemptId: 'attempt-4',
+      attemptedAt: '2026-03-14T12:02:00.000Z',
+      consecutiveFailedCount: 4,
+      lockoutTriggered: true,
+      result: 'locked'
+    });
+    assert.equal(attemptModel.getLatestForAccount('account-model').attemptId, 'attempt-4');
+    assert.deepEqual(
+      attemptModel.listByAccountId('account-model')
+        .slice(-2)
+        .map((attempt) => attempt.attemptId),
+      ['attempt-3', 'attempt-4']
+    );
 
     assert.equal(challengeModel.findById('missing'), null);
     challengeModel.create({

@@ -32,7 +32,7 @@ export function createAuthenticationAttemptModel({ db }) {
       lockout_triggered AS lockoutTriggered
     FROM authentication_attempts
     WHERE account_id = ?
-    ORDER BY attempted_at DESC
+    ORDER BY attempted_at DESC, rowid DESC
     LIMIT 1
   `);
   const listStatement = db.prepare(`
@@ -45,7 +45,7 @@ export function createAuthenticationAttemptModel({ db }) {
       lockout_triggered AS lockoutTriggered
     FROM authentication_attempts
     WHERE account_id = ?
-    ORDER BY attempted_at ASC
+    ORDER BY attempted_at ASC, rowid ASC
   `);
 
   return {
