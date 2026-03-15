@@ -140,6 +140,9 @@ export function createGraphRecoveryService({
         targetRecordCount: targetFailedRecords.length,
         unresolvedRecordsRemain: updatedFailedRecords.length > 0
       };
+    },
+    waitForPersistence() {
+      return playerRelationshipRepository.waitForIdle();
     }
   };
 }

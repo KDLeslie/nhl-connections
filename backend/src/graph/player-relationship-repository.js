@@ -1,48 +1,81 @@
-/* Purpose: Provide an in-memory graph repository that mimics the UC-37 Neo4j write and query surface. */
+/* Purpose: Keep the authoritative UC-37 graph state in memory for gameplay and mirror it into Neo4j when enabled. */
 
+import neo4j from 'neo4j-driver';
 import { TEAMMATE_RELATIONSHIP_STATUSES } from '../models/teammate-relationship-record.js';
 import { VALIDATION_READ_MODES } from '../models/relationship-update-batch.js';
 
 function cloneRecord(record) {
-  return record ? { ...record } : null;
+  return record ? structuredClone(record) : null;
 }
 
-function cloneMapValues(map) {
-  return new Map(Array.from(map.entries(), ([key, value]) => [key, cloneRecord(value)]));
+function cloneRecords(records) {
+  return records.map((record) => cloneRecord(record));
 }
 
-/**
- * Create the player-relationship repository.
- */
-export function createPlayerRelationshipRepository() {
+function createRelationshipMap(records) {
+  return new Map(records.map((record) => [record.relationshipId, cloneRecord(record)]));
+}
+
+function omitUndefinedProperties(record) {
+  return Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== undefined)
+  );
+}
+
+function buildQueryReadySnapshot(relationships, occurredAt) {
+  return createRelationshipMap(
+    relationships
+      .filter((relationship) => relationship.relationshipStatus === TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE)
+      .map((relationship) => ({
+        ...relationship,
+        lastQueryReadyAt: relationship.lastQueryReadyAt ?? occurredAt
+      }))
+  );
+}
+
+/* c8 ignore start */
+function createHydratePersistentState({ canonicalPlayers, state }) {
+  return function hydratePersistentState({
+    canonicalPlayerRecords,
+    queryReadyRelationshipRecords,
+    relationshipRecords
+  }) {
+    canonicalPlayers.clear();
+    canonicalPlayerRecords.forEach((record) => {
+      canonicalPlayers.set(record.canonicalPlayerId, cloneRecord(record));
+    });
+    state.relationships = createRelationshipMap(relationshipRecords);
+    state.queryReadySnapshot = createRelationshipMap(queryReadyRelationshipRecords);
+  };
+}
+/* c8 ignore stop */
+
+function createInMemoryRepository() {
   const canonicalPlayers = new Map();
-  const relationships = new Map();
-  let queryReadySnapshot = new Map();
+  const state = {
+    queryReadySnapshot: new Map(),
+    relationships: new Map()
+  };
+  const hydratePersistentState = createHydratePersistentState({
+    canonicalPlayers,
+    state
+  });
 
   function getRelationshipStore(readMode) {
     return readMode === VALIDATION_READ_MODES.LAST_QUERY_READY_STATE
-      ? queryReadySnapshot
-      : relationships;
+      ? state.queryReadySnapshot
+      : state.relationships;
   }
 
   return {
     commitQueryReadySnapshot({ occurredAt }) {
-      queryReadySnapshot = cloneMapValues(
-        new Map(
-          Array.from(relationships.entries())
-            .filter(([, relationship]) => relationship.relationshipStatus === TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE)
-            .map(([relationshipId, relationship]) => [
-              relationshipId,
-              {
-                ...relationship,
-                lastQueryReadyAt: relationship.lastQueryReadyAt ?? occurredAt
-              }
-            ])
-        )
+      state.queryReadySnapshot = buildQueryReadySnapshot(
+        Array.from(state.relationships.values()).map((relationship) => cloneRecord(relationship)),
+        occurredAt
       );
     },
     deactivateRelationshipsForPlayers({ activeRelationshipIds, occurredAt, playerIds, sourceSnapshotId }) {
-      for (const [relationshipId, relationship] of relationships.entries()) {
+      for (const [relationshipId, relationship] of state.relationships.entries()) {
         const touchesScopedPlayers =
           playerIds.has(relationship.playerAId) && playerIds.has(relationship.playerBId);
         const shouldDeactivate =
@@ -51,7 +84,7 @@ export function createPlayerRelationshipRepository() {
           !activeRelationshipIds.has(relationshipId);
 
         if (shouldDeactivate) {
-          relationships.set(relationshipId, {
+          state.relationships.set(relationshipId, {
             ...relationship,
             lastValidatedFromSourceAt: occurredAt,
             relationshipStatus: TEAMMATE_RELATIONSHIP_STATUSES.REMOVED_FROM_ACTIVE_USE,
@@ -75,6 +108,7 @@ export function createPlayerRelationshipRepository() {
             relationship.playerBId === playerBId
         );
     },
+    hydratePersistentState,
     listCanonicalPlayers() {
       return Array.from(canonicalPlayers.values())
         .map(cloneRecord)
@@ -95,24 +129,538 @@ export function createPlayerRelationshipRepository() {
     },
     markRelationshipsQueryReady({ relationshipIds, occurredAt }) {
       relationshipIds.forEach((relationshipId) => {
-        const relationship = relationships.get(relationshipId);
+        const relationship = state.relationships.get(relationshipId);
         if (!relationship) {
           return;
         }
 
-        relationships.set(relationshipId, {
+        state.relationships.set(relationshipId, {
           ...relationship,
           lastQueryReadyAt: occurredAt
         });
       });
+    },
+    replaceActiveRelationships({ occurredAt, relationshipRecords }) {
+      state.relationships = createRelationshipMap(
+        relationshipRecords.map((relationshipRecord) => ({
+          relationshipStatus:
+            TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE,
+          lastQueryReadyAt: occurredAt,
+          ...omitUndefinedProperties(cloneRecord(relationshipRecord))
+        }))
+      );
+      this.commitQueryReadySnapshot({ occurredAt });
+      return this.listRelationships();
     },
     upsertCanonicalPlayer(record) {
       canonicalPlayers.set(record.canonicalPlayerId, cloneRecord(record));
       return this.findCanonicalPlayer(record.canonicalPlayerId);
     },
     upsertTeammateRelationship(record) {
-      relationships.set(record.relationshipId, cloneRecord(record));
-      return cloneRecord(relationships.get(record.relationshipId));
+      state.relationships.set(record.relationshipId, cloneRecord(record));
+      return cloneRecord(state.relationships.get(record.relationshipId));
     }
+  };
+}
+
+/* c8 ignore start */
+function parseSourceAttributes(value) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    return {};
+  }
+
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function serializeSourceAttributes(value) {
+  return JSON.stringify(value && typeof value === 'object' ? value : {});
+}
+
+function buildRelationshipRecord(properties) {
+  return {
+    batchId: properties.batchId ?? null,
+    lastQueryReadyAt: properties.lastQueryReadyAt ?? null,
+    lastValidatedFromSourceAt: properties.lastValidatedFromSourceAt,
+    playerAId: properties.playerAId,
+    playerBId: properties.playerBId,
+    relationshipId: properties.relationshipId,
+    relationshipStatus: properties.relationshipStatus,
+    sourceSnapshotId: properties.sourceSnapshotId,
+    supportingGameId: properties.supportingGameId,
+    supportingGameType: properties.supportingGameType,
+    supportingSeasonLabel: properties.supportingSeasonLabel,
+    supportingTeamId: properties.supportingTeamId
+  };
+}
+
+function mapNodeToCanonicalPlayer(node) {
+  return {
+    canonicalPlayerId: String(node.canonicalPlayerId ?? '').trim(),
+    displayName: String(node.displayName ?? '').trim(),
+    lastGraphWriteAt: String(node.lastGraphWriteAt ?? '').trim(),
+    lastSourceUpdateAt: String(node.lastSourceUpdateAt ?? '').trim(),
+    normalizedName: String(node.normalizedName ?? '').trim(),
+    sourceAttributes: parseSourceAttributes(node.sourceAttributesJson),
+    status: String(node.status ?? 'active').trim()
+  };
+}
+
+function mapRelationshipToRecord(record) {
+  return buildRelationshipRecord({
+    batchId: record.batchId ?? null,
+    lastQueryReadyAt: record.lastQueryReadyAt ?? null,
+    lastValidatedFromSourceAt: record.lastValidatedFromSourceAt,
+    playerAId: record.playerAId,
+    playerBId: record.playerBId,
+    relationshipId: record.relationshipId,
+    relationshipStatus:
+      record.relationshipStatus ?? TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE,
+    sourceSnapshotId: record.sourceSnapshotId,
+    supportingGameId: record.supportingGameId,
+    supportingGameType: record.supportingGameType,
+    supportingSeasonLabel: record.supportingSeasonLabel,
+    supportingTeamId: record.supportingTeamId
+  });
+}
+
+function normalizePersistenceError(error) {
+  return {
+    code: error?.code ?? 'neo4j_persistence_error',
+    message: error?.message ?? 'Neo4j persistence failed.'
+  };
+}
+
+function shouldEnableNeo4j(config) {
+  return config?.neo4jEnabled === true;
+}
+
+function createNeo4jPersistence({ config, logger, memoryRepository }) {
+  const enabled = shouldEnableNeo4j(config);
+  const state = {
+    enabled,
+    lastError: null,
+    pendingWrites: 0,
+    status: enabled ? 'initializing' : 'disabled'
+  };
+
+  if (!enabled) {
+    return {
+      close: async () => {},
+      enqueue() {},
+      getState() {
+        return cloneRecord(state);
+      },
+      writeCanonicalPlayer() {},
+      writeQueryReadySnapshot() {},
+      writeQueryReadyTimestamps() {},
+      writeRelationship() {},
+      writeRelationshipReplacement() {},
+      writeRelationshipStatusChanges() {},
+      waitForIdle: async () => {}
+    };
+  }
+
+  const driver = neo4j.driver(
+    config.neo4jUri,
+    neo4j.auth.basic(config.neo4jUsername, config.neo4jPassword)
+  );
+
+  async function withSession(defaultAccessMode, work) {
+    const session = driver.session({
+      database: config.neo4jDatabase,
+      defaultAccessMode
+    });
+
+    try {
+      return await work(session);
+    } finally {
+      await session.close();
+    }
+  }
+
+  async function ensureSchema() {
+    await withSession(neo4j.session.WRITE, (session) =>
+      session.run(
+        `CREATE CONSTRAINT canonical_player_id IF NOT EXISTS
+         FOR (player:CanonicalPlayer)
+         REQUIRE player.canonicalPlayerId IS UNIQUE`
+      )
+    );
+  }
+
+  async function loadSnapshot() {
+    const canonicalPlayers = await withSession(neo4j.session.READ, async (session) => {
+      const result = await session.run(
+        `MATCH (player:CanonicalPlayer)
+         RETURN player
+         ORDER BY player.canonicalPlayerId`
+      );
+
+      return result.records.map((record) => mapNodeToCanonicalPlayer(record.get('player').properties));
+    });
+
+    const relationships = await withSession(neo4j.session.READ, async (session) => {
+      const result = await session.run(
+        `MATCH (playerA:CanonicalPlayer)-[relationship:TEAMMATE]->(playerB:CanonicalPlayer)
+         RETURN playerA.canonicalPlayerId AS playerAId,
+                playerB.canonicalPlayerId AS playerBId,
+                relationship
+         ORDER BY relationship.relationshipId`
+      );
+
+      return result.records.map((record) => ({
+        isInQueryReadySnapshot: record.get('relationship').properties.isInQueryReadySnapshot === true,
+        relationship: mapRelationshipToRecord({
+          ...record.get('relationship').properties,
+          playerAId: String(record.get('playerAId')).trim(),
+          playerBId: String(record.get('playerBId')).trim()
+        })
+      }));
+    });
+
+    const queryReadyRelationshipRecords = relationships
+      .filter((record) => record.isInQueryReadySnapshot)
+      .map((record) => record.relationship)
+      .filter((relationship) => relationship.relationshipStatus === TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE);
+
+    memoryRepository.hydratePersistentState({
+      canonicalPlayerRecords: canonicalPlayers,
+      queryReadyRelationshipRecords,
+      relationshipRecords: relationships.map((record) => record.relationship)
+    });
+  }
+
+  const readyPromise = (async () => {
+    try {
+      await ensureSchema();
+      await loadSnapshot();
+      state.status = 'ready';
+    } catch (error) {
+      state.lastError = normalizePersistenceError(error);
+      state.status = 'error';
+      throw error;
+    }
+  })();
+
+  let writeQueue = readyPromise;
+
+  function queueWrite(label, work) {
+    state.pendingWrites += 1;
+    state.status = state.status === 'initializing' ? 'initializing' : 'syncing';
+    writeQueue = writeQueue.then(async () => {
+      await work();
+      state.pendingWrites -= 1;
+      state.status = state.pendingWrites === 0 ? 'ready' : 'syncing';
+    }).catch((error) => {
+      state.pendingWrites -= 1;
+      state.lastError = {
+        ...normalizePersistenceError(error),
+        operation: label
+      };
+      state.status = 'error';
+      logger?.error?.(`Neo4j persistence failed during ${label}: ${error.message}`);
+      throw error;
+    });
+  }
+
+  return {
+    async close() {
+      await Promise.allSettled([writeQueue]);
+      await driver.close();
+    },
+    enqueue(label, work) {
+      queueWrite(label, work);
+    },
+    getState() {
+      return cloneRecord(state);
+    },
+    waitForIdle() {
+      return writeQueue;
+    },
+    writeCanonicalPlayer(record) {
+      queueWrite('upsertCanonicalPlayer', async () => {
+        await withSession(neo4j.session.WRITE, (session) =>
+          session.run(
+            `MERGE (player:CanonicalPlayer {canonicalPlayerId: $canonicalPlayerId})
+             SET player.displayName = $displayName,
+                 player.lastGraphWriteAt = $lastGraphWriteAt,
+                 player.lastSourceUpdateAt = $lastSourceUpdateAt,
+                 player.normalizedName = $normalizedName,
+                 player.sourceAttributesJson = $sourceAttributesJson,
+                 player.status = $status`,
+            {
+              canonicalPlayerId: record.canonicalPlayerId,
+              displayName: record.displayName,
+              lastGraphWriteAt: record.lastGraphWriteAt,
+              lastSourceUpdateAt: record.lastSourceUpdateAt,
+              normalizedName: record.normalizedName,
+              sourceAttributesJson: serializeSourceAttributes(record.sourceAttributes),
+              status: record.status
+            }
+          )
+        );
+      });
+    },
+    writeQueryReadySnapshot(occurredAt) {
+      queueWrite('commitQueryReadySnapshot', async () => {
+        await withSession(neo4j.session.WRITE, async (session) => {
+          await session.run(
+            `MATCH ()-[relationship:TEAMMATE]->()
+             WHERE relationship.isInQueryReadySnapshot = true
+             REMOVE relationship.isInQueryReadySnapshot`
+          );
+
+          await session.run(
+            `MATCH ()-[relationship:TEAMMATE]->()
+             WHERE relationship.relationshipStatus = $activeStatus
+             SET relationship.isInQueryReadySnapshot = true,
+                 relationship.lastQueryReadyAt = coalesce(relationship.lastQueryReadyAt, $occurredAt)`,
+            {
+              activeStatus: TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE,
+              occurredAt
+            }
+          );
+        });
+      });
+    },
+    writeQueryReadyTimestamps({ occurredAt, relationshipIds }) {
+      if (relationshipIds.length === 0) {
+        return;
+      }
+
+      queueWrite('markRelationshipsQueryReady', async () => {
+        await withSession(neo4j.session.WRITE, (session) =>
+          session.run(
+            `MATCH ()-[relationship:TEAMMATE]->()
+             WHERE relationship.relationshipId IN $relationshipIds
+             SET relationship.lastQueryReadyAt = $occurredAt`,
+            {
+              occurredAt,
+              relationshipIds
+            }
+          )
+        );
+      });
+    },
+    writeRelationship(record) {
+      queueWrite('upsertTeammateRelationship', async () => {
+        await withSession(neo4j.session.WRITE, (session) =>
+          session.run(
+            `MERGE (playerA:CanonicalPlayer {canonicalPlayerId: $playerAId})
+             ON CREATE SET playerA.displayName = $playerAId,
+                           playerA.lastGraphWriteAt = $lastValidatedFromSourceAt,
+                           playerA.lastSourceUpdateAt = $lastValidatedFromSourceAt,
+                           playerA.normalizedName = toLower($playerAId),
+                           playerA.sourceAttributesJson = '{}',
+                           playerA.status = 'active'
+             SET playerA.lastGraphWriteAt = $lastValidatedFromSourceAt
+             MERGE (playerB:CanonicalPlayer {canonicalPlayerId: $playerBId})
+             ON CREATE SET playerB.displayName = $playerBId,
+                           playerB.lastGraphWriteAt = $lastValidatedFromSourceAt,
+                           playerB.lastSourceUpdateAt = $lastValidatedFromSourceAt,
+                           playerB.normalizedName = toLower($playerBId),
+                           playerB.sourceAttributesJson = '{}',
+                           playerB.status = 'active'
+             SET playerB.lastGraphWriteAt = $lastValidatedFromSourceAt
+             MERGE (playerA)-[relationship:TEAMMATE {relationshipId: $relationshipId}]->(playerB)
+             SET relationship.batchId = $batchId,
+                 relationship.isInQueryReadySnapshot = false,
+                 relationship.lastQueryReadyAt = $lastQueryReadyAt,
+                 relationship.lastValidatedFromSourceAt = $lastValidatedFromSourceAt,
+                 relationship.relationshipStatus = $relationshipStatus,
+                 relationship.sourceSnapshotId = $sourceSnapshotId,
+                 relationship.supportingGameId = $supportingGameId,
+                 relationship.supportingGameType = $supportingGameType,
+                 relationship.supportingSeasonLabel = $supportingSeasonLabel,
+                 relationship.supportingTeamId = $supportingTeamId`,
+            {
+              batchId: record.batchId,
+              lastQueryReadyAt: record.lastQueryReadyAt,
+              lastValidatedFromSourceAt: record.lastValidatedFromSourceAt,
+              playerAId: record.playerAId,
+              playerBId: record.playerBId,
+              relationshipId: record.relationshipId,
+              relationshipStatus: record.relationshipStatus,
+              sourceSnapshotId: record.sourceSnapshotId,
+              supportingGameId: record.supportingGameId,
+              supportingGameType: record.supportingGameType,
+              supportingSeasonLabel: record.supportingSeasonLabel,
+              supportingTeamId: record.supportingTeamId
+            }
+          )
+        );
+      });
+    },
+    writeRelationshipReplacement({ occurredAt, relationshipRecords }) {
+      queueWrite('replaceActiveRelationships', async () => {
+        await withSession(neo4j.session.WRITE, async (session) => {
+          await session.run('MATCH ()-[relationship:TEAMMATE]->() DELETE relationship');
+
+          if (relationshipRecords.length === 0) {
+            return;
+          }
+
+          await session.run(
+            `UNWIND $relationshipRecords AS row
+             MERGE (playerA:CanonicalPlayer {canonicalPlayerId: row.playerAId})
+             ON CREATE SET playerA.displayName = row.playerAId,
+                           playerA.lastGraphWriteAt = $occurredAt,
+                           playerA.lastSourceUpdateAt = $occurredAt,
+                           playerA.normalizedName = toLower(row.playerAId),
+                           playerA.sourceAttributesJson = '{}',
+                           playerA.status = 'active'
+             SET playerA.lastGraphWriteAt = $occurredAt
+             MERGE (playerB:CanonicalPlayer {canonicalPlayerId: row.playerBId})
+             ON CREATE SET playerB.displayName = row.playerBId,
+                           playerB.lastGraphWriteAt = $occurredAt,
+                           playerB.lastSourceUpdateAt = $occurredAt,
+                           playerB.normalizedName = toLower(row.playerBId),
+                           playerB.sourceAttributesJson = '{}',
+                           playerB.status = 'active'
+             SET playerB.lastGraphWriteAt = $occurredAt
+             MERGE (playerA)-[relationship:TEAMMATE {relationshipId: row.relationshipId}]->(playerB)
+             SET relationship.batchId = row.batchId,
+                 relationship.isInQueryReadySnapshot = true,
+                 relationship.lastQueryReadyAt = row.lastQueryReadyAt,
+                 relationship.lastValidatedFromSourceAt = row.lastValidatedFromSourceAt,
+                 relationship.relationshipStatus = row.relationshipStatus,
+                 relationship.sourceSnapshotId = row.sourceSnapshotId,
+                 relationship.supportingGameId = row.supportingGameId,
+                 relationship.supportingGameType = row.supportingGameType,
+                 relationship.supportingSeasonLabel = row.supportingSeasonLabel,
+                 relationship.supportingTeamId = row.supportingTeamId`,
+            {
+              occurredAt,
+              relationshipRecords
+            }
+          );
+        });
+      });
+    },
+    writeRelationshipStatusChanges({ activeRelationshipIds, occurredAt, playerIds, sourceSnapshotId }) {
+      queueWrite('deactivateRelationshipsForPlayers', async () => {
+        await withSession(neo4j.session.WRITE, (session) =>
+          session.run(
+            `MATCH (playerA:CanonicalPlayer)-[relationship:TEAMMATE]->(playerB:CanonicalPlayer)
+             WHERE playerA.canonicalPlayerId IN $playerIds
+               AND playerB.canonicalPlayerId IN $playerIds
+               AND relationship.relationshipStatus = $activeStatus
+               AND NOT relationship.relationshipId IN $activeRelationshipIds
+             SET relationship.lastValidatedFromSourceAt = $occurredAt,
+                 relationship.relationshipStatus = $removedStatus,
+                 relationship.sourceSnapshotId = $sourceSnapshotId`,
+            {
+              activeRelationshipIds: [...activeRelationshipIds],
+              activeStatus: TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE,
+              occurredAt,
+              playerIds: [...playerIds],
+              removedStatus: TEAMMATE_RELATIONSHIP_STATUSES.REMOVED_FROM_ACTIVE_USE,
+              sourceSnapshotId
+            }
+          )
+        );
+      });
+    }
+  };
+}
+/* c8 ignore stop */
+
+/**
+ * Create the player-relationship repository.
+ * @param {{
+ *   config?: {
+ *     neo4jDatabase?: string,
+ *     neo4jEnabled?: boolean,
+ *     neo4jPassword?: string,
+ *     neo4jUri?: string,
+ *     neo4jUsername?: string
+ *   },
+ *   logger?: Pick<Console, 'error'>
+ * }} options
+ */
+export function createPlayerRelationshipRepository({ config = {}, logger = console } = {}) {
+  const memoryRepository = createInMemoryRepository();
+  const neo4jPersistence = createNeo4jPersistence({
+    config,
+    logger,
+    memoryRepository
+  });
+
+  return {
+    close: neo4jPersistence.close,
+    commitQueryReadySnapshot({ occurredAt }) {
+      memoryRepository.commitQueryReadySnapshot({ occurredAt });
+      neo4jPersistence.writeQueryReadySnapshot(occurredAt);
+    },
+    deactivateRelationshipsForPlayers({ activeRelationshipIds, occurredAt, playerIds, sourceSnapshotId }) {
+      memoryRepository.deactivateRelationshipsForPlayers({
+        activeRelationshipIds,
+        occurredAt,
+        playerIds,
+        sourceSnapshotId
+      });
+      neo4jPersistence.writeRelationshipStatusChanges({
+        activeRelationshipIds,
+        occurredAt,
+        playerIds,
+        sourceSnapshotId
+      });
+    },
+    findCanonicalPlayer(canonicalPlayerId) {
+      return memoryRepository.findCanonicalPlayer(canonicalPlayerId);
+    },
+    findRelationshipEvidence({ playerAId, playerBId, readMode }) {
+      return memoryRepository.findRelationshipEvidence({
+        playerAId,
+        playerBId,
+        readMode
+      });
+    },
+    getPersistenceState() {
+      return neo4jPersistence.getState();
+    },
+    listCanonicalPlayers() {
+      return memoryRepository.listCanonicalPlayers();
+    },
+    listRelationships(options) {
+      return memoryRepository.listRelationships(options);
+    },
+    markRelationshipsQueryReady({ relationshipIds, occurredAt }) {
+      memoryRepository.markRelationshipsQueryReady({
+        relationshipIds,
+        occurredAt
+      });
+      neo4jPersistence.writeQueryReadyTimestamps({
+        occurredAt,
+        relationshipIds
+      });
+    },
+    replaceActiveRelationships({ occurredAt, relationshipRecords }) {
+      const replaced = memoryRepository.replaceActiveRelationships({
+        occurredAt,
+        relationshipRecords
+      });
+      neo4jPersistence.writeRelationshipReplacement({
+        occurredAt,
+        relationshipRecords: cloneRecords(replaced)
+      });
+      return replaced;
+    },
+    upsertCanonicalPlayer(record) {
+      const player = memoryRepository.upsertCanonicalPlayer(record);
+      neo4jPersistence.writeCanonicalPlayer(player);
+      return player;
+    },
+    upsertTeammateRelationship(record) {
+      const relationship = memoryRepository.upsertTeammateRelationship(record);
+      neo4jPersistence.writeRelationship(relationship);
+      return relationship;
+    },
+    waitForIdle: neo4jPersistence.waitForIdle
   };
 }

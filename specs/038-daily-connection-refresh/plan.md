@@ -100,6 +100,12 @@ tests/
 - Constitution gates remain satisfied post-design.
 - No unresolved clarifications or gate violations remain.
 
+## Implementation Status
+
+- Implemented on 2026-03-15 in `backend/src/api/admin/datasetRefresh/`, `backend/src/jobs/datasetRefresh/`, `backend/src/services/datasetRefresh/`, and `backend/src/validation/datasetVersion/`.
+- Automated coverage now includes UC-38 unit, contract, integration, and AT-38 acceptance tests under `backend/tests/`.
+- Verification evidence is recorded in `validations/checklists.md`, `validations/plans.md`, and `validations/specifications.md`.
+
 ## Complexity Tracking
 
 No constitutional violations requiring justification.

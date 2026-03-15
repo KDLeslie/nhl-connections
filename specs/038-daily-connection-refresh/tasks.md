@@ -17,9 +17,9 @@
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Create backend refresh feature folders and placeholders in backend/src/jobs/datasetRefresh/, backend/src/services/datasetRefresh/, backend/src/models/datasetRefresh/, backend/src/api/admin/datasetRefresh/, backend/src/validation/datasetVersion/, tests/contract/datasetRefresh/, and tests/integration/datasetRefresh/
-- [ ] T002 Configure dataset refresh environment variables and example entries in backend/src/config/env.js and .env.example
-- [ ] T003 [P] Add refresh feature documentation anchors and file-purpose headers in backend/src/jobs/datasetRefresh/index.js, backend/src/services/datasetRefresh/index.js, backend/src/models/datasetRefresh/index.js, and backend/src/api/admin/datasetRefresh/index.js
+- [X] T001 Create backend refresh feature folders and placeholders in backend/src/jobs/datasetRefresh/, backend/src/services/datasetRefresh/, backend/src/models/datasetRefresh/, backend/src/api/admin/datasetRefresh/, backend/src/validation/datasetVersion/, tests/contract/datasetRefresh/, and tests/integration/datasetRefresh/
+- [X] T002 Configure dataset refresh environment variables and example entries in backend/src/config/env.js and .env.example
+- [X] T003 [P] Add refresh feature documentation anchors and file-purpose headers in backend/src/jobs/datasetRefresh/index.js, backend/src/services/datasetRefresh/index.js, backend/src/models/datasetRefresh/index.js, and backend/src/api/admin/datasetRefresh/index.js
 
 ---
 
@@ -29,12 +29,12 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 Implement shared refresh-run entities and persistence interfaces in backend/src/models/datasetRefresh/DailyRefreshRun.js, backend/src/models/datasetRefresh/CandidateDatasetVersion.js, backend/src/models/datasetRefresh/PublishedDatasetVersion.js, backend/src/models/datasetRefresh/MatchValidationBinding.js, and backend/src/models/datasetRefresh/RefreshFailureAlert.js
-- [ ] T005 [P] Implement refresh-run repository and dataset-version repository abstractions in backend/src/services/datasetRefresh/refreshRunRepository.js and backend/src/services/datasetRefresh/datasetVersionRepository.js
-- [ ] T006 [P] Implement privileged refresh access middleware for admin and backend service callers in backend/src/api/admin/datasetRefresh/refreshAuthorization.js and backend/src/validation/datasetVersion/internalCallerAuthorization.js
-- [ ] T007 [P] Implement shared refresh status/error response builders in backend/src/api/admin/datasetRefresh/refreshResponseMapper.js and backend/src/api/admin/datasetRefresh/refreshErrorMapper.js
-- [ ] T008 Implement traceability mapping for UC-38 artifacts in backend/src/services/datasetRefresh/traceabilityMap.js
-- [ ] T009 Implement shared dataset-binding service for authoritative match version routing in backend/src/validation/datasetVersion/datasetBindingService.js
+- [X] T004 Implement shared refresh-run entities and persistence interfaces in backend/src/models/datasetRefresh/DailyRefreshRun.js, backend/src/models/datasetRefresh/CandidateDatasetVersion.js, backend/src/models/datasetRefresh/PublishedDatasetVersion.js, backend/src/models/datasetRefresh/MatchValidationBinding.js, and backend/src/models/datasetRefresh/RefreshFailureAlert.js
+- [X] T005 [P] Implement refresh-run repository and dataset-version repository abstractions in backend/src/services/datasetRefresh/refreshRunRepository.js and backend/src/services/datasetRefresh/datasetVersionRepository.js
+- [X] T006 [P] Implement privileged refresh access middleware for admin and backend service callers in backend/src/api/admin/datasetRefresh/refreshAuthorization.js and backend/src/validation/datasetVersion/internalCallerAuthorization.js
+- [X] T007 [P] Implement shared refresh status/error response builders in backend/src/api/admin/datasetRefresh/refreshResponseMapper.js and backend/src/api/admin/datasetRefresh/refreshErrorMapper.js
+- [X] T008 Implement traceability mapping for UC-38 artifacts in backend/src/services/datasetRefresh/traceabilityMap.js
+- [X] T009 Implement shared dataset-binding service for authoritative match version routing in backend/src/validation/datasetVersion/datasetBindingService.js
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -50,19 +50,19 @@
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T010 [P] [US1] Add contract tests for scheduled refresh start and refresh status responses in tests/contract/datasetRefresh/dailyRefreshRun.contract.test.js
-- [ ] T011 [P] [US1] Add integration tests for successful publication and no-change completion in tests/integration/datasetRefresh/publishDailyDataset.integration.test.js
+- [X] T010 [P] [US1] Add contract tests for scheduled refresh start and refresh status responses in tests/contract/datasetRefresh/dailyRefreshRun.contract.test.js
+- [X] T011 [P] [US1] Add integration tests for successful publication and no-change completion in tests/integration/datasetRefresh/publishDailyDataset.integration.test.js
 
 ### Implementation for User Story 1
 
-- [ ] T012 [P] [US1] Implement source-ingestion client and source cutoff handling in backend/src/services/datasetRefresh/sourceIngestionClient.js
-- [ ] T013 [P] [US1] Implement source normalization and validation service in backend/src/services/datasetRefresh/sourceNormalizationService.js
-- [ ] T014 [P] [US1] Implement candidate dataset assembly and quality-gate orchestration in backend/src/services/datasetRefresh/candidateDatasetService.js
-- [ ] T015 [US1] Implement scheduled refresh orchestration job in backend/src/jobs/datasetRefresh/runScheduledDatasetRefresh.js
-- [ ] T016 [US1] Implement published dataset promotion and no-change completion logic in backend/src/services/datasetRefresh/datasetPublicationService.js
-- [ ] T017 [US1] Implement admin/internal refresh start endpoint with scheduled and manual-recovery trigger handling in backend/src/api/admin/datasetRefresh/startDailyRefreshRunController.js
-- [ ] T018 [US1] Implement refresh status endpoint in backend/src/api/admin/datasetRefresh/getDailyRefreshRunStatusController.js
-- [ ] T019 [US1] Add run metadata capture and active-dataset state reporting in backend/src/services/datasetRefresh/refreshRunAuditService.js
+- [X] T012 [P] [US1] Implement source-ingestion client and source cutoff handling in backend/src/services/datasetRefresh/sourceIngestionClient.js
+- [X] T013 [P] [US1] Implement source normalization and validation service in backend/src/services/datasetRefresh/sourceNormalizationService.js
+- [X] T014 [P] [US1] Implement candidate dataset assembly and quality-gate orchestration in backend/src/services/datasetRefresh/candidateDatasetService.js
+- [X] T015 [US1] Implement scheduled refresh orchestration job in backend/src/jobs/datasetRefresh/runScheduledDatasetRefresh.js
+- [X] T016 [US1] Implement published dataset promotion and no-change completion logic in backend/src/services/datasetRefresh/datasetPublicationService.js
+- [X] T017 [US1] Implement admin/internal refresh start endpoint with scheduled and manual-recovery trigger handling in backend/src/api/admin/datasetRefresh/startDailyRefreshRunController.js
+- [X] T018 [US1] Implement refresh status endpoint in backend/src/api/admin/datasetRefresh/getDailyRefreshRunStatusController.js
+- [X] T019 [US1] Add run metadata capture and active-dataset state reporting in backend/src/services/datasetRefresh/refreshRunAuditService.js
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -76,17 +76,17 @@
 
 ### Tests for User Story 2 (REQUIRED) ⚠️
 
-- [ ] T020 [P] [US2] Add contract tests for failed refresh status and fallback visibility in tests/contract/datasetRefresh/dailyRefreshFailure.contract.test.js
-- [ ] T021 [P] [US2] Add integration tests for fetch retry exhaustion, malformed-source rejection, and integrity-blocked publication in tests/integration/datasetRefresh/fallbackOnRefreshFailure.integration.test.js
+- [X] T020 [P] [US2] Add contract tests for failed refresh status and fallback visibility in tests/contract/datasetRefresh/dailyRefreshFailure.contract.test.js
+- [X] T021 [P] [US2] Add integration tests for fetch retry exhaustion, malformed-source rejection, and integrity-blocked publication in tests/integration/datasetRefresh/fallbackOnRefreshFailure.integration.test.js
 
 ### Implementation for User Story 2
 
-- [ ] T022 [P] [US2] Implement refresh retry policy and retry exhaustion handling in backend/src/services/datasetRefresh/refreshRetryPolicy.js
-- [ ] T023 [P] [US2] Implement malformed-source and unsafe-candidate failure handling in backend/src/services/datasetRefresh/sourceFailureClassifier.js
-- [ ] T024 [P] [US2] Implement refresh failure alert creation and lifecycle handling in backend/src/services/datasetRefresh/refreshFailureAlertService.js
-- [ ] T025 [US2] Extend scheduled refresh orchestration with fallback preservation and failure classification in backend/src/jobs/datasetRefresh/runScheduledDatasetRefresh.js
-- [ ] T026 [US2] Extend refresh status mapping with failure reason, alert state, active dataset version fields, and last-known-good visibility in backend/src/api/admin/datasetRefresh/refreshResponseMapper.js
-- [ ] T027 [US2] Persist and expose failure alerts, fallback dataset state, publication time, source cutoff, and confirming refresh-run metadata in backend/src/services/datasetRefresh/refreshRunAuditService.js
+- [X] T022 [P] [US2] Implement refresh retry policy and retry exhaustion handling in backend/src/services/datasetRefresh/refreshRetryPolicy.js
+- [X] T023 [P] [US2] Implement malformed-source and unsafe-candidate failure handling in backend/src/services/datasetRefresh/sourceFailureClassifier.js
+- [X] T024 [P] [US2] Implement refresh failure alert creation and lifecycle handling in backend/src/services/datasetRefresh/refreshFailureAlertService.js
+- [X] T025 [US2] Extend scheduled refresh orchestration with fallback preservation and failure classification in backend/src/jobs/datasetRefresh/runScheduledDatasetRefresh.js
+- [X] T026 [US2] Extend refresh status mapping with failure reason, alert state, active dataset version fields, and last-known-good visibility in backend/src/api/admin/datasetRefresh/refreshResponseMapper.js
+- [X] T027 [US2] Persist and expose failure alerts, fallback dataset state, publication time, source cutoff, and confirming refresh-run metadata in backend/src/services/datasetRefresh/refreshRunAuditService.js
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
@@ -100,17 +100,17 @@
 
 ### Tests for User Story 3 (REQUIRED) ⚠️
 
-- [ ] T028 [P] [US3] Add contract tests for active-dataset inspection and binding-preservation responses in tests/contract/datasetRefresh/activeDatasetSelection.contract.test.js
-- [ ] T029 [P] [US3] Add integration tests for overlap-safe binding and new-match adoption in tests/integration/datasetRefresh/preserveMatchConsistency.integration.test.js
+- [X] T028 [P] [US3] Add contract tests for active-dataset inspection and binding-preservation responses in tests/contract/datasetRefresh/activeDatasetSelection.contract.test.js
+- [X] T029 [P] [US3] Add integration tests for overlap-safe binding and new-match adoption in tests/integration/datasetRefresh/preserveMatchConsistency.integration.test.js
 
 ### Implementation for User Story 3
 
-- [ ] T030 [P] [US3] Implement match validation binding persistence and release logic in backend/src/validation/datasetVersion/matchValidationBindingRepository.js
-- [ ] T031 [P] [US3] Implement active-dataset selection service for active and new match contexts in backend/src/validation/datasetVersion/getActiveValidationDatasetService.js
-- [ ] T032 [US3] Extend dataset publication service to coordinate overlap-safe activation of newly published datasets in backend/src/services/datasetRefresh/datasetPublicationService.js
-- [ ] T033 [US3] Implement internal active-dataset inspection endpoint in backend/src/validation/datasetVersion/getActiveValidationDatasetController.js
-- [ ] T034 [US3] Integrate match-binding lifecycle transitions with authoritative validation flows in backend/src/validation/datasetVersion/datasetBindingService.js
-- [ ] T035 [US3] Implement freshness and publication-timing metric evaluation for the 24-hour staleness window and 30-minute publication target in backend/src/services/datasetRefresh/datasetRefreshMetricsService.js
+- [X] T030 [P] [US3] Implement match validation binding persistence and release logic in backend/src/validation/datasetVersion/matchValidationBindingRepository.js
+- [X] T031 [P] [US3] Implement active-dataset selection service for active and new match contexts in backend/src/validation/datasetVersion/getActiveValidationDatasetService.js
+- [X] T032 [US3] Extend dataset publication service to coordinate overlap-safe activation of newly published datasets in backend/src/services/datasetRefresh/datasetPublicationService.js
+- [X] T033 [US3] Implement internal active-dataset inspection endpoint in backend/src/validation/datasetVersion/getActiveValidationDatasetController.js
+- [X] T034 [US3] Integrate match-binding lifecycle transitions with authoritative validation flows in backend/src/validation/datasetVersion/datasetBindingService.js
+- [X] T035 [US3] Implement freshness and publication-timing metric evaluation for the 24-hour staleness window and 30-minute publication target in backend/src/services/datasetRefresh/datasetRefreshMetricsService.js
 
 **Checkpoint**: All user stories should now be independently functional
 
@@ -120,11 +120,11 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T036 [P] Add quickstart-aligned execution notes and operational verification guidance in specs/038-daily-connection-refresh/quickstart.md
-- [ ] T037 Update feature documentation and implementation traceability notes in specs/038-daily-connection-refresh/plan.md, specs/038-daily-connection-refresh/spec.md, and backend/src/services/datasetRefresh/traceabilityMap.js
-- [ ] T038 [P] Add shared contract/integration test execution wiring for dataset refresh coverage in tests/contract/datasetRefresh/index.test.js and tests/integration/datasetRefresh/index.test.js
-- [ ] T039 Add purpose headers and function-level documentation to touched backend refresh files in backend/src/jobs/datasetRefresh/runScheduledDatasetRefresh.js, backend/src/services/datasetRefresh/datasetPublicationService.js, backend/src/services/datasetRefresh/refreshRunAuditService.js, backend/src/services/datasetRefresh/datasetRefreshMetricsService.js, and backend/src/validation/datasetVersion/datasetBindingService.js
-- [ ] T040 Run `npm test && npm run lint` and record UC-38 execution evidence in validations/checklists.md, validations/plans.md, and validations/specifications.md
+- [X] T036 [P] Add quickstart-aligned execution notes and operational verification guidance in specs/038-daily-connection-refresh/quickstart.md
+- [X] T037 Update feature documentation and implementation traceability notes in specs/038-daily-connection-refresh/plan.md, specs/038-daily-connection-refresh/spec.md, and backend/src/services/datasetRefresh/traceabilityMap.js
+- [X] T038 [P] Add shared contract/integration test execution wiring for dataset refresh coverage in tests/contract/datasetRefresh/index.test.js and tests/integration/datasetRefresh/index.test.js
+- [X] T039 Add purpose headers and function-level documentation to touched backend refresh files in backend/src/jobs/datasetRefresh/runScheduledDatasetRefresh.js, backend/src/services/datasetRefresh/datasetPublicationService.js, backend/src/services/datasetRefresh/refreshRunAuditService.js, backend/src/services/datasetRefresh/datasetRefreshMetricsService.js, and backend/src/validation/datasetVersion/datasetBindingService.js
+- [X] T040 Run `npm test && npm run lint` and record UC-38 execution evidence in validations/checklists.md, validations/plans.md, and validations/specifications.md
 
 ---
 

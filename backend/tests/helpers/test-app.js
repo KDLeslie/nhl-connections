@@ -22,11 +22,17 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
 /**
  * Spin up an isolated app instance with in-memory SQLite storage.
  * @param {{
+ *   datasetRefreshFetchImplementation?: typeof fetch,
  *   hashPasswordImplementation?: (password: string) => Promise<string>,
  *   now?: () => Date,
  *   testControls?: {
  *     afterGuestStartFailure?: () => void,
  *     authVerifyPasswordImplementation?: (storedHash: string, password: string) => Promise<boolean>,
+ *     datasetRefreshSource?: {
+ *       fetchFailuresRemaining?: number,
+ *       forceIntegrityFailure?: boolean,
+ *       records?: Array<Record<string, unknown>>
+ *     },
  *     failNextCreation?: boolean,
  *     guestCreationFailuresRemaining?: number,
  *     graphFailureModesByGameId?: Record<string, string>,
@@ -42,6 +48,7 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
 export function createTestApp(options = {}) {
   const app = createApp({
     databasePath: ':memory:',
+    datasetRefreshFetchImplementation: options.datasetRefreshFetchImplementation,
     hashPasswordImplementation: options.hashPasswordImplementation,
     now: options.now,
     testControls: options.testControls
@@ -51,6 +58,7 @@ export function createTestApp(options = {}) {
   const guestContext = app.locals.guestContext;
   const profileContext = app.locals.profileContext;
   const graphContext = app.locals.graphContext;
+  const datasetRefreshContext = app.locals.datasetRefreshContext;
 
   return {
     app,
@@ -67,6 +75,12 @@ export function createTestApp(options = {}) {
       jobs: graphContext.jobs,
       profile: profileContext,
       guest: guestContext,
+      datasetRefresh: {
+        config: datasetRefreshContext.config,
+        jobs: datasetRefreshContext.jobs,
+        repositories: datasetRefreshContext.repositories,
+        services: datasetRefreshContext.services
+      },
       models: {
         ...authContext.models,
         ...profileContext.models,

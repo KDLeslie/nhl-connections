@@ -38,6 +38,9 @@ export function createPlayerRelationshipQueryService({
         queryReadMode,
         relationshipFound: relationshipEvidence.length > 0
       };
+    },
+    waitForRepository() {
+      return playerRelationshipRepository.waitForIdle();
     }
   };
 }

@@ -336,6 +336,9 @@ export function createGraphIngestionService({
         processingStatus: BATCH_PROCESSING_STATUSES.PROCESSING,
         submittedRecordCount: batch.submittedRecordCount
       };
+    },
+    waitForPersistence() {
+      return playerRelationshipRepository.waitForIdle();
     }
   };
 }

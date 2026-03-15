@@ -1,0 +1,828 @@
+/* Purpose: Cover UC-38 repository, service, retry, classifier, and binding branches with focused unit tests. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createCandidateDatasetService } from '../../src/services/datasetRefresh/candidateDatasetService.js';
+import { createDatasetRefreshMetricsService } from '../../src/services/datasetRefresh/datasetRefreshMetricsService.js';
+import { createDatasetVersionRepository } from '../../src/services/datasetRefresh/datasetVersionRepository.js';
+import { createRefreshRetryPolicy } from '../../src/services/datasetRefresh/refreshRetryPolicy.js';
+import { createRefreshRunRepository } from '../../src/services/datasetRefresh/refreshRunRepository.js';
+import { createSourceFailureClassifier } from '../../src/services/datasetRefresh/sourceFailureClassifier.js';
+import { createSourceIngestionClient } from '../../src/services/datasetRefresh/sourceIngestionClient.js';
+import { createSourceNormalizationService } from '../../src/services/datasetRefresh/sourceNormalizationService.js';
+import { createPlayerRelationshipRepository } from '../../src/graph/player-relationship-repository.js';
+import { createDatasetBindingService } from '../../src/validation/datasetVersion/datasetBindingService.js';
+import { createMatchValidationBindingRepository } from '../../src/validation/datasetVersion/matchValidationBindingRepository.js';
+import {
+  createScheduledRefreshPayload,
+  createSourceRecord
+} from '../helpers/dataset-refresh-fixtures.js';
+import { createFakeClock } from '../helpers/test-app.js';
+
+test('source ingestion filters by cutoff, supports live NHL payloads, and source normalization rejects malformed payloads', async () => {
+  const sourceIngestionClient = createSourceIngestionClient({
+    testControls: {
+      datasetRefreshSource: {
+        records: [
+          createSourceRecord({
+            changedAt: '2026-03-15T11:00:00.000Z'
+          }),
+          createSourceRecord({
+            changedAt: '2026-03-15T13:00:00.000Z'
+          })
+        ]
+      }
+    }
+  });
+  const sourceNormalizationService = createSourceNormalizationService();
+
+  const fetched = await sourceIngestionClient.fetchEligibleChanges({
+    sinceCutoffAt: '2026-03-15T10:00:00.000Z',
+    sourceCutoffAt: createScheduledRefreshPayload().sourceCutoffAt
+  });
+  assert.equal(fetched.length, 1);
+  assert.deepEqual(
+    await createSourceIngestionClient().fetchEligibleChanges({
+      sinceCutoffAt: null,
+      sourceCutoffAt: createScheduledRefreshPayload().sourceCutoffAt
+    }),
+    []
+  );
+  const nullSinceClient = createSourceIngestionClient({
+    testControls: {
+      datasetRefreshSource: {
+        records: [createSourceRecord()]
+      }
+    }
+  });
+  assert.equal(
+    (await nullSinceClient.fetchEligibleChanges({
+      sinceCutoffAt: null,
+      sourceCutoffAt: createScheduledRefreshPayload().sourceCutoffAt
+    })).length,
+    1
+  );
+  assert.deepEqual(
+    await sourceIngestionClient.fetchEligibleChanges({
+      sinceCutoffAt: 'bad-date',
+      sourceCutoffAt: createScheduledRefreshPayload().sourceCutoffAt
+    }),
+    []
+  );
+  const invalidRecordsClient = createSourceIngestionClient({
+    testControls: {
+      datasetRefreshSource: {
+        records: [
+          {
+            ...createSourceRecord(),
+            availableAt: 'bad-date'
+          },
+          {
+            ...createSourceRecord({
+              supportingGameId: '2025021888'
+            }),
+            changedAt: 'bad-date'
+          }
+        ]
+      }
+    }
+  });
+  assert.deepEqual(
+    await invalidRecordsClient.fetchEligibleChanges({
+      sinceCutoffAt: '2026-03-15T10:00:00.000Z',
+      sourceCutoffAt: createScheduledRefreshPayload().sourceCutoffAt
+    }),
+    []
+  );
+  const fallbackRecordsClient = createSourceIngestionClient({
+    testControls: {
+      datasetRefreshSource: {
+        records: [
+          (() => {
+            const record = createSourceRecord({
+              supportingGameId: '2025021889'
+            });
+            delete record.availableAt;
+            return record;
+          })(),
+          {
+            availableAt: null,
+            playerAId: '8477934',
+            playerBId: '8478402',
+            supportingGameId: '2025021890',
+            supportingGameType: 'regular_season',
+            supportingSeasonLabel: '2025-2026',
+            supportingTeamId: '22'
+          }
+        ]
+      }
+    }
+  });
+  assert.equal(
+    (await fallbackRecordsClient.fetchEligibleChanges({
+      sinceCutoffAt: '2026-03-15T10:00:00.000Z',
+      sourceCutoffAt: createScheduledRefreshPayload().sourceCutoffAt
+    })).length,
+    1
+  );
+
+  const liveFetchCalls = [];
+  const liveClient = createSourceIngestionClient({
+    config: {
+      apiRequestTimeoutMs: 1000,
+      bootstrapLookbackDays: 2,
+      webApiBaseUrl: 'https://api-web.nhle.com'
+    },
+    fetchImplementation: async (url) => {
+      liveFetchCalls.push(url);
+      if (url.endsWith('/v1/schedule/2026-03-15')) {
+        return {
+          json: async () => ({
+            gameWeek: [
+              {
+                games: [
+                  {
+                    gameDate: '2026-03-15',
+                    gameState: 'OFF',
+                    gameType: 2,
+                    id: 2025021042,
+                    season: 20252026,
+                    startTimeUTC: '2026-03-15T01:00:00.000Z'
+                  },
+                  {
+                    gameDate: '2026-03-15',
+                    gameState: 'FUT',
+                    gameType: 2,
+                    id: 2025021999,
+                    season: 20252026,
+                    startTimeUTC: '2026-03-15T23:00:00.000Z'
+                  }
+                ]
+              }
+            ]
+          }),
+          ok: true
+        };
+      }
+
+      if (url.endsWith('/v1/gamecenter/2025021042/boxscore')) {
+        return {
+          json: async () => ({
+            gameDate: '2026-03-15',
+            startTimeUTC: '2026-03-15T01:00:00.000Z',
+            homeTeam: {
+              id: 22,
+              forwards: [
+                {
+                  name: {
+                    default: 'Connor McDavid'
+                  },
+                  playerId: 8478402
+                },
+                {
+                  name: {
+                    default: 'Leon Draisaitl'
+                  },
+                  playerId: 8477934
+                }
+              ]
+            }
+          }),
+          ok: true
+        };
+      }
+
+      throw new Error(`Unexpected URL: ${url}`);
+    }
+  });
+  const liveFetched = await liveClient.fetchEligibleChanges({
+    sinceCutoffAt: '2026-03-15T00:00:00.000Z',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+
+  assert.equal(liveFetchCalls.length, 2);
+  assert.equal(liveFetched.length, 1);
+  assert.equal(liveFetched[0].supportingGameId, '2025021042');
+  assert.equal(liveFetched[0].supportingTeamId, '22');
+
+  assert.throws(
+    () => sourceNormalizationService.normalizeRecords({}),
+    /records must be an array/
+  );
+  assert.throws(
+    () =>
+      sourceNormalizationService.normalizeRecords([
+        {
+          ...createSourceRecord(),
+          changedAt: ''
+        }
+      ]),
+    /changedAt must be a non-empty string/
+  );
+  assert.throws(
+    () =>
+      sourceNormalizationService.normalizeRecords([
+        {
+          ...createSourceRecord(),
+          playerBId: createSourceRecord().playerAId
+        }
+      ]),
+    /playerAId and playerBId must be different/
+  );
+  const normalized = sourceNormalizationService.normalizeRecords([
+    createSourceRecord({
+      removed: true
+    })
+  ]);
+  assert.equal(normalized[0].removed, true);
+});
+
+test('live NHL source ingestion covers bootstrap lookbacks, nested roster payloads, and error branches', async () => {
+  const seenHeaders = [];
+  const liveClient = createSourceIngestionClient({
+    config: {
+      apiRequestTimeoutMs: 1000,
+      bootstrapLookbackDays: 2,
+      sourceApiToken: 'live-token',
+      webApiBaseUrl: 'https://api-web.nhle.com/'
+    },
+    fetchImplementation: async (url, options = {}) => {
+      seenHeaders.push(options.headers);
+
+      if (url.endsWith('/v1/schedule/2026-03-13')) {
+        return {
+          ok: true,
+          json: async () => ({ games: [] })
+        };
+      }
+
+      if (url.endsWith('/v1/schedule/2026-03-14')) {
+        return {
+          ok: true,
+          json: async () => ({
+            games: [
+              {
+                gameDateTime: '2026-03-14T03:00:00.000Z',
+                gameState: 'FINAL',
+                gameTypeId: 3,
+                id: 2025030001,
+                seasonId: 20252026
+              },
+              {
+                gameDate: '2026-03-14',
+                gameState: 'OFF',
+                gameType: 1,
+                id: 2025010001,
+                season: 20252026
+              }
+            ]
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/schedule/2026-03-15')) {
+        return {
+          ok: true,
+          json: async () => ({
+            gameWeek: [
+              {
+                games: [
+                  {
+                    gameDate: '2026-03-15',
+                    gameState: 'LIVE',
+                    gameType: 2,
+                    id: 2025029999,
+                    season: 20252026,
+                    startTimeUTC: '2026-03-15T10:00:00.000Z'
+                  },
+                  {
+                    gameDate: '2026-03-15',
+                    gameState: 'OFF',
+                    gameType: 2,
+                    id: 2025029998,
+                    season: 20252026
+                  }
+                ]
+              }
+            ]
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/gamecenter/2025030001/boxscore')) {
+        return {
+          ok: true,
+          json: async () => ({
+            awayTeam: {
+              roster: {
+                defensemen: [
+                  {
+                    name: {
+                      default: 'Playoff Defender'
+                    },
+                    playerId: 9000002
+                  }
+                ],
+                goalies: [
+                  {
+                    name: {
+                      default: 'Playoff Goalie'
+                    },
+                    playerId: 9000003
+                  }
+                ]
+              },
+              teamId: 52
+            },
+            homeTeam: {
+              id: 52,
+              playersByPosition: {
+                forwards: [
+                  {
+                    name: {
+                      default: 'Playoff Forward'
+                    },
+                    playerId: 9000001
+                  },
+                  {
+                    name: {
+                      default: 'Playoff Center'
+                    },
+                    playerId: 9000004
+                  }
+                ]
+              }
+            }
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/gamecenter/2025029998/boxscore')) {
+        return {
+          ok: true,
+          json: async () => ({
+            awayTeam: null,
+            homeTeam: {
+              id: 22,
+              players: []
+            }
+          })
+        };
+      }
+
+      throw new Error(`Unexpected URL: ${url}`);
+    }
+  });
+
+  const fetched = await liveClient.fetchEligibleChanges({
+    sinceCutoffAt: null,
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+
+  assert.equal(fetched.length, 2);
+  assert.equal(fetched[0].supportingGameType, 'playoff');
+  assert.equal(fetched[0].supportingTeamId, '52');
+  assert.equal(seenHeaders[0].Authorization, 'Bearer live-token');
+
+  await assert.rejects(
+    () =>
+      createSourceIngestionClient({
+        config: {
+          webApiBaseUrl: 'https://api-web.nhle.com'
+        },
+        fetchImplementation: async () => ({
+          ok: false,
+          status: 503,
+          json: async () => ({})
+        })
+      }).fetchEligibleChanges({
+        sinceCutoffAt: '2026-03-14T00:00:00.000Z',
+        sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+      }),
+    /HTTP 503/
+  );
+
+  await assert.rejects(
+    () =>
+      createSourceIngestionClient({
+        config: {
+          webApiBaseUrl: 'https://api-web.nhle.com'
+        },
+        fetchImplementation: async () => ({
+          ok: true,
+          json: async () => ({ games: [] })
+        })
+      }).fetchEligibleChanges({
+        sinceCutoffAt: '2026-03-14T00:00:00.000Z',
+        sourceCutoffAt: 'bad-cutoff'
+      }),
+    /valid ISO timestamp/
+  );
+});
+
+test('live NHL source ingestion skips completed games that do not expose a usable timestamp', async () => {
+  const client = createSourceIngestionClient({
+    config: {
+      webApiBaseUrl: 'https://api-web.nhle.com'
+    },
+    fetchImplementation: async (url) => {
+      if (url.endsWith('/v1/schedule/2026-03-14')) {
+        return {
+          ok: true,
+          json: async () => ({ games: [] })
+        };
+      }
+
+      if (url.endsWith('/v1/schedule/2026-03-15')) {
+        return {
+          ok: true,
+          json: async () => ({
+            games: [
+              {
+                gameScheduleState: 'OFF',
+                gameType: 2,
+                id: 2025027777,
+                season: 20252026
+              }
+            ]
+          })
+        };
+      }
+
+      throw new Error(`Unexpected URL: ${url}`);
+    }
+  });
+
+  const fetched = await client.fetchEligibleChanges({
+    sinceCutoffAt: '2026-03-14T00:00:00.000Z',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+
+  assert.deepEqual(fetched, []);
+});
+
+test('live NHL source ingestion supports direct game arrays, gameId fallback, and sparse gameWeek entries', async () => {
+  const requestedUrls = [];
+  const client = createSourceIngestionClient({
+    config: {
+      webApiBaseUrl: 'https://api-web.nhle.com'
+    },
+    fetchImplementation: async (url) => {
+      requestedUrls.push(url);
+
+      if (url.endsWith('/v1/schedule/2026-03-15')) {
+        return {
+          ok: true,
+          json: async () => ({
+            gameWeek: [{}],
+            games: [
+              {
+                gameId: 2025028888,
+                gameState: 'OFF',
+                gameType: 2,
+                season: 20252026,
+                startTimeUTC: '2026-03-15T03:00:00.000Z'
+              }
+            ]
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/gamecenter/2025028888/boxscore')) {
+        return {
+          ok: true,
+          json: async () => ({
+            homeTeam: {
+              teamId: 22,
+              skaters: [
+                {
+                  name: {
+                    default: 'Depth One'
+                  },
+                  playerId: 9100001
+                },
+                {
+                  name: {
+                    default: 'Depth Two'
+                  },
+                  playerId: 9100002
+                }
+              ]
+            }
+          })
+        };
+      }
+
+      throw new Error(`Unexpected URL: ${url}`);
+    }
+  });
+
+  const fetched = await client.fetchEligibleChanges({
+    sinceCutoffAt: '2026-03-15T00:00:00.000Z',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+
+  assert.equal(requestedUrls[1], 'https://api-web.nhle.com/v1/gamecenter/2025028888/boxscore');
+  assert.equal(fetched.length, 1);
+});
+
+test('refresh retry policy retries operations and failure classifier maps all supported outcomes', async () => {
+  const refreshRetryPolicy = createRefreshRetryPolicy({
+    maxFetchRetries: 3
+  });
+  const sourceFailureClassifier = createSourceFailureClassifier();
+  let attempts = 0;
+
+  const result = await refreshRetryPolicy.run(async () => {
+    attempts += 1;
+    if (attempts < 2) {
+      throw new Error('try again');
+    }
+    return 'success';
+  });
+  assert.equal(result, 'success');
+
+  await assert.rejects(
+    () =>
+      refreshRetryPolicy.run(async () => {
+        const error = new Error('down');
+        error.code = 'source_unavailable';
+        throw error;
+      }),
+    (error) => error.retryAttempts === 3
+  );
+
+  assert.equal(sourceFailureClassifier.classify({ code: 'source_unavailable' }).runStatus, 'failed_fetch');
+  assert.equal(sourceFailureClassifier.classify({ code: 'malformed_source_record' }).failureReason, 'malformed_source_record');
+  assert.equal(sourceFailureClassifier.classify({ code: 'candidate_integrity_failed' }).failureReason, 'candidate_integrity_failed');
+  assert.equal(sourceFailureClassifier.classify(new Error('oops')).failureReason, 'refresh_failed_unexpectedly');
+});
+
+test('dataset repositories and binding service cover not-found, fallback, and binding-preservation branches', () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+  const refreshRunRepository = createRefreshRunRepository();
+  const matchValidationBindingRepository = createMatchValidationBindingRepository();
+  const datasetBindingService = createDatasetBindingService({
+    clock,
+    datasetVersionRepository,
+    matchValidationBindingRepository
+  });
+
+  assert.throws(() => refreshRunRepository.getRun('missing'), /No dataset refresh run exists/);
+  const run = refreshRunRepository.createRun({
+    activeDatasetStateAfterRun: 'last_known_good',
+    activeDatasetVersionAfterRun: datasetVersionRepository.getCurrentDatasetOrThrow().datasetVersionId,
+    actualStartAt: '2026-03-15T12:00:00.000Z',
+    refreshRunId: 'refresh-unit',
+    scheduledStartAt: '2026-03-15T12:00:00.000Z',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z',
+    triggerType: 'scheduled_daily'
+  });
+  refreshRunRepository.createAlert({
+    activeDatasetVersionAtAlert: run.activeDatasetVersionAfterRun,
+    alertType: 'fetch_failure',
+    raisedAt: '2026-03-15T12:00:00.000Z',
+    refreshRunId: run.refreshRunId,
+    summary: 'summary'
+  });
+  assert.equal(refreshRunRepository.findAlertByRunId(run.refreshRunId).summary, 'summary');
+  assert.equal(refreshRunRepository.findAlertByRunId('missing-run'), null);
+  assert.equal(refreshRunRepository.hasOpenAlertForRunId(run.refreshRunId), true);
+  assert.equal(refreshRunRepository.listAlerts().length, 1);
+  assert.equal(refreshRunRepository.listRuns().length, 1);
+  refreshRunRepository.resolveAllOpenAlerts();
+  assert.equal(refreshRunRepository.hasOpenAlertForRunId(run.refreshRunId), false);
+  refreshRunRepository.updateRun(run.refreshRunId, {
+    completedAt: '2026-03-15T12:05:00.000Z',
+    publicationOutcomeReason: 'updated'
+  });
+
+  assert.throws(
+    () =>
+      datasetVersionRepository.publishCandidate({
+        candidateVersionId: 'missing-candidate',
+        datasetVersionId: 'dataset-next',
+        publishedAt: '2026-03-15T12:00:00.000Z',
+        publishedFromRefreshRunId: 'refresh-unit',
+        sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+      }),
+    /No candidate dataset exists/
+  );
+
+  datasetVersionRepository.createCandidateVersion({
+    appliedAt: '2026-03-15T12:00:00.000Z',
+    candidateVersionId: 'candidate-unit',
+    changeRecordCount: 1,
+    integrityStatus: 'passed',
+    refreshRunId: 'refresh-unit',
+    relationshipSnapshot: [createSourceRecord()],
+    sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+    sourceWindowStartAt: '2026-03-14T00:00:00.000Z',
+    validationStatus: 'validated'
+  });
+  datasetVersionRepository.createCandidateVersion({
+    candidateVersionId: 'candidate-default-snapshot',
+    changeRecordCount: 0,
+    refreshRunId: 'refresh-unit',
+    sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+    sourceWindowStartAt: '2026-03-14T00:00:00.000Z'
+  });
+  assert.equal(datasetVersionRepository.getCandidateVersion('candidate-unit').changeRecordCount, 1);
+  assert.equal(datasetVersionRepository.getCandidateVersion('missing-candidate'), null);
+  datasetVersionRepository.updateCandidateVersion('candidate-unit', {
+    changeRecordCount: 2
+  });
+  assert.throws(
+    () => datasetVersionRepository.updateCandidateVersion('missing-candidate', {}),
+    /No candidate dataset exists/
+  );
+  datasetVersionRepository.publishCandidate({
+    candidateVersionId: 'candidate-unit',
+    datasetVersionId: 'dataset-unit',
+    publishedAt: '2026-03-15T12:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-unit',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+  assert.equal(datasetVersionRepository.getCurrentDatasetOrThrow().datasetVersionId, 'dataset-unit');
+  assert.equal(datasetVersionRepository.getCurrentDataset().datasetVersionId, 'dataset-unit');
+  assert.equal(datasetVersionRepository.getDatasetById('dataset-unit').datasetVersionId, 'dataset-unit');
+  assert.throws(
+    () => datasetVersionRepository.getDatasetById('missing-dataset'),
+    /No published validation dataset exists/
+  );
+  assert.equal(datasetVersionRepository.listPublishedDatasets().length >= 2, true);
+  datasetVersionRepository.markCurrentDatasetAsLastKnownGood();
+  assert.equal(datasetVersionRepository.getCurrentDatasetOrThrow().publicationStatus, 'last_known_good');
+  datasetVersionRepository.seedPublishedDataset({
+    datasetVersionId: 'dataset-superseded',
+    publicationStatus: 'superseded',
+    publishedAt: '2026-03-14T12:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-old',
+    relationshipSnapshot: [],
+    sourceCutoffAt: '2026-03-14T12:00:00.000Z',
+    stalenessDeadlineAt: '2026-03-15T12:00:00.000Z'
+  });
+  datasetVersionRepository.seedPublishedDataset({
+    datasetVersionId: 'dataset-default-active',
+    publishedAt: '2026-03-15T13:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-default',
+    sourceCutoffAt: '2026-03-15T13:00:00.000Z',
+    stalenessDeadlineAt: '2026-03-16T13:00:00.000Z'
+  });
+  datasetVersionRepository.updatePublishedDataset('dataset-unit', {
+    publicationStatus: 'active'
+  });
+  assert.throws(
+    () => datasetVersionRepository.updatePublishedDataset('missing-dataset', {}),
+    /No published validation dataset exists/
+  );
+
+  const firstSelection = datasetBindingService.getDatasetForRequest({
+    matchId: 'match-unit',
+    requestContext: 'new_match'
+  });
+  const preservedNewMatchSelection = datasetBindingService.getDatasetForRequest({
+    matchId: 'match-unit',
+    requestContext: 'new_match'
+  });
+  const preservedSelection = datasetBindingService.getDatasetForRequest({
+    matchId: 'match-unit',
+    requestContext: 'active_match'
+  });
+  const newlyCreatedActiveSelection = datasetBindingService.getDatasetForRequest({
+    matchId: 'match-unit-2',
+    requestContext: 'active_match'
+  });
+  const unboundSelection = datasetBindingService.getDatasetForRequest({
+    requestContext: 'new_match'
+  });
+
+  assert.equal(firstSelection.bindingPreserved, false);
+  assert.equal(preservedNewMatchSelection.bindingPreserved, true);
+  assert.equal(preservedSelection.bindingPreserved, true);
+  assert.equal(newlyCreatedActiveSelection.bindingPreserved, false);
+  assert.equal(unboundSelection.boundMatchId, null);
+  assert.throws(
+    () => datasetBindingService.getDatasetForRequest({ requestContext: 'active_match' }),
+    /matchId is required/
+  );
+  assert.throws(
+    () => datasetBindingService.getDatasetForRequest({ requestContext: 'unsupported' }),
+    /requestContext must be new_match or active_match/
+  );
+  datasetBindingService.releaseBinding('match-unit');
+  assert.equal(matchValidationBindingRepository.listBindings().length >= 2, true);
+  assert.throws(() => matchValidationBindingRepository.getBinding('missing-match'), /No match-validation binding exists/);
+});
+
+test('dataset refresh metrics report completed and in-progress run timing correctly', () => {
+  const datasetRefreshMetricsService = createDatasetRefreshMetricsService({
+    maxDatasetStalenessHours: 24,
+    publicationTargetMinutes: 30
+  });
+
+  const completeMetrics = datasetRefreshMetricsService.evaluate({
+    activeDataset: {
+      publishedAt: '2026-03-15T12:00:00.000Z',
+      stalenessDeadlineAt: '2026-03-16T12:00:00.000Z'
+    },
+    refreshRun: {
+      actualStartAt: '2026-03-15T12:00:00.000Z',
+      completedAt: '2026-03-15T12:10:00.000Z'
+    }
+  });
+  const inProgressMetrics = datasetRefreshMetricsService.evaluate({
+    activeDataset: {
+      publishedAt: '2026-03-15T12:00:00.000Z',
+      stalenessDeadlineAt: '2026-03-16T12:00:00.000Z'
+    },
+    refreshRun: {
+      actualStartAt: '2026-03-15T12:00:00.000Z',
+      completedAt: null
+    }
+  });
+
+  assert.equal(completeMetrics.metPublicationTarget, true);
+  assert.equal(completeMetrics.publicationLatencyMinutes, 10);
+  assert.equal(inProgressMetrics.metPublicationTarget, false);
+  assert.equal(inProgressMetrics.publicationLatencyMinutes, null);
+});
+
+test('candidate dataset service removes records from the inherited snapshot and can flag forced integrity failures', () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+  datasetVersionRepository.seedPublishedDataset({
+    datasetVersionId: 'dataset-candidate-base',
+    publishedAt: '2026-03-15T00:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-base',
+    relationshipSnapshot: [
+      createSourceRecord({
+        supportingGameId: '2025021001'
+      })
+    ],
+    sourceCutoffAt: '2026-03-15T00:00:00.000Z',
+    stalenessDeadlineAt: '2026-03-16T00:00:00.000Z'
+  });
+
+  const candidateDatasetService = createCandidateDatasetService({
+    clock,
+    datasetVersionRepository,
+    testControls: {
+      datasetRefreshSource: {
+        forceIntegrityFailure: true
+      }
+    }
+  });
+
+  const candidate = candidateDatasetService.createCandidateDataset({
+    normalizedRecords: [
+      {
+        ...createSourceRecord({
+          supportingGameId: '2025021001'
+        }),
+        removed: true
+      }
+    ],
+    refreshRunId: 'refresh-candidate',
+    sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+    sourceWindowStartAt: '2026-03-15T00:00:00.000Z'
+  });
+
+  assert.equal(candidate.integrityStatus, 'failed');
+  assert.deepEqual(candidate.relationshipSnapshot, []);
+});
+
+test('player relationship repository can replace the active snapshot with defaulted relationship metadata', () => {
+  const repository = createPlayerRelationshipRepository();
+
+  const replaced = repository.replaceActiveRelationships({
+    occurredAt: '2026-03-15T12:00:00.000Z',
+    relationshipRecords: [
+      {
+        playerAId: '8477934',
+        playerBId: '8478402',
+        relationshipId: '8477934::8478402::22::2025-2026::2025021042::regular_season',
+        supportingGameId: '2025021042',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ]
+  });
+
+  assert.equal(replaced.length, 1);
+  assert.equal(replaced[0].relationshipStatus, 'active');
+  assert.equal(replaced[0].lastQueryReadyAt, '2026-03-15T12:00:00.000Z');
+  assert.equal(
+    repository.listRelationships({
+      readMode: 'last_query_ready_state'
+    }).length,
+    1
+  );
+});

@@ -2,7 +2,7 @@
 
 **Feature Branch**: `038-daily-connection-refresh`  
 **Created**: 2026-03-09  
-**Status**: Draft  
+**Status**: Implemented (2026-03-15)  
 **Input**: User description: "Create the specification for UC-38 from the UCs, SCs, and ATs artifacts for refreshing NHL connection data daily, scoped to UC-38 only."
 
 ## Clarifications
@@ -147,3 +147,8 @@ As a player in an active match, I want my match to continue using one consistent
 - **SC-005**: In acceptance testing of at least 10 representative successful daily refresh runs under normal operating conditions, at least 95% publish a validated dataset within 30 minutes of the scheduled refresh start.
 - **SC-006**: In acceptance testing covering at least 7 consecutive days of normal operation, 100% of active validation datasets remain within 24 hours of the last successful published refresh.
 - **SC-007**: In acceptance testing of at least 10 no-change daily refresh runs, 100% complete successfully without creating a replacement dataset version, and 100% preserve the previously authoritative published dataset as the active validation dataset.
+
+## Implementation Notes
+
+- UC-38 is implemented in the backend only, with admin refresh control routes, internal active-dataset inspection, refresh orchestration services, and overlap-safe dataset binding.
+- Automated verification includes unit, contract, integration, and AT-38 acceptance coverage in `backend/tests/`.

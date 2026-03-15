@@ -4,10 +4,12 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
 import { createAuthRouter } from './auth/routes.js';
+import { createDatasetRefreshAdminRouter } from './admin/datasetRefresh/index.js';
 import { createGraphIngestionRouter } from './admin/graph-ingestion-routes.js';
 import { createSecurityEventLogger } from '../observability/security-events.js';
 import { createRegistrationMetrics } from '../observability/registration-metrics.js';
 import { getAuthPolicy } from '../config/authPolicy.js';
+import { getDatasetRefreshEnv } from '../config/env.js';
 import { getGraphMaintenanceConfig } from '../config/graph-maintenance-config.js';
 import { createSqliteConnection } from '../db/sqlite.js';
 import { errorHandler } from './error-handler.js';
@@ -30,6 +32,7 @@ import { createPlayerRelationshipRepository } from '../graph/player-relationship
 import { createRegistrationAttemptWindowModel } from '../models/registration-attempt-window.js';
 import { createRegistrationIdempotencyModel } from '../models/registration-idempotency.js';
 import { createGraphIndexMonitorJob } from '../jobs/graph-index-monitor-job.js';
+import { createRunScheduledDatasetRefreshJob } from '../jobs/datasetRefresh/runScheduledDatasetRefresh.js';
 import { createRelationshipRecoveryJob } from '../jobs/relationship-recovery-job.js';
 import { createCooldownPolicy } from '../services/guest/cooldownPolicy.js';
 import { createGuestOperationalEventService } from '../services/guest/guestOperationalEventService.js';
@@ -41,6 +44,17 @@ import { createGraphIngestionService } from '../services/graph-ingestion-service
 import { createGraphMaintenanceObservabilityService } from '../services/graph-maintenance-observability-service.js';
 import { createGraphMaintenanceRequestValidator } from '../services/graph-maintenance-request-validator.js';
 import { createGraphRecoveryService } from '../services/graph-recovery-service.js';
+import { createCandidateDatasetService } from '../services/datasetRefresh/candidateDatasetService.js';
+import { createDatasetPublicationService } from '../services/datasetRefresh/datasetPublicationService.js';
+import { createDatasetRefreshMetricsService } from '../services/datasetRefresh/datasetRefreshMetricsService.js';
+import { createDatasetVersionRepository } from '../services/datasetRefresh/datasetVersionRepository.js';
+import { createRefreshFailureAlertService } from '../services/datasetRefresh/refreshFailureAlertService.js';
+import { createRefreshRetryPolicy } from '../services/datasetRefresh/refreshRetryPolicy.js';
+import { createRefreshRunAuditService } from '../services/datasetRefresh/refreshRunAuditService.js';
+import { createRefreshRunRepository } from '../services/datasetRefresh/refreshRunRepository.js';
+import { createSourceFailureClassifier } from '../services/datasetRefresh/sourceFailureClassifier.js';
+import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIngestionClient.js';
+import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
 import { createProfileDataAccessService } from '../services/profileDataAccessService.js';
 import { createProfileErrorStateService } from '../services/profileErrorStateService.js';
 import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
@@ -58,7 +72,13 @@ import { createRegistrationValidationService } from '../services/registration-va
 import { createRoleAccessService } from '../services/auth/RoleAccessService.js';
 import { createSessionReplacementService } from '../services/auth/SessionReplacementService.js';
 import { createSessionValidityGuard } from '../services/auth/SessionValidityGuard.js';
+import { createRefreshErrorMapper } from './admin/datasetRefresh/refreshErrorMapper.js';
+import { createRefreshResponseMapper } from './admin/datasetRefresh/refreshResponseMapper.js';
 import { createPlayerRelationshipQueryService } from '../validation/player-relationship-query-service.js';
+import { createActiveValidationDatasetRouter } from '../validation/datasetVersion/getActiveValidationDatasetController.js';
+import { createDatasetBindingService } from '../validation/datasetVersion/datasetBindingService.js';
+import { createGetActiveValidationDatasetService } from '../validation/datasetVersion/getActiveValidationDatasetService.js';
+import { createMatchValidationBindingRepository } from '../validation/datasetVersion/matchValidationBindingRepository.js';
 import { verifyPassword } from '../security/password-hasher.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -78,6 +98,7 @@ function createClock(options = {}) {
  * Build the Express application with all registration dependencies wired together.
  * @param {{
  *   databasePath?: string,
+ *   datasetRefreshFetchImplementation?: typeof fetch,
  *   now?: () => Date,
  *   securityEventLogger?: ReturnType<typeof createSecurityEventLogger>,
  *   metricCollector?: ReturnType<typeof createRegistrationMetrics>,
@@ -89,6 +110,11 @@ function createClock(options = {}) {
  *     graphFailureModesByGameId?: Record<string, string>,
  *     graphLagBatchIds?: Record<string, boolean> | Set<string> | string[],
  *     initialGameStartFailuresRemaining?: number,
+ *     datasetRefreshSource?: {
+ *       fetchFailuresRemaining?: number,
+ *       forceIntegrityFailure?: boolean,
+ *       records?: Array<Record<string, unknown>>
+ *     },
  *     profileLoadModeByAccountId?: Record<string, string>,
  *     profileSummaryModeByAccountId?: Record<string, string>,
  *     retryGameStartFailuresRemaining?: number,
@@ -107,6 +133,7 @@ export function createApp(options = {}) {
   });
 
   const authPolicy = getAuthPolicy();
+  const datasetRefreshEnv = getDatasetRefreshEnv();
   const graphMaintenanceConfig = getGraphMaintenanceConfig();
   const securityEventLogger = options.securityEventLogger ?? createSecurityEventLogger();
   const authOperationalEventLogger =
@@ -115,11 +142,21 @@ export function createApp(options = {}) {
   const guestSessionModel = createGuestSessionModel();
   const guestThrottlePolicyModel = createGuestThrottlePolicyModel();
   const guestOperationalEventModel = createGuestOperationalEventModel();
-  const playerRelationshipRepository = createPlayerRelationshipRepository();
+  const playerRelationshipRepository = createPlayerRelationshipRepository({
+    config: graphMaintenanceConfig
+  });
   const graphMaintenanceObservabilityService = createGraphMaintenanceObservabilityService();
   const graphMaintenanceRequestValidator = createGraphMaintenanceRequestValidator();
   const canonicalPlayerIdentityResolutionService =
     createCanonicalPlayerIdentityResolutionService();
+  const refreshRunRepository = createRefreshRunRepository();
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: datasetRefreshEnv.maxDatasetStalenessHours
+  });
+  const matchValidationBindingRepository = createMatchValidationBindingRepository();
+  const refreshErrorMapper = createRefreshErrorMapper();
+  const refreshResponseMapper = createRefreshResponseMapper();
 
   const playerAccountModel = createPlayerAccountModel({ db });
   const playerCompetitiveProfileModel = createPlayerCompetitiveProfileModel({ db });
@@ -275,8 +312,75 @@ export function createApp(options = {}) {
     graphIngestionService,
     playerRelationshipRepository
   });
+  const sourceIngestionClient = createSourceIngestionClient({
+    config: datasetRefreshEnv,
+    fetchImplementation: options.datasetRefreshFetchImplementation,
+    testControls: options.testControls
+  });
+  const sourceNormalizationService = createSourceNormalizationService();
+  const refreshRetryPolicy = createRefreshRetryPolicy({
+    maxFetchRetries: datasetRefreshEnv.maxFetchRetries
+  });
+  const sourceFailureClassifier = createSourceFailureClassifier();
+  const refreshFailureAlertService = createRefreshFailureAlertService({
+    clock,
+    refreshRunRepository
+  });
+  const datasetPublicationService = createDatasetPublicationService({
+    clock,
+    datasetVersionRepository,
+    playerRelationshipRepository,
+    refreshFailureAlertService
+  });
+  const candidateDatasetService = createCandidateDatasetService({
+    clock,
+    datasetVersionRepository,
+    testControls: options.testControls
+  });
+  const refreshRunAuditService = createRefreshRunAuditService({
+    clock,
+    datasetVersionRepository,
+    refreshRunRepository
+  });
+  const datasetRefreshMetricsService = createDatasetRefreshMetricsService({
+    maxDatasetStalenessHours: datasetRefreshEnv.maxDatasetStalenessHours,
+    publicationTargetMinutes: datasetRefreshEnv.publicationTargetMinutes
+  });
+  const datasetBindingService = createDatasetBindingService({
+    clock,
+    datasetVersionRepository,
+    matchValidationBindingRepository
+  });
+  const getActiveValidationDatasetService = createGetActiveValidationDatasetService({
+    datasetBindingService
+  });
+  const scheduledDatasetRefreshJob = createRunScheduledDatasetRefreshJob({
+    candidateDatasetService,
+    datasetPublicationService,
+    refreshFailureAlertService,
+    refreshRetryPolicy,
+    refreshRunAuditService,
+    sourceFailureClassifier,
+    sourceIngestionClient,
+    sourceNormalizationService
+  });
 
   app.use(express.json());
+  app.use('/api/admin/dataset-refresh', createDatasetRefreshAdminRouter({
+    getDailyRefreshRunStatusHandlerOptions: {
+      datasetPublicationService,
+      datasetRefreshMetricsService,
+      refreshErrorMapper,
+      refreshResponseMapper,
+      refreshRunAuditService
+    },
+    startDailyRefreshRunHandlerOptions: {
+      refreshErrorMapper,
+      refreshResponseMapper,
+      refreshRunAuditService,
+      scheduledDatasetRefreshJob
+    }
+  }));
   app.use('/api/admin/graph-ingestion', createGraphIngestionRouter({
     graphIngestionService,
     graphMaintenanceRequestValidator,
@@ -303,6 +407,10 @@ export function createApp(options = {}) {
   app.use('/api/internal/validation', createValidationRelationshipRouter({
     graphMaintenanceRequestValidator,
     playerRelationshipQueryService
+  }));
+  app.use('/api/internal/validation', createActiveValidationDatasetRouter({
+    getActiveValidationDatasetService,
+    refreshResponseMapper
   }));
   app.use('/api/players', createRegistrationRouter({
     clock,
@@ -392,6 +500,30 @@ export function createApp(options = {}) {
       playerRelationshipQueryService
     }
   };
+  app.locals.datasetRefreshContext = {
+    config: datasetRefreshEnv,
+    jobs: {
+      scheduledDatasetRefreshJob
+    },
+    repositories: {
+      datasetVersionRepository,
+      matchValidationBindingRepository,
+      refreshRunRepository
+    },
+    services: {
+      candidateDatasetService,
+      datasetBindingService,
+      datasetPublicationService,
+      datasetRefreshMetricsService,
+      getActiveValidationDatasetService,
+      refreshFailureAlertService,
+      refreshRetryPolicy,
+      refreshRunAuditService,
+      sourceFailureClassifier,
+      sourceIngestionClient,
+      sourceNormalizationService
+    }
+  };
 
   return app;
 }
@@ -410,6 +542,11 @@ export function startServer() {
   const server = app.listen(port, () => {
     console.log(`Feature API listening on port ${port}.`);
   });
+  if (typeof server.on === 'function') {
+    server.on('close', () => {
+      app.locals.graphContext.repository.close().catch(() => {});
+    });
+  }
 
   return server;
 }

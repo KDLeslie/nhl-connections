@@ -95,3 +95,17 @@ Validate the planned daily refresh behavior for UC-38 against the main success f
 - The active validation dataset remains within 24 hours of the last successful published refresh.
 - At least 95% of successful refresh runs publish within 30 minutes of scheduled start.
 - Any breach of freshness expectations would be visible as an operational failure requiring follow-up.
+
+## Execution Notes
+
+- Start a refresh run through `POST /api/admin/dataset-refresh/runs` with an approved `admin` bearer token or the internal caller secret.
+- Inspect run status through `GET /api/admin/dataset-refresh/runs/:refreshRunId`.
+- Inspect authoritative dataset routing through `GET /api/internal/validation/active-dataset`.
+- Backend automated coverage for UC-38 lives in `backend/tests/contract/datasetRefresh/`, `backend/tests/integration/datasetRefresh/`, `backend/tests/unit/`, and `backend/tests/acceptance/dataset-refresh.at-38.acceptance.test.js`.
+
+## Operational Verification Guidance
+
+- Verify a successful run records `publicationChanged: true` only when a new dataset is published.
+- Verify a no-change run records success while keeping the prior published dataset version active.
+- Verify failed fetch or integrity-blocked runs keep the last known good dataset authoritative and expose an open failure alert.
+- Verify active matches keep their existing dataset binding after publication while new matches can adopt the newer dataset version.

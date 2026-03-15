@@ -26,10 +26,11 @@ export function createValidationRelationshipRouter({
 }) {
   const router = express.Router();
 
-  router.get('/player-relationships', (request, response, next) => {
+  router.get('/player-relationships', async (request, response, next) => {
     try {
       assertBackendServiceCaller(request);
       const query = graphMaintenanceRequestValidator.validateRelationshipQuery(request.query);
+      await playerRelationshipQueryService.waitForRepository();
       response.status(200).json(playerRelationshipQueryService.queryRelationship(query));
     } catch (error) {
       next(error);
