@@ -1,7 +1,7 @@
 /* Purpose: Map UC-18 public-lobby join and create responses into stable UI-friendly result unions. */
 import { defaultPublicLobbyPreferences, PUBLIC_LOBBY_FRONTEND_CONFIG } from '../config/publicLobbyConfig';
 import type { ProfileSessionContext } from './profileApiClient';
-import { postJson } from './apiClient';
+import { getJson, postJson } from './apiClient';
 import type {
   PublicLobbyAssignedResult,
   PublicLobbyErrorResult,
@@ -9,6 +9,7 @@ import type {
   PublicLobbyMatchmakingPreferences,
   PublicLobbyNoLobbyResult
 } from '../types/publicLobby';
+import type { PublicLobbyStateSnapshot } from '../types/publicLobby';
 
 interface PublicLobbyJoinApiSuccessPayload {
   assignment?: PublicLobbyAssignedResult['assignment'];
@@ -24,6 +25,10 @@ interface PublicLobbyJoinApiErrorPayload {
   message: string;
   retryAfterSeconds?: number;
   retryable?: boolean;
+}
+
+interface PublicLobbyStateApiSuccessPayload {
+  stateSnapshot: PublicLobbyStateSnapshot;
 }
 
 function createJoinHeaders(sessionContext: ProfileSessionContext): Record<string, string> {
@@ -93,6 +98,12 @@ function mapErrorResponse(
     retryAfterSeconds: payload.retryAfterSeconds,
     retryable: payload.retryable
   };
+}
+
+function buildStateEndpoint(lobbyId: string, participantId: string) {
+  const encodedParticipantId = encodeURIComponent(participantId);
+
+  return `${PUBLIC_LOBBY_FRONTEND_CONFIG.endpoints.state.replace(':lobbyId', encodeURIComponent(lobbyId))}?participantId=${encodedParticipantId}`;
 }
 
 async function postPublicLobbyRequest({
@@ -183,4 +194,36 @@ export async function createPublicLobby({
     preferences,
     sessionContext
   });
+}
+
+/**
+ * Read the latest assigned public-lobby snapshot for the current participant.
+ */
+export async function getPublicLobbyState({
+  lobbyId,
+  participantId,
+  sessionContext
+}: {
+  lobbyId: string;
+  participantId: string;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PublicLobbyStateSnapshot | null> {
+  if (!sessionContext) {
+    return null;
+  }
+
+  const response = await getJson<PublicLobbyJoinApiErrorPayload | PublicLobbyStateApiSuccessPayload>(
+    buildStateEndpoint(lobbyId, participantId),
+    createJoinHeaders(sessionContext)
+  );
+
+  if (response.status === 200) {
+    return (response.data as PublicLobbyStateApiSuccessPayload).stateSnapshot;
+  }
+
+  if ([400, 401, 403, 404].includes(response.status)) {
+    return null;
+  }
+
+  throw new Error('Unexpected public lobby state response received from the server.');
 }

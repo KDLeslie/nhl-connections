@@ -7,6 +7,7 @@ export const PUBLIC_LOBBY_ERROR_CODES = Object.freeze({
   FORBIDDEN: 'FORBIDDEN',
   INVALID_PREFERENCES: 'INVALID_PREFERENCES',
   LOBBY_FULL: 'LOBBY_FULL',
+  LOBBY_NOT_FOUND: 'LOBBY_NOT_FOUND',
   RATE_LIMITED: 'RATE_LIMITED',
   REALTIME_CONNECT_FAILED: 'REALTIME_CONNECT_FAILED',
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
@@ -34,6 +35,11 @@ const PUBLIC_LOBBY_ERROR_DEFINITIONS = Object.freeze({
     retryAfterSeconds: PUBLIC_LOBBY_CONFIG.retryAfterSeconds,
     retryable: true,
     status: 409
+  },
+  [PUBLIC_LOBBY_ERROR_CODES.LOBBY_NOT_FOUND]: {
+    message: 'The requested public lobby could not be found.',
+    retryable: false,
+    status: 404
   },
   [PUBLIC_LOBBY_ERROR_CODES.RATE_LIMITED]: {
     message: 'Too many public-lobby requests were sent in a short period.',

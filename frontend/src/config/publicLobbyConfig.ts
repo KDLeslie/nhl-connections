@@ -20,8 +20,10 @@ export const PUBLIC_LOBBY_FRONTEND_CONFIG = Object.freeze({
   allowGuestContinuationOnAuthFailure: true,
   endpoints: {
     create: '/api/lobbies/public',
-    join: '/api/lobbies/public/join'
+    join: '/api/lobbies/public/join',
+    state: '/api/lobbies/public/:lobbyId/state'
   },
   joinButtonLabel: 'Join Public Lobby',
-  retryButtonLabel: 'Retry Matchmaking'
+  retryButtonLabel: 'Retry Matchmaking',
+  stateRefreshIntervalMilliseconds: 1000
 });

@@ -7,6 +7,7 @@ import {
 } from '../../config/publicLobbyConfig';
 import {
   createPublicLobby as createPublicLobbyRequest,
+  getPublicLobbyState as getPublicLobbyStateRequest,
   joinPublicLobby as joinPublicLobbyRequest
 } from '../../services/publicLobbyApi';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
@@ -20,6 +21,7 @@ import type {
 export interface JoinPublicLobbyProps {
   createLobby?: typeof createPublicLobbyRequest;
   createIdempotencyKey?: () => string;
+  getLobbyState?: typeof getPublicLobbyStateRequest;
   joinLobby?: typeof joinPublicLobbyRequest;
   onContinueAsGuest?: () => void;
   onCreatePublicLobby?: () => void;
@@ -48,6 +50,7 @@ function describeAssignment(assignment: PublicLobbyAssignment) {
 export function JoinPublicLobby({
   createLobby = createPublicLobbyRequest,
   createIdempotencyKey = () => `public-lobby-${Date.now()}`,
+  getLobbyState = getPublicLobbyStateRequest,
   joinLobby = joinPublicLobbyRequest,
   onContinueAsGuest,
   onCreatePublicLobby,
@@ -78,6 +81,66 @@ export function JoinPublicLobby({
     setVisibleOptions([]);
   }, [sessionContext]);
 
+  useEffect(() => {
+    if (!assignment) {
+      return;
+    }
+
+    setFeedbackMessage(describeAssignment(assignment));
+  }, [assignment]);
+
+  useEffect(() => {
+    if (!assignment || !sessionContext) {
+      return;
+    }
+
+    const { lobbyId, participantId } = assignment;
+    let isCancelled = false;
+
+    async function refreshLobbyState() {
+      try {
+        const latestStateSnapshot = await getLobbyState({
+          lobbyId,
+          participantId,
+          sessionContext
+        });
+
+        if (!latestStateSnapshot || isCancelled) {
+          return;
+        }
+
+        startTransition(() => {
+          setAssignment((currentAssignment) => {
+            if (
+              !currentAssignment ||
+              currentAssignment.lobbyId !== lobbyId ||
+              currentAssignment.participantId !== participantId ||
+              currentAssignment.stateSnapshot.stateVersion === latestStateSnapshot.stateVersion
+            ) {
+              return currentAssignment;
+            }
+
+            return {
+              ...currentAssignment,
+              stateSnapshot: latestStateSnapshot
+            };
+          });
+        });
+      } catch {
+        return;
+      }
+    }
+
+    const intervalId = window.setInterval(() => {
+      void refreshLobbyState();
+    }, PUBLIC_LOBBY_FRONTEND_CONFIG.stateRefreshIntervalMilliseconds);
+
+    return () => {
+      isCancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [assignment, getLobbyState, sessionContext]);
+
   function applyJoinResult(result: PublicLobbyJoinResult) {
     setAssignment(null);
     setErrorResult(null);
@@ -86,7 +149,6 @@ export function JoinPublicLobby({
 
     if (result.kind === 'assigned') {
       setAssignment(result.assignment);
-      setFeedbackMessage(describeAssignment(result.assignment));
       setStateKind('assigned');
       return;
     }

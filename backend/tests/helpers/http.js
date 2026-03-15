@@ -454,3 +454,19 @@ export async function postPublicLobbyJoin(baseUrl, payload, headers = {}) {
     url: '/api/lobbies/public/join'
   });
 }
+
+/**
+ * Read the latest public-lobby snapshot for an assigned participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {{ participantId?: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getPublicLobbyState(baseUrl, lobbyId, query = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/lobbies/public/${lobbyId}/state${createQueryString(query)}`
+  });
+}

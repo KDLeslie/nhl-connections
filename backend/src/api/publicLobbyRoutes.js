@@ -7,6 +7,7 @@ import express from 'express';
  *   idempotencyKeyMiddleware: ReturnType<import('./middleware/idempotencyKey.js').createIdempotencyKeyMiddleware>,
  *   publicLobbyCreateService: ReturnType<import('../services/publicLobbyCreateService.js').createPublicLobbyCreateService>,
  *   joinAttemptService: ReturnType<import('../services/joinAttemptService.js').createJoinAttemptService>,
+ *   publicLobbyStateService: ReturnType<import('../services/publicLobbyStateService.js').createPublicLobbyStateService>,
  *   lobbyRateLimitMiddleware: ReturnType<import('./middleware/lobbyRateLimit.js').createLobbyRateLimitMiddleware>,
  *   publicLobbyAuthGuard: ReturnType<import('./middleware/publicLobbyAuth.js').createPublicLobbyAuthGuard>
  * }} options
@@ -15,6 +16,7 @@ export function createPublicLobbyRouter({
   idempotencyKeyMiddleware,
   publicLobbyCreateService,
   joinAttemptService,
+  publicLobbyStateService,
   lobbyRateLimitMiddleware,
   publicLobbyAuthGuard
 }) {
@@ -53,6 +55,23 @@ export function createPublicLobbyRouter({
           idempotencyKey: request.idempotencyKey,
           player: request.publicLobbyPlayer,
           preferences: request.body?.preferences
+        });
+
+        response.status(200).json(result);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.get(
+    '/lobbies/public/:lobbyId/state',
+    requireJoinAccess,
+    (request, response, next) => {
+      try {
+        const result = publicLobbyStateService.getLobbyState({
+          lobbyId: request.params.lobbyId,
+          participantId: request.query.participantId
         });
 
         response.status(200).json(result);

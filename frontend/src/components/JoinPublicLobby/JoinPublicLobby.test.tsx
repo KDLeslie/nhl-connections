@@ -1,11 +1,16 @@
 /* Purpose: Verify the join-public-lobby UI handles auth gating, no-lobby recovery, and retry branches. */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JoinPublicLobby } from './JoinPublicLobby';
+import { PUBLIC_LOBBY_FRONTEND_CONFIG } from '../../config/publicLobbyConfig';
+import type {
+  PublicLobbyAssignedResult,
+  PublicLobbyStateSnapshot
+} from '../../types/publicLobby';
 
-function createAssignedResult(participants = 2, maxPlayers = 4) {
+function createAssignedResult(participants = 2, maxPlayers = 4): PublicLobbyAssignedResult {
   return {
     assignment: {
       assignmentId: 'assignment-1',
@@ -36,7 +41,44 @@ function createAssignedResult(participants = 2, maxPlayers = 4) {
   };
 }
 
+function capturePublicLobbyPollingIntervals() {
+  const intervalCallbacks: Array<() => void> = [];
+
+  vi.spyOn(window, 'setInterval').mockImplementation((callback, delay) => {
+    if (
+      typeof callback === 'function' &&
+      delay === PUBLIC_LOBBY_FRONTEND_CONFIG.stateRefreshIntervalMilliseconds
+    ) {
+      intervalCallbacks.push(() => {
+        callback();
+      });
+    }
+
+    return 1 as unknown as ReturnType<typeof window.setInterval>;
+  });
+  vi.spyOn(window, 'clearInterval').mockImplementation(() => {});
+
+  return intervalCallbacks;
+}
+
+function createDeferredSnapshot() {
+  let resolveSnapshot: (value: PublicLobbyStateSnapshot | null) => void = () => {};
+  const promise = new Promise<PublicLobbyStateSnapshot | null>((resolve) => {
+    resolveSnapshot = resolve;
+  });
+
+  return {
+    promise,
+    resolveSnapshot
+  };
+}
+
 describe('JoinPublicLobby', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
   it('prompts for a session before enabling the public matchmaking button', () => {
     render(<JoinPublicLobby sessionContext={null} />);
 
@@ -67,6 +109,151 @@ describe('JoinPublicLobby', () => {
     });
     expect(screen.getByText(/waiting for 2 more players/i)).toBeInTheDocument();
     expect(screen.getByText(/skater 1/i)).toBeInTheDocument();
+  });
+
+  it('refreshes the lobby snapshot while assigned so existing players see new arrivals', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(1, 4));
+    const getLobbyState = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('temporary polling failure'))
+      .mockResolvedValueOnce({
+        ...createAssignedResult(2, 4).assignment.stateSnapshot,
+        stateVersion: 3
+      });
+    const intervalCallbacks = capturePublicLobbyPollingIntervals();
+
+    render(
+      <JoinPublicLobby
+        getLobbyState={getLobbyState}
+        joinLobby={joinLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/participants: 1\/4/i)).toBeInTheDocument();
+    });
+    expect(intervalCallbacks).toHaveLength(1);
+
+    await act(async () => {
+      intervalCallbacks[0]?.();
+    });
+    await waitFor(() => {
+      expect(getLobbyState).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText(/participants: 1\/4/i)).toBeInTheDocument();
+
+    await act(async () => {
+      intervalCallbacks[0]?.();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/participants: 2\/4/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/skater 2/i)).toBeInTheDocument();
+    expect(screen.getByText(/waiting for 2 more players/i)).toBeInTheDocument();
+  });
+
+  it('ignores polling responses that do not include a fresher lobby snapshot', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(1, 4));
+    const getLobbyState = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(createAssignedResult(1, 4).assignment.stateSnapshot);
+    const intervalCallbacks = capturePublicLobbyPollingIntervals();
+
+    render(
+      <JoinPublicLobby
+        getLobbyState={getLobbyState}
+        joinLobby={joinLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/participants: 1\/4/i)).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      intervalCallbacks[0]?.();
+    });
+    await waitFor(() => {
+      expect(getLobbyState).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText(/participants: 1\/4/i)).toBeInTheDocument();
+
+    await act(async () => {
+      intervalCallbacks[0]?.();
+    });
+    await waitFor(() => {
+      expect(getLobbyState).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByText(/participants: 1\/4/i)).toBeInTheDocument();
+    expect(screen.getByText(/waiting for 3 more players/i)).toBeInTheDocument();
+  });
+
+  it('stops applying refreshed snapshots after the lobby assignment is cleared', async () => {
+    const user = userEvent.setup();
+    const deferredSnapshot = createDeferredSnapshot();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(1, 4));
+    const getLobbyState = vi.fn().mockReturnValue(deferredSnapshot.promise);
+    const intervalCallbacks = capturePublicLobbyPollingIntervals();
+
+    const { rerender } = render(
+      <JoinPublicLobby
+        getLobbyState={getLobbyState}
+        joinLobby={joinLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/participants: 1\/4/i)).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      intervalCallbacks[0]?.();
+    });
+    await waitFor(() => {
+      expect(getLobbyState).toHaveBeenCalledTimes(1);
+    });
+
+    rerender(
+      <JoinPublicLobby
+        getLobbyState={getLobbyState}
+        joinLobby={joinLobby}
+        sessionContext={null}
+      />
+    );
+
+    deferredSnapshot.resolveSnapshot({
+      ...createAssignedResult(2, 4).assignment.stateSnapshot,
+      stateVersion: 3
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByTestId('public-lobby-assignment')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
   });
 
   it('handles no-lobby options, explicit create confirmation, and return-to-menu callbacks', async () => {

@@ -24,6 +24,7 @@ import { createLobbyIdService } from '../../src/services/lobbyIdService.js';
 import { createLobbyRepository } from '../../src/services/lobbyRepository.js';
 import { createMatchmakingService } from '../../src/services/matchmakingService.js';
 import { createPublicLobbyCreateService } from '../../src/services/publicLobbyCreateService.js';
+import { createPublicLobbyStateService } from '../../src/services/publicLobbyStateService.js';
 import {
   createPublicLobbyEventsPublisher,
   createPublicLobbyStreamId
@@ -213,6 +214,92 @@ test('public-lobby models normalize preferences, construct snapshots, and reject
       createPublicLobbyError('UNKNOWN_PUBLIC_LOBBY_ERROR');
     },
     /Unknown public lobby error code/
+  );
+});
+
+test('public-lobby state service returns current snapshots and rejects missing or stale participant lookups', () => {
+  const clock = createFakeClock('2026-03-15T18:00:00.000Z');
+  const lobbyRepository = createLobbyRepository();
+  const publicLobbyStateService = createPublicLobbyStateService({
+    clock,
+    lobbyRepository
+  });
+  const activeParticipant = createPublicLobbyParticipant({
+    displayName: 'Host Skater',
+    joinedAt: '2026-03-15T18:00:00.000Z',
+    participantId: 'participant-host'
+  });
+  const removedParticipant = createPublicLobbyParticipant({
+    displayName: 'Removed Skater',
+    joinedAt: '2026-03-15T18:00:00.000Z',
+    participantId: 'participant-removed',
+    removedAt: '2026-03-15T18:05:00.000Z'
+  });
+
+  lobbyRepository.seedLobby(createPublicLobbyRecord({
+    createdAt: '2026-03-15T18:00:00.000Z',
+    lobbyId: 'PUBLIC-STATE',
+    participants: [activeParticipant, removedParticipant],
+    settings: {
+      maxPlayers: 4,
+      ruleVariants: ['captains_pick'],
+      timerRules: 'standard'
+    }
+  }));
+
+  const stateResult = publicLobbyStateService.getLobbyState({
+    lobbyId: 'PUBLIC-STATE',
+    participantId: ' participant-host '
+  });
+  assert.equal(stateResult.stateSnapshot.participants.length, 1);
+  assert.equal(stateResult.stateSnapshot.participants[0].participantId, 'participant-host');
+
+  const defaultClockStateService = createPublicLobbyStateService({
+    lobbyRepository
+  });
+  const defaultClockResult = defaultClockStateService.getLobbyState({
+    lobbyId: 'PUBLIC-STATE',
+    participantId: 'participant-host'
+  });
+  assert.equal(defaultClockResult.stateSnapshot.lobbyId, 'PUBLIC-STATE');
+
+  assert.throws(
+    () => {
+      publicLobbyStateService.getLobbyState({
+        lobbyId: 'PUBLIC-STATE',
+        participantId: 'participant-removed'
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.LOBBY_NOT_FOUND, 404);
+      return true;
+    }
+  );
+
+  assert.throws(
+    () => {
+      publicLobbyStateService.getLobbyState({
+        lobbyId: 'PUBLIC-MISSING',
+        participantId: 'participant-host'
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.LOBBY_NOT_FOUND, 404);
+      return true;
+    }
+  );
+
+  assert.throws(
+    () => {
+      publicLobbyStateService.getLobbyState({
+        lobbyId: 'PUBLIC-STATE',
+        participantId: '   '
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.INVALID_PREFERENCES, 400);
+      return true;
+    }
   );
 });
 

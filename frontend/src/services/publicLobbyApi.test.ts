@@ -1,7 +1,7 @@
 /* Purpose: Verify the public-lobby API client maps registered, guest, retry, and auth-failure branches. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PublicLobbyMatchmakingPreferences } from '../types/publicLobby';
-import { createPublicLobby, joinPublicLobby } from './publicLobbyApi';
+import { createPublicLobby, getPublicLobbyState, joinPublicLobby } from './publicLobbyApi';
 
 describe('publicLobbyApi', () => {
   afterEach(() => {
@@ -218,6 +218,139 @@ describe('publicLobbyApi', () => {
       },
       kind: 'assigned'
     });
+  });
+
+  it('fetches the latest public-lobby snapshot for the assigned participant and returns null for known polling failures', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            stateSnapshot: {
+              capturedAt: '2026-03-15T18:00:05.000Z',
+              lobbyId: 'PUBLIC-1',
+              participants: [
+                {
+                  displayName: 'Existing Skater',
+                  participantId: 'participant-existing',
+                  ready: true
+                },
+                {
+                  displayName: 'New Skater',
+                  participantId: 'participant-new',
+                  ready: false
+                }
+              ],
+              readyStatus: {
+                'participant-existing': true,
+                'participant-new': false
+              },
+              settings: {
+                maxPlayers: 4,
+                ruleVariants: ['captains_pick'],
+                timerRules: 'standard'
+              },
+              stateVersion: 3
+            }
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'LOBBY_NOT_FOUND',
+            message: 'The requested public lobby could not be found.'
+          }),
+          {
+            status: 404
+          }
+        )
+      );
+
+    await expect(
+      getPublicLobbyState({
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-existing',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      capturedAt: '2026-03-15T18:00:05.000Z',
+      lobbyId: 'PUBLIC-1',
+      participants: [
+        {
+          displayName: 'Existing Skater',
+          participantId: 'participant-existing',
+          ready: true
+        },
+        {
+          displayName: 'New Skater',
+          participantId: 'participant-new',
+          ready: false
+        }
+      ],
+      readyStatus: {
+        'participant-existing': true,
+        'participant-new': false
+      },
+      settings: {
+        maxPlayers: 4,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      },
+      stateVersion: 3
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/lobbies/public/PUBLIC-1/state?participantId=participant-existing', {
+      headers: {
+        'x-session-id': 'session-1'
+      },
+      method: 'GET'
+    });
+
+    await expect(
+      getPublicLobbyState({
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-existing',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toBeNull();
+  });
+
+  it('returns null without polling fetch when no session context is available and throws on unexpected polling responses', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'teapot' }), {
+          status: 418
+        })
+      );
+
+    await expect(
+      getPublicLobbyState({
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-1',
+        sessionContext: null
+      })
+    ).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await expect(
+      getPublicLobbyState({
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-1',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected public lobby state response/i);
   });
 
   it('maps guest no-lobby outcomes and retry-style success branches', async () => {
