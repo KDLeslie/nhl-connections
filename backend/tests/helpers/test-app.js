@@ -59,6 +59,7 @@ export function createTestApp(options = {}) {
   const profileContext = app.locals.profileContext;
   const graphContext = app.locals.graphContext;
   const datasetRefreshContext = app.locals.datasetRefreshContext;
+  const validationContext = app.locals.validationContext;
 
   return {
     app,
@@ -81,6 +82,7 @@ export function createTestApp(options = {}) {
         repositories: datasetRefreshContext.repositories,
         services: datasetRefreshContext.services
       },
+      validation: validationContext,
       models: {
         ...authContext.models,
         ...profileContext.models,
@@ -90,6 +92,7 @@ export function createTestApp(options = {}) {
       services: {
         ...authContext.services,
         ...graphContext.services,
+        ...validationContext.services,
         ...profileContext.services,
         ...guestContext.services
       }

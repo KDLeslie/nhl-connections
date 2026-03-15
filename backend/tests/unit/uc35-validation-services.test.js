@@ -1,0 +1,1116 @@
+/* Purpose: Cover UC-35 validation helpers, middleware, and runtime edge cases for full backend coverage. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createMockRequest, createMockResponse } from '../helpers/mock-http.js';
+import { createCanonicalPlayerRecord } from '../../src/models/canonical-player-record.js';
+import { createPlayerRelationshipRepository } from '../../src/graph/player-relationship-repository.js';
+import { createTeammateRelationshipRecord } from '../../src/models/teammate-relationship-record.js';
+import { createMatchSubmissionAuthGuard } from '../../src/api/middleware/matchSubmissionAuthGuard.js';
+import { createSubmissionsController } from '../../src/api/matches/submissionsController.js';
+import { validateConnectionSubmissionRequest } from '../../src/api/schemas/connectionValidationSchemas.js';
+import { createConnectionValidationPublisher } from '../../src/realtime/connectionValidationPublisher.js';
+import { createConnectionValidationService } from '../../src/services/validation/connectionValidationService.js';
+import { createMatchRuntimeService } from '../../src/services/validation/matchRuntimeService.js';
+import { createNhlEvidenceLookupService } from '../../src/services/validation/nhlEvidenceLookupService.js';
+import { createPlayerIdentityResolutionService } from '../../src/services/validation/playerIdentityResolutionService.js';
+import { createValidationEvidenceService } from '../../src/services/validation/validationEvidenceService.js';
+import { createValidationLatencyMetricsService } from '../../src/services/validation/validationLatencyMetricsService.js';
+
+function createClock(iso = '2026-03-15T18:00:00.000Z') {
+  return {
+    now() {
+      return new Date(iso);
+    }
+  };
+}
+
+function seedRepository(repository) {
+  const occurredAt = '2026-03-15T18:00:00.000Z';
+  repository.upsertCanonicalPlayer(
+    createCanonicalPlayerRecord({
+      canonicalPlayerId: '8478402',
+      displayName: 'Connor McDavid',
+      lastGraphWriteAt: occurredAt,
+      lastSourceUpdateAt: occurredAt,
+      normalizedName: 'connor mcdavid'
+    })
+  );
+  repository.upsertCanonicalPlayer(
+    createCanonicalPlayerRecord({
+      canonicalPlayerId: 'player-a',
+      displayName: 'John Smith',
+      lastGraphWriteAt: occurredAt,
+      lastSourceUpdateAt: occurredAt,
+      normalizedName: 'john smith'
+    })
+  );
+  repository.upsertCanonicalPlayer(
+    createCanonicalPlayerRecord({
+      canonicalPlayerId: 'player-b',
+      displayName: 'John Smith',
+      lastGraphWriteAt: occurredAt,
+      lastSourceUpdateAt: occurredAt,
+      normalizedName: 'john smith'
+    })
+  );
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-uc35',
+      lastValidatedFromSourceAt: occurredAt,
+      playerAId: '8478402',
+      playerBId: 'player-a',
+      sourceSnapshotId: 'snapshot-uc35',
+      supportingGameId: '2025021999',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    })
+  );
+}
+
+test('connection submission schema reports missing and max-length validation errors', () => {
+  const invalidResult = validateConnectionSubmissionRequest({
+    submissionId: '  ',
+    submittedPlayerText: 'x'.repeat(81)
+  });
+  const validResult = validateConnectionSubmissionRequest({
+    submissionId: 'submission-1',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(invalidResult.isValid, false);
+  assert.equal(invalidResult.fieldErrors.length, 3);
+  assert.equal(validResult.isValid, true);
+  assert.deepEqual(validResult.input, {
+    submissionId: 'submission-1',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+});
+
+test('player identity resolution normalizes names and resolves one contextual candidate safely', () => {
+  const repository = createPlayerRelationshipRepository();
+  seedRepository(repository);
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: repository
+  });
+
+  const contextualResult = service.resolvePlayerIdentity({
+    currentPlayerId: '8478402',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'John-Smith'
+  });
+  const missingResult = service.resolvePlayerIdentity({
+    currentPlayerId: '8478402',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'Unknown Player'
+  });
+
+  assert.equal(service.normalizePlayerSearchText("John-Smith"), 'john smith');
+  assert.equal(service.normalizePlayerSearchText(undefined), '');
+  assert.equal(contextualResult.resolutionStatus, 'resolved');
+  assert.equal(contextualResult.canonicalPlayerId, 'player-a');
+  assert.equal(missingResult.resolutionStatus, 'not_found');
+});
+
+test('nhl evidence lookup uses overrides, filters non-qualifying candidates, and surfaces outages', () => {
+  const repository = createPlayerRelationshipRepository();
+  seedRepository(repository);
+  const service = createNhlEvidenceLookupService({
+    graphIngestionService: {
+      getValidationReadMode() {
+        return 'current_query_ready_state';
+      }
+    },
+    playerRelationshipRepository: repository
+  });
+
+  service.setEvidenceOverride({
+    candidates: [
+      {
+        qualifies: false,
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        qualifies: true,
+        supportingGameId: 'game-2',
+        supportingGameType: 'playoff',
+        supportingSeasonLabel: '2024-2025',
+        supportingTeamId: '22'
+      }
+    ],
+    currentPlayerId: '8478402',
+    submittedCanonicalPlayerId: 'player-a'
+  });
+
+  const lookupResult = service.lookupEvidence({
+    currentPlayerId: '8478402',
+    submittedCanonicalPlayerId: 'player-a'
+  });
+
+  assert.equal(lookupResult.candidates.length, 2);
+  assert.equal(lookupResult.qualifyingCandidates.length, 1);
+
+  service.clearOverrides();
+  service.setEvidenceOverride({
+    candidates: [
+      {
+        supportingGameType: 'preseason',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: ' '
+      }
+    ],
+    currentPlayerId: '8478402',
+    submittedCanonicalPlayerId: 'player-a'
+  });
+  const normalizedFallbackResult = service.lookupEvidence({
+    currentPlayerId: '8478402',
+    submittedCanonicalPlayerId: 'player-a'
+  });
+  assert.equal(normalizedFallbackResult.candidates[0].candidateId.includes('candidate-1'), true);
+  assert.equal(normalizedFallbackResult.qualifyingCandidates.length, 0);
+
+  service.setFailureMode({
+    dependencyName: 'nhl_data_store'
+  });
+
+  assert.throws(
+    () =>
+      service.lookupEvidence({
+        currentPlayerId: '8478402',
+        submittedCanonicalPlayerId: 'player-a'
+      }),
+    /temporarily unavailable/u
+  );
+
+  service.clearOverrides();
+  service.setFailureMode({
+    currentPlayerId: '8478402',
+    dependencyName: 'evidence_lookup_service',
+    submittedCanonicalPlayerId: 'player-a'
+  });
+  assert.throws(
+    () =>
+      service.lookupEvidence({
+        currentPlayerId: '8478402',
+        submittedCanonicalPlayerId: 'player-a'
+      }),
+    /temporarily unavailable/u
+  );
+});
+
+test('validation evidence and latency metrics keep deterministic accepted evidence and summary counts', () => {
+  const clock = createClock();
+  const evidenceService = createValidationEvidenceService({ clock });
+  const metricsService = createValidationLatencyMetricsService();
+
+  const evidenceReference = evidenceService.recordAcceptedEvidence({
+    acceptedPlayerId: '8477934',
+    currentPlayerId: '8478402',
+    qualifyingCandidates: [
+      {
+        supportingGameId: '2025021042',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: '2025022042',
+        supportingGameType: 'playoff',
+        supportingSeasonLabel: '2024-2025',
+        supportingTeamId: '22'
+      }
+    ],
+    submissionId: 'submission-accepted'
+  });
+  metricsService.recordOutcome({
+    outcome: 'accepted',
+    receivedAt: '2026-03-15T18:00:00.000Z',
+    submissionId: 'submission-accepted',
+    validatedAt: '2026-03-15T18:00:01.250Z'
+  });
+  metricsService.recordOutcome({
+    outcome: 'validation_unavailable',
+    receivedAt: '2026-03-15T18:00:00.000Z',
+    submissionId: 'submission-unavailable',
+    validatedAt: '2026-03-15T18:00:01.250Z'
+  });
+
+  assert.equal(evidenceReference.teamDisplayName, 'Edmonton Oilers');
+  assert.equal(evidenceReference.seasonLabel, '2024-2025');
+  assert.equal(evidenceService.getTeamDisplayName('999'), null);
+  assert.equal(
+    evidenceService.recordAcceptedEvidence({
+      acceptedPlayerId: '999999',
+      currentPlayerId: '8478402',
+      qualifyingCandidates: [
+        {
+          supportingGameId: 'game-unknown-team',
+          supportingGameType: 'regular_season',
+          supportingSeasonLabel: '2025-2026',
+          supportingTeamId: '999'
+        }
+      ],
+      submissionId: 'submission-unknown-team'
+    }).teamDisplayName,
+    null
+  );
+  evidenceService.recordAcceptedEvidence({
+    acceptedPlayerId: 'repeat-1',
+    currentPlayerId: '8478402',
+    qualifyingCandidates: [
+      {
+        supportingGameId: 'same-game',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: 'same-game',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ],
+    submissionId: 'submission-same-order'
+  });
+  assert.equal(evidenceService.listEvidenceReferences().length, 3);
+  assert.equal(metricsService.listMeasurements().length, 1);
+  assert.deepEqual(metricsService.summarize(), {
+    attemptCount: 1,
+    thresholdMilliseconds: 2000,
+    withinThresholdCount: 1,
+    withinThresholdRate: 1
+  });
+  assert.deepEqual(createValidationLatencyMetricsService().summarize(), {
+    attemptCount: 0,
+    thresholdMilliseconds: 2000,
+    withinThresholdCount: 0,
+    withinThresholdRate: 0
+  });
+});
+
+test('validation publisher notifies subscribers and match runtime enforces duplicate submission safety', () => {
+  const publisher = createConnectionValidationPublisher();
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-uc35',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      },
+      {
+        accountId: 'account-2',
+        participantId: 'participant-2',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const recordedEvents = [];
+  const unsubscribe = publisher.subscribe('match-uc35', (payload) => {
+    recordedEvents.push(payload);
+  });
+  runtime.registerSubmission({
+    matchId: 'match-uc35',
+    participantId: 'participant-1',
+    submissionId: 'submission-1',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.throws(
+    () =>
+      runtime.registerSubmission({
+        matchId: 'match-uc35',
+        participantId: 'participant-1',
+        submissionId: 'submission-1',
+        submittedPlayerText: 'Leon Draisaitl',
+        turnId: 'turn-1'
+      }),
+    /already pending/u
+  );
+
+  runtime.finalizeSubmission({
+    eventPayload: {
+      submissionId: 'submission-1',
+      validationStatus: 'accepted'
+    },
+    matchId: 'match-uc35',
+    outcome: 'accepted',
+    response: {
+      body: {
+        submissionId: 'submission-1',
+        validationStatus: 'accepted'
+      },
+      status: 202
+    },
+    submissionId: 'submission-1'
+  });
+  assert.throws(
+    () =>
+      runtime.finalizeSubmission({
+        eventPayload: null,
+        matchId: 'match-uc35',
+        outcome: 'validation_unavailable',
+        response: {
+          body: {
+            submissionId: 'submission-1',
+            validationStatus: 'validation_unavailable'
+          },
+          status: 503
+        },
+        submissionId: 'submission-1'
+      }),
+    /contradictory/u
+  );
+
+  publisher.publishValidationResult({
+    matchId: 'match-uc35',
+    payload: {
+      submissionId: 'submission-1',
+      validationStatus: 'accepted'
+    }
+  });
+  unsubscribe();
+  publisher.publishValidationResult({
+    matchId: 'match-uc35',
+    payload: {
+      submissionId: 'submission-2',
+      validationStatus: 'accepted'
+    }
+  });
+  publisher.clear();
+
+  assert.equal(recordedEvents.length, 1);
+  assert.equal(publisher.listPublishedEvents('match-uc35').length, 0);
+});
+
+test('match submission auth guard accepts registered, guest, and admin evidence viewers', async () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-guard',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-registered',
+        role: 'registered_user'
+      },
+      {
+        guestSessionId: 'guest-1',
+        participantId: 'participant-guest',
+        role: 'guest_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const guard = createMatchSubmissionAuthGuard({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return sessionId === 'session-1'
+          ? {
+              accountId: 'account-1',
+              role: 'registered_user',
+              status: 'active'
+            }
+          : null;
+      }
+    },
+    guestSessionModel: {
+      findById(sessionId) {
+        return sessionId === 'guest-1'
+          ? {
+              role: 'guest_user',
+              status: 'active'
+            }
+          : null;
+      }
+    },
+    matchRuntimeService: runtime
+  });
+
+  const registeredRequest = createMockRequest({
+    headers: {
+      'x-match-participant-id': 'participant-registered',
+      'x-session-id': 'session-1'
+    }
+  });
+  registeredRequest.params = {
+    matchId: 'match-guard'
+  };
+  await new Promise((resolve, reject) => {
+    guard.requireActiveParticipant()(registeredRequest, createMockResponse(), (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve();
+    });
+  });
+
+  const guestRequest = createMockRequest({
+    headers: {
+      'x-guest-session-id': 'guest-1',
+      'x-match-participant-id': 'participant-guest',
+      'x-player-role': 'guest_user'
+    }
+  });
+  guestRequest.params = {
+    matchId: 'match-guard'
+  };
+  await new Promise((resolve, reject) => {
+    guard.requireActiveParticipant()(guestRequest, createMockResponse(), (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve();
+    });
+  });
+
+  const adminRequest = createMockRequest({
+    headers: {
+      'x-player-role': 'admin'
+    }
+  });
+  adminRequest.params = {
+    matchId: 'match-guard'
+  };
+  await new Promise((resolve, reject) => {
+    guard.requireEvidenceViewer()(adminRequest, createMockResponse(), (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve();
+    });
+  });
+
+  const invalidRequest = createMockRequest({
+    headers: {
+      'x-match-participant-id': 'participant-registered'
+    }
+  });
+  invalidRequest.params = {
+    matchId: 'match-guard'
+  };
+  await assert.rejects(
+    () =>
+      new Promise((resolve, reject) => {
+        guard.requireActiveParticipant()(invalidRequest, createMockResponse(), (error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          resolve();
+        });
+      }),
+    /valid match session is required/u
+  );
+
+  const missingParticipantRequest = createMockRequest({
+    headers: {
+      'x-session-id': 'session-1'
+    }
+  });
+  missingParticipantRequest.params = {
+    matchId: 'match-guard'
+  };
+  await assert.rejects(
+    () =>
+      new Promise((resolve, reject) => {
+        guard.requireActiveParticipant()(missingParticipantRequest, createMockResponse(), (error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          resolve();
+        });
+      }),
+    /participant identifier is required/u
+  );
+
+  const invalidEvidenceViewerRequest = createMockRequest({
+    headers: {
+      'x-session-id': 'missing-session'
+    }
+  });
+  invalidEvidenceViewerRequest.params = {
+    matchId: 'match-guard'
+  };
+  await assert.rejects(
+    () =>
+      new Promise((resolve, reject) => {
+        guard.requireEvidenceViewer()(invalidEvidenceViewerRequest, createMockResponse(), (error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          resolve();
+        });
+      }),
+    /valid registered match session is required/u
+  );
+
+  const invalidGuestEvidenceViewerRequest = createMockRequest({
+    headers: {
+      'x-guest-session-id': 'missing-guest',
+      'x-player-role': 'guest_user'
+    }
+  });
+  invalidGuestEvidenceViewerRequest.params = {
+    matchId: 'match-guard'
+  };
+  await assert.rejects(
+    () =>
+      new Promise((resolve, reject) => {
+        guard.requireEvidenceViewer()(
+          invalidGuestEvidenceViewerRequest,
+          createMockResponse(),
+          (error) => {
+            if (error) {
+              reject(error);
+              return;
+            }
+            resolve();
+          }
+        );
+      }),
+    /valid guest match session is required/u
+  );
+
+  const guestRoleWithoutSessionRequest = createMockRequest({
+    headers: {
+      'x-player-role': 'guest_user'
+    }
+  });
+  guestRoleWithoutSessionRequest.params = {
+    matchId: 'match-guard'
+  };
+  await assert.rejects(
+    () =>
+      new Promise((resolve, reject) => {
+        guard.requireEvidenceViewer()(guestRoleWithoutSessionRequest, createMockResponse(), (error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          resolve();
+        });
+      }),
+    /valid guest match session is required/u
+  );
+});
+
+test('submissions controller surfaces invalid payloads and service exceptions through next', async () => {
+  const controller = createSubmissionsController({
+    connectionValidationService: {
+      submitConnection() {
+        throw new Error('service boom');
+      }
+    }
+  });
+
+  const invalidRequest = {
+    body: {},
+    matchParticipant: {
+      participantId: 'participant-1'
+    },
+    params: {
+      matchId: 'match-1'
+    }
+  };
+
+  await assert.rejects(
+    () =>
+      new Promise((resolve, reject) => {
+        controller.submit(invalidRequest, createMockResponse(), (error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          resolve();
+        });
+      }),
+    /request is invalid/u
+  );
+
+  const validRequest = {
+    body: {
+      submissionId: 'submission-1',
+      submittedPlayerText: 'Leon Draisaitl',
+      turnId: 'turn-1'
+    },
+    matchParticipant: {
+      participantId: 'participant-1'
+    },
+    params: {
+      matchId: 'match-1'
+    }
+  };
+
+  await assert.rejects(
+    () =>
+      new Promise((resolve, reject) => {
+        controller.submit(validRequest, createMockResponse(), (error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          resolve();
+        });
+      }),
+    /service boom/u
+  );
+});
+
+test('match runtime and validation service cover replay, forbidden, not-found, and upstream error branches', () => {
+  const clock = createClock();
+  const runtime = createMatchRuntimeService({ clock });
+  const evidenceService = createValidationEvidenceService({ clock });
+  const publisher = createConnectionValidationPublisher();
+  const metrics = createValidationLatencyMetricsService();
+
+  assert.equal(runtime.getMatch('missing-match'), null);
+  assert.equal(runtime.getSubmission('missing-match', 'submission'), null);
+  assert.deepEqual(runtime.listMatches(), []);
+  assert.deepEqual(runtime.listSubmissions('missing-match'), []);
+  assert.throws(
+    () =>
+      runtime.createMatch({
+        currentPlayerId: '8478402',
+        matchId: ' ',
+        participants: [
+          {
+            accountId: 'account-1',
+            participantId: 'participant-1',
+            role: 'registered_user'
+          }
+        ],
+        turnId: 'turn-1'
+      }),
+    /matchId must be a non-empty string/u
+  );
+  assert.throws(
+    () =>
+      runtime.createMatch({
+        currentPlayerId: '8478402',
+        matchId: 'invalid-match',
+        participants: [],
+        turnId: 'turn-1'
+      }),
+    /participants must contain at least one active participant/u
+  );
+
+  runtime.createMatch({
+    activeTurnParticipantId: 'missing-participant',
+    currentPlayerId: '8478402',
+    matchId: 'match-runtime',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      },
+      {
+        accountId: 'account-2',
+        participantId: 'participant-2',
+        role: 'registered_user'
+      }
+    ],
+    status: 'inactive',
+    turnId: 'turn-1'
+  });
+
+  assert.throws(
+    () =>
+      runtime.assertSubmissionContext({
+        matchId: 'missing-match',
+        participantId: 'participant-1',
+        turnId: 'turn-1'
+      }),
+    /No active match exists/u
+  );
+  assert.throws(
+    () =>
+      runtime.assertSubmissionContext({
+        matchId: 'match-runtime',
+        participantId: 'participant-3',
+        turnId: 'turn-1'
+      }),
+    /not an active participant/u
+  );
+  assert.throws(
+    () =>
+      runtime.assertSubmissionContext({
+        matchId: 'match-runtime',
+        participantId: 'participant-1',
+        turnId: 'turn-1'
+      }),
+    /only allowed in active matches/u
+  );
+
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-2',
+    currentPlayerId: '8478402',
+    matchId: 'match-runtime-active',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      },
+      {
+        accountId: 'account-2',
+        participantId: 'participant-2',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  assert.throws(
+    () =>
+      runtime.assertSubmissionContext({
+        matchId: 'match-runtime-active',
+        participantId: 'participant-1',
+        turnId: 'turn-1'
+      }),
+    /active turn may submit/u
+  );
+  assert.throws(
+    () =>
+      runtime.assertSubmissionContext({
+        matchId: 'match-runtime-active',
+        participantId: 'participant-2',
+        turnId: 'turn-stale'
+      }),
+    /no longer current/u
+  );
+  assert.throws(
+    () =>
+      runtime.authorizeParticipantActor({
+        actor: {
+          accountId: 'wrong-account',
+          role: 'registered_user'
+        },
+        matchId: 'match-runtime-active',
+        participantId: 'participant-1'
+      }),
+    /supplied session does not match/u
+  );
+
+  runtime.registerSubmission({
+    matchId: 'match-runtime-active',
+    participantId: 'participant-2',
+    submissionId: 'submission-runtime',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+  runtime.finalizeSubmission({
+    eventPayload: null,
+    matchId: 'match-runtime-active',
+    outcome: 'accepted',
+    response: {
+      body: {
+        submissionId: 'submission-runtime',
+        validationStatus: 'accepted'
+      },
+      status: 202
+    },
+    submissionId: 'submission-runtime'
+  });
+  assert.equal(
+    runtime.registerSubmission({
+      matchId: 'match-runtime-active',
+      participantId: 'participant-2',
+      submissionId: 'submission-runtime',
+      submittedPlayerText: 'Leon Draisaitl',
+      turnId: 'turn-1'
+    }).response.status,
+    202
+  );
+  assert.throws(
+    () =>
+      runtime.registerSubmission({
+        matchId: 'match-runtime-active',
+        participantId: 'participant-1',
+        submissionId: 'submission-runtime',
+        submittedPlayerText: 'Leon Draisaitl',
+        turnId: 'turn-1'
+      }),
+    /scoped to the original participant/u
+  );
+  runtime.registerSubmission({
+    matchId: 'match-runtime-active',
+    participantId: 'participant-2',
+    submissionId: 'submission-runtime-null-response',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+  assert.equal(
+    runtime.finalizeSubmission({
+      eventPayload: null,
+      matchId: 'match-runtime-active',
+      outcome: 'accepted',
+      response: null,
+      submissionId: 'submission-runtime-null-response'
+    }).response,
+    null
+  );
+  assert.throws(
+    () =>
+      runtime.finalizeSubmission({
+        eventPayload: null,
+        matchId: 'match-runtime-active',
+        outcome: 'accepted',
+        response: {
+          body: {},
+          status: 202
+        },
+        submissionId: 'missing-submission'
+      }),
+    /No submission exists/u
+  );
+  assert.throws(
+    () =>
+      runtime.resolveEvidenceViewer({
+        actor: {
+          accountId: 'account-1',
+          role: 'registered_user'
+        },
+        matchId: 'match-runtime-active',
+        participantId: 'participant-1',
+        submissionId: 'submission-runtime'
+      }),
+    /submitting participant may review/u
+  );
+  assert.equal(
+    runtime.updateAcceptedMatchState({
+      acceptedPlayerId: '8477934',
+      evaluatedAt: '2026-03-15T18:00:01.000Z',
+      matchId: 'match-runtime'
+    }).turnId,
+    'turn-2'
+  );
+  assert.deepEqual(
+    runtime
+      .listSubmissions('match-runtime-active')
+      .map((submission) => submission.submissionId)
+      .sort(),
+    ['submission-runtime', 'submission-runtime-null-response']
+  );
+
+  const service = createConnectionValidationService({
+    clock,
+    connectionValidationPublisher: publisher,
+    matchRuntimeService: runtime,
+    nhlEvidenceLookupService: {
+      lookupEvidence() {
+        throw new Error('lookup boom');
+      }
+    },
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity({ submittedPlayerText }) {
+        if (submittedPlayerText === 'Ambiguous Player') {
+          return {
+            resolvedAt: '2026-03-15T18:00:00.000Z',
+            resolutionStatus: 'ambiguous_blocked'
+          };
+        }
+
+        if (submittedPlayerText === 'Unknown Player') {
+          return {
+            candidatePlayerIds: [],
+            resolutionStatus: 'not_found'
+          };
+        }
+
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    validationEvidenceService: evidenceService,
+    validationLatencyMetricsService: metrics
+  });
+
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-service',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-service-replay',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  runtime.registerSubmission({
+    matchId: 'match-service-replay',
+    participantId: 'participant-1',
+    submissionId: 'submission-replay',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+  runtime.finalizeSubmission({
+    eventPayload: null,
+    matchId: 'match-service-replay',
+    outcome: 'accepted',
+    response: {
+      body: {
+        submissionId: 'submission-replay',
+        validationStatus: 'accepted'
+      },
+      status: 202
+    },
+    submissionId: 'submission-replay'
+  });
+
+  const notFoundResponse = service.submitConnection({
+    matchId: 'match-service',
+    participantId: 'participant-1',
+    submissionId: 'submission-not-found',
+    submittedPlayerText: 'Unknown Player',
+    turnId: 'turn-1'
+  });
+  const ambiguousResponse = service.submitConnection({
+    matchId: 'match-service',
+    participantId: 'participant-1',
+    submissionId: 'submission-ambiguous-default',
+    submittedPlayerText: 'Ambiguous Player',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(notFoundResponse.status, 409);
+  assert.equal(notFoundResponse.body.canonicalPlayerId, null);
+  assert.deepEqual(ambiguousResponse.body.disambiguation.candidates, []);
+  assert.equal(
+    service.submitConnection({
+      matchId: 'match-service-replay',
+      participantId: 'participant-1',
+      submissionId: 'submission-replay',
+      submittedPlayerText: 'Leon Draisaitl',
+      turnId: 'turn-1'
+    }).status,
+    202
+  );
+  assert.throws(
+    () =>
+      service.submitConnection({
+        matchId: 'match-service',
+        participantId: 'participant-1',
+        submissionId: 'submission-lookup-error',
+        submittedPlayerText: 'Leon Draisaitl',
+        turnId: 'turn-1'
+      }),
+    /lookup boom/u
+  );
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-service-evidence',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  runtime.registerSubmission({
+    matchId: 'match-service-evidence',
+    participantId: 'participant-1',
+    submissionId: 'submission-nonaccepted',
+    submittedPlayerText: 'Unknown Player',
+    turnId: 'turn-1'
+  });
+  runtime.finalizeSubmission({
+    eventPayload: null,
+    matchId: 'match-service-evidence',
+    outcome: 'rejected_no_evidence',
+    response: {
+      body: {
+        submissionId: 'submission-nonaccepted',
+        validationStatus: 'rejected_no_evidence'
+      },
+      status: 409
+    },
+    submissionId: 'submission-nonaccepted'
+  });
+  runtime.registerSubmission({
+    matchId: 'match-service-evidence',
+    participantId: 'participant-1',
+    submissionId: 'submission-accepted-no-evidence',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+  runtime.finalizeSubmission({
+    eventPayload: null,
+    matchId: 'match-service-evidence',
+    outcome: 'accepted',
+    response: {
+      body: {
+        submissionId: 'submission-accepted-no-evidence',
+        validationStatus: 'accepted'
+      },
+      status: 202
+    },
+    submissionId: 'submission-accepted-no-evidence'
+  });
+
+  assert.throws(
+    () =>
+      service.getEvidenceReference({
+        actor: {
+          accountId: 'account-1',
+          role: 'registered_user'
+        },
+        matchId: 'match-service-evidence',
+        participantId: 'participant-1',
+        submissionId: 'submission-nonaccepted'
+      }),
+    /only available for accepted submissions/u
+  );
+  assert.throws(
+    () =>
+      service.getEvidenceReference({
+        actor: {
+          accountId: 'account-1',
+          role: 'registered_user'
+        },
+        matchId: 'match-service-evidence',
+        participantId: 'participant-1',
+        submissionId: 'submission-accepted-no-evidence'
+      }),
+    /No evidence reference exists/u
+  );
+});

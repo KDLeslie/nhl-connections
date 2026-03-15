@@ -327,3 +327,36 @@ export async function getActiveValidationDataset(baseUrl, query, headers = {}) {
     url: `/api/internal/validation/active-dataset${createQueryString(query)}`
   });
 }
+
+/**
+ * Submit a UC-35 match connection for authoritative validation.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchSubmission(baseUrl, matchId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/submissions`
+  });
+}
+
+/**
+ * Fetch an accepted submission's evidence reference.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getSubmissionEvidenceReference(baseUrl, matchId, submissionId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/evidence-reference`
+  });
+}
