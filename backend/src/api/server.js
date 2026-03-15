@@ -4,13 +4,16 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
 import { createAuthRouter } from './auth/routes.js';
+import { createGraphIngestionRouter } from './admin/graph-ingestion-routes.js';
 import { createSecurityEventLogger } from '../observability/security-events.js';
 import { createRegistrationMetrics } from '../observability/registration-metrics.js';
 import { getAuthPolicy } from '../config/authPolicy.js';
+import { getGraphMaintenanceConfig } from '../config/graph-maintenance-config.js';
 import { createSqliteConnection } from '../db/sqlite.js';
 import { errorHandler } from './error-handler.js';
 import { createGuestAuthzGuard } from './guest/guestAuthzGuard.js';
 import { createGuestSessionRouter } from './guest/guestSessionRoutes.js';
+import { createValidationRelationshipRouter } from './internal/validation-relationship-routes.js';
 import { createProfileRouter } from './profileRoutes.js';
 import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSession.js';
 import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
@@ -23,13 +26,21 @@ import { createGuestThrottlePolicyModel } from '../models/guest/guestThrottlePol
 import { createPlayerAccountModel } from '../models/player-account.js';
 import { createPlayerCompetitiveProfileModel } from '../models/player-competitive-profile.js';
 import { createPlayerMatchHistoryModel } from '../models/player-match-history.js';
+import { createPlayerRelationshipRepository } from '../graph/player-relationship-repository.js';
 import { createRegistrationAttemptWindowModel } from '../models/registration-attempt-window.js';
 import { createRegistrationIdempotencyModel } from '../models/registration-idempotency.js';
+import { createGraphIndexMonitorJob } from '../jobs/graph-index-monitor-job.js';
+import { createRelationshipRecoveryJob } from '../jobs/relationship-recovery-job.js';
 import { createCooldownPolicy } from '../services/guest/cooldownPolicy.js';
 import { createGuestOperationalEventService } from '../services/guest/guestOperationalEventService.js';
 import { createGuestRealtimeIntegrityService } from '../services/guest/guestRealtimeIntegrityService.js';
 import { createGuestSessionManager } from '../services/guest/guestSessionManager.js';
 import { createGuestStartFlowService } from '../services/guest/guestStartFlowService.js';
+import { createCanonicalPlayerIdentityResolutionService } from '../services/canonical-player-identity-resolution-service.js';
+import { createGraphIngestionService } from '../services/graph-ingestion-service.js';
+import { createGraphMaintenanceObservabilityService } from '../services/graph-maintenance-observability-service.js';
+import { createGraphMaintenanceRequestValidator } from '../services/graph-maintenance-request-validator.js';
+import { createGraphRecoveryService } from '../services/graph-recovery-service.js';
 import { createProfileDataAccessService } from '../services/profileDataAccessService.js';
 import { createProfileErrorStateService } from '../services/profileErrorStateService.js';
 import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
@@ -47,6 +58,7 @@ import { createRegistrationValidationService } from '../services/registration-va
 import { createRoleAccessService } from '../services/auth/RoleAccessService.js';
 import { createSessionReplacementService } from '../services/auth/SessionReplacementService.js';
 import { createSessionValidityGuard } from '../services/auth/SessionValidityGuard.js';
+import { createPlayerRelationshipQueryService } from '../validation/player-relationship-query-service.js';
 import { verifyPassword } from '../security/password-hasher.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -74,6 +86,8 @@ function createClock(options = {}) {
  *     authVerifyPasswordImplementation?: (storedHash: string, password: string) => Promise<boolean>,
  *     failNextCreation?: boolean,
  *     guestCreationFailuresRemaining?: number,
+ *     graphFailureModesByGameId?: Record<string, string>,
+ *     graphLagBatchIds?: Record<string, boolean> | Set<string> | string[],
  *     initialGameStartFailuresRemaining?: number,
  *     profileLoadModeByAccountId?: Record<string, string>,
  *     profileSummaryModeByAccountId?: Record<string, string>,
@@ -93,6 +107,7 @@ export function createApp(options = {}) {
   });
 
   const authPolicy = getAuthPolicy();
+  const graphMaintenanceConfig = getGraphMaintenanceConfig();
   const securityEventLogger = options.securityEventLogger ?? createSecurityEventLogger();
   const authOperationalEventLogger =
     options.authOperationalEventLogger ?? createAuthOperationalEventLogger();
@@ -100,6 +115,11 @@ export function createApp(options = {}) {
   const guestSessionModel = createGuestSessionModel();
   const guestThrottlePolicyModel = createGuestThrottlePolicyModel();
   const guestOperationalEventModel = createGuestOperationalEventModel();
+  const playerRelationshipRepository = createPlayerRelationshipRepository();
+  const graphMaintenanceObservabilityService = createGraphMaintenanceObservabilityService();
+  const graphMaintenanceRequestValidator = createGraphMaintenanceRequestValidator();
+  const canonicalPlayerIdentityResolutionService =
+    createCanonicalPlayerIdentityResolutionService();
 
   const playerAccountModel = createPlayerAccountModel({ db });
   const playerCompetitiveProfileModel = createPlayerCompetitiveProfileModel({ db });
@@ -230,8 +250,38 @@ export function createApp(options = {}) {
     retryWindowPolicy
   });
   const guestAuthzGuard = createGuestAuthzGuard();
+  const graphIngestionService = createGraphIngestionService({
+    clock,
+    config: graphMaintenanceConfig,
+    graphMaintenanceObservabilityService,
+    identityResolutionService: canonicalPlayerIdentityResolutionService,
+    playerRelationshipRepository,
+    testControls: options.testControls
+  });
+  const graphRecoveryService = createGraphRecoveryService({
+    clock,
+    graphIngestionService,
+    graphMaintenanceObservabilityService,
+    playerRelationshipRepository,
+    testControls: options.testControls
+  });
+  const relationshipRecoveryJob = createRelationshipRecoveryJob({
+    graphRecoveryService
+  });
+  const graphIndexMonitorJob = createGraphIndexMonitorJob({
+    graphIngestionService
+  });
+  const playerRelationshipQueryService = createPlayerRelationshipQueryService({
+    graphIngestionService,
+    playerRelationshipRepository
+  });
 
   app.use(express.json());
+  app.use('/api/admin/graph-ingestion', createGraphIngestionRouter({
+    graphIngestionService,
+    graphMaintenanceRequestValidator,
+    relationshipRecoveryJob
+  }));
   app.use('/api/auth', createAuthRouter({
     loginService,
     mfaVerificationService,
@@ -249,6 +299,10 @@ export function createApp(options = {}) {
     profileErrorStateService,
     profileSessionValidationService,
     profileSummaryService
+  }));
+  app.use('/api/internal/validation', createValidationRelationshipRouter({
+    graphMaintenanceRequestValidator,
+    playerRelationshipQueryService
   }));
   app.use('/api/players', createRegistrationRouter({
     clock,
@@ -321,6 +375,22 @@ export function createApp(options = {}) {
       retryWindowPolicy
     },
     testControls: options.testControls
+  };
+  app.locals.graphContext = {
+    config: graphMaintenanceConfig,
+    jobs: {
+      graphIndexMonitorJob,
+      relationshipRecoveryJob
+    },
+    observability: graphMaintenanceObservabilityService,
+    repository: playerRelationshipRepository,
+    services: {
+      canonicalPlayerIdentityResolutionService,
+      graphIngestionService,
+      graphMaintenanceRequestValidator,
+      graphRecoveryService,
+      playerRelationshipQueryService
+    }
   };
 
   return app;

@@ -29,6 +29,8 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  *     authVerifyPasswordImplementation?: (storedHash: string, password: string) => Promise<boolean>,
  *     failNextCreation?: boolean,
  *     guestCreationFailuresRemaining?: number,
+ *     graphFailureModesByGameId?: Record<string, string>,
+ *     graphLagBatchIds?: Record<string, boolean> | Set<string> | string[],
  *     initialGameStartFailuresRemaining?: number,
  *     profileLoadModeByAccountId?: Record<string, string>,
  *     profileSummaryModeByAccountId?: Record<string, string>,
@@ -48,12 +50,21 @@ export function createTestApp(options = {}) {
   const authContext = app.locals.authContext;
   const guestContext = app.locals.guestContext;
   const profileContext = app.locals.profileContext;
+  const graphContext = app.locals.graphContext;
 
   return {
     app,
     context: {
       auth: authContext,
       ...registrationContext,
+      graph: {
+        config: graphContext.config,
+        ingestionService: graphContext.services.graphIngestionService,
+        observability: graphContext.observability,
+        queryService: graphContext.services.playerRelationshipQueryService,
+        repository: graphContext.repository
+      },
+      jobs: graphContext.jobs,
       profile: profileContext,
       guest: guestContext,
       models: {
@@ -64,6 +75,7 @@ export function createTestApp(options = {}) {
       },
       services: {
         ...authContext.services,
+        ...graphContext.services,
         ...profileContext.services,
         ...guestContext.services
       }

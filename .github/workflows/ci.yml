@@ -7,6 +7,7 @@ on:
       - 'frontend/**'
       - 'specs/003-secure-login/**'
       - 'specs/004-view-player-profile/**'
+      - 'specs/037-player-relationship-graph/**'
       - '.github/workflows/ci.yml'
   push:
     branches:
@@ -70,3 +71,13 @@ jobs:
           src/components/RecentGamesList/RecentGamesList.test.tsx
           src/components/ProfilePage/ProfilePage.test.tsx
           tests/integration/profile-page.integration.test.tsx
+
+      - name: Run UC-37 graph backend suites
+        run: >
+          node --test --test-concurrency=1
+          backend/tests/unit/graph-maintenance.test.js
+          backend/tests/contract/player-relationship-graph/*.test.js
+          backend/tests/integration/player-relationship-graph/*.test.js
+
+      - name: Run backend coverage gate
+        run: npm run coverage -w backend

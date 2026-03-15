@@ -22,9 +22,9 @@
 
 **Purpose**: Create the backend module and test scaffolding required by the plan
 
-- [ ] T001 Create graph-maintenance source folders and entry files in `backend/src/api/admin/`, `backend/src/api/internal/`, `backend/src/config/`, `backend/src/graph/`, `backend/src/jobs/`, `backend/src/models/`, `backend/src/services/`, and `backend/src/validation/`
-- [ ] T002 Create contract and integration test scaffolding in `tests/contract/player-relationship-graph/` and `tests/integration/player-relationship-graph/`
-- [ ] T003 [P] Create graph-maintenance environment placeholders in `backend/.env.example` and `backend/src/config/graph-maintenance-config.js`
+- [X] T001 Create graph-maintenance source folders and entry files in `backend/src/api/admin/`, `backend/src/api/internal/`, `backend/src/config/`, `backend/src/graph/`, `backend/src/jobs/`, `backend/src/models/`, `backend/src/services/`, and `backend/src/validation/`
+- [X] T002 Create contract and integration test scaffolding in `tests/contract/player-relationship-graph/` and `tests/integration/player-relationship-graph/`
+- [X] T003 [P] Create graph-maintenance environment placeholders in `backend/.env.example` and `backend/src/config/graph-maintenance-config.js`
 
 ---
 
@@ -34,13 +34,13 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 Implement shared batch-status and read-mode enums in `backend/src/models/relationship-update-batch.js`
-- [ ] T005 [P] Implement normalized ingestion and failed-record models in `backend/src/models/normalized-player-record.js`, `backend/src/models/normalized-relationship-evidence-record.js`, and `backend/src/models/failed-relationship-record.js`
-- [ ] T006 [P] Implement canonical player, teammate relationship, and indexing-lag models in `backend/src/models/canonical-player-record.js`, `backend/src/models/teammate-relationship-record.js`, and `backend/src/models/indexing-lag-incident.js`
-- [ ] T007 Implement Neo4j graph repository primitives for node upsert, relationship upsert, relationship deactivation, and query-ready reads in `backend/src/graph/player-relationship-repository.js`
-- [ ] T008 [P] Implement graph-maintenance observability and alert helper in `backend/src/services/graph-maintenance-observability-service.js`
-- [ ] T009 [P] Wire RBAC-protected admin and internal route shells in `backend/src/api/admin/graph-ingestion-routes.js` and `backend/src/api/internal/validation-relationship-routes.js`
-- [ ] T010 Implement shared request validation for batch submission, retry, and validation query inputs in `backend/src/services/graph-maintenance-request-validator.js`
+- [X] T004 Implement shared batch-status and read-mode enums in `backend/src/models/relationship-update-batch.js`
+- [X] T005 [P] Implement normalized ingestion and failed-record models in `backend/src/models/normalized-player-record.js`, `backend/src/models/normalized-relationship-evidence-record.js`, and `backend/src/models/failed-relationship-record.js`
+- [X] T006 [P] Implement canonical player, teammate relationship, and indexing-lag models in `backend/src/models/canonical-player-record.js`, `backend/src/models/teammate-relationship-record.js`, and `backend/src/models/indexing-lag-incident.js`
+- [X] T007 Implement Neo4j graph repository primitives for node upsert, relationship upsert, relationship deactivation, and query-ready reads in `backend/src/graph/player-relationship-repository.js`
+- [X] T008 [P] Implement graph-maintenance observability and alert helper in `backend/src/services/graph-maintenance-observability-service.js`
+- [X] T009 [P] Wire RBAC-protected admin and internal route shells in `backend/src/api/admin/graph-ingestion-routes.js` and `backend/src/api/internal/validation-relationship-routes.js`
+- [X] T010 Implement shared request validation for batch submission, retry, and validation query inputs in `backend/src/services/graph-maintenance-request-validator.js`
 
 **Checkpoint**: Foundation ready - user story implementation can now begin
 
@@ -56,16 +56,16 @@
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T011 [P] [US1] Add contract test for batch submission and validation-safe relationship query in `tests/contract/player-relationship-graph/ingestion-and-query.contract.test.js`
-- [ ] T012 [P] [US1] Add integration test for the ingest-index-query happy path in `tests/integration/player-relationship-graph/us1-query-ready-ingestion.test.js`
+- [X] T011 [P] [US1] Add contract test for batch submission and validation-safe relationship query in `tests/contract/player-relationship-graph/ingestion-and-query.contract.test.js`
+- [X] T012 [P] [US1] Add integration test for the ingest-index-query happy path in `tests/integration/player-relationship-graph/us1-query-ready-ingestion.test.js`
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] Implement graph ingestion orchestration for successful batch processing in `backend/src/services/graph-ingestion-service.js`
-- [ ] T014 [US1] Implement player-node and teammate-edge upsert logic in `backend/src/graph/player-relationship-repository.js`
-- [ ] T015 [US1] Implement admin batch submission handling in `backend/src/api/admin/graph-ingestion-routes.js`
-- [ ] T016 [US1] Implement validation-safe relationship querying in `backend/src/validation/player-relationship-query-service.js` and `backend/src/api/internal/validation-relationship-routes.js`
-- [ ] T017 [US1] Add query-ready completion timing and successful-batch status transitions in `backend/src/services/graph-ingestion-service.js`
+- [X] T013 [US1] Implement graph ingestion orchestration for successful batch processing in `backend/src/services/graph-ingestion-service.js`
+- [X] T014 [US1] Implement player-node and teammate-edge upsert logic in `backend/src/graph/player-relationship-repository.js`
+- [X] T015 [US1] Implement admin batch submission handling in `backend/src/api/admin/graph-ingestion-routes.js`
+- [X] T016 [US1] Implement validation-safe relationship querying in `backend/src/validation/player-relationship-query-service.js` and `backend/src/api/internal/validation-relationship-routes.js`
+- [X] T017 [US1] Add query-ready completion timing and successful-batch status transitions in `backend/src/services/graph-ingestion-service.js`
 
 **Checkpoint**: User Story 1 should now ingest valid data and serve authoritative graph queries independently
 
@@ -79,15 +79,15 @@
 
 ### Tests for User Story 2 (REQUIRED) ⚠️
 
-- [ ] T018 [P] [US2] Add contract test for conflicted-record isolation and batch-status reporting in `tests/contract/player-relationship-graph/identity-conflict.contract.test.js`
-- [ ] T019 [P] [US2] Add integration test for duplicate/conflicting identity isolation in `tests/integration/player-relationship-graph/us2-identity-conflict.test.js`
+- [X] T018 [P] [US2] Add contract test for conflicted-record isolation and batch-status reporting in `tests/contract/player-relationship-graph/identity-conflict.contract.test.js`
+- [X] T019 [P] [US2] Add integration test for duplicate/conflicting identity isolation in `tests/integration/player-relationship-graph/us2-identity-conflict.test.js`
 
 ### Implementation for User Story 2
 
-- [ ] T020 [US2] Implement canonical identity resolution and conflicted-record isolation in `backend/src/services/canonical-player-identity-resolution-service.js`
-- [ ] T021 [US2] Integrate conflict isolation and unaffected-record continuation into `backend/src/services/graph-ingestion-service.js`
-- [ ] T022 [US2] Update batch status payloads for conflict outcomes in `backend/src/models/relationship-update-batch.js` and `backend/src/api/admin/graph-ingestion-routes.js`
-- [ ] T023 [US2] Implement stale active-relationship reconciliation rules in `backend/src/graph/player-relationship-repository.js`
+- [X] T020 [US2] Implement canonical identity resolution and conflicted-record isolation in `backend/src/services/canonical-player-identity-resolution-service.js`
+- [X] T021 [US2] Integrate conflict isolation and unaffected-record continuation into `backend/src/services/graph-ingestion-service.js`
+- [X] T022 [US2] Update batch status payloads for conflict outcomes in `backend/src/models/relationship-update-batch.js` and `backend/src/api/admin/graph-ingestion-routes.js`
+- [X] T023 [US2] Implement stale active-relationship reconciliation rules in `backend/src/graph/player-relationship-repository.js`
 
 **Checkpoint**: User Story 2 should now protect graph integrity from identity conflicts without blocking unrelated records
 
@@ -101,15 +101,15 @@
 
 ### Tests for User Story 3 (REQUIRED) ⚠️
 
-- [ ] T024 [P] [US3] Add contract test for retry-failures and degraded-indexing status interfaces in `tests/contract/player-relationship-graph/recovery-and-lag.contract.test.js`
-- [ ] T025 [P] [US3] Add integration test for partial-write recovery and lag read-mode behavior in `tests/integration/player-relationship-graph/us3-recovery-and-lag.test.js`
+- [X] T024 [P] [US3] Add contract test for retry-failures and degraded-indexing status interfaces in `tests/contract/player-relationship-graph/recovery-and-lag.contract.test.js`
+- [X] T025 [P] [US3] Add integration test for partial-write recovery and lag read-mode behavior in `tests/integration/player-relationship-graph/us3-recovery-and-lag.test.js`
 
 ### Implementation for User Story 3
 
-- [ ] T026 [US3] Implement failed-write capture and retry workflow in `backend/src/jobs/relationship-recovery-job.js` and `backend/src/services/graph-recovery-service.js`
-- [ ] T027 [US3] Implement indexing-lag monitoring and last-query-ready-state enforcement in `backend/src/jobs/graph-index-monitor-job.js` and `backend/src/validation/player-relationship-query-service.js`
-- [ ] T028 [US3] Update admin batch status and retry handlers with lag/read-mode/manual-intervention fields in `backend/src/api/admin/graph-ingestion-routes.js`
-- [ ] T029 [US3] Extend observability for failure counts, lag incidents, and manual-intervention visibility in `backend/src/services/graph-maintenance-observability-service.js`
+- [X] T026 [US3] Implement failed-write capture and retry workflow in `backend/src/jobs/relationship-recovery-job.js` and `backend/src/services/graph-recovery-service.js`
+- [X] T027 [US3] Implement indexing-lag monitoring and last-query-ready-state enforcement in `backend/src/jobs/graph-index-monitor-job.js` and `backend/src/validation/player-relationship-query-service.js`
+- [X] T028 [US3] Update admin batch status and retry handlers with lag/read-mode/manual-intervention fields in `backend/src/api/admin/graph-ingestion-routes.js`
+- [X] T029 [US3] Extend observability for failure counts, lag incidents, and manual-intervention visibility in `backend/src/services/graph-maintenance-observability-service.js`
 
 **Checkpoint**: User Story 3 should now handle partial failures and degraded indexing without breaking authoritative validation behavior
 
@@ -119,9 +119,9 @@
 
 **Purpose**: Final validation and cross-story readiness tasks
 
-- [ ] T030 [P] Update backend purpose comments and function-level documentation in `backend/src/services/graph-ingestion-service.js`, `backend/src/services/graph-recovery-service.js`, and `backend/src/validation/player-relationship-query-service.js`
-- [ ] T031 Update backend graph-maintenance operations guidance in `backend/docs/graph-maintenance-operations.md` and run the UC-37 quickstart scenarios in `specs/037-player-relationship-graph/quickstart.md`
-- [ ] T032 Run the full UC-37 contract and integration test suites in `tests/contract/player-relationship-graph/` and `tests/integration/player-relationship-graph/`
+- [X] T030 [P] Update backend purpose comments and function-level documentation in `backend/src/services/graph-ingestion-service.js`, `backend/src/services/graph-recovery-service.js`, and `backend/src/validation/player-relationship-query-service.js`
+- [X] T031 Update backend graph-maintenance operations guidance in `backend/docs/graph-maintenance-operations.md` and run the UC-37 quickstart scenarios in `specs/037-player-relationship-graph/quickstart.md`
+- [X] T032 Run the full UC-37 contract and integration test suites in `tests/contract/player-relationship-graph/` and `tests/integration/player-relationship-graph/`
 
 ---
 
@@ -129,7 +129,7 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T033 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [X] T033 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
 
 ## Dependencies & Execution Order
 

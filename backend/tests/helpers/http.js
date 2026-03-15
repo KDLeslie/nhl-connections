@@ -205,3 +205,79 @@ export async function getProfileHistory(baseUrl, headers = {}) {
     url: '/api/profile/history'
   });
 }
+
+function createQueryString(query = {}) {
+  const params = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null) {
+      params.set(key, String(value));
+    }
+  }
+
+  const stringified = params.toString();
+  return stringified.length > 0 ? `?${stringified}` : '';
+}
+
+/**
+ * Submit a privileged graph-ingestion batch.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postGraphIngestionBatch(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/admin/graph-ingestion/batches'
+  });
+}
+
+/**
+ * Fetch graph-ingestion batch status.
+ * @param {import('express').Express} baseUrl
+ * @param {string} batchId
+ * @param {Record<string, string>} headers
+ */
+export async function getGraphIngestionBatchStatus(baseUrl, batchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/admin/graph-ingestion/batches/${batchId}`
+  });
+}
+
+/**
+ * Trigger retry for failed relationship writes in a batch.
+ * @param {import('express').Express} baseUrl
+ * @param {string} batchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postGraphRetryFailures(baseUrl, batchId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/admin/graph-ingestion/batches/${batchId}/retry-failures`
+  });
+}
+
+/**
+ * Query the validation-safe player-relationship endpoint.
+ * @param {import('express').Express} baseUrl
+ * @param {{ playerAId: string, playerBId: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getValidationPlayerRelationship(baseUrl, query, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/internal/validation/player-relationships${createQueryString(query)}`
+  });
+}

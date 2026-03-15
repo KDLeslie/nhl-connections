@@ -2,6 +2,7 @@
 
 export const ROLES = Object.freeze({
   ADMIN: 'admin',
+  BACKEND_SERVICE: 'backend_service',
   GUEST_USER: 'guest_user',
   REGISTERED_USER: 'registered_user'
 });
