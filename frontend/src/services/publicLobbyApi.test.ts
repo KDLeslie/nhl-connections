@@ -1,5 +1,6 @@
 /* Purpose: Verify the public-lobby API client maps registered, guest, retry, and auth-failure branches. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PublicLobbyMatchmakingPreferences } from '../types/publicLobby';
 import { createPublicLobby, joinPublicLobby } from './publicLobbyApi';
 
 describe('publicLobbyApi', () => {
@@ -157,12 +158,12 @@ describe('publicLobbyApi', () => {
         }
       )
     );
-    const customPreferences = {
+    const customPreferences: PublicLobbyMatchmakingPreferences = {
       region: 'us-east',
       settings: {
         maxPlayers: 4,
-        ruleVariants: ['captains_pick'] as const,
-        timerRules: 'standard' as const
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
       }
     };
 
