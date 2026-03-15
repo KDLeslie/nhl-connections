@@ -8,6 +8,7 @@ on:
       - 'specs/003-secure-login/**'
       - 'specs/004-view-player-profile/**'
       - 'specs/017-private-lobby/**'
+      - 'specs/018-join-public-lobby/**'
       - 'specs/037-player-relationship-graph/**'
       - '.github/workflows/ci.yml'
   push:
@@ -92,6 +93,24 @@ jobs:
           src/pages/PrivateLobbyPage.test.tsx
           src/App.test.tsx
           src/pages/page-exports.test.tsx
+
+      - name: Run public-lobby backend suites
+        run: >
+          node --test --test-concurrency=1
+          backend/tests/unit/public-lobby-services.test.js
+          backend/tests/contract/publicLobbyJoin.contract.test.js
+          backend/tests/contract/publicLobbyRealtime.contract.test.js
+          backend/tests/integration/publicLobbyJoin.integration.test.js
+          backend/tests/integration/publicLobbyDependencyFailure.integration.test.js
+          backend/tests/integration/publicLobbyPerformance.integration.test.js
+
+      - name: Run public-lobby frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/publicLobbyApi.test.ts
+          src/components/JoinPublicLobby/JoinPublicLobby.test.tsx
+          src/pages/page-exports.test.tsx
+          src/App.test.tsx
 
       - name: Run UC-37 graph backend suites
         run: >

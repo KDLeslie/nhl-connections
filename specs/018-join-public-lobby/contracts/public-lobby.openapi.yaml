@@ -107,7 +107,7 @@ components:
           $ref: "#/components/schemas/LobbyStateSnapshot"
     LobbyStateSnapshot:
       type: object
-      required: [lobbyId, participants, settings, stateVersion, capturedAt]
+      required: [lobbyId, participants, readyStatus, settings, stateVersion, capturedAt]
       properties:
         lobbyId:
           type: string
@@ -115,6 +115,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LobbyParticipant"
+        readyStatus:
+          type: object
+          additionalProperties:
+            type: boolean
         settings:
           $ref: "#/components/schemas/LobbySettings"
         stateVersion:

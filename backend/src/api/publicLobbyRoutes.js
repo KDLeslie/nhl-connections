@@ -1,0 +1,44 @@
+/* Purpose: Register the UC-18 public-lobby join endpoint with auth, idempotency, and rate limiting. */
+import express from 'express';
+
+/**
+ * Create the public-lobby router.
+ * @param {{
+ *   idempotencyKeyMiddleware: ReturnType<import('./middleware/idempotencyKey.js').createIdempotencyKeyMiddleware>,
+ *   joinAttemptService: ReturnType<import('../services/joinAttemptService.js').createJoinAttemptService>,
+ *   lobbyRateLimitMiddleware: ReturnType<import('./middleware/lobbyRateLimit.js').createLobbyRateLimitMiddleware>,
+ *   publicLobbyAuthGuard: ReturnType<import('./middleware/publicLobbyAuth.js').createPublicLobbyAuthGuard>
+ * }} options
+ */
+export function createPublicLobbyRouter({
+  idempotencyKeyMiddleware,
+  joinAttemptService,
+  lobbyRateLimitMiddleware,
+  publicLobbyAuthGuard
+}) {
+  const router = express.Router();
+  const requireJoinAccess = publicLobbyAuthGuard.requireJoinAccess();
+  const rateLimit = lobbyRateLimitMiddleware.limitBySession();
+
+  router.post(
+    '/lobbies/public/join',
+    requireJoinAccess,
+    idempotencyKeyMiddleware.attach(),
+    rateLimit,
+    (request, response, next) => {
+      try {
+        const result = joinAttemptService.joinPublicLobby({
+          idempotencyKey: request.idempotencyKey,
+          player: request.publicLobbyPlayer,
+          preferences: request.body?.preferences
+        });
+
+        response.status(200).json(result);
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  return router;
+}

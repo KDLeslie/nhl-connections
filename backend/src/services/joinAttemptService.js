@@ -1,0 +1,477 @@
+/* Purpose: Orchestrate UC-18 public-lobby deduplication, assignment, state sync, and cleanup. */
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  PUBLIC_LOBBY_CONFIG,
+  PUBLIC_LOBBY_OPTIONS
+} from '../config/publicLobbyConfig.js';
+import {
+  buildPublicLobbyPreferencesFingerprint,
+  createJoinAttemptRecord,
+  createLobbyAssignment,
+  createLobbyStateSnapshot,
+  createMatchmakingRequest,
+  createPublicLobbyParticipant,
+  JOIN_ATTEMPT_OUTCOMES,
+  LOBBY_ASSIGNMENT_STATUS,
+  MATCHMAKING_REQUEST_STATUS,
+  normalizeMatchmakingPreferences,
+  PUBLIC_LOBBY_STATUS
+} from '../models/publicLobby.js';
+import {
+  createPublicLobbyError,
+  PUBLIC_LOBBY_ERROR_CODES
+} from '../models/publicLobbyErrors.js';
+import { createPublicLobbyStreamId } from './realtime/publicLobbyEvents.js';
+
+function cloneValue(value) {
+  return structuredClone(value);
+}
+
+function listActiveParticipants(lobby) {
+  return lobby.participants.filter((participant) => !participant.removedAt);
+}
+
+function buildIdempotencyStorageKey(playerIdentity, idempotencyKey) {
+  return `${playerIdentity}::${idempotencyKey}`;
+}
+
+function buildOutcomeStorageKey(playerIdentity, preferencesFingerprint) {
+  return createHash('sha256')
+    .update(`${playerIdentity}:${preferencesFingerprint}`)
+    .digest('hex');
+}
+
+function stablePlayerIdentity(player) {
+  return player.role === 'guest_user'
+    ? `guest:${player.guestSessionId}`
+    : `account:${player.accountId}`;
+}
+
+/**
+ * Create the public-lobby join-attempt service.
+ * @param {{
+ *   clock?: { now: () => Date },
+ *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   matchmakingService: ReturnType<import('./matchmakingService.js').createMatchmakingService>,
+ *   publicLobbyEventsPublisher: ReturnType<import('./realtime/publicLobbyEvents.js').createPublicLobbyEventsPublisher>,
+ *   testControls?: {
+ *     publicLobbyRealtimeFailuresRemaining?: number
+ *   }
+ * }} options
+ */
+export function createJoinAttemptService({
+  clock = { now: () => new Date() },
+  lobbyRepository,
+  matchmakingService,
+  publicLobbyEventsPublisher,
+  testControls = {}
+}) {
+  const assignmentsById = new Map();
+  const joinAttemptsByIdempotencyKey = new Map();
+  const joinAttemptsByOutcome = new Map();
+  const matchmakingRequestsById = new Map();
+
+  function isFresh(createdAt) {
+    return (
+      clock.now().getTime() - new Date(createdAt).getTime() <
+      (PUBLIC_LOBBY_CONFIG.idempotencyWindowSeconds * 1000)
+    );
+  }
+
+  function mapNoLobbyResponse() {
+    return {
+      message: 'No compatible public lobby is available right now.',
+      options: [...PUBLIC_LOBBY_OPTIONS],
+      result: JOIN_ATTEMPT_OUTCOMES.NO_LOBBY
+    };
+  }
+
+  function mapRetryingResponse(retryAfterSeconds) {
+    return {
+      message: 'The selected public lobby filled before your slot was confirmed.',
+      result: JOIN_ATTEMPT_OUTCOMES.RETRYING,
+      retryAfterSeconds
+    };
+  }
+
+  function mapLateJoinDeniedResponse() {
+    return {
+      message: 'The selected public lobby already started and late join is disabled.',
+      result: JOIN_ATTEMPT_OUTCOMES.LATE_JOIN_DENIED
+    };
+  }
+
+  function publishEvent(player, eventType, payload) {
+    publicLobbyEventsPublisher.publish({
+      eventType,
+      payload,
+      streamId: createPublicLobbyStreamId(player)
+    });
+  }
+
+  function shouldFailRealtimeConnect() {
+    if (Number(testControls.publicLobbyRealtimeFailuresRemaining ?? 0) <= 0) {
+      return false;
+    }
+
+    testControls.publicLobbyRealtimeFailuresRemaining -= 1;
+    return true;
+  }
+
+  function storeOutcome({
+    createdAt,
+    idempotencyKey,
+    playerIdentity,
+    preferencesFingerprint,
+    response
+  }) {
+    const joinAttempt = createJoinAttemptRecord({
+      attemptKey: buildOutcomeStorageKey(playerIdentity, preferencesFingerprint),
+      createdAt,
+      lastAssignmentId: response.assignment?.assignmentId ?? null,
+      lastOutcome: response.result,
+      playerId: playerIdentity,
+      response
+    });
+
+    joinAttemptsByOutcome.set(joinAttempt.attemptKey, joinAttempt);
+    if (idempotencyKey) {
+      joinAttemptsByIdempotencyKey.set(
+        buildIdempotencyStorageKey(playerIdentity, idempotencyKey),
+        {
+          createdAt,
+          fingerprint: preferencesFingerprint,
+          response: cloneValue(response)
+        }
+      );
+    }
+  }
+
+  function findStoredOutcome({
+    idempotencyKey,
+    playerIdentity,
+    preferencesFingerprint
+  }) {
+    if (idempotencyKey) {
+      const keyedAttempt = joinAttemptsByIdempotencyKey.get(
+        buildIdempotencyStorageKey(playerIdentity, idempotencyKey)
+      );
+      if (keyedAttempt && isFresh(keyedAttempt.createdAt)) {
+        if (keyedAttempt.fingerprint !== preferencesFingerprint) {
+          throw createPublicLobbyError(PUBLIC_LOBBY_ERROR_CODES.DUPLICATE_REQUEST, {
+            message:
+              'The supplied Idempotency-Key was already used for different matchmaking preferences.'
+          });
+        }
+
+        return cloneValue(keyedAttempt.response);
+      }
+    }
+
+    const joinAttempt = joinAttemptsByOutcome.get(
+      buildOutcomeStorageKey(playerIdentity, preferencesFingerprint)
+    );
+    if (joinAttempt && isFresh(joinAttempt.createdAt)) {
+      return cloneValue(joinAttempt.response);
+    }
+
+    return null;
+  }
+
+  function assignPlayerToLobby({ lobby, player, requestId }) {
+    const joinedAt = clock.now().toISOString();
+    const participant = createPublicLobbyParticipant({
+      displayName: player.displayName,
+      joinedAt,
+      participantId: randomUUID(),
+      ready: false
+    });
+    const updatedLobby = lobbyRepository.updateLobby(lobby.lobbyId, (currentLobby) => {
+      const activeParticipants = listActiveParticipants(currentLobby);
+      const nextCurrentPlayers = activeParticipants.length + 1;
+      const maxPlayers = Number(currentLobby.maxPlayers);
+
+      return {
+        ...currentLobby,
+        currentPlayers: nextCurrentPlayers,
+        maxPlayers,
+        participants: [...currentLobby.participants, participant],
+        readyStatus: {
+          ...currentLobby.readyStatus,
+          [participant.participantId]: false
+        },
+        stateVersion: Number(currentLobby.stateVersion) + 1,
+        status:
+          nextCurrentPlayers >= maxPlayers
+            ? PUBLIC_LOBBY_STATUS.FILLING
+            : currentLobby.status,
+        updatedAt: joinedAt
+      };
+    });
+
+    if (!updatedLobby) {
+      return null;
+    }
+
+    const assignment = createLobbyAssignment({
+      assignmentId: randomUUID(),
+      assignedAt: joinedAt,
+      connectToken: `connect-${randomUUID()}`,
+      expiresAt: new Date(
+        clock.now().getTime() + (PUBLIC_LOBBY_CONFIG.idempotencyWindowSeconds * 1000)
+      ).toISOString(),
+      lobbyId: updatedLobby.lobbyId,
+      participantId: participant.participantId,
+      playerId: stablePlayerIdentity(player),
+      requestId,
+      status: LOBBY_ASSIGNMENT_STATUS.CONNECTED
+    });
+
+    assignmentsById.set(assignment.assignmentId, cloneValue(assignment));
+    return {
+      assignment,
+      participant,
+      updatedLobby
+    };
+  }
+
+  function cleanupFailedAssignment(assignment, participantId) {
+    lobbyRepository.updateLobby(assignment.lobbyId, (currentLobby) => {
+      const nextParticipants = currentLobby.participants.filter(
+        (participant) => participant.participantId !== participantId
+      );
+      const nextReadyStatus = {
+        ...currentLobby.readyStatus
+      };
+      delete nextReadyStatus[participantId];
+
+      return {
+        ...currentLobby,
+        currentPlayers: nextParticipants.filter((participant) => !participant.removedAt).length,
+        participants: nextParticipants,
+        readyStatus: nextReadyStatus,
+        stateVersion: Number(currentLobby.stateVersion) + 1,
+        status: PUBLIC_LOBBY_STATUS.OPEN,
+        updatedAt: clock.now().toISOString()
+      };
+    });
+  }
+
+  return {
+    findAssignment(assignmentId) {
+      const assignment = assignmentsById.get(assignmentId);
+      return assignment ? cloneValue(assignment) : null;
+    },
+    listAssignments() {
+      return [...assignmentsById.values()].map(cloneValue);
+    },
+    listMatchmakingRequests() {
+      return [...matchmakingRequestsById.values()].map(cloneValue);
+    },
+    joinPublicLobby({ idempotencyKey = null, player, preferences }) {
+      const normalizedPreferences = normalizeMatchmakingPreferences(preferences);
+      const playerIdentity = stablePlayerIdentity(player);
+      const preferencesFingerprint = buildPublicLobbyPreferencesFingerprint(
+        normalizedPreferences
+      );
+      const storedOutcome = findStoredOutcome({
+        idempotencyKey,
+        playerIdentity,
+        preferencesFingerprint
+      });
+      if (storedOutcome) {
+        return storedOutcome;
+      }
+
+      const createdAt = clock.now().toISOString();
+      const matchmakingRequest = createMatchmakingRequest({
+        createdAt,
+        playerId: playerIdentity,
+        region: normalizedPreferences.region,
+        requestId: randomUUID(),
+        role: player.role,
+        settings: normalizedPreferences.settings
+      });
+      matchmakingRequestsById.set(matchmakingRequest.requestId, matchmakingRequest);
+
+      const selectedLobby = matchmakingService.findCompatibleLobby({
+        preferences: normalizedPreferences
+      });
+
+      if (!selectedLobby) {
+        const response = mapNoLobbyResponse();
+        matchmakingRequestsById.set(matchmakingRequest.requestId, {
+          ...matchmakingRequest,
+          status: MATCHMAKING_REQUEST_STATUS.NO_LOBBY,
+          updatedAt: createdAt
+        });
+        storeOutcome({
+          createdAt,
+          idempotencyKey,
+          playerIdentity,
+          preferencesFingerprint,
+          response
+        });
+        publishEvent(player, 'public_lobby.no_lobby', {
+          message: response.message,
+          options: response.options
+        });
+        return response;
+      }
+
+      const selection = matchmakingService.confirmLobbySelection(selectedLobby.lobbyId);
+      if (selection.kind === 'no_lobby') {
+        const response = mapNoLobbyResponse();
+        matchmakingRequestsById.set(matchmakingRequest.requestId, {
+          ...matchmakingRequest,
+          status: MATCHMAKING_REQUEST_STATUS.NO_LOBBY,
+          updatedAt: createdAt
+        });
+        storeOutcome({
+          createdAt,
+          idempotencyKey,
+          playerIdentity,
+          preferencesFingerprint,
+          response
+        });
+        publishEvent(player, 'public_lobby.no_lobby', {
+          message: response.message,
+          options: response.options
+        });
+        return response;
+      }
+
+      if (selection.kind === 'retrying') {
+        const response = mapRetryingResponse(selection.retryAfterSeconds);
+        matchmakingRequestsById.set(matchmakingRequest.requestId, {
+          ...matchmakingRequest,
+          status: MATCHMAKING_REQUEST_STATUS.FAILED,
+          updatedAt: createdAt
+        });
+        storeOutcome({
+          createdAt,
+          idempotencyKey,
+          playerIdentity,
+          preferencesFingerprint,
+          response
+        });
+        publishEvent(player, 'public_lobby.retrying', {
+          message: response.message,
+          retryAfterSeconds: response.retryAfterSeconds
+        });
+        return response;
+      }
+
+      if (selection.kind === 'late_join_denied') {
+        const response = mapLateJoinDeniedResponse();
+        matchmakingRequestsById.set(matchmakingRequest.requestId, {
+          ...matchmakingRequest,
+          status: MATCHMAKING_REQUEST_STATUS.FAILED,
+          updatedAt: createdAt
+        });
+        storeOutcome({
+          createdAt,
+          idempotencyKey,
+          playerIdentity,
+          preferencesFingerprint,
+          response
+        });
+        return response;
+      }
+
+      const assignmentResult = assignPlayerToLobby({
+        lobby: selection.lobby,
+        player,
+        requestId: matchmakingRequest.requestId
+      });
+
+      if (!assignmentResult) {
+        const response = mapNoLobbyResponse();
+        matchmakingRequestsById.set(matchmakingRequest.requestId, {
+          ...matchmakingRequest,
+          status: MATCHMAKING_REQUEST_STATUS.NO_LOBBY,
+          updatedAt: createdAt
+        });
+        storeOutcome({
+          createdAt,
+          idempotencyKey,
+          playerIdentity,
+          preferencesFingerprint,
+          response
+        });
+        return response;
+      }
+
+      const { assignment, participant } = assignmentResult;
+
+      if (shouldFailRealtimeConnect()) {
+        assignmentsById.set(assignment.assignmentId, {
+          ...assignment,
+          status: LOBBY_ASSIGNMENT_STATUS.FAILED
+        });
+        cleanupFailedAssignment(assignment, participant.participantId);
+        matchmakingRequestsById.set(matchmakingRequest.requestId, {
+          ...matchmakingRequest,
+          status: MATCHMAKING_REQUEST_STATUS.FAILED,
+          updatedAt: clock.now().toISOString()
+        });
+        publishEvent(player, 'public_lobby.connection_failed', {
+          assignmentId: assignment.assignmentId,
+          lobbyId: assignment.lobbyId,
+          reason: 'realtime_connect_failed',
+          retryable: true
+        });
+        throw createPublicLobbyError(PUBLIC_LOBBY_ERROR_CODES.REALTIME_CONNECT_FAILED, {
+          details: {
+            assignmentId: assignment.assignmentId,
+            lobbyId: assignment.lobbyId
+          }
+        });
+      }
+
+      const refreshedLobby = lobbyRepository.getLobby(assignment.lobbyId);
+      const stateSnapshot = createLobbyStateSnapshot(refreshedLobby, {
+        capturedAt: clock.now().toISOString()
+      });
+      const response = {
+        assignment: {
+          assignmentId: assignment.assignmentId,
+          connectToken: assignment.connectToken,
+          idempotencyWindowSeconds: PUBLIC_LOBBY_CONFIG.idempotencyWindowSeconds,
+          lobbyId: assignment.lobbyId,
+          participantId: assignment.participantId,
+          stateSnapshot
+        },
+        result: JOIN_ATTEMPT_OUTCOMES.ASSIGNED
+      };
+
+      matchmakingRequestsById.set(matchmakingRequest.requestId, {
+        ...matchmakingRequest,
+        status: MATCHMAKING_REQUEST_STATUS.ASSIGNED,
+        updatedAt: clock.now().toISOString()
+      });
+      storeOutcome({
+        createdAt,
+        idempotencyKey,
+        playerIdentity,
+        preferencesFingerprint,
+        response
+      });
+      publishEvent(player, 'public_lobby.assigned', {
+        assignmentId: assignment.assignmentId,
+        lobbyId: assignment.lobbyId,
+        participantId: assignment.participantId,
+        stateSnapshot
+      });
+      publishEvent(player, 'public_lobby.state_sync', {
+        lobbyId: assignment.lobbyId,
+        participants: stateSnapshot.participants,
+        readyStatus: stateSnapshot.readyStatus,
+        settings: stateSnapshot.settings,
+        stateVersion: stateSnapshot.stateVersion
+      });
+
+      return response;
+    }
+  };
+}

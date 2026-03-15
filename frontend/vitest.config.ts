@@ -25,6 +25,7 @@ export default defineConfig({
         '.storybook/**',
         'src/main.tsx',
         'src/test/**',
+        'src/types/**',
         'vite.config.ts',
         'vitest.config.ts'
       ]

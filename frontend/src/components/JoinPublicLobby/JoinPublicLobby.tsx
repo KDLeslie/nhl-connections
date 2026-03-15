@@ -1,0 +1,259 @@
+/* Purpose: Render the UC-18 public matchmaking flow, including retry and no-lobby recovery options. */
+import React, { startTransition, useEffect, useState } from 'react';
+import {
+  defaultPublicLobbyPreferences,
+  publicLobbyOptionLabels,
+  PUBLIC_LOBBY_FRONTEND_CONFIG
+} from '../../config/publicLobbyConfig';
+import { joinPublicLobby as joinPublicLobbyRequest } from '../../services/publicLobbyApi';
+import type { ProfileSessionContext } from '../../services/profileApiClient';
+import type {
+  PublicLobbyAssignment,
+  PublicLobbyErrorResult,
+  PublicLobbyJoinResult,
+  PublicLobbyNoLobbyOption
+} from '../../types/publicLobby';
+
+export interface JoinPublicLobbyProps {
+  createIdempotencyKey?: () => string;
+  joinLobby?: typeof joinPublicLobbyRequest;
+  onContinueAsGuest?: () => void;
+  onCreatePublicLobby?: () => void;
+  onReturnToMainMenu?: () => void;
+  sessionContext?: ProfileSessionContext | null;
+}
+
+type JoinPublicLobbyStateKind = 'assigned' | 'error' | 'idle' | 'late_join_denied' | 'no_lobby' | 'retrying';
+
+function describeAssignment(assignment: PublicLobbyAssignment) {
+  const remainingPlayers = Math.max(
+    0,
+    assignment.stateSnapshot.settings.maxPlayers - assignment.stateSnapshot.participants.length
+  );
+
+  if (remainingPlayers === 0) {
+    return `Joined lobby ${assignment.lobbyId}. The lobby is full and ready to start.`;
+  }
+
+  return `Joined lobby ${assignment.lobbyId}. Waiting for ${remainingPlayers} more player${remainingPlayers === 1 ? '' : 's'}.`;
+}
+
+/**
+ * Render the join-public-lobby control surface for both guest and registered players.
+ */
+export function JoinPublicLobby({
+  createIdempotencyKey = () => `public-lobby-${Date.now()}`,
+  joinLobby = joinPublicLobbyRequest,
+  onContinueAsGuest,
+  onCreatePublicLobby,
+  onReturnToMainMenu,
+  sessionContext = null
+}: JoinPublicLobbyProps) {
+  const [assignment, setAssignment] = useState<PublicLobbyAssignment | null>(null);
+  const [errorResult, setErrorResult] = useState<PublicLobbyErrorResult | null>(null);
+  const [feedbackMessage, setFeedbackMessage] = useState(
+    'Start a guest session or log in before joining public matchmaking.'
+  );
+  const [isJoining, setIsJoining] = useState(false);
+  const [pendingCreateConfirmation, setPendingCreateConfirmation] = useState(false);
+  const [stateKind, setStateKind] = useState<JoinPublicLobbyStateKind>('idle');
+  const [visibleOptions, setVisibleOptions] = useState<PublicLobbyNoLobbyOption[]>([]);
+
+  useEffect(() => {
+    if (sessionContext) {
+      setFeedbackMessage('Ready to search for a compatible public lobby.');
+      return;
+    }
+
+    setAssignment(null);
+    setErrorResult(null);
+    setFeedbackMessage('Start a guest session or log in before joining public matchmaking.');
+    setPendingCreateConfirmation(false);
+    setStateKind('idle');
+    setVisibleOptions([]);
+  }, [sessionContext]);
+
+  function applyJoinResult(result: PublicLobbyJoinResult) {
+    setAssignment(null);
+    setErrorResult(null);
+    setPendingCreateConfirmation(false);
+    setVisibleOptions([]);
+
+    if (result.kind === 'assigned') {
+      setAssignment(result.assignment);
+      setFeedbackMessage(describeAssignment(result.assignment));
+      setStateKind('assigned');
+      return;
+    }
+
+    if (result.kind === 'no_lobby') {
+      setFeedbackMessage(result.message);
+      setStateKind('no_lobby');
+      setVisibleOptions(result.options);
+      return;
+    }
+
+    if (result.kind === 'retrying') {
+      setFeedbackMessage(result.message);
+      setStateKind('retrying');
+      return;
+    }
+
+    if (result.kind === 'late_join_denied') {
+      setFeedbackMessage(result.message);
+      setStateKind('late_join_denied');
+      return;
+    }
+
+    setErrorResult(result);
+    setFeedbackMessage(result.message);
+    setStateKind('error');
+  }
+
+  async function executeJoin() {
+    setIsJoining(true);
+
+    try {
+      const result = await joinLobby({
+        idempotencyKey: createIdempotencyKey(),
+        preferences: defaultPublicLobbyPreferences,
+        sessionContext
+      });
+
+      startTransition(() => {
+        applyJoinResult(result);
+      });
+    } finally {
+      setIsJoining(false);
+    }
+  }
+
+  async function handleOptionSelection(option: PublicLobbyNoLobbyOption) {
+    if (option === 'continue_search') {
+      await executeJoin();
+      return;
+    }
+
+    if (option === 'create_new_lobby') {
+      setPendingCreateConfirmation(true);
+      setFeedbackMessage('Creating a new public lobby requires explicit confirmation.');
+      return;
+    }
+
+    onReturnToMainMenu?.();
+    setAssignment(null);
+    setErrorResult(null);
+    setPendingCreateConfirmation(false);
+    setStateKind('idle');
+    setVisibleOptions([]);
+    setFeedbackMessage('Returned to the main menu.');
+  }
+
+  function confirmCreatePublicLobby() {
+    onCreatePublicLobby?.();
+    setPendingCreateConfirmation(false);
+    setFeedbackMessage('Public lobby creation was requested.');
+  }
+
+  const showRetryButton =
+    stateKind === 'retrying' ||
+    stateKind === 'late_join_denied' ||
+    (stateKind === 'error' && Boolean(errorResult?.retryable));
+
+  return (
+    <section className="join-public-lobby">
+      <header className="public-lobby-card">
+        <p className="eyebrow">Quick Match</p>
+        <h1>Join Public Lobby</h1>
+        <p>
+          Match into a compatible public lobby without invites. Guest and registered players can
+          use the same quick-play lane.
+        </p>
+      </header>
+
+      <div className="public-lobby-card">
+        <p role="status">{feedbackMessage}</p>
+        {errorResult ? <p role="alert">{errorResult.message}</p> : null}
+
+        <div className="public-lobby-action-row">
+          <button
+            disabled={!sessionContext || isJoining}
+            onClick={() => {
+              void executeJoin();
+            }}
+            type="button"
+          >
+            {isJoining ? 'Joining Lobby' : PUBLIC_LOBBY_FRONTEND_CONFIG.joinButtonLabel}
+          </button>
+
+          {showRetryButton ? (
+            <button
+              onClick={() => {
+                void executeJoin();
+              }}
+              type="button"
+            >
+              {PUBLIC_LOBBY_FRONTEND_CONFIG.retryButtonLabel}
+            </button>
+          ) : null}
+
+          {errorResult?.continuationHint === 'continue_as_guest' ? (
+            <button
+              onClick={() => {
+                onContinueAsGuest?.();
+              }}
+              type="button"
+            >
+              Continue as Guest
+            </button>
+          ) : null}
+        </div>
+
+        {visibleOptions.length > 0 ? (
+          <div className="public-lobby-options">
+            {visibleOptions.map((option) => (
+              <button
+                key={option}
+                onClick={() => {
+                  void handleOptionSelection(option);
+                }}
+                type="button"
+              >
+                {publicLobbyOptionLabels[option]}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {pendingCreateConfirmation ? (
+          <div className="public-lobby-confirmation">
+            <p>Confirm that you want to leave matchmaking and create a new public lobby.</p>
+            <button onClick={confirmCreatePublicLobby} type="button">
+              Confirm Create Public Lobby
+            </button>
+          </div>
+        ) : null}
+
+        {assignment ? (
+          <div className="public-lobby-snapshot" data-testid="public-lobby-assignment">
+            <h2>Lobby Snapshot</h2>
+            <p>
+              Lobby ID: <strong>{assignment.lobbyId}</strong>
+            </p>
+            <p>
+              Participants: {assignment.stateSnapshot.participants.length}/
+              {assignment.stateSnapshot.settings.maxPlayers}
+            </p>
+            <ul>
+              {assignment.stateSnapshot.participants.map((participant) => (
+                <li key={participant.participantId}>
+                  {participant.displayName} {participant.ready ? '(Ready)' : '(Waiting)'}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}

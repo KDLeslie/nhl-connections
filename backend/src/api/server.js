@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
+import { createPublicLobbyRouter } from './publicLobbyRoutes.js';
 import { createAuthRouter } from './auth/routes.js';
 import { createDatasetRefreshAdminRouter } from './admin/datasetRefresh/index.js';
 import { createGraphIngestionRouter } from './admin/graph-ingestion-routes.js';
@@ -10,6 +11,7 @@ import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
 import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
+import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
 import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
@@ -65,6 +67,7 @@ import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIn
 import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
 import { createInviteCodeService } from '../services/inviteCodeService.js';
+import { createJoinAttemptService } from '../services/joinAttemptService.js';
 import { createLobbyConnectionService } from '../services/lobbyConnectionService.js';
 import { createLobbyConnectService } from '../services/lobbyConnectService.js';
 import { createLobbyCreateService } from '../services/lobbyCreateService.js';
@@ -73,7 +76,9 @@ import { createLobbyIdService } from '../services/lobbyIdService.js';
 import { createLobbyInviteService } from '../services/lobbyInviteService.js';
 import { createLobbyParticipantService } from '../services/lobbyParticipantService.js';
 import { createLobbyRepository } from '../services/lobbyRepository.js';
+import { createMatchmakingService } from '../services/matchmakingService.js';
 import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js';
+import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
 import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
 import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
@@ -291,6 +296,10 @@ export function createApp(options = {}) {
   const requireRole = createRequireRole({
     authenticatedSessionModel
   });
+  const publicLobbyAuthGuard = createPublicLobbyAuthGuard({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
   const lobbyRateLimitMiddleware = createLobbyRateLimitMiddleware({
     clock
   });
@@ -311,6 +320,12 @@ export function createApp(options = {}) {
   });
   const lobbyErrorCatalog = createLobbyErrorCatalog();
   const lobbyEventsPublisher = createLobbyEventsPublisher();
+  const publicLobbyEventsPublisher = createPublicLobbyEventsPublisher();
+  const matchmakingService = createMatchmakingService({
+    clock,
+    lobbyRepository,
+    testControls: options.testControls
+  });
   const lobbyConnectionService = createLobbyConnectionService({
     clock,
     errorCatalog: lobbyErrorCatalog,
@@ -338,6 +353,13 @@ export function createApp(options = {}) {
     errorCatalog: lobbyErrorCatalog,
     lobbyEventsPublisher,
     lobbyRepository
+  });
+  const joinAttemptService = createJoinAttemptService({
+    clock,
+    lobbyRepository,
+    matchmakingService,
+    publicLobbyEventsPublisher,
+    testControls: options.testControls
   });
   const lobbyConnectService = createLobbyConnectService({
     errorCatalog: lobbyErrorCatalog,
@@ -525,6 +547,12 @@ export function createApp(options = {}) {
     profileSessionValidationService,
     profileSummaryService
   }));
+  app.use('/api', createPublicLobbyRouter({
+    idempotencyKeyMiddleware,
+    joinAttemptService,
+    lobbyRateLimitMiddleware,
+    publicLobbyAuthGuard
+  }));
   app.use('/api', createPrivateLobbyRouter({
     idempotencyKeyMiddleware,
     lobbyConnectService,
@@ -622,20 +650,24 @@ export function createApp(options = {}) {
   app.locals.lobbyContext = {
     clock,
     realtime: {
-      lobbyEventsPublisher
+      lobbyEventsPublisher,
+      publicLobbyEventsPublisher
     },
     services: {
       idempotencyKeyMiddleware,
       inviteCodeService,
+      joinAttemptService,
       lobbyConnectService,
       lobbyConnectionService,
       lobbyCreateService,
       lobbyErrorCatalog,
       lobbyIdService,
       lobbyInviteService,
+      matchmakingService,
       lobbyParticipantService,
       lobbyRateLimitMiddleware,
       lobbyRepository,
+      publicLobbyAuthGuard,
       requireRole
     }
   };

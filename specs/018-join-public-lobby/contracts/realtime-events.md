@@ -40,5 +40,6 @@
 - **Payload**:
   - `lobbyId` (string)
   - `participants` (array)
+  - `readyStatus` (object: participant readiness keyed by `participantId`)
   - `settings` (object)
   - `stateVersion` (integer)

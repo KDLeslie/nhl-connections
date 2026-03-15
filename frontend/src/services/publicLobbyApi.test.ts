@@ -1,0 +1,365 @@
+/* Purpose: Verify the public-lobby API client maps registered, guest, retry, and auth-failure branches. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { joinPublicLobby } from './publicLobbyApi';
+
+describe('publicLobbyApi', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('returns a local auth error without calling fetch when no session context is available', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: null
+      })
+    ).resolves.toEqual({
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or log in before joining public matchmaking.'
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('maps a successful registered-player assignment response and forwards the idempotency key', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          assignment: {
+            assignmentId: 'assignment-1',
+            connectToken: 'connect-1',
+            idempotencyWindowSeconds: 30,
+            lobbyId: 'PUBLIC-1',
+            participantId: 'participant-1',
+            stateSnapshot: {
+              capturedAt: '2026-03-15T18:00:00.000Z',
+              lobbyId: 'PUBLIC-1',
+              participants: [
+                {
+                  displayName: 'Existing Skater',
+                  participantId: 'participant-existing',
+                  ready: true
+                }
+              ],
+              readyStatus: {
+                'participant-existing': true
+              },
+              settings: {
+                maxPlayers: 4,
+                ruleVariants: ['captains_pick'],
+                timerRules: 'standard'
+              },
+              stateVersion: 2
+            }
+          },
+          result: 'assigned'
+        }),
+        {
+          status: 200
+        }
+      )
+    );
+
+    const result = await joinPublicLobby({
+      idempotencyKey: 'join-public-1',
+      sessionContext: {
+        playerType: 'registered_user',
+        sessionId: 'session-1'
+      }
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/lobbies/public/join', {
+      body: JSON.stringify({
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      }),
+      headers: {
+        'Idempotency-Key': 'join-public-1',
+        'content-type': 'application/json',
+        'x-session-id': 'session-1'
+      },
+      method: 'POST'
+    });
+    expect(result).toEqual({
+      assignment: {
+        assignmentId: 'assignment-1',
+        connectToken: 'connect-1',
+        idempotencyWindowSeconds: 30,
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-1',
+        stateSnapshot: {
+          capturedAt: '2026-03-15T18:00:00.000Z',
+          lobbyId: 'PUBLIC-1',
+          participants: [
+            {
+              displayName: 'Existing Skater',
+              participantId: 'participant-existing',
+              ready: true
+            }
+          ],
+          readyStatus: {
+            'participant-existing': true
+          },
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          },
+          stateVersion: 2
+        }
+      },
+      kind: 'assigned'
+    });
+  });
+
+  it('maps guest no-lobby outcomes and retry-style success branches', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'No compatible public lobby is available right now.',
+            options: ['continue_search', 'create_new_lobby', 'return_main_menu'],
+            result: 'no_lobby'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'The selected public lobby filled before your slot was confirmed.',
+            result: 'retrying',
+            retryAfterSeconds: 5
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'The selected public lobby already started and late join is disabled.',
+            result: 'late_join_denied'
+          }),
+          {
+            status: 200
+          }
+        )
+      );
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'no_lobby',
+      message: 'No compatible public lobby is available right now.',
+      options: ['continue_search', 'create_new_lobby', 'return_main_menu']
+    });
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'retrying',
+      message: 'The selected public lobby filled before your slot was confirmed.',
+      retryAfterSeconds: 5
+    });
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'late_join_denied',
+      message: 'The selected public lobby already started and late join is disabled.'
+    });
+  });
+
+  it('uses fallback copy when success payloads omit optional matchmaking messages', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            result: 'no_lobby'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            result: 'retrying'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            result: 'late_join_denied'
+          }),
+          {
+            status: 200
+          }
+        )
+      );
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'no_lobby',
+      message: 'No compatible public lobby is available right now.',
+      options: []
+    });
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'retrying',
+      message: 'Retry matchmaking in a moment.',
+      retryAfterSeconds: 0
+    });
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'late_join_denied',
+      message: 'Late join is not available for this lobby.'
+    });
+  });
+
+  it('maps auth and retryable error responses and throws on unexpected statuses or payloads', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'UNAUTHORIZED',
+            message: 'Please log in again.'
+          }),
+          {
+            status: 401
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'SERVICE_UNAVAILABLE',
+            message: 'Try again shortly.',
+            retryAfterSeconds: 5,
+            retryable: true
+          }),
+          {
+            status: 503
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            result: 'mystery'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'teapot' }), {
+          status: 418
+        })
+      );
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      continuationHint: 'continue_as_guest',
+      errorCode: 'UNAUTHORIZED',
+      fieldErrors: undefined,
+      kind: 'error',
+      message: 'Please log in again.',
+      retryAfterSeconds: undefined,
+      retryable: undefined
+    });
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      continuationHint: undefined,
+      errorCode: 'SERVICE_UNAVAILABLE',
+      fieldErrors: undefined,
+      kind: 'error',
+      message: 'Try again shortly.',
+      retryAfterSeconds: 5,
+      retryable: true
+    });
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected public lobby join response/i);
+
+    await expect(
+      joinPublicLobby({
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected public lobby join response/i);
+  });
+});

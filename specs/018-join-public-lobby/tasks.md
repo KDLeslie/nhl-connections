@@ -22,9 +22,9 @@ description: "Task list for Join Public Lobby implementation"
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Confirm `backend/` and `frontend/` base folders exist per plan.md structure (create if missing) in `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\backend\` and `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\frontend\`
-- [ ] T002 [P] Ensure backend config includes public lobby join settings (timeouts, idempotency window) in `backend/src/config/publicLobbyConfig.ts`
-- [ ] T003 [P] Ensure frontend config includes matchmaking endpoints in `frontend/src/config/publicLobbyConfig.ts`
+- [X] T001 Confirm `backend/` and `frontend/` base folders exist per plan.md structure (create if missing) in `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\backend\` and `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\frontend\`
+- [X] T002 [P] Ensure backend config includes public lobby join settings (timeouts, idempotency window) in `backend/src/config/publicLobbyConfig.ts`
+- [X] T003 [P] Ensure frontend config includes matchmaking endpoints in `frontend/src/config/publicLobbyConfig.ts`
 
 ---
 
@@ -34,15 +34,15 @@ description: "Task list for Join Public Lobby implementation"
 
 **CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 [P] Define shared error model for join failures in `backend/src/models/publicLobbyErrors.ts`
-- [ ] T005 [P] Add/verify auth + RBAC guard for join actions in `backend/src/middleware/auth.ts`
-- [ ] T006 [P] Create data models for `PublicLobby`, `MatchmakingRequest`, `LobbyAssignment`, and `JoinAttempt` in `backend/src/models/publicLobby.ts`
-- [ ] T007 Implement join-attempt deduplication service in `backend/src/services/joinAttemptService.ts`
-- [ ] T008 Implement matchmaking selection interface and stubs in `backend/src/services/matchmakingService.ts`
-- [ ] T009 Implement realtime event emitter interface for public lobby events in `backend/src/services/realtime/publicLobbyEvents.ts`
-- [ ] T010 Define REST route skeleton for join endpoint in `backend/src/api/publicLobbyRoutes.ts`
-- [ ] T011 [P] Add traceability note updates in `UCs/UC-18.md`, `SCs/SC-18.md`, and `ATs/AT-18.md`
-- [ ] T012 [P] Add CI workflow task to run contract + integration tests on push/PR in `.github/workflows/ci.yml`
+- [X] T004 [P] Define shared error model for join failures in `backend/src/models/publicLobbyErrors.ts`
+- [X] T005 [P] Add/verify auth + RBAC guard for join actions in `backend/src/middleware/auth.ts`
+- [X] T006 [P] Create data models for `PublicLobby`, `MatchmakingRequest`, `LobbyAssignment`, and `JoinAttempt` in `backend/src/models/publicLobby.ts`
+- [X] T007 Implement join-attempt deduplication service in `backend/src/services/joinAttemptService.ts`
+- [X] T008 Implement matchmaking selection interface and stubs in `backend/src/services/matchmakingService.ts`
+- [X] T009 Implement realtime event emitter interface for public lobby events in `backend/src/services/realtime/publicLobbyEvents.ts`
+- [X] T010 Define REST route skeleton for join endpoint in `backend/src/api/publicLobbyRoutes.ts`
+- [X] T011 [P] Add traceability note updates in `UCs/UC-18.md`, `SCs/SC-18.md`, and `ATs/AT-18.md`
+- [X] T012 [P] Add CI workflow task to run contract + integration tests on push/PR in `.github/workflows/ci.yml`
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -56,22 +56,22 @@ description: "Task list for Join Public Lobby implementation"
 
 ### Tests for User Story 1 (REQUIRED)
 
-- [ ] T013 [P] [US1] Contract test for `POST /lobbies/public/join` in `backend/tests/contract/publicLobbyJoin.contract.test.ts`
-- [ ] T014 [P] [US1] Contract test for realtime events in `backend/tests/contract/publicLobbyRealtime.contract.test.ts`
-- [ ] T015 [P] [US1] Integration test for join flow in `backend/tests/integration/publicLobbyJoin.integration.test.ts`
-- [ ] T016 [P] [US1] Integration test for dependency failure retry behavior in `backend/tests/integration/publicLobbyDependencyFailure.integration.test.ts`
-- [ ] T017 [P] [US1] Performance assertion test for SC-001/SC-003 thresholds in `backend/tests/integration/publicLobbyPerformance.integration.test.ts`
+- [X] T013 [P] [US1] Contract test for `POST /lobbies/public/join` in `backend/tests/contract/publicLobbyJoin.contract.test.ts`
+- [X] T014 [P] [US1] Contract test for realtime events in `backend/tests/contract/publicLobbyRealtime.contract.test.ts`
+- [X] T015 [P] [US1] Integration test for join flow in `backend/tests/integration/publicLobbyJoin.integration.test.ts`
+- [X] T016 [P] [US1] Integration test for dependency failure retry behavior in `backend/tests/integration/publicLobbyDependencyFailure.integration.test.ts`
+- [X] T017 [P] [US1] Performance assertion test for SC-001/SC-003 thresholds in `backend/tests/integration/publicLobbyPerformance.integration.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T018 [P] [US1] Implement matchmaking filtering and compatibility rules in `backend/src/services/matchmakingService.ts`
-- [ ] T019 [P] [US1] Implement join assignment and idempotency handling in `backend/src/services/joinAttemptService.ts`
-- [ ] T020 [US1] Implement join endpoint handler (request validation, error mapping, response shape) in `backend/src/api/publicLobbyRoutes.ts`
-- [ ] T021 [P] [US1] Emit realtime events for assigned/no_lobby/retrying/connection_failed/state_sync in `backend/src/services/realtime/publicLobbyEvents.ts`
-- [ ] T022 [P] [US1] Implement frontend API client for join in `frontend/src/services/publicLobbyApi.ts`
-- [ ] T023 [P] [US1] Implement join public lobby UI component in `frontend/src/components/JoinPublicLobby/JoinPublicLobby.tsx`
-- [ ] T024 [P] [US1] Add join public lobby Storybook story in `frontend/src/components/JoinPublicLobby/JoinPublicLobby.stories.tsx`
-- [ ] T025 [US1] Wire join flow into page routing in `frontend/src/pages/MatchmakingPage.tsx`
+- [X] T018 [P] [US1] Implement matchmaking filtering and compatibility rules in `backend/src/services/matchmakingService.ts`
+- [X] T019 [P] [US1] Implement join assignment and idempotency handling in `backend/src/services/joinAttemptService.ts`
+- [X] T020 [US1] Implement join endpoint handler (request validation, error mapping, response shape) in `backend/src/api/publicLobbyRoutes.ts`
+- [X] T021 [P] [US1] Emit realtime events for assigned/no_lobby/retrying/connection_failed/state_sync in `backend/src/services/realtime/publicLobbyEvents.ts`
+- [X] T022 [P] [US1] Implement frontend API client for join in `frontend/src/services/publicLobbyApi.ts`
+- [X] T023 [P] [US1] Implement join public lobby UI component in `frontend/src/components/JoinPublicLobby/JoinPublicLobby.tsx`
+- [X] T024 [P] [US1] Add join public lobby Storybook story in `frontend/src/components/JoinPublicLobby/JoinPublicLobby.stories.tsx`
+- [X] T025 [US1] Wire join flow into page routing in `frontend/src/pages/MatchmakingPage.tsx`
 
 **Checkpoint**: User Story 1 should be fully functional and testable independently
 
@@ -81,11 +81,11 @@ description: "Task list for Join Public Lobby implementation"
 
 **Purpose**: Improvements that affect multiple parts of the story
 
-- [ ] T026 [P] Add file header and function-level documentation for new backend files in `backend/src/api/publicLobbyRoutes.ts`, `backend/src/services/joinAttemptService.ts`, and `backend/src/services/matchmakingService.ts`
-- [ ] T027 [P] Add file header and function-level documentation for new frontend files in `frontend/src/services/publicLobbyApi.ts` and `frontend/src/components/JoinPublicLobby/JoinPublicLobby.tsx`
-- [ ] T028 [P] Update quickstart validation notes if flows changed in `specs/018-join-public-lobby/quickstart.md`
-- [ ] T029 [P] Update contract docs if endpoint or event shapes changed in `specs/018-join-public-lobby/contracts/public-lobby.openapi.yaml` and `specs/018-join-public-lobby/contracts/realtime-events.md`
-- [ ] T030 [P] Run `npm test && npm run lint` and capture results in `specs/018-join-public-lobby/quickstart.md`
+- [X] T026 [P] Add file header and function-level documentation for new backend files in `backend/src/api/publicLobbyRoutes.ts`, `backend/src/services/joinAttemptService.ts`, and `backend/src/services/matchmakingService.ts`
+- [X] T027 [P] Add file header and function-level documentation for new frontend files in `frontend/src/services/publicLobbyApi.ts` and `frontend/src/components/JoinPublicLobby/JoinPublicLobby.tsx`
+- [X] T028 [P] Update quickstart validation notes if flows changed in `specs/018-join-public-lobby/quickstart.md`
+- [X] T029 [P] Update contract docs if endpoint or event shapes changed in `specs/018-join-public-lobby/contracts/public-lobby.openapi.yaml` and `specs/018-join-public-lobby/contracts/realtime-events.md`
+- [X] T030 [P] Run `npm test && npm run lint` and capture results in `specs/018-join-public-lobby/quickstart.md`
 
 ---
 
@@ -93,7 +93,7 @@ description: "Task list for Join Public Lobby implementation"
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T031 [P] Add component-level test coverage for JoinPublicLobby in `frontend/src/components/JoinPublicLobby/JoinPublicLobby.test.tsx`
+- [X] T031 [P] Add component-level test coverage for JoinPublicLobby in `frontend/src/components/JoinPublicLobby/JoinPublicLobby.test.tsx`
 
 ## Dependencies & Execution Order
 

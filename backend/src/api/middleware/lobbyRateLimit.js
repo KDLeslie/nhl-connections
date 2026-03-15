@@ -18,12 +18,19 @@ export function createLobbyRateLimitMiddleware({
 } = {}) {
   const timestampsBySessionId = new Map();
 
-  function getIdentityKey(request) {
-    const sessionId = request.headers['x-session-id'];
-    return typeof sessionId === 'string' && sessionId.trim().length > 0
-      ? sessionId.trim()
-      : 'anonymous';
+function getIdentityKey(request) {
+  const sessionId = request.headers['x-session-id'];
+  if (typeof sessionId === 'string' && sessionId.trim().length > 0) {
+    return sessionId.trim();
   }
+
+  const guestSessionId = request.headers['x-guest-session-id'];
+  if (typeof guestSessionId === 'string' && guestSessionId.trim().length > 0) {
+    return `guest:${guestSessionId.trim()}`;
+  }
+
+  return 'anonymous';
+}
 
   return {
     limitBySession() {

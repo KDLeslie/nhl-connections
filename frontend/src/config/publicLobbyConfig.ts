@@ -1,0 +1,26 @@
+/* Purpose: Centralize UC-18 public-lobby endpoints, defaults, and option labels for the frontend. */
+import type { PublicLobbyMatchmakingPreferences, PublicLobbyNoLobbyOption } from '../types/publicLobby';
+
+export const defaultPublicLobbyPreferences: PublicLobbyMatchmakingPreferences = {
+  region: 'ca-central',
+  settings: {
+    maxPlayers: 4,
+    ruleVariants: ['captains_pick'],
+    timerRules: 'standard'
+  }
+};
+
+export const publicLobbyOptionLabels: Record<PublicLobbyNoLobbyOption, string> = {
+  continue_search: 'Continue Search',
+  create_new_lobby: 'Create New Lobby',
+  return_main_menu: 'Return to Main Menu'
+};
+
+export const PUBLIC_LOBBY_FRONTEND_CONFIG = Object.freeze({
+  allowGuestContinuationOnAuthFailure: true,
+  endpoints: {
+    join: '/api/lobbies/public/join'
+  },
+  joinButtonLabel: 'Join Public Lobby',
+  retryButtonLabel: 'Retry Matchmaking'
+});

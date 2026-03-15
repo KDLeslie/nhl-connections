@@ -223,6 +223,36 @@ select {
   gap: 0.75rem;
 }
 
+.join-public-lobby {
+  display: grid;
+  gap: 1rem;
+}
+
+.public-lobby-card,
+.public-lobby-snapshot,
+.public-lobby-confirmation {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.public-lobby-action-row,
+.public-lobby-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.public-lobby-snapshot ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
 .profile-page {
   display: grid;
   gap: 1rem;

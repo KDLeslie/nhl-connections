@@ -2,6 +2,7 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { MatchmakingPage } from './MatchmakingPage';
 import { ProfilePage } from './ProfilePage';
 import { PrivateLobbyPage } from './PrivateLobbyPage';
 import { GuestEntryPage } from './guest/GuestEntryPage';
@@ -51,5 +52,18 @@ describe('page exports', () => {
     );
 
     expect(screen.getByRole('button', { name: /create private lobby/i })).toBeInTheDocument();
+  });
+
+  it('renders the matchmaking page from the page-level export', () => {
+    render(
+      <MatchmakingPage
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-export'
+        }}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /join public lobby/i })).toBeInTheDocument();
   });
 });
