@@ -28,10 +28,10 @@ description: "Task list for Create Private Lobby"
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Create backend/frontend base entrypoints in `backend/src/index.ts` and `frontend/src/index.tsx`
-- [ ] T002 [P] Add lobby configuration defaults (max players, timer bounds, idempotency window, grace window) in `backend/src/config/lobby.ts`
-- [ ] T003 [P] Add backend lobby types and error enums in `backend/src/types/lobby.ts`
-- [ ] T004 [P] Add frontend lobby types in `frontend/src/types/lobby.ts`
+- [X] T001 Verify and use existing backend/frontend base entrypoints in `backend/src/api/server.js` and `frontend/src/main.tsx`
+- [X] T002 [P] Add lobby configuration defaults (max players, timer bounds, idempotency window, grace window) in `backend/src/config/lobby.ts`
+- [X] T003 [P] Add backend lobby types and error enums in `backend/src/types/lobby.ts`
+- [X] T004 [P] Add frontend lobby types in `frontend/src/types/lobby.ts`
 
 ---
 
@@ -41,16 +41,16 @@ description: "Task list for Create Private Lobby"
 
 **CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T005 [P] Implement RBAC guard for lobby endpoints in `backend/src/middleware/requireRole.ts`
-- [ ] T006 [P] Implement idempotency middleware for lobby creation in `backend/src/middleware/idempotencyKey.ts`
-- [ ] T007 [P] Implement lobby rate-limit middleware with `retryAfterSeconds` in `backend/src/middleware/lobbyRateLimit.ts`
-- [ ] T008 [P] Implement invite code generator with expiry handling in `backend/src/services/inviteCodeService.ts`
-- [ ] T009 [P] Implement lobby ID generator with collision handling in `backend/src/services/lobbyIdService.ts`
-- [ ] T010 [P] Implement lobby error catalog and mapper in `backend/src/services/lobbyErrorCatalog.ts`
-- [ ] T011 [P] Implement lobby repository/storage adapter in `backend/src/services/lobbyRepository.ts`
-- [ ] T012 [P] Implement realtime lobby events publisher in `backend/src/services/realtime/lobbyEvents.ts`
-- [ ] T013 [P] Implement lobby connection retry tracker in `backend/src/services/lobbyConnectionService.ts`
-- [ ] T014 [P] Update CI to include lobby contract/integration tests in `.github/workflows/ci.yml`
+- [X] T005 [P] Implement RBAC guard for lobby endpoints in `backend/src/middleware/requireRole.ts`
+- [X] T006 [P] Implement idempotency middleware for lobby creation in `backend/src/middleware/idempotencyKey.ts`
+- [X] T007 [P] Implement lobby rate-limit middleware with `retryAfterSeconds` in `backend/src/middleware/lobbyRateLimit.ts`
+- [X] T008 [P] Implement invite code generator with expiry handling in `backend/src/services/inviteCodeService.ts`
+- [X] T009 [P] Implement lobby ID generator with collision handling in `backend/src/services/lobbyIdService.ts`
+- [X] T010 [P] Implement lobby error catalog and mapper in `backend/src/services/lobbyErrorCatalog.ts`
+- [X] T011 [P] Implement lobby repository/storage adapter in `backend/src/services/lobbyRepository.ts`
+- [X] T012 [P] Implement realtime lobby events publisher in `backend/src/services/realtime/lobbyEvents.ts`
+- [X] T013 [P] Implement lobby connection retry tracker in `backend/src/services/lobbyConnectionService.ts`
+- [X] T014 [P] Update CI to include lobby contract/integration tests in `.github/workflows/ci.yml`
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -66,47 +66,47 @@ description: "Task list for Create Private Lobby"
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T015 [P] [US1] Contract test for `POST /lobbies/private` in `backend/tests/contract/private-lobby-create.contract.test.ts`
-- [ ] T016 [P] [US1] Contract test for `POST /lobbies/private/{lobbyId}/invite/regenerate` in `backend/tests/contract/private-lobby-invite-regenerate.contract.test.ts`
-- [ ] T017 [P] [US1] Contract test for `DELETE /lobbies/private/{lobbyId}/participants/{participantId}` in `backend/tests/contract/private-lobby-remove-participant.contract.test.ts`
-- [ ] T018 [P] [US1] Contract test for `POST /lobbies/private/{lobbyId}/connect` in `backend/tests/contract/private-lobby-connect.contract.test.ts`
-- [ ] T019 [P] [US1] Contract test for realtime lobby events in `backend/tests/contract/private-lobby-events.contract.test.ts`
-- [ ] T020 [P] [US1] Integration test for create lobby success + invite-only visibility in `backend/tests/integration/private-lobby-create.integration.test.ts`
-- [ ] T021 [P] [US1] Integration test for invalid settings and bounds in `backend/tests/integration/private-lobby-validation.integration.test.ts`
-- [ ] T022 [P] [US1] Integration test for ID collision and idempotent create behavior in `backend/tests/integration/private-lobby-idempotency.integration.test.ts`
-- [ ] T023 [P] [US1] Integration test for invite regeneration and invalidation in `backend/tests/integration/private-lobby-invite-regenerate.integration.test.ts`
-- [ ] T024 [P] [US1] Integration test for remove participant before match start in `backend/tests/integration/private-lobby-remove-participant.integration.test.ts`
-- [ ] T025 [P] [US1] Integration test for realtime connect failure and retry reuse in `backend/tests/integration/private-lobby-connection-retry.integration.test.ts`
-- [ ] T026 [P] [US1] Integration test for grace-window expiry and expiration outcome in `backend/tests/integration/private-lobby-grace-window.integration.test.ts`
+- [X] T015 [P] [US1] Contract test for `POST /lobbies/private` in `backend/tests/contract/private-lobby-create.contract.test.ts`
+- [X] T016 [P] [US1] Contract test for `POST /lobbies/private/{lobbyId}/invite/regenerate` in `backend/tests/contract/private-lobby-invite-regenerate.contract.test.ts`
+- [X] T017 [P] [US1] Contract test for `DELETE /lobbies/private/{lobbyId}/participants/{participantId}` in `backend/tests/contract/private-lobby-remove-participant.contract.test.ts`
+- [X] T018 [P] [US1] Contract test for `POST /lobbies/private/{lobbyId}/connect` in `backend/tests/contract/private-lobby-connect.contract.test.ts`
+- [X] T019 [P] [US1] Contract test for realtime lobby events in `backend/tests/contract/private-lobby-events.contract.test.ts`
+- [X] T020 [P] [US1] Integration test for create lobby success + invite-only visibility in `backend/tests/integration/private-lobby-create.integration.test.ts`
+- [X] T021 [P] [US1] Integration test for invalid settings and bounds in `backend/tests/integration/private-lobby-validation.integration.test.ts`
+- [X] T022 [P] [US1] Integration test for ID collision and idempotent create behavior in `backend/tests/integration/private-lobby-idempotency.integration.test.ts`
+- [X] T023 [P] [US1] Integration test for invite regeneration and invalidation in `backend/tests/integration/private-lobby-invite-regenerate.integration.test.ts`
+- [X] T024 [P] [US1] Integration test for remove participant before match start in `backend/tests/integration/private-lobby-remove-participant.integration.test.ts`
+- [X] T025 [P] [US1] Integration test for realtime connect failure and retry reuse in `backend/tests/integration/private-lobby-connection-retry.integration.test.ts`
+- [X] T026 [P] [US1] Integration test for grace-window expiry and expiration outcome in `backend/tests/integration/private-lobby-grace-window.integration.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T027 [P] [US1] Implement lobby domain models in `backend/src/models/lobby.ts`
-- [ ] T028 [US1] Implement create lobby service in `backend/src/services/lobbyCreateService.ts`
-- [ ] T029 [US1] Implement invite regeneration service in `backend/src/services/lobbyInviteService.ts`
-- [ ] T030 [US1] Implement participant removal service in `backend/src/services/lobbyParticipantService.ts`
-- [ ] T031 [US1] Implement lobby connect service in `backend/src/services/lobbyConnectService.ts`
-- [ ] T032 [US1] Implement create lobby API handler in `backend/src/api/privateLobbyCreate.ts`
-- [ ] T033 [US1] Implement invite regeneration API handler in `backend/src/api/privateLobbyInviteRegenerate.ts`
-- [ ] T034 [US1] Implement participant removal API handler in `backend/src/api/privateLobbyRemoveParticipant.ts`
-- [ ] T035 [US1] Implement lobby connect API handler in `backend/src/api/privateLobbyConnect.ts`
-- [ ] T036 [US1] Register lobby routes with auth, idempotency, and rate-limit in `backend/src/api/router.ts`
-- [ ] T037 [US1] Emit lobby events (created, invite regenerated, participant removed, connection failed) in `backend/src/services/realtime/lobbyEvents.ts`
-- [ ] T038 [US1] Add lobby API client in `frontend/src/services/privateLobbyService.ts`
-- [ ] T039 [US1] Wire realtime lobby events in `frontend/src/services/realtime/lobbyEvents.ts`
-- [ ] T040 [P] [US1] Add Create Lobby form component in `frontend/src/components/PrivateLobbyCreateForm/PrivateLobbyCreateForm.tsx`
-- [ ] T041 [P] [US1] Add Invite panel component in `frontend/src/components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel.tsx`
-- [ ] T042 [P] [US1] Add Participants list component in `frontend/src/components/PrivateLobbyParticipants/PrivateLobbyParticipants.tsx`
-- [ ] T043 [P] [US1] Add Lobby status banner component in `frontend/src/components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner.tsx`
-- [ ] T044 [P] [US1] Add component test for Create Lobby form in `frontend/src/components/PrivateLobbyCreateForm/PrivateLobbyCreateForm.test.tsx`
-- [ ] T045 [P] [US1] Add component test for Invite panel in `frontend/src/components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel.test.tsx`
-- [ ] T046 [P] [US1] Add component test for Participants list in `frontend/src/components/PrivateLobbyParticipants/PrivateLobbyParticipants.test.tsx`
-- [ ] T047 [P] [US1] Add component test for Status banner in `frontend/src/components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner.test.tsx`
-- [ ] T048 [US1] Wire lobby screen layout in `frontend/src/pages/PrivateLobbyPage.tsx`
-- [ ] T049 [P] [US1] Add Storybook story for Create Lobby form in `frontend/src/components/PrivateLobbyCreateForm/PrivateLobbyCreateForm.stories.tsx`
-- [ ] T050 [P] [US1] Add Storybook story for Invite panel in `frontend/src/components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel.stories.tsx`
-- [ ] T051 [P] [US1] Add Storybook story for Participants list in `frontend/src/components/PrivateLobbyParticipants/PrivateLobbyParticipants.stories.tsx`
-- [ ] T052 [P] [US1] Add Storybook story for Status banner in `frontend/src/components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner.stories.tsx`
+- [X] T027 [P] [US1] Implement lobby domain models in `backend/src/models/lobby.ts`
+- [X] T028 [US1] Implement create lobby service in `backend/src/services/lobbyCreateService.ts`
+- [X] T029 [US1] Implement invite regeneration service in `backend/src/services/lobbyInviteService.ts`
+- [X] T030 [US1] Implement participant removal service in `backend/src/services/lobbyParticipantService.ts`
+- [X] T031 [US1] Implement lobby connect service in `backend/src/services/lobbyConnectService.ts`
+- [X] T032 [US1] Implement create lobby API handler in `backend/src/api/privateLobbyCreate.ts`
+- [X] T033 [US1] Implement invite regeneration API handler in `backend/src/api/privateLobbyInviteRegenerate.ts`
+- [X] T034 [US1] Implement participant removal API handler in `backend/src/api/privateLobbyRemoveParticipant.ts`
+- [X] T035 [US1] Implement lobby connect API handler in `backend/src/api/privateLobbyConnect.ts`
+- [X] T036 [US1] Register lobby routes with auth, idempotency, and rate-limit in `backend/src/api/router.ts`
+- [X] T037 [US1] Emit lobby events (created, invite regenerated, participant removed, connection failed) in `backend/src/services/realtime/lobbyEvents.ts`
+- [X] T038 [US1] Add lobby API client in `frontend/src/services/privateLobbyService.ts`
+- [X] T039 [US1] Wire realtime lobby events in `frontend/src/services/realtime/lobbyEvents.ts`
+- [X] T040 [P] [US1] Add Create Lobby form component in `frontend/src/components/PrivateLobbyCreateForm/PrivateLobbyCreateForm.tsx`
+- [X] T041 [P] [US1] Add Invite panel component in `frontend/src/components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel.tsx`
+- [X] T042 [P] [US1] Add Participants list component in `frontend/src/components/PrivateLobbyParticipants/PrivateLobbyParticipants.tsx`
+- [X] T043 [P] [US1] Add Lobby status banner component in `frontend/src/components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner.tsx`
+- [X] T044 [P] [US1] Add component test for Create Lobby form in `frontend/src/components/PrivateLobbyCreateForm/PrivateLobbyCreateForm.test.tsx`
+- [X] T045 [P] [US1] Add component test for Invite panel in `frontend/src/components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel.test.tsx`
+- [X] T046 [P] [US1] Add component test for Participants list in `frontend/src/components/PrivateLobbyParticipants/PrivateLobbyParticipants.test.tsx`
+- [X] T047 [P] [US1] Add component test for Status banner in `frontend/src/components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner.test.tsx`
+- [X] T048 [US1] Wire lobby screen layout in `frontend/src/pages/PrivateLobbyPage.tsx`
+- [X] T049 [P] [US1] Add Storybook story for Create Lobby form in `frontend/src/components/PrivateLobbyCreateForm/PrivateLobbyCreateForm.stories.tsx`
+- [X] T050 [P] [US1] Add Storybook story for Invite panel in `frontend/src/components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel.stories.tsx`
+- [X] T051 [P] [US1] Add Storybook story for Participants list in `frontend/src/components/PrivateLobbyParticipants/PrivateLobbyParticipants.stories.tsx`
+- [X] T052 [P] [US1] Add Storybook story for Status banner in `frontend/src/components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner.stories.tsx`
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -116,8 +116,8 @@ description: "Task list for Create Private Lobby"
 
 **Purpose**: Improvements that affect multiple parts of the feature
 
-- [ ] T053 [P] Update quickstart verification notes in `specs/017-private-lobby/quickstart.md`
-- [ ] T054 Run quickstart validation steps and record results in `specs/017-private-lobby/quickstart.md`
+- [X] T053 [P] Update quickstart verification notes in `specs/017-private-lobby/quickstart.md`
+- [X] T054 Run quickstart validation steps and record results in `specs/017-private-lobby/quickstart.md`
 
 ---
 
@@ -125,7 +125,7 @@ description: "Task list for Create Private Lobby"
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T055 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [X] T055 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
 
 ## Dependencies & Execution Order
 

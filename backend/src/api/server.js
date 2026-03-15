@@ -5,7 +5,11 @@ import dotenv from 'dotenv';
 import express from 'express';
 import { createAuthRouter } from './auth/routes.js';
 import { createGraphIngestionRouter } from './admin/graph-ingestion-routes.js';
+import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
+import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
+import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
+import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
 import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
 import { createSubmissionsController } from './matches/submissionsController.js';
@@ -46,6 +50,16 @@ import { createGraphMaintenanceObservabilityService } from '../services/graph-ma
 import { createGraphMaintenanceRequestValidator } from '../services/graph-maintenance-request-validator.js';
 import { createGraphRecoveryService } from '../services/graph-recovery-service.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
+import { createInviteCodeService } from '../services/inviteCodeService.js';
+import { createLobbyConnectionService } from '../services/lobbyConnectionService.js';
+import { createLobbyConnectService } from '../services/lobbyConnectService.js';
+import { createLobbyCreateService } from '../services/lobbyCreateService.js';
+import { createLobbyErrorCatalog } from '../services/lobbyErrorCatalog.js';
+import { createLobbyIdService } from '../services/lobbyIdService.js';
+import { createLobbyInviteService } from '../services/lobbyInviteService.js';
+import { createLobbyParticipantService } from '../services/lobbyParticipantService.js';
+import { createLobbyRepository } from '../services/lobbyRepository.js';
+import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
 import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
 import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
@@ -99,9 +113,12 @@ function createClock(options = {}) {
  *     guestCreationFailuresRemaining?: number,
  *     graphFailureModesByGameId?: Record<string, string>,
  *     graphLagBatchIds?: Record<string, boolean> | Set<string> | string[],
+ *     initialLobbyConnectFailuresRemaining?: number,
  *     initialGameStartFailuresRemaining?: number,
+ *     lobbyIdSequence?: string[],
  *     profileLoadModeByAccountId?: Record<string, string>,
  *     profileSummaryModeByAccountId?: Record<string, string>,
+ *     retryLobbyConnectFailuresRemaining?: number,
  *     retryGameStartFailuresRemaining?: number,
  *     verifyMfaSecretImplementation?: (storedHash: string, value: string) => Promise<boolean>
  *   }
@@ -126,6 +143,7 @@ export function createApp(options = {}) {
   const guestSessionModel = createGuestSessionModel();
   const guestThrottlePolicyModel = createGuestThrottlePolicyModel();
   const guestOperationalEventModel = createGuestOperationalEventModel();
+  const lobbyRepository = createLobbyRepository();
   const playerRelationshipRepository = createPlayerRelationshipRepository();
   const graphMaintenanceObservabilityService = createGraphMaintenanceObservabilityService();
   const graphMaintenanceRequestValidator = createGraphMaintenanceRequestValidator();
@@ -231,6 +249,63 @@ export function createApp(options = {}) {
   const profileSummaryService = createProfileSummaryService({
     clock,
     profileDataAccessService
+  });
+  const idempotencyKeyMiddleware = createIdempotencyKeyMiddleware();
+  const requireRole = createRequireRole({
+    authenticatedSessionModel
+  });
+  const lobbyRateLimitMiddleware = createLobbyRateLimitMiddleware({
+    clock
+  });
+  const fallbackLobbyIdService = createLobbyIdService();
+  const lobbyIdSequence = [...(options.testControls?.lobbyIdSequence ?? [])];
+  const lobbyIdService =
+    lobbyIdSequence.length > 0
+      ? createLobbyIdService({
+          generateValue: () =>
+            lobbyIdSequence.shift() ??
+            fallbackLobbyIdService.generateUniqueLobbyId({
+              exists: () => false
+            })
+        })
+      : fallbackLobbyIdService;
+  const inviteCodeService = createInviteCodeService({
+    clock
+  });
+  const lobbyErrorCatalog = createLobbyErrorCatalog();
+  const lobbyEventsPublisher = createLobbyEventsPublisher();
+  const lobbyConnectionService = createLobbyConnectionService({
+    clock,
+    errorCatalog: lobbyErrorCatalog,
+    lobbyEventsPublisher,
+    lobbyRepository,
+    testControls: options.testControls
+  });
+  const lobbyCreateService = createLobbyCreateService({
+    clock,
+    errorCatalog: lobbyErrorCatalog,
+    inviteCodeService,
+    lobbyEventsPublisher,
+    lobbyIdService,
+    lobbyRepository
+  });
+  const lobbyInviteService = createLobbyInviteService({
+    clock,
+    errorCatalog: lobbyErrorCatalog,
+    inviteCodeService,
+    lobbyEventsPublisher,
+    lobbyRepository
+  });
+  const lobbyParticipantService = createLobbyParticipantService({
+    clock,
+    errorCatalog: lobbyErrorCatalog,
+    lobbyEventsPublisher,
+    lobbyRepository
+  });
+  const lobbyConnectService = createLobbyConnectService({
+    errorCatalog: lobbyErrorCatalog,
+    lobbyConnectionService,
+    lobbyRepository
   });
   const retryWindowPolicy = createRetryWindowPolicy({ clock });
   const guestOperationalEventService = createGuestOperationalEventService({
@@ -346,6 +421,15 @@ export function createApp(options = {}) {
     profileSessionValidationService,
     profileSummaryService
   }));
+  app.use('/api', createPrivateLobbyRouter({
+    idempotencyKeyMiddleware,
+    lobbyConnectService,
+    lobbyCreateService,
+    lobbyInviteService,
+    lobbyParticipantService,
+    lobbyRateLimitMiddleware,
+    requireRole
+  }));
   app.use('/api/internal/validation', createValidationRelationshipRouter({
     graphMaintenanceRequestValidator,
     playerRelationshipQueryService
@@ -426,6 +510,26 @@ export function createApp(options = {}) {
       retryWindowPolicy
     },
     testControls: options.testControls
+  };
+  app.locals.lobbyContext = {
+    clock,
+    realtime: {
+      lobbyEventsPublisher
+    },
+    services: {
+      idempotencyKeyMiddleware,
+      inviteCodeService,
+      lobbyConnectService,
+      lobbyConnectionService,
+      lobbyCreateService,
+      lobbyErrorCatalog,
+      lobbyIdService,
+      lobbyInviteService,
+      lobbyParticipantService,
+      lobbyRateLimitMiddleware,
+      lobbyRepository,
+      requireRole
+    }
   };
   app.locals.graphContext = {
     config: graphMaintenanceConfig,

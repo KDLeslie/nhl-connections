@@ -110,6 +110,32 @@ vi.mock('./pages/ProfilePage', () => ({
   }
 }));
 
+vi.mock('./pages/PrivateLobbyPage', () => ({
+  PrivateLobbyPage({
+    sessionContext
+  }: {
+    sessionContext?:
+      | {
+          guestSessionId: string;
+          playerType: 'guest_user';
+        }
+      | {
+          playerType: 'registered_user';
+          sessionId: string;
+        }
+      | null;
+  }) {
+    return (
+      <section>
+        <h1>Private Lobby</h1>
+        <p data-testid="private-lobby-context">
+          {sessionContext ? JSON.stringify(sessionContext) : 'none'}
+        </p>
+      </section>
+    );
+  }
+}));
+
 import { App } from './App';
 
 describe('App', () => {
@@ -119,11 +145,12 @@ describe('App', () => {
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: /guest play, optional accounts, and secure login/i
+        name: /guest play, private lobbies, optional accounts, and secure login/i
       })
     ).toBeInTheDocument();
     expect(screen.getByText(/backend on port 3100/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /play as guest/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /^private lobby$/i })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1, name: /create optional account/i })
     ).toBeInTheDocument();
@@ -135,15 +162,18 @@ describe('App', () => {
     render(<App />);
 
     expect(screen.getByTestId('profile-context')).toHaveTextContent('none');
+    expect(screen.getByTestId('private-lobby-context')).toHaveTextContent('none');
 
     fireEvent.click(screen.getByRole('button', { name: /activate guest/i }));
     expect(screen.getByTestId('profile-context')).toHaveTextContent('"playerType":"guest_user"');
+    expect(screen.getByTestId('private-lobby-context')).toHaveTextContent('"playerType":"guest_user"');
 
     fireEvent.click(screen.getByRole('button', { name: /clear registered/i }));
     expect(screen.getByTestId('profile-context')).toHaveTextContent('"playerType":"guest_user"');
 
     fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
     expect(screen.getByTestId('profile-context')).toHaveTextContent('"playerType":"registered_user"');
+    expect(screen.getByTestId('private-lobby-context')).toHaveTextContent('"playerType":"registered_user"');
 
     fireEvent.click(screen.getByRole('button', { name: /clear guest/i }));
     expect(screen.getByTestId('profile-context')).toHaveTextContent('"playerType":"registered_user"');
@@ -154,5 +184,6 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /activate guest/i }));
     fireEvent.click(screen.getByRole('button', { name: /clear guest/i }));
     expect(screen.getByTestId('profile-context')).toHaveTextContent('none');
+    expect(screen.getByTestId('private-lobby-context')).toHaveTextContent('none');
   });
 });

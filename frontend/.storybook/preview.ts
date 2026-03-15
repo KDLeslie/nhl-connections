@@ -1,5 +1,6 @@
 /* Purpose: Provide shared Storybook parameters for frontend component stories. */
 import type { Preview } from '@storybook/react';
+import '../src/app.css';
 
 const preview: Preview = {
   parameters: {

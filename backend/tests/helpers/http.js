@@ -314,3 +314,65 @@ export async function getSubmissionEvidenceReference(baseUrl, matchId, submissio
     url: `/api/matches/${matchId}/submissions/${submissionId}/evidence-reference`
   });
 }
+
+/**
+ * Submit a private-lobby creation request.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postPrivateLobbyCreate(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/lobbies/private'
+  });
+}
+
+/**
+ * Regenerate an invite for an existing private lobby.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, string>} headers
+ */
+export async function postPrivateLobbyInviteRegenerate(baseUrl, lobbyId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'POST',
+    url: `/api/lobbies/private/${lobbyId}/invite/regenerate`
+  });
+}
+
+/**
+ * Remove a participant from a private lobby.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {string} participantId
+ * @param {Record<string, string>} headers
+ */
+export async function deletePrivateLobbyParticipant(baseUrl, lobbyId, participantId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'DELETE',
+    url: `/api/lobbies/private/${lobbyId}/participants/${participantId}`
+  });
+}
+
+/**
+ * Connect a host to an existing private lobby.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, string>} headers
+ */
+export async function postPrivateLobbyConnect(baseUrl, lobbyId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'POST',
+    url: `/api/lobbies/private/${lobbyId}/connect`
+  });
+}

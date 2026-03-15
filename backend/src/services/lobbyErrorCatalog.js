@@ -1,0 +1,95 @@
+/* Purpose: Map UC-17 lobby domain failures onto stable API errors and retry semantics. */
+import { ApiError } from '../api/error-handler.js';
+import { LOBBY_LIMITS } from '../config/lobby.js';
+import { LOBBY_ERROR_CODES } from '../types/lobby.js';
+
+const DEFAULT_ERRORS = Object.freeze({
+  [LOBBY_ERROR_CODES.DUPLICATE_REQUEST]: {
+    message: 'The create-lobby request conflicts with a recent idempotent submission.',
+    retryable: false,
+    status: 409
+  },
+  [LOBBY_ERROR_CODES.INVALID_SETTINGS]: {
+    message: 'The requested lobby settings are outside the supported bounds.',
+    retryable: false,
+    status: 400
+  },
+  [LOBBY_ERROR_CODES.LOBBY_EXPIRED]: {
+    message: 'The private lobby expired before the host reconnected.',
+    retryable: false,
+    status: 409
+  },
+  [LOBBY_ERROR_CODES.LOBBY_FORBIDDEN]: {
+    message: 'Only the host of this private lobby may perform that action.',
+    retryable: false,
+    status: 403
+  },
+  [LOBBY_ERROR_CODES.LOBBY_ID_COLLISION]: {
+    message: 'The lobby service could not allocate a unique lobby identifier in time.',
+    retryable: true,
+    status: 409
+  },
+  [LOBBY_ERROR_CODES.LOBBY_NOT_FOUND]: {
+    message: 'The requested private lobby could not be found.',
+    retryable: false,
+    status: 404
+  },
+  [LOBBY_ERROR_CODES.PARTICIPANT_NOT_FOUND]: {
+    message: 'The requested lobby participant could not be found.',
+    retryable: false,
+    status: 404
+  },
+  [LOBBY_ERROR_CODES.PARTICIPANT_REMOVAL_FORBIDDEN]: {
+    message: 'Participants can only be removed before the match starts, and the host cannot be removed.',
+    retryable: false,
+    status: 409
+  },
+  [LOBBY_ERROR_CODES.REALTIME_CONNECT_FAILED]: {
+    message: 'The realtime lobby connection failed, but the lobby can be retried without re-creation.',
+    retryAfterSeconds: LOBBY_LIMITS.retryAfterSeconds,
+    retryable: true,
+    status: 503
+  },
+  [LOBBY_ERROR_CODES.REQUEST_RATE_LIMITED]: {
+    message: 'Too many private-lobby requests were sent in a short period.',
+    retryable: true,
+    status: 429
+  }
+});
+
+/**
+ * Create the lobby error catalog and API-error mapper.
+ */
+export function createLobbyErrorCatalog() {
+  return {
+    /**
+     * Convert a lobby-domain error code into a stable ApiError.
+     * @param {string} errorCode
+     * @param {{
+     *   details?: Record<string, unknown>,
+     *   fieldErrors?: Array<{ field: string, reason: string, message: string }>,
+     *   message?: string,
+     *   retryAfterSeconds?: number,
+     *   retryable?: boolean,
+     *   status?: number
+     * }} overrides
+     */
+    create(errorCode, overrides = {}) {
+      const definition = DEFAULT_ERRORS[errorCode];
+
+      if (!definition) {
+        throw new Error(`Unknown lobby error code: ${errorCode}`);
+      }
+
+      return new ApiError({
+        details: overrides.details,
+        errorCode,
+        fieldErrors: overrides.fieldErrors ?? [],
+        message: overrides.message ?? definition.message,
+        retryAfterSeconds: overrides.retryAfterSeconds ?? definition.retryAfterSeconds,
+        retryable: overrides.retryable ?? definition.retryable,
+        status: overrides.status ?? definition.status
+      });
+    }
+  };
+}

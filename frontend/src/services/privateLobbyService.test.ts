@@ -1,0 +1,334 @@
+/* Purpose: Verify the private-lobby client maps API responses into stable UI-friendly result unions. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  connectPrivateLobby,
+  createPrivateLobby,
+  regeneratePrivateLobbyInvite,
+  removePrivateLobbyParticipant
+} from './privateLobbyService';
+
+describe('privateLobbyService', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('maps a successful private-lobby creation response and forwards the idempotency key', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          graceWindowSeconds: 600,
+          hostParticipantId: 'participant-host',
+          idempotencyWindowSeconds: 30,
+          inviteCode: 'INVITE123',
+          inviteExpiresAt: '2026-03-16T18:00:00.000Z',
+          inviteLink: 'https://example.test/lobbies/join/INVITE123',
+          lobbyId: 'LOBBY123',
+          participants: [
+            {
+              joinedAt: '2026-03-15T18:00:00.000Z',
+              participantId: 'participant-host',
+              playerLabel: 'Host',
+              removedAt: null,
+              role: 'host'
+            }
+          ],
+          settings: {
+            matchTimerMinutes: 15,
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            turnTimerSeconds: 45
+          },
+          status: 'pending',
+          visibility: 'private'
+        }),
+        {
+          status: 201
+        }
+      )
+    );
+
+    const result = await createPrivateLobby({
+      idempotencyKey: 'create-private-lobby-1',
+      sessionId: 'session-1',
+      settings: {
+        matchTimerMinutes: 15,
+        maxPlayers: 4,
+        ruleVariants: ['captains_pick'],
+        turnTimerSeconds: 45
+      }
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/lobbies/private', {
+      body: JSON.stringify({
+        settings: {
+          matchTimerMinutes: 15,
+          maxPlayers: 4,
+          ruleVariants: ['captains_pick'],
+          turnTimerSeconds: 45
+        }
+      }),
+      headers: {
+        'Idempotency-Key': 'create-private-lobby-1',
+        'content-type': 'application/json',
+        'x-session-id': 'session-1'
+      },
+      method: 'POST'
+    });
+    expect(result.kind).toBe('success');
+    if (result.kind === 'success') {
+      expect(result.lobby.inviteCode).toBe('INVITE123');
+    }
+  });
+
+  it('maps error responses and throws on unexpected statuses', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'INVALID_SETTINGS',
+            fieldErrors: [
+              {
+                field: 'settings.maxPlayers',
+                message: 'Pick 2 to 4 players.',
+                reason: 'out_of_bounds'
+              }
+            ],
+            message: 'Invalid settings.',
+            retryable: false
+          }),
+          {
+            status: 400
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'weird' }), {
+          status: 418
+        })
+      );
+
+    await expect(
+      createPrivateLobby({
+        sessionId: 'session-1',
+        settings: {
+          maxPlayers: 5
+        }
+      })
+    ).resolves.toEqual({
+      errorCode: 'INVALID_SETTINGS',
+      fieldErrors: [
+        {
+          field: 'settings.maxPlayers',
+          message: 'Pick 2 to 4 players.',
+          reason: 'out_of_bounds'
+        }
+      ],
+      kind: 'error',
+      message: 'Invalid settings.',
+      retryable: false
+    });
+
+    await expect(
+      createPrivateLobby({
+        sessionId: 'session-1',
+        settings: {
+          maxPlayers: 4
+        }
+      })
+    ).rejects.toThrow(/unexpected private lobby create response/i);
+  });
+
+  it('maps connect, regenerate, and remove operations into success and error results', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            connectedAt: '2026-03-15T18:00:05.000Z',
+            hostParticipantId: 'participant-host',
+            lobbyId: 'LOBBY123',
+            participants: [],
+            recoverable: true,
+            status: 'active'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            invalidatedPrevious: true,
+            inviteCode: 'INVITE456',
+            inviteExpiresAt: '2026-03-16T18:05:00.000Z',
+            inviteLink: 'https://example.test/lobbies/join/INVITE456',
+            lobbyId: 'LOBBY123'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 204
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'REALTIME_CONNECT_FAILED',
+            message: 'Retry without re-creating the lobby.',
+            retryAfterSeconds: 60,
+            retryable: true
+          }),
+          {
+            status: 503
+          }
+        )
+      );
+
+    await expect(
+      connectPrivateLobby({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      kind: 'success',
+      lobby: {
+        connectedAt: '2026-03-15T18:00:05.000Z',
+        hostParticipantId: 'participant-host',
+        lobbyId: 'LOBBY123',
+        participants: [],
+        recoverable: true,
+        status: 'active'
+      }
+    });
+    await expect(
+      regeneratePrivateLobbyInvite({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      invite: {
+        invalidatedPrevious: true,
+        inviteCode: 'INVITE456',
+        inviteExpiresAt: '2026-03-16T18:05:00.000Z',
+        inviteLink: 'https://example.test/lobbies/join/INVITE456',
+        lobbyId: 'LOBBY123'
+      },
+      kind: 'success'
+    });
+    await expect(
+      removePrivateLobbyParticipant({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-friend',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      kind: 'success'
+    });
+    await expect(
+      connectPrivateLobby({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      errorCode: 'REALTIME_CONNECT_FAILED',
+      kind: 'error',
+      message: 'Retry without re-creating the lobby.',
+      retryAfterSeconds: 60,
+      retryable: true
+    });
+  });
+
+  it('maps regenerate/remove errors and throws on unexpected connect, regenerate, and remove statuses', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'unexpected connect' }), {
+          status: 418
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'LOBBY_FORBIDDEN',
+            message: 'Only the host may regenerate the invite.',
+            retryable: false
+          }),
+          {
+            status: 403
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'unexpected invite' }), {
+          status: 418
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'PARTICIPANT_REMOVAL_FORBIDDEN',
+            message: 'Participants can only be removed before match start.',
+            retryable: false
+          }),
+          {
+            status: 409
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'unexpected remove' }), {
+          status: 418
+        })
+      );
+
+    await expect(
+      connectPrivateLobby({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).rejects.toThrow(/unexpected private lobby connect response/i);
+
+    await expect(
+      regeneratePrivateLobbyInvite({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      errorCode: 'LOBBY_FORBIDDEN',
+      kind: 'error',
+      message: 'Only the host may regenerate the invite.',
+      retryable: false
+    });
+
+    await expect(
+      regeneratePrivateLobbyInvite({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).rejects.toThrow(/unexpected private lobby invite response/i);
+
+    await expect(
+      removePrivateLobbyParticipant({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-friend',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      errorCode: 'PARTICIPANT_REMOVAL_FORBIDDEN',
+      kind: 'error',
+      message: 'Participants can only be removed before match start.',
+      retryable: false
+    });
+
+    await expect(
+      removePrivateLobbyParticipant({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-friend',
+        sessionId: 'session-1'
+      })
+    ).rejects.toThrow(/unexpected private lobby remove response/i);
+  });
+});

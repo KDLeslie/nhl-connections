@@ -7,6 +7,7 @@ on:
       - 'frontend/**'
       - 'specs/003-secure-login/**'
       - 'specs/004-view-player-profile/**'
+      - 'specs/017-private-lobby/**'
       - 'specs/037-player-relationship-graph/**'
       - '.github/workflows/ci.yml'
   push:
@@ -71,6 +72,26 @@ jobs:
           src/components/RecentGamesList/RecentGamesList.test.tsx
           src/components/ProfilePage/ProfilePage.test.tsx
           tests/integration/profile-page.integration.test.tsx
+
+      - name: Run private-lobby backend suites
+        run: >
+          node --test --test-concurrency=1
+          backend/tests/unit/private-lobby-services.test.js
+          backend/tests/contract/private-lobby-*.contract.test.js
+          backend/tests/integration/private-lobby-*.integration.test.js
+
+      - name: Run private-lobby frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/privateLobbyService.test.ts
+          src/services/realtime/lobbyEvents.test.ts
+          src/components/PrivateLobbyCreateForm/PrivateLobbyCreateForm.test.tsx
+          src/components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel.test.tsx
+          src/components/PrivateLobbyParticipants/PrivateLobbyParticipants.test.tsx
+          src/components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner.test.tsx
+          src/pages/PrivateLobbyPage.test.tsx
+          src/App.test.tsx
+          src/pages/page-exports.test.tsx
 
       - name: Run UC-37 graph backend suites
         run: >

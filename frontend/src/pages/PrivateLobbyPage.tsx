@@ -1,0 +1,428 @@
+/* Purpose: Coordinate the private-lobby host flow, retry handling, and host controls for UC-17. */
+import React, { startTransition, useEffect, useRef, useState } from 'react';
+import { PrivateLobbyCreateForm } from '../components/PrivateLobbyCreateForm/PrivateLobbyCreateForm';
+import { PrivateLobbyInvitePanel } from '../components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel';
+import { PrivateLobbyParticipants } from '../components/PrivateLobbyParticipants/PrivateLobbyParticipants';
+import { PrivateLobbyStatusBanner } from '../components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner';
+import {
+  connectPrivateLobby as connectPrivateLobbyRequest,
+  createPrivateLobby as createPrivateLobbyRequest,
+  regeneratePrivateLobbyInvite as regeneratePrivateLobbyInviteRequest,
+  removePrivateLobbyParticipant as removePrivateLobbyParticipantRequest
+} from '../services/privateLobbyService';
+import type { ProfileSessionContext } from '../services/profileApiClient';
+import { createLobbyEventsClient } from '../services/realtime/lobbyEvents';
+import type {
+  LobbyClientEvent,
+  PrivateLobbyBannerKind,
+  PrivateLobbyConnectPayload,
+  PrivateLobbySettings,
+  PrivateLobbySummary
+} from '../types/lobby';
+
+export interface PrivateLobbyPageProps {
+  connectLobby?: typeof connectPrivateLobbyRequest;
+  createIdempotencyKey?: () => string;
+  createLobby?: typeof createPrivateLobbyRequest;
+  eventClient?: ReturnType<typeof createLobbyEventsClient>;
+  regenerateInvite?: typeof regeneratePrivateLobbyInviteRequest;
+  removeParticipant?: typeof removePrivateLobbyParticipantRequest;
+  sessionContext?: ProfileSessionContext | null;
+}
+
+interface PrivateLobbyBannerState {
+  kind: PrivateLobbyBannerKind;
+  message: string;
+  retryAfterSeconds?: number;
+}
+
+function isRegisteredSession(
+  sessionContext: ProfileSessionContext | null | undefined
+): sessionContext is Extract<ProfileSessionContext, { playerType: 'registered_user' }> {
+  return sessionContext?.playerType === 'registered_user';
+}
+
+function mergeConnectedLobby(
+  lobby: PrivateLobbySummary,
+  connection: PrivateLobbyConnectPayload
+): PrivateLobbySummary {
+  return {
+    ...lobby,
+    hostParticipantId: connection.hostParticipantId,
+    participants: connection.participants,
+    status: connection.status
+  };
+}
+
+/**
+ * Render the private-lobby host flow for registered players.
+ */
+export function PrivateLobbyPage({
+  connectLobby = connectPrivateLobbyRequest,
+  createIdempotencyKey = () => `private-lobby-${Date.now()}`,
+  createLobby = createPrivateLobbyRequest,
+  eventClient,
+  regenerateInvite = regeneratePrivateLobbyInviteRequest,
+  removeParticipant = removePrivateLobbyParticipantRequest,
+  sessionContext = null
+}: PrivateLobbyPageProps) {
+  const [banner, setBanner] = useState<PrivateLobbyBannerState>({
+    kind: 'needs_auth',
+    message: 'Sign in with a registered account to create a private lobby.'
+  });
+  const [formErrorMessage, setFormErrorMessage] = useState<string | null>(null);
+  const [inviteErrorMessage, setInviteErrorMessage] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [lobby, setLobby] = useState<PrivateLobbySummary | null>(null);
+  const [removingParticipantId, setRemovingParticipantId] = useState<string | null>(null);
+  const activeEventClient = useState(() => eventClient ?? createLobbyEventsClient())[0];
+  const latestRegisteredSessionIdRef = useRef<string | null>(
+    isRegisteredSession(sessionContext) ? sessionContext.sessionId : null
+  );
+
+  function isLatestRegisteredSession(sessionId: string) {
+    return latestRegisteredSessionIdRef.current === sessionId;
+  }
+
+  useEffect(() => {
+    return activeEventClient.subscribe((event: LobbyClientEvent) => {
+      startTransition(() => {
+        if (lobby && event.lobbyId !== lobby.lobbyId) {
+          return;
+        }
+
+        switch (event.type) {
+          case 'lobby.created':
+            setBanner({
+              kind: 'creating',
+              message: 'Lobby created. Connecting host...'
+            });
+            break;
+          case 'lobby.connection_failed':
+            setBanner({
+              kind: 'recoverable_error',
+              message: event.payload.message ?? 'Retry without re-creating the lobby.',
+              retryAfterSeconds: event.payload.retryAfterSeconds
+            });
+            break;
+          case 'lobby.invite_regenerated':
+            setBanner({
+              kind: 'invite_regenerated',
+              message: 'Invite updated. Share the new code with your party.'
+            });
+            break;
+          case 'lobby.participant_removed':
+            setBanner({
+              kind: 'participant_removed',
+              message: 'Participant removed from the lobby.'
+            });
+            break;
+        }
+      });
+    });
+  }, [activeEventClient, lobby]);
+
+  useEffect(() => {
+    latestRegisteredSessionIdRef.current = isRegisteredSession(sessionContext)
+      ? sessionContext.sessionId
+      : null;
+  }, [sessionContext]);
+
+  useEffect(() => {
+    if (isRegisteredSession(sessionContext)) {
+      setBanner({
+        kind: 'idle',
+        message: 'Set your lobby rules, create the invite, and connect the host.'
+      });
+      return;
+    }
+
+    setBanner({
+      kind: 'needs_auth',
+      message: 'Sign in with a registered account to create a private lobby.'
+    });
+    setFormErrorMessage(null);
+    setLobby(null);
+  }, [sessionContext]);
+
+  async function connectExistingLobby(lobbyToConnect: PrivateLobbySummary) {
+    /* c8 ignore start */
+    if (!isRegisteredSession(sessionContext)) {
+      return;
+    }
+    /* c8 ignore stop */
+    const requestedSessionId = sessionContext.sessionId;
+
+    const result = await connectLobby({
+      lobbyId: lobbyToConnect.lobbyId,
+      sessionId: requestedSessionId
+    });
+    if (!isLatestRegisteredSession(requestedSessionId)) {
+      return;
+    }
+
+    if (result.kind === 'success') {
+      startTransition(() => {
+        setBanner({
+          kind: 'connected',
+          message: 'Host connected. Share the invite when ready.'
+        });
+        setLobby((currentLobby) => {
+          /* c8 ignore start */
+          if (!currentLobby) {
+            return currentLobby;
+          }
+          /* c8 ignore stop */
+
+          return mergeConnectedLobby(currentLobby, result.lobby);
+        });
+      });
+      return;
+    }
+
+    activeEventClient.publish({
+      lobbyId: lobbyToConnect.lobbyId,
+      payload: {
+        lobbyId: lobbyToConnect.lobbyId,
+        message: result.message,
+        retryAfterSeconds: result.retryAfterSeconds
+      },
+      type: 'lobby.connection_failed'
+    });
+  }
+
+  async function handleCreateLobby(settings: PrivateLobbySettings) {
+    /* c8 ignore start */
+    if (!isRegisteredSession(sessionContext)) {
+      return;
+    }
+    /* c8 ignore stop */
+    const requestedSessionId = sessionContext.sessionId;
+
+    setIsCreating(true);
+    setFormErrorMessage(null);
+    try {
+      const result = await createLobby({
+        idempotencyKey: createIdempotencyKey(),
+        sessionId: requestedSessionId,
+        settings
+      });
+      if (!isLatestRegisteredSession(requestedSessionId)) {
+        return;
+      }
+
+      if (result.kind === 'error') {
+        startTransition(() => {
+          setBanner({
+            kind: 'recoverable_error',
+            message: result.message,
+            retryAfterSeconds: result.retryAfterSeconds
+          });
+          setFormErrorMessage(result.retryable ? null : result.message);
+        });
+        return;
+      }
+
+      startTransition(() => {
+        setInviteErrorMessage(null);
+        setLobby(result.lobby);
+      });
+      activeEventClient.publish({
+        lobbyId: result.lobby.lobbyId,
+        payload: {
+          lobbyId: result.lobby.lobbyId
+        },
+        type: 'lobby.created'
+      });
+      await connectExistingLobby(result.lobby);
+    } finally {
+      setIsCreating(false);
+    }
+  }
+
+  async function handleRetryConnection() {
+    /* c8 ignore start */
+    if (!lobby) {
+      return;
+    }
+    /* c8 ignore stop */
+
+    await connectExistingLobby(lobby);
+  }
+
+  async function handleRegenerateInvite() {
+    /* c8 ignore start */
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+    /* c8 ignore stop */
+    const requestedSessionId = sessionContext.sessionId;
+
+    setIsRegenerating(true);
+    setInviteErrorMessage(null);
+
+    try {
+      const result = await regenerateInvite({
+        lobbyId: lobby.lobbyId,
+        sessionId: requestedSessionId
+      });
+      if (!isLatestRegisteredSession(requestedSessionId)) {
+        return;
+      }
+
+      if (result.kind === 'error') {
+        startTransition(() => {
+          setInviteErrorMessage(result.message);
+        });
+        return;
+      }
+
+      startTransition(() => {
+        setLobby((currentLobby) => {
+          /* c8 ignore start */
+          if (!currentLobby) {
+            return currentLobby;
+          }
+          /* c8 ignore stop */
+
+          return {
+            ...currentLobby,
+            inviteCode: result.invite.inviteCode,
+            inviteExpiresAt: result.invite.inviteExpiresAt,
+            inviteLink: result.invite.inviteLink
+          };
+        });
+      });
+      activeEventClient.publish({
+        lobbyId: result.invite.lobbyId,
+        payload: {
+          inviteCode: result.invite.inviteCode,
+          lobbyId: result.invite.lobbyId
+        },
+        type: 'lobby.invite_regenerated'
+      });
+    } finally {
+      setIsRegenerating(false);
+    }
+  }
+
+  async function handleRemoveParticipant(participantId: string) {
+    /* c8 ignore start */
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+    /* c8 ignore stop */
+    const requestedSessionId = sessionContext.sessionId;
+
+    setRemovingParticipantId(participantId);
+    try {
+      const result = await removeParticipant({
+        lobbyId: lobby.lobbyId,
+        participantId,
+        sessionId: requestedSessionId
+      });
+      if (!isLatestRegisteredSession(requestedSessionId)) {
+        return;
+      }
+
+      if (result.kind === 'error') {
+        startTransition(() => {
+          setBanner({
+            kind: 'recoverable_error',
+            message: result.message,
+            retryAfterSeconds: result.retryAfterSeconds
+          });
+        });
+        return;
+      }
+
+      startTransition(() => {
+        setLobby((currentLobby) => {
+          /* c8 ignore start */
+          if (!currentLobby) {
+            return currentLobby;
+          }
+          /* c8 ignore stop */
+
+          return {
+            ...currentLobby,
+            participants: currentLobby.participants.map((participant) =>
+              participant.participantId === participantId
+                ? {
+                    ...participant,
+                    removedAt: new Date().toISOString()
+                  }
+                : participant
+            )
+          };
+        });
+      });
+      activeEventClient.publish({
+        lobbyId: lobby.lobbyId,
+        payload: {
+          lobbyId: lobby.lobbyId,
+          participantId
+        },
+        type: 'lobby.participant_removed'
+      });
+    } finally {
+      setRemovingParticipantId(null);
+    }
+  }
+
+  if (!isRegisteredSession(sessionContext)) {
+    return (
+      <section className="private-lobby-page">
+        <h1>Private Lobby</h1>
+        <p>Private lobbies are available to signed-in registered players.</p>
+        <PrivateLobbyStatusBanner kind={banner.kind} message={banner.message} />
+      </section>
+    );
+  }
+
+  return (
+    <section className="private-lobby-page">
+      <h1>Private Lobby</h1>
+      <p>Create an invite-only lobby, connect the host, and manage the pre-match party.</p>
+      <PrivateLobbyStatusBanner
+        kind={banner.kind}
+        message={banner.message}
+        retryAfterSeconds={banner.retryAfterSeconds}
+      />
+      <PrivateLobbyCreateForm
+        errorMessage={formErrorMessage}
+        isSubmitting={isCreating}
+        onSubmit={handleCreateLobby}
+      />
+      {banner.kind === 'recoverable_error' && lobby ? (
+        <button
+          onClick={() => {
+            void handleRetryConnection();
+          }}
+          type="button"
+        >
+          Retry Connection
+        </button>
+      ) : null}
+      {lobby ? (
+        <>
+          <PrivateLobbyInvitePanel
+            errorMessage={inviteErrorMessage}
+            inviteCode={lobby.inviteCode}
+            inviteExpiresAt={lobby.inviteExpiresAt}
+            inviteLink={lobby.inviteLink}
+            isRegenerating={isRegenerating}
+            onRegenerate={handleRegenerateInvite}
+          />
+          <PrivateLobbyParticipants
+            hostParticipantId={lobby.hostParticipantId}
+            onRemoveParticipant={handleRemoveParticipant}
+            participants={lobby.participants}
+            removingParticipantId={removingParticipantId}
+          />
+        </>
+      ) : null}
+    </section>
+  );
+}

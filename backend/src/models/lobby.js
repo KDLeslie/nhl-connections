@@ -1,0 +1,136 @@
+/* Purpose: Normalize lobby settings and construct stable in-memory lobby records for UC-17. */
+import { DEFAULT_PRIVATE_LOBBY_SETTINGS } from '../config/lobby.js';
+import {
+  INVITE_CREDENTIAL_STATUS,
+  LOBBY_PARTICIPANT_ROLES,
+  LOBBY_STATUS,
+  LOBBY_VISIBILITY
+} from '../types/lobby.js';
+
+/**
+ * Merge optional settings with the default private-lobby configuration.
+ * @param {Record<string, unknown> | undefined} settings
+ */
+export function normalizeLobbySettings(settings) {
+  return {
+    matchTimerMinutes:
+      Number(settings?.matchTimerMinutes ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.matchTimerMinutes),
+    maxPlayers: Number(settings?.maxPlayers ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.maxPlayers),
+    ruleVariants: Array.isArray(settings?.ruleVariants)
+      ? [...new Set(settings.ruleVariants.map((value) => String(value)))]
+      : [...DEFAULT_PRIVATE_LOBBY_SETTINGS.ruleVariants],
+    turnTimerSeconds:
+      Number(settings?.turnTimerSeconds ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.turnTimerSeconds)
+  };
+}
+
+/**
+ * Create a participant snapshot for a private lobby.
+ * @param {{
+ *   joinedAt: string,
+ *   participantId: string,
+ *   playerLabel: string,
+ *   role: 'host' | 'invited',
+ *   removedAt?: string | null
+ * }} options
+ */
+export function createLobbyParticipant({
+  joinedAt,
+  participantId,
+  playerLabel,
+  role,
+  removedAt = null
+}) {
+  return {
+    joinedAt,
+    participantId,
+    playerLabel,
+    removedAt,
+    role
+  };
+}
+
+/**
+ * Create the persisted invite credential snapshot for a lobby.
+ * @param {{
+ *   expiresAt: string,
+ *   inviteCode: string,
+ *   inviteLink: string,
+ *   lobbyId: string,
+ *   regeneratedAt?: string | null,
+ *   regeneratedByParticipantId?: string | null,
+ *   status?: 'active' | 'expired' | 'invalidated'
+ * }} options
+ */
+export function createInviteCredentialRecord({
+  expiresAt,
+  inviteCode,
+  inviteLink,
+  lobbyId,
+  regeneratedAt = null,
+  regeneratedByParticipantId = null,
+  status = INVITE_CREDENTIAL_STATUS.ACTIVE
+}) {
+  return {
+    expiresAt,
+    inviteCode,
+    inviteLink,
+    lobbyId,
+    regeneratedAt,
+    regeneratedByParticipantId,
+    status
+  };
+}
+
+/**
+ * Construct a private-lobby record with a single host participant and invite credential.
+ * @param {{
+ *   createdAt: string,
+ *   hostAccountId: string,
+ *   hostParticipant: ReturnType<typeof createLobbyParticipant>,
+ *   inviteCredential: ReturnType<typeof createInviteCredentialRecord>,
+ *   lobbyId: string,
+ *   settings: ReturnType<typeof normalizeLobbySettings>,
+ *   visibility?: 'private' | 'public'
+ * }} options
+ */
+export function createPrivateLobbyRecord({
+  createdAt,
+  hostAccountId,
+  hostParticipant,
+  inviteCredential,
+  lobbyId,
+  settings,
+  visibility = LOBBY_VISIBILITY.PRIVATE
+}) {
+  return {
+    connectedAt: null,
+    createdAt,
+    graceWindowExpiresAt: null,
+    graceWindowStartedAt: null,
+    hostAccountId,
+    hostParticipantId: hostParticipant.participantId,
+    inviteCode: inviteCredential.inviteCode,
+    inviteCredentials: [inviteCredential],
+    inviteExpiresAt: inviteCredential.expiresAt,
+    inviteLink: inviteCredential.inviteLink,
+    lobbyId,
+    matchStartedAt: null,
+    participants: [hostParticipant],
+    settings,
+    status: LOBBY_STATUS.PENDING,
+    visibility
+  };
+}
+
+/**
+ * Return true when a participant is the current host entry.
+ * @param {{ participantId: string, role: string }} participant
+ * @param {{ hostParticipantId: string }} lobby
+ */
+export function isHostParticipant(participant, lobby) {
+  return (
+    participant.role === LOBBY_PARTICIPANT_ROLES.HOST &&
+    participant.participantId === lobby.hostParticipantId
+  );
+}

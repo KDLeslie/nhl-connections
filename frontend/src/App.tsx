@@ -3,6 +3,7 @@ import React, { startTransition, useState } from 'react';
 import { RegisterPage } from './components/RegisterPage/RegisterPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
+import { PrivateLobbyPage } from './pages/PrivateLobbyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import type { ProfileSessionContext } from './services/profileApiClient';
 import './app.css';
@@ -14,11 +15,11 @@ export function App() {
     <main className="app-shell">
       <section className="hero-card hero-card--wide">
         <p className="eyebrow">ECE 493 Demo</p>
-        <h1>Guest Play, Optional Accounts, and Secure Login</h1>
+        <h1>Guest Play, Private Lobbies, Optional Accounts, and Secure Login</h1>
         <p className="hero-copy">
-          Start a temporary guest session in one action from the main menu, create an
-          optional account to preserve your identity long term, or securely sign back in to
-          restore your saved progress and ELO.
+          Start a temporary guest session in one action from the main menu, host an invite-only
+          private lobby with pre-match controls, create an optional account to preserve your
+          identity long term, or securely sign back in to restore your saved progress and ELO.
         </p>
         <div className="status-row">
           <span className="status-pill">Guest Flow Live</span>
@@ -43,6 +44,10 @@ export function App() {
             });
           }}
         />
+      </section>
+
+      <section className="panel-card">
+        <PrivateLobbyPage sessionContext={profileSessionContext} />
       </section>
 
       <section className="panel-card">

@@ -49,6 +49,7 @@ export function createTestApp(options = {}) {
   const registrationContext = app.locals.registrationContext;
   const authContext = app.locals.authContext;
   const guestContext = app.locals.guestContext;
+  const lobbyContext = app.locals.lobbyContext;
   const profileContext = app.locals.profileContext;
   const graphContext = app.locals.graphContext;
   const validationContext = app.locals.validationContext;
@@ -68,6 +69,7 @@ export function createTestApp(options = {}) {
       jobs: graphContext.jobs,
       profile: profileContext,
       guest: guestContext,
+      lobby: lobbyContext,
       validation: validationContext,
       models: {
         ...authContext.models,
