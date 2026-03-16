@@ -143,8 +143,8 @@ vi.mock('./pages/ProfilePage', () => ({
   }
 }));
 
-vi.mock('./pages/PrivateLobbyPage', () => ({
-  PrivateLobbyPage({
+vi.mock('./pages/LobbyPage', () => ({
+  LobbyPage({
     sessionContext
   }: {
     sessionContext?:

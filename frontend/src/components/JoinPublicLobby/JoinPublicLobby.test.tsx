@@ -10,6 +10,21 @@ import type {
   PublicLobbyStateSnapshot
 } from '../../types/publicLobby';
 
+vi.mock('../lobby-chat/LobbyChatPanel/LobbyChatPanel', () => ({
+  LobbyChatPanel({
+    lobbyId
+  }: {
+    lobbyId: string | null;
+  }) {
+    return (
+      <section>
+        <h2>Lobby Chat</h2>
+        <p data-testid="mock-public-lobby-chat">{lobbyId ?? 'none'}</p>
+      </section>
+    );
+  }
+}));
+
 function createAssignedResult(participants = 2, maxPlayers = 4): PublicLobbyAssignedResult {
   return {
     assignment: {
@@ -109,6 +124,8 @@ describe('JoinPublicLobby', () => {
     });
     expect(screen.getByText(/waiting for 2 more players/i)).toBeInTheDocument();
     expect(screen.getByText(/skater 1/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /lobby chat/i })).toBeInTheDocument();
+    expect(screen.getByTestId('mock-public-lobby-chat')).toHaveTextContent('PUBLIC-1');
     expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /leave public lobby/i })).toBeInTheDocument();
   });
@@ -291,6 +308,7 @@ describe('JoinPublicLobby', () => {
     });
 
     expect(screen.queryByTestId('public-lobby-assignment')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mock-public-lobby-chat')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
   });
 

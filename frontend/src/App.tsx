@@ -2,11 +2,11 @@
 import React, { startTransition, useEffect, useState } from 'react';
 import { RegisterPage } from './components/RegisterPage/RegisterPage';
 import { FriendsPanel } from './components/friends/FriendsPanel';
+import { LobbyPage } from './pages/LobbyPage';
 import { MatchmakingPage } from './pages/MatchmakingPage';
 import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
-import { PrivateLobbyPage } from './pages/PrivateLobbyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import {
   acceptLobbyInvite,
@@ -110,7 +110,7 @@ export function App() {
           </section>
 
           <section className="panel-card">
-            <PrivateLobbyPage
+            <LobbyPage
               loadInviteFriends={getLobbyInviteFriends}
               sendInvites={createLobbyInvites}
               sessionContext={profileSessionContext}

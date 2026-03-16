@@ -46,8 +46,8 @@ describe('App coverage guards', () => {
         return <section>Profile</section>;
       }
     }));
-    vi.doMock('./pages/PrivateLobbyPage', () => ({
-      PrivateLobbyPage() {
+    vi.doMock('./pages/LobbyPage', () => ({
+      LobbyPage() {
         return <section>Private Lobby</section>;
       }
     }));

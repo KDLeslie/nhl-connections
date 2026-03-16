@@ -5,6 +5,21 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrivateLobbyInvitePage } from './PrivateLobbyInvitePage';
 
+vi.mock('../components/lobby-chat/LobbyChatPanel/LobbyChatPanel', () => ({
+  LobbyChatPanel({
+    lobbyId
+  }: {
+    lobbyId: string | null;
+  }) {
+    return (
+      <section>
+        <h2>Lobby Chat</h2>
+        <p data-testid="mock-invite-lobby-chat">{lobbyId ?? 'none'}</p>
+      </section>
+    );
+  }
+}));
+
 type PrivateLobbyInvitePageProps = React.ComponentProps<typeof PrivateLobbyInvitePage>;
 type InviteCloseResult = Awaited<
   ReturnType<NonNullable<PrivateLobbyInvitePageProps['closeLobby']>>
@@ -128,6 +143,7 @@ describe('PrivateLobbyInvitePage', () => {
     expect(screen.getByText(/maximum players: 4/i)).toBeInTheDocument();
     expect(screen.getByText(/captains_pick/i)).toBeInTheDocument();
     expect(screen.getByText('Guest-join')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /lobby chat/i })).toBeInTheDocument();
   });
 
   it('renders host controls for a host-owned invite session and closes the lobby', async () => {
@@ -262,7 +278,11 @@ describe('PrivateLobbyInvitePage', () => {
     await user.click(screen.getByRole('button', { name: /join private lobby/i }));
 
     expect(joinLobby).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('alert')).toHaveTextContent('That invite is no longer valid.');
+    await waitFor(() => {
+      expect(screen.getByTestId('private-lobby-status-banner')).toHaveTextContent(
+        'That invite is no longer valid.'
+      );
+    });
   });
 
   it('polls roster updates and lets an invited guest leave the lobby', async () => {
@@ -360,8 +380,10 @@ describe('PrivateLobbyInvitePage', () => {
         }
       });
     });
-    expect(screen.getByText(/players in lobby: 2\/4/i)).toBeInTheDocument();
-    expect(screen.getByText('Guest-join')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/players in lobby: 2\/4/i)).toBeInTheDocument();
+      expect(screen.getByText('Guest-join')).toBeInTheDocument();
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /leave private lobby/i }));
     expect(leaveLobby).toHaveBeenCalledWith({
@@ -468,10 +490,12 @@ describe('PrivateLobbyInvitePage', () => {
       expect(loadLobbyState).toHaveBeenCalled();
     });
 
-    expect(screen.getByText(/players in lobby: 2\/4/i)).toBeInTheDocument();
-    expect(screen.getByText(/status: active/i)).toBeInTheDocument();
-    expect(screen.queryByText('Late Friend')).not.toBeInTheDocument();
-    expect(screen.queryByText(/late_rules/i)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/players in lobby: 2\/4/i)).toBeInTheDocument();
+      expect(screen.getByText(/status: active/i)).toBeInTheDocument();
+      expect(screen.queryByText('Late Friend')).not.toBeInTheDocument();
+      expect(screen.queryByText(/late_rules/i)).not.toBeInTheDocument();
+    });
   });
 
   it('keeps the joined lobby visible when polling returns a recoverable refresh error', async () => {

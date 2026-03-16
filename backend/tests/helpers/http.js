@@ -516,6 +516,38 @@ export async function getPrivateLobbyState(baseUrl, lobbyId, participantId, head
 }
 
 /**
+ * Read the recent chat history for an active lobby participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, string>} headers
+ */
+export async function getLobbyChatHistory(baseUrl, lobbyId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/lobbies/${lobbyId}/chat/messages`
+  });
+}
+
+/**
+ * Submit a lobby chat message for an active participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postLobbyChatMessage(baseUrl, lobbyId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/lobbies/${lobbyId}/chat/messages`
+  });
+}
+
+/**
  * Stop hosting a private lobby and close it for all participants.
  * @param {import('express').Express} baseUrl
  * @param {string} lobbyId

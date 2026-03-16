@@ -29,3 +29,14 @@ Validate real-time lobby chat delivery, validation, moderation, rate limiting, l
 9. Join as a late participant and confirm only the 50 most recent messages from the active session load in order.
 10. Verify muted participants can read history but cannot send, and banned participants cannot send or load history.
 11. Start the match and confirm the lobby chat becomes read-only and returns the locked-state message for new send attempts.
+
+## Validation Record
+
+- Date: 2026-03-16
+- Automated backend contract/integration/performance validation: PASS
+- Automated frontend client/component/integration validation: PASS
+- Repository `npm test`: PASS
+- Repository `npm run lint`: PASS
+- Repository `npm run build`: PASS
+- Repository `npm run test:coverage`: PASS
+- Quickstart flow validation: satisfied by the automated UC-23 scenarios and repository gates above; no separate manual UI walkthrough was run in this session

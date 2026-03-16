@@ -7,6 +7,21 @@ import { createLobbyEventsClient } from '../services/realtime/lobbyEvents';
 import type { InviteableLobbyFriend } from '../types/lobby';
 import { PrivateLobbyPage, type PrivateLobbyPageProps } from './PrivateLobbyPage';
 
+vi.mock('../components/lobby-chat/LobbyChatPanel/LobbyChatPanel', () => ({
+  LobbyChatPanel({
+    lobbyId
+  }: {
+    lobbyId: string | null;
+  }) {
+    return (
+      <section>
+        <h2>Lobby Chat</h2>
+        <p data-testid="mock-lobby-chat">{lobbyId ?? 'none'}</p>
+      </section>
+    );
+  }
+}));
+
 type CreateLobbyResult = Awaited<ReturnType<NonNullable<PrivateLobbyPageProps['createLobby']>>>;
 type ConnectLobbyResult = Awaited<ReturnType<NonNullable<PrivateLobbyPageProps['connectLobby']>>>;
 type RegenerateInviteResult = Awaited<
@@ -159,11 +174,13 @@ describe('PrivateLobbyPage', () => {
       expect(screen.getByText(/retry without re-creating the lobby/i)).toBeInTheDocument();
     });
     expect(screen.getByText('INVITE123')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /lobby chat/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /retry connection/i }));
     await waitFor(() => {
       expect(screen.getByText(/host connected\. share the invite when ready\./i)).toBeInTheDocument();
     });
+    expect(screen.getByRole('heading', { level: 2, name: /lobby chat/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /regenerate invite/i }));
     await waitFor(() => {

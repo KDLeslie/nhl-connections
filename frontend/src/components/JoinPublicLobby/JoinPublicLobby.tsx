@@ -1,5 +1,6 @@
 /* Purpose: Render the UC-18 public matchmaking flow, including retry, leave, and state refresh flows. */
 import React, { startTransition, useEffect, useState } from 'react';
+import { LobbyChatPanel } from '../lobby-chat/LobbyChatPanel/LobbyChatPanel';
 import {
   defaultPublicLobbyPreferences,
   publicLobbyOptionLabels,
@@ -399,23 +400,29 @@ export function JoinPublicLobby({
         ) : null}
 
         {assignment ? (
-          <div className="public-lobby-snapshot" data-testid="public-lobby-assignment">
-            <h2>Lobby Snapshot</h2>
-            <p>
-              Lobby ID: <strong>{assignment.lobbyId}</strong>
-            </p>
-            <p>
-              Participants: {assignment.stateSnapshot.participants.length}/
-              {assignment.stateSnapshot.settings.maxPlayers}
-            </p>
-            <ul>
-              {assignment.stateSnapshot.participants.map((participant) => (
-                <li key={participant.participantId}>
-                  {participant.displayName} {participant.ready ? '(Ready)' : '(Waiting)'}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <>
+            <div className="public-lobby-snapshot" data-testid="public-lobby-assignment">
+              <h2>Lobby Snapshot</h2>
+              <p>
+                Lobby ID: <strong>{assignment.lobbyId}</strong>
+              </p>
+              <p>
+                Participants: {assignment.stateSnapshot.participants.length}/
+                {assignment.stateSnapshot.settings.maxPlayers}
+              </p>
+              <ul>
+                {assignment.stateSnapshot.participants.map((participant) => (
+                  <li key={participant.participantId}>
+                    {participant.displayName} {participant.ready ? '(Ready)' : '(Waiting)'}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <LobbyChatPanel
+              lobbyId={assignment.lobbyId}
+              sessionContext={sessionContext}
+            />
+          </>
         ) : null}
       </div>
     </section>

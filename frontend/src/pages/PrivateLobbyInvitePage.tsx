@@ -1,5 +1,6 @@
 /* Purpose: Resolve shareable private-lobby invite links into a join flow for guest and registered players. */
 import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
+import { LobbyChatPanel } from '../components/lobby-chat/LobbyChatPanel/LobbyChatPanel';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
 import { PrivateLobbyParticipants } from '../components/PrivateLobbyParticipants/PrivateLobbyParticipants';
 import { PrivateLobbyStatusBanner } from '../components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner';
@@ -360,6 +361,10 @@ export function PrivateLobbyInvitePage({
           <PrivateLobbyParticipants
             hostParticipantId={joinedLobby.hostParticipantId}
             participants={joinedLobby.participants}
+          />
+          <LobbyChatPanel
+            lobbyId={joinedLobby.lobbyId}
+            sessionContext={sessionContext}
           />
         </>
       ) : null}

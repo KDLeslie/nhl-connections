@@ -11,11 +11,11 @@
 
 **Purpose**: Create the planned web-app structure and shared feature scaffolding
 
-- [ ] T001 Create the backend lobby API entrypoint in `backend/src/api/lobby/index.ts`
-- [ ] T002 [P] Create the backend lobby realtime entrypoint in `backend/src/realtime/lobby/index.ts`
-- [ ] T003 [P] Create the backend chat test harness in `backend/tests/setup/chatTestHarness.ts`
-- [ ] T004 [P] Create the frontend lobby chat service barrel in `frontend/src/services/lobbyChat/index.ts`
-- [ ] T005 [P] Create the frontend lobby chat component barrel in `frontend/src/components/lobby-chat/index.ts`
+- [X] T001 Create the backend lobby API entrypoint in `backend/src/api/lobby/index.ts`
+- [X] T002 [P] Create the backend lobby realtime entrypoint in `backend/src/realtime/lobby/index.ts`
+- [X] T003 [P] Create the backend chat test harness in `backend/tests/setup/chatTestHarness.ts`
+- [X] T004 [P] Create the frontend lobby chat service barrel in `frontend/src/services/lobbyChat/index.ts`
+- [X] T005 [P] Create the frontend lobby chat component barrel in `frontend/src/components/lobby-chat/index.ts`
 
 ---
 
@@ -25,14 +25,14 @@
 
 **Critical**: No user story work should begin until this phase is complete
 
-- [ ] T006 Implement the authenticated lobby-participant guard for `guest_user`, `registered_user`, and `admin` in `backend/src/auth/requireLobbyParticipant.ts`
-- [ ] T007 [P] Implement shared structured chat error builders in `backend/src/api/errors/chatErrorResponse.ts`
-- [ ] T008 [P] Implement session-domain chat policy and permission types in `backend/src/lobby/chat/chatPolicy.ts`
-- [ ] T009 [P] Implement per-participant rate-limit state and cooldown helpers in `backend/src/lobby/chat/chatRateLimiter.ts`
-- [ ] T010 [P] Implement idempotent `clientMessageId` dedupe helpers in `backend/src/lobby/chat/chatIdempotencyStore.ts`
-- [ ] T011 Implement the SQLite/Neo4j no-write boundary verification record in `specs/023-lobby-chat/data-boundary-check.md`
-- [ ] T012 Implement UC-23 CI checks for lint, contract tests, and integration tests in `.github/workflows/ci.yml`
-- [ ] T013 Implement UC/SC/AT traceability mapping for UC-23 in `specs/023-lobby-chat/traceability.md`
+- [X] T006 Implement the authenticated lobby-participant guard for `guest_user`, `registered_user`, and `admin` in `backend/src/auth/requireLobbyParticipant.ts`
+- [X] T007 [P] Implement shared structured chat error builders in `backend/src/api/errors/chatErrorResponse.ts`
+- [X] T008 [P] Implement session-domain chat policy and permission types in `backend/src/lobby/chat/chatPolicy.ts`
+- [X] T009 [P] Implement per-participant rate-limit state and cooldown helpers in `backend/src/lobby/chat/chatRateLimiter.ts`
+- [X] T010 [P] Implement idempotent `clientMessageId` dedupe helpers in `backend/src/lobby/chat/chatIdempotencyStore.ts`
+- [X] T011 Implement the SQLite/Neo4j no-write boundary verification record in `specs/023-lobby-chat/data-boundary-check.md`
+- [X] T012 Implement UC-23 CI checks for lint, contract tests, and integration tests in `.github/workflows/ci.yml`
+- [X] T013 Implement UC/SC/AT traceability mapping for UC-23 in `specs/023-lobby-chat/traceability.md`
 
 **Checkpoint**: Foundation ready. User story implementation can begin.
 
@@ -46,32 +46,32 @@
 
 ### Tests for User Story 1 (REQUIRED)
 
-- [ ] T014 [P] [US1] Add HTTP contract tests for history, send, duplicate suppression, and rate limiting in `backend/tests/contract/lobbyChatHttp.contract.test.ts`
-- [ ] T015 [P] [US1] Add WebSocket contract tests for realtime delivery, structured errors, and locked-state events in `backend/tests/contract/lobbyChatWs.contract.test.ts`
-- [ ] T016 [P] [US1] Add backend integration tests for moderation, reconnect resend, permission-state, and history failure behavior in `backend/tests/integration/lobbyChat.integration.test.ts`
-- [ ] T017 [P] [US1] Add frontend integration tests for composer, history, and locked-state rendering in `frontend/tests/integration/lobbyChatPanel.integration.test.tsx`
-- [ ] T018 [P] [US1] Add the component-local composer test in `frontend/src/components/lobby-chat/LobbyChatComposer/LobbyChatComposer.test.tsx`
-- [ ] T019 [P] [US1] Add the component-local history test in `frontend/src/components/lobby-chat/LobbyChatHistory/LobbyChatHistory.test.tsx`
-- [ ] T020 [P] [US1] Add the component-local panel test in `frontend/src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.test.tsx`
-- [ ] T021 [P] [US1] Add delivery latency and ordering threshold checks for SC-001 and SC-002 in `backend/tests/integration/lobbyChatDelivery.performance.test.ts`
-- [ ] T022 [P] [US1] Add late-join history latency checks for SC-004 in `backend/tests/integration/lobbyChatHistory.performance.test.ts`
-- [ ] T023 [P] [US1] Add the first-send usability validation checklist for SC-005 in `specs/023-lobby-chat/usability-check.md`
+- [X] T014 [P] [US1] Add HTTP contract tests for history, send, duplicate suppression, and rate limiting in `backend/tests/contract/lobbyChatHttp.contract.test.ts`
+- [X] T015 [P] [US1] Add WebSocket contract tests for realtime delivery, structured errors, and locked-state events in `backend/tests/contract/lobbyChatWs.contract.test.ts`
+- [X] T016 [P] [US1] Add backend integration tests for moderation, reconnect resend, permission-state, and history failure behavior in `backend/tests/integration/lobbyChat.integration.test.ts`
+- [X] T017 [P] [US1] Add frontend integration tests for composer, history, and locked-state rendering in `frontend/tests/integration/lobbyChatPanel.integration.test.tsx`
+- [X] T018 [P] [US1] Add the component-local composer test in `frontend/src/components/lobby-chat/LobbyChatComposer/LobbyChatComposer.test.tsx`
+- [X] T019 [P] [US1] Add the component-local history test in `frontend/src/components/lobby-chat/LobbyChatHistory/LobbyChatHistory.test.tsx`
+- [X] T020 [P] [US1] Add the component-local panel test in `frontend/src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.test.tsx`
+- [X] T021 [P] [US1] Add delivery latency and ordering threshold checks for SC-001 and SC-002 in `backend/tests/integration/lobbyChatDelivery.performance.test.ts`
+- [X] T022 [P] [US1] Add late-join history latency checks for SC-004 in `backend/tests/integration/lobbyChatHistory.performance.test.ts`
+- [X] T023 [P] [US1] Add the first-send usability validation checklist for SC-005 in `specs/023-lobby-chat/usability-check.md`
 
 ### Implementation for User Story 1
 
-- [ ] T024 [P] [US1] Implement lobby chat domain types for messages, history, retries, and participation state in `backend/src/lobby/chat/chatTypes.ts`
-- [ ] T025 [P] [US1] Implement lobby chat history service with 50-message session retention rules in `backend/src/lobby/chat/chatHistoryService.ts`
-- [ ] T026 [P] [US1] Implement lobby chat moderation and validation service in `backend/src/lobby/chat/chatModerationService.ts`
-- [ ] T027 [P] [US1] Implement moderation audit retention rules for FR-005c in `backend/src/lobby/chat/chatModerationAuditStore.ts`
-- [ ] T028 [US1] Implement lobby chat send service with rate limiting, dedupe, and reconnect queue handling in `backend/src/lobby/chat/chatSendService.ts`
-- [ ] T029 [US1] Implement HTTP handlers for `GET/POST /lobbies/{lobbyId}/chat/messages` in `backend/src/api/lobby/lobbyChatController.ts`
-- [ ] T030 [US1] Implement WebSocket handlers for `lobby.chat.send` and `lobby.chat.request_history` in `backend/src/realtime/lobby/lobbyChatSocket.ts`
-- [ ] T031 [P] [US1] Implement client-side lobby chat API and socket service in `frontend/src/services/lobbyChat/lobbyChatClient.ts`
-- [ ] T032 [P] [US1] Implement the message composer component with validation, cooldown, and blocked-state messaging in `frontend/src/components/lobby-chat/LobbyChatComposer/LobbyChatComposer.tsx`
-- [ ] T033 [P] [US1] Implement the message history and read-only lock-state view in `frontend/src/components/lobby-chat/LobbyChatHistory/LobbyChatHistory.tsx`
-- [ ] T034 [US1] Implement the integrated lobby chat panel with history bootstrap and reconnect resend UX in `frontend/src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.tsx`
-- [ ] T035 [US1] Wire the lobby chat panel into the lobby page in `frontend/src/pages/LobbyPage.tsx`
-- [ ] T036 [US1] Implement operational diagnostics and metrics capture for moderation blocks, rate limits, resend failures, and latency samples in `backend/src/lobby/chat/chatMetrics.ts`
+- [X] T024 [P] [US1] Implement lobby chat domain types for messages, history, retries, and participation state in `backend/src/lobby/chat/chatTypes.ts`
+- [X] T025 [P] [US1] Implement lobby chat history service with 50-message session retention rules in `backend/src/lobby/chat/chatHistoryService.ts`
+- [X] T026 [P] [US1] Implement lobby chat moderation and validation service in `backend/src/lobby/chat/chatModerationService.ts`
+- [X] T027 [P] [US1] Implement moderation audit retention rules for FR-005c in `backend/src/lobby/chat/chatModerationAuditStore.ts`
+- [X] T028 [US1] Implement lobby chat send service with rate limiting, dedupe, and reconnect queue handling in `backend/src/lobby/chat/chatSendService.ts`
+- [X] T029 [US1] Implement HTTP handlers for `GET/POST /lobbies/{lobbyId}/chat/messages` in `backend/src/api/lobby/lobbyChatController.ts`
+- [X] T030 [US1] Implement WebSocket handlers for `lobby.chat.send` and `lobby.chat.request_history` in `backend/src/realtime/lobby/lobbyChatSocket.ts`
+- [X] T031 [P] [US1] Implement client-side lobby chat API and socket service in `frontend/src/services/lobbyChat/lobbyChatClient.ts`
+- [X] T032 [P] [US1] Implement the message composer component with validation, cooldown, and blocked-state messaging in `frontend/src/components/lobby-chat/LobbyChatComposer/LobbyChatComposer.tsx`
+- [X] T033 [P] [US1] Implement the message history and read-only lock-state view in `frontend/src/components/lobby-chat/LobbyChatHistory/LobbyChatHistory.tsx`
+- [X] T034 [US1] Implement the integrated lobby chat panel with history bootstrap and reconnect resend UX in `frontend/src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.tsx`
+- [X] T035 [US1] Wire the lobby chat panel into the lobby page in `frontend/src/pages/LobbyPage.tsx`
+- [X] T036 [US1] Implement operational diagnostics and metrics capture for moderation blocks, rate limits, resend failures, and latency samples in `backend/src/lobby/chat/chatMetrics.ts`
 
 **Checkpoint**: User Story 1 should be fully functional and independently testable.
 
@@ -81,16 +81,16 @@
 
 **Purpose**: Final documentation, Storybook, CI evidence, and end-to-end validation work that spans the feature
 
-- [ ] T037 [P] Add the composer Storybook file in `frontend/src/components/lobby-chat/LobbyChatComposer/LobbyChatComposer.stories.tsx`
-- [ ] T038 [P] Add the history Storybook file in `frontend/src/components/lobby-chat/LobbyChatHistory/LobbyChatHistory.stories.tsx`
-- [ ] T039 [P] Add the panel Storybook file in `frontend/src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.stories.tsx`
-- [ ] T040 [P] Add source-file purpose comments and function-level documentation in `backend/src/lobby/chat/chatSendService.ts`
-- [ ] T041 [P] Add source-file purpose comments and function-level documentation in `backend/src/lobby/chat/chatModerationService.ts`
-- [ ] T042 [P] Add source-file purpose comments and component-level documentation in `frontend/src/components/lobby-chat/LobbyChatComposer/LobbyChatComposer.tsx`
-- [ ] T043 [P] Add source-file purpose comments and component-level documentation in `frontend/src/components/lobby-chat/LobbyChatHistory/LobbyChatHistory.tsx`
-- [ ] T044 [P] Add source-file purpose comments and component-level documentation in `frontend/src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.tsx`
-- [ ] T045 Record UC-23 CI merge evidence for contract, integration, and lint checks in `specs/023-lobby-chat/ci-checklist.md`
-- [ ] T046 Run the UC-23 quickstart validation flow and record results in `specs/023-lobby-chat/quickstart.md`
+- [X] T037 [P] Add the composer Storybook file in `frontend/src/components/lobby-chat/LobbyChatComposer/LobbyChatComposer.stories.tsx`
+- [X] T038 [P] Add the history Storybook file in `frontend/src/components/lobby-chat/LobbyChatHistory/LobbyChatHistory.stories.tsx`
+- [X] T039 [P] Add the panel Storybook file in `frontend/src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.stories.tsx`
+- [X] T040 [P] Add source-file purpose comments and function-level documentation in `backend/src/lobby/chat/chatSendService.ts`
+- [X] T041 [P] Add source-file purpose comments and function-level documentation in `backend/src/lobby/chat/chatModerationService.ts`
+- [X] T042 [P] Add source-file purpose comments and component-level documentation in `frontend/src/components/lobby-chat/LobbyChatComposer/LobbyChatComposer.tsx`
+- [X] T043 [P] Add source-file purpose comments and component-level documentation in `frontend/src/components/lobby-chat/LobbyChatHistory/LobbyChatHistory.tsx`
+- [X] T044 [P] Add source-file purpose comments and component-level documentation in `frontend/src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.tsx`
+- [X] T045 Record UC-23 CI merge evidence for contract, integration, and lint checks in `specs/023-lobby-chat/ci-checklist.md`
+- [X] T046 Run the UC-23 quickstart validation flow and record results in `specs/023-lobby-chat/quickstart.md`
 
 ---
 

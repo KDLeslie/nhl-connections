@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
 import { createFriendsRouter } from './friends/friendsRoutes.js';
+import { createLobbyChatRouter } from './lobby/index.js';
 import { createLobbyInviteRouter } from './lobbyInviteRoutes.js';
 import { createPublicLobbyRouter } from './publicLobbyRoutes.js';
 import { createAuthRouter } from './auth/routes.js';
@@ -30,6 +31,7 @@ import { createGuestAuthzGuard } from './guest/guestAuthzGuard.js';
 import { createGuestSessionRouter } from './guest/guestSessionRoutes.js';
 import { createValidationRelationshipRouter } from './internal/validation-relationship-routes.js';
 import { createProfileRouter } from './profileRoutes.js';
+import { createRequireLobbyParticipant } from '../auth/requireLobbyParticipant.js';
 import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSession.js';
 import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
 import { createMfaChallengeModel } from '../models/auth/MfaChallenge.js';
@@ -93,6 +95,10 @@ import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js'
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
 import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
+import {
+  createLobbyChatRealtimePublisher,
+  createLobbyChatSocket
+} from '../realtime/lobby/index.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
 import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
 import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
@@ -104,6 +110,15 @@ import { createProfileErrorStateService } from '../services/profileErrorStateSer
 import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
 import { createProfileSummaryService } from '../services/profileSummaryService.js';
 import { createRetryWindowPolicy } from '../services/guest/retryWindowPolicy.js';
+import { createChatHistoryService } from '../lobby/chat/chatHistoryService.js';
+import { createChatIdempotencyStore } from '../lobby/chat/chatIdempotencyStore.js';
+import { createChatMetrics } from '../lobby/chat/chatMetrics.js';
+import { createChatModerationAuditStore } from '../lobby/chat/chatModerationAuditStore.js';
+import { createChatModerationService } from '../lobby/chat/chatModerationService.js';
+import { createChatPolicyService } from '../lobby/chat/chatPolicy.js';
+import { createChatRateLimiter } from '../lobby/chat/chatRateLimiter.js';
+import { createChatSendService } from '../lobby/chat/chatSendService.js';
+import { createChatError } from './errors/chatErrorResponse.js';
 import { createFriendRequestExpiryWorker } from '../services/friends/friendRequestExpiryWorker.js';
 import { createFriendRequestRepository } from '../services/friends/friendRequestRepository.js';
 import { createFriendRequestResponseService } from '../services/friends/friendRequestResponseService.js';
@@ -171,6 +186,8 @@ function createClock(options = {}) {
  *     graphLagBatchIds?: Record<string, boolean> | Set<string> | string[],
  *     initialLobbyConnectFailuresRemaining?: number,
  *     initialGameStartFailuresRemaining?: number,
+ *     chatHistoryFailuresRemaining?: number,
+ *     chatModerationUnavailableRemaining?: number,
  *     lobbyIdSequence?: string[],
  *     profileLoadModeByAccountId?: Record<string, string>,
  *     profileSummaryModeByAccountId?: Record<string, string>,
@@ -331,6 +348,11 @@ export function createApp(options = {}) {
     authenticatedSessionModel,
     guestSessionModel
   });
+  const requireLobbyParticipant = createRequireLobbyParticipant({
+    authenticatedSessionModel,
+    guestSessionModel,
+    lobbyRepository
+  });
   const lobbyRateLimitMiddleware = createLobbyRateLimitMiddleware({
     clock
   });
@@ -351,6 +373,7 @@ export function createApp(options = {}) {
     clock
   });
   const friendsEventsPublisher = createFriendsEventsPublisher();
+  const lobbyChatRealtimePublisher = createLobbyChatRealtimePublisher();
   const friendRequestNotifier = createFriendRequestNotifier();
   const friendsMetrics = createFriendsMetrics();
   const friendsLimitPolicy = createFriendsLimitPolicy();
@@ -362,6 +385,23 @@ export function createApp(options = {}) {
   const lobbyEventsPublisher = createLobbyEventsPublisher();
   const lobbyInviteEventsPublisher = createLobbyInviteEventsPublisher();
   const publicLobbyEventsPublisher = createPublicLobbyEventsPublisher();
+  const chatPolicyService = createChatPolicyService({
+    clock
+  });
+  const chatRateLimiter = createChatRateLimiter({
+    clock
+  });
+  const chatIdempotencyStore = createChatIdempotencyStore();
+  const chatHistoryService = createChatHistoryService({
+    clock,
+    testControls: options.testControls
+  });
+  const chatModerationAuditStore = createChatModerationAuditStore();
+  const chatMetrics = createChatMetrics();
+  const chatModerationService = createChatModerationService({
+    chatErrorCatalog: createChatError,
+    testControls: options.testControls
+  });
   const friendPresenceService = createFriendPresenceService({
     authenticatedSessionModel,
     friendshipRepository,
@@ -479,6 +519,22 @@ export function createApp(options = {}) {
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
     lobbyRepository
+  });
+  const chatSendService = createChatSendService({
+    chatHistoryService,
+    chatIdempotencyStore,
+    chatMetrics,
+    chatModerationAuditStore,
+    chatModerationService,
+    chatPolicyService,
+    chatRateLimiter,
+    clock,
+    lobbyChatRealtimePublisher,
+    lobbyRepository
+  });
+  const lobbyChatSocket = createLobbyChatSocket({
+    chatSendService,
+    lobbyChatRealtimePublisher
   });
   const joinAttemptService = createJoinAttemptService({
     clock,
@@ -724,6 +780,10 @@ export function createApp(options = {}) {
     lobbyRateLimitMiddleware,
     requireRole
   }));
+  app.use('/api', createLobbyChatRouter({
+    chatSendService,
+    requireLobbyParticipant
+  }));
   app.use('/api/internal/validation', createValidationRelationshipRouter({
     graphMaintenanceRequestValidator,
     playerRelationshipQueryService
@@ -812,11 +872,21 @@ export function createApp(options = {}) {
   app.locals.lobbyContext = {
     clock,
     realtime: {
+      lobbyChatRealtimePublisher,
+      lobbyChatSocket,
       lobbyInviteEventsPublisher,
       lobbyEventsPublisher,
       publicLobbyEventsPublisher
     },
     services: {
+      chatHistoryService,
+      chatIdempotencyStore,
+      chatMetrics,
+      chatModerationAuditStore,
+      chatModerationService,
+      chatPolicyService,
+      chatRateLimiter,
+      chatSendService,
       friendPresenceService,
       idempotencyKeyMiddleware,
       inviteDeliveryService,
@@ -834,6 +904,7 @@ export function createApp(options = {}) {
       privateLobbyStateService,
       lobbyRateLimitMiddleware,
       lobbyRepository,
+      requireLobbyParticipant,
       privateLobbyAccessGuard,
       privateLobbyJoinService,
       publicLobbyAuthGuard,

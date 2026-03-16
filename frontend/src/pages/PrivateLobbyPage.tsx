@@ -2,6 +2,7 @@
 import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
 import { InviteFriends } from '../components/InviteFriends/InviteFriends';
+import { LobbyChatPanel } from '../components/lobby-chat/LobbyChatPanel/LobbyChatPanel';
 import { PrivateLobbyCreateForm } from '../components/PrivateLobbyCreateForm/PrivateLobbyCreateForm';
 import { PrivateLobbyInvitePanel } from '../components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel';
 import { PrivateLobbyParticipants } from '../components/PrivateLobbyParticipants/PrivateLobbyParticipants';
@@ -719,6 +720,10 @@ export function PrivateLobbyPage({
             onRemoveParticipant={handleRemoveParticipant}
             participants={lobby.participants}
             removingParticipantId={removingParticipantId}
+          />
+          <LobbyChatPanel
+            lobbyId={lobby.lobbyId}
+            sessionContext={sessionContext}
           />
         </>
       ) : null}

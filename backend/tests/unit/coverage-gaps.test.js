@@ -752,6 +752,73 @@ test('registration routes cover duplicate-email validation and custom invalid ca
   }
 });
 
+test('registration routes return the replay success payload when register resolves an idempotent replay', async () => {
+  const logger = createSecurityEventLogger();
+  const metrics = createRegistrationMetrics();
+  const replayRouter = createRegistrationRouter({
+    clock: {
+      now: () => new Date('2026-03-13T12:00:00.000Z')
+    },
+    metricCollector: metrics,
+    registrationCreateService: {
+      findReplay() {
+        return null;
+      },
+      async register() {
+        return {
+          account: {
+            accountId: 'account-replay',
+            role: 'registered_user',
+            status: 'active'
+          },
+          isReplay: true,
+          profile: {
+            eloRating: 1000,
+            matchHistoryEnabled: true
+          }
+        };
+      }
+    },
+    registrationThrottleService: {
+      assertNotThrottled() {},
+      recordFailedAttempt() {
+        return null;
+      }
+    },
+    registrationValidationService: {
+      assertIdentityAvailable() {}
+    },
+    securityEventLogger: logger
+  });
+
+  const replayApp = express();
+  replayApp.use(express.json());
+  replayApp.use('/api/players', replayRouter);
+  replayApp.use(errorHandler);
+
+  const replayServer = await startTestServer(replayApp);
+  try {
+    const response = await postRegistration(replayServer.baseUrl, {
+      email: 'player@example.com',
+      password: 'StrongPass1',
+      username: 'player'
+    });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, {
+      accountId: 'account-replay',
+      eloTrackingEnabled: true,
+      idempotentReplay: true,
+      matchHistoryEnabled: true,
+      message: 'The existing registration result has been returned.',
+      role: 'registered_user',
+      status: 'active'
+    });
+  } finally {
+    await replayServer.close();
+  }
+});
+
 test('createApp, startServer, and runCliEntry cover bootstrapping branches', () => {
   const originalDbPath = process.env.SQLITE_DB_PATH;
   const originalPort = process.env.PORT;
