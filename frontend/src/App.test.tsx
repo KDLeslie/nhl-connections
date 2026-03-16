@@ -1,7 +1,7 @@
 /* Purpose: Verify the runnable frontend app wires guest and registered session context into the profile shell. */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./components/RegisterPage/RegisterPage', () => ({
   RegisterPage() {
@@ -11,15 +11,18 @@ vi.mock('./components/RegisterPage/RegisterPage', () => ({
 
 vi.mock('./pages/guest/GuestEntryPage', () => ({
   GuestEntryPage({
+    initialMode,
     onSessionActivated,
     onSessionCleared
   }: {
+    initialMode?: string;
     onSessionActivated?: (session: { guestSessionId: string; playerType: 'guest_user' }) => void;
     onSessionCleared?: () => void;
   }) {
     return (
       <section>
         <h1>Play as Guest</h1>
+        <p data-testid="guest-initial-mode">{initialMode ?? 'ranked'}</p>
         <button
           onClick={() => {
             onSessionActivated?.({
@@ -39,6 +42,35 @@ vi.mock('./pages/guest/GuestEntryPage', () => ({
         >
           Clear Guest
         </button>
+      </section>
+    );
+  }
+}));
+
+vi.mock('./pages/PrivateLobbyInvitePage', () => ({
+  PrivateLobbyInvitePage({
+    inviteCode,
+    sessionContext
+  }: {
+    inviteCode: string;
+    sessionContext?:
+      | {
+          guestSessionId: string;
+          playerType: 'guest_user';
+        }
+      | {
+          playerType: 'registered_user';
+          sessionId: string;
+        }
+      | null;
+  }) {
+    return (
+      <section>
+        <h1>Private Lobby Invite</h1>
+        <p data-testid="private-lobby-invite-code">{inviteCode}</p>
+        <p data-testid="private-lobby-invite-context">
+          {sessionContext ? JSON.stringify(sessionContext) : 'none'}
+        </p>
       </section>
     );
   }
@@ -191,6 +223,10 @@ vi.mock('./components/friends/FriendsPanel', () => ({
 import { App } from './App';
 
 describe('App', () => {
+  afterEach(() => {
+    window.history.pushState({}, '', '/');
+  });
+
   it('renders the guest entry, registration, login, and profile demo shell', () => {
     render(<App />);
 
@@ -210,6 +246,7 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: /^secure login$/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^friends panel$/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^player profile$/i })).toBeInTheDocument();
+    expect(screen.getByTestId('guest-initial-mode')).toHaveTextContent('ranked');
   });
 
   it('updates and clears the profile session context for guest and registered flows', () => {
@@ -249,5 +286,19 @@ describe('App', () => {
     expect(screen.getByTestId('matchmaking-context')).toHaveTextContent('none');
     expect(screen.getByTestId('private-lobby-context')).toHaveTextContent('none');
     expect(screen.getByTestId('friends-context')).toHaveTextContent('none');
+  });
+
+  it('renders the invite-link flow and defaults guest mode to private_lobby on invite routes', () => {
+    window.history.pushState({}, '', '/lobbies/join/INVITE123');
+
+    render(<App />);
+
+    expect(screen.getByRole('heading', { level: 1, name: /^private lobby invite$/i })).toBeInTheDocument();
+    expect(screen.getByTestId('private-lobby-invite-code')).toHaveTextContent('INVITE123');
+    expect(screen.getByTestId('guest-initial-mode')).toHaveTextContent('private_lobby');
+    expect(screen.queryByRole('heading', { level: 1, name: /^public matchmaking$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: /^private lobby$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: /^friends panel$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: /^player profile$/i })).not.toBeInTheDocument();
   });
 });

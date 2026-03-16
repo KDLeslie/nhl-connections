@@ -20,7 +20,11 @@ describe('PrivateLobbyInvitePanel', () => {
     );
 
     expect(screen.getByText('INVITE123')).toBeInTheDocument();
-    expect(screen.getByText(/example\.test\/lobbies\/join\/INVITE123/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', {
+        name: /example\.test\/lobbies\/join\/INVITE123/i
+      })
+    ).toHaveAttribute('href', 'https://example.test/lobbies/join/INVITE123');
 
     await user.click(screen.getByRole('button', { name: /regenerate invite/i }));
     expect(onRegenerate).toHaveBeenCalledTimes(1);

@@ -13,6 +13,7 @@ import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
 import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
+import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.js';
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
@@ -79,8 +80,11 @@ import { createLobbyCreateService } from '../services/lobbyCreateService.js';
 import { createLobbyErrorCatalog } from '../services/lobbyErrorCatalog.js';
 import { createLobbyIdService } from '../services/lobbyIdService.js';
 import { createLobbyInviteService } from '../services/lobbyInviteService.js';
+import { createPrivateLobbyLifecycleService } from '../services/privateLobbyLifecycleService.js';
+import { createPrivateLobbyStateService } from '../services/privateLobbyStateService.js';
 import { createLobbyParticipantService } from '../services/lobbyParticipantService.js';
 import { createLobbyRepository } from '../services/lobbyRepository.js';
+import { createPrivateLobbyJoinService } from '../services/privateLobbyJoinService.js';
 import { createMatchmakingService } from '../services/matchmakingService.js';
 import { createPublicLobbyCreateService } from '../services/publicLobbyCreateService.js';
 import { createPublicLobbyLeaveService } from '../services/publicLobbyLeaveService.js';
@@ -323,6 +327,10 @@ export function createApp(options = {}) {
     authenticatedSessionModel,
     guestSessionModel
   });
+  const privateLobbyAccessGuard = createPrivateLobbyAccessGuard({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
   const lobbyRateLimitMiddleware = createLobbyRateLimitMiddleware({
     clock
   });
@@ -339,6 +347,7 @@ export function createApp(options = {}) {
         })
       : fallbackLobbyIdService;
   const inviteCodeService = createInviteCodeService({
+    baseUrl: process.env.PRIVATE_LOBBY_INVITE_BASE_URL ?? 'http://localhost:5173/lobbies',
     clock
   });
   const friendsEventsPublisher = createFriendsEventsPublisher();
@@ -450,6 +459,25 @@ export function createApp(options = {}) {
     clock,
     errorCatalog: lobbyErrorCatalog,
     lobbyEventsPublisher,
+    lobbyRepository
+  });
+  const privateLobbyLifecycleService = createPrivateLobbyLifecycleService({
+    clock,
+    errorCatalog: lobbyErrorCatalog,
+    lobbyConnectionService,
+    lobbyEventsPublisher,
+    lobbyRepository
+  });
+  const privateLobbyJoinService = createPrivateLobbyJoinService({
+    clock,
+    errorCatalog: lobbyErrorCatalog,
+    inviteCodeService,
+    lobbyConnectionService,
+    lobbyRepository
+  });
+  const privateLobbyStateService = createPrivateLobbyStateService({
+    errorCatalog: lobbyErrorCatalog,
+    lobbyConnectionService,
     lobbyRepository
   });
   const joinAttemptService = createJoinAttemptService({
@@ -689,7 +717,10 @@ export function createApp(options = {}) {
     lobbyConnectService,
     lobbyCreateService,
     lobbyInviteService,
-    lobbyParticipantService,
+    privateLobbyLifecycleService,
+    privateLobbyAccessGuard,
+    privateLobbyJoinService,
+    privateLobbyStateService,
     lobbyRateLimitMiddleware,
     requireRole
   }));
@@ -799,8 +830,12 @@ export function createApp(options = {}) {
       lobbyInviteService,
       matchmakingService,
       lobbyParticipantService,
+      privateLobbyLifecycleService,
+      privateLobbyStateService,
       lobbyRateLimitMiddleware,
       lobbyRepository,
+      privateLobbyAccessGuard,
+      privateLobbyJoinService,
       publicLobbyAuthGuard,
       publicLobbyCreateService,
       publicLobbyLeaveService,

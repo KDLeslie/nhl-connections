@@ -303,6 +303,7 @@ export function createLobbyInviteService({
         joinedAt: clock.now().toISOString(),
         lobbyId,
         participantId,
+        playerId: `account:${sessionAccountId}`,
         playerLabel: friendPresence?.displayName ?? sessionAccountId,
         role: 'invited'
       });

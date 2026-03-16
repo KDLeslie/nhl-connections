@@ -71,6 +71,7 @@ export function createLobbyRepository() {
       lobbyId,
       participantId,
       playerLabel,
+      playerId = null,
       role
     }) {
       const lobby = lobbiesById.get(lobbyId);
@@ -84,6 +85,7 @@ export function createLobbyRepository() {
         joinedAt,
         participantId,
         playerLabel,
+        playerId,
         removedAt: null,
         role
       };

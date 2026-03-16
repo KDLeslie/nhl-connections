@@ -59,6 +59,17 @@ export interface PrivateLobbyConnectPayload {
   status: 'active';
 }
 
+export interface PrivateLobbyJoinPayload {
+  connectedAt: string | null;
+  hostParticipantId: string;
+  lobbyId: string;
+  participantId: string;
+  participants: PrivateLobbyParticipant[];
+  settings: Required<PrivateLobbySettings>;
+  status: 'active' | 'pending';
+  visibility: 'private';
+}
+
 export interface PrivateLobbyInvitePayload {
   invalidatedPrevious: true;
   inviteCode: string;
@@ -120,6 +131,7 @@ export interface PrivateLobbySuccessResult<TPayload> {
 }
 
 export type PrivateLobbyBannerKind =
+  | 'closed'
   | 'connected'
   | 'creating'
   | 'grace_window'

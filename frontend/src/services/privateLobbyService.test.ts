@@ -1,8 +1,12 @@
 /* Purpose: Verify the private-lobby client maps API responses into stable UI-friendly result unions. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  closePrivateLobby,
   connectPrivateLobby,
   createPrivateLobby,
+  getPrivateLobbyState,
+  joinPrivateLobby,
+  leavePrivateLobby,
   regeneratePrivateLobbyInvite,
   removePrivateLobbyParticipant
 } from './privateLobbyService';
@@ -239,6 +243,301 @@ describe('privateLobbyService', () => {
       message: 'Retry without re-creating the lobby.',
       retryAfterSeconds: 60,
       retryable: true
+    });
+  });
+
+  it('maps invite-link joins for registered and guest sessions', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            connectedAt: '2026-03-15T18:00:05.000Z',
+            hostParticipantId: 'participant-host',
+            lobbyId: 'LOBBY123',
+            participantId: 'participant-guest',
+            participants: [
+              {
+                joinedAt: '2026-03-15T18:00:00.000Z',
+                participantId: 'participant-host',
+                playerLabel: 'Host',
+                removedAt: null,
+                role: 'host'
+              },
+              {
+                joinedAt: '2026-03-15T18:00:05.000Z',
+                participantId: 'participant-guest',
+                playerLabel: 'Guest-join',
+                removedAt: null,
+                role: 'invited'
+              }
+            ],
+            settings: {
+              matchTimerMinutes: 15,
+              maxPlayers: 4,
+              ruleVariants: [],
+              turnTimerSeconds: 45
+            },
+            status: 'active',
+            visibility: 'private'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'INVITE_NOT_FOUND',
+            message: 'Invite not found.',
+            retryable: false
+          }),
+          {
+            status: 404
+          }
+        )
+      );
+
+    await expect(
+      joinPrivateLobby({
+        inviteCode: 'INVITE123',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'success',
+      lobby: {
+        connectedAt: '2026-03-15T18:00:05.000Z',
+        hostParticipantId: 'participant-host',
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-guest',
+        participants: [
+          {
+            joinedAt: '2026-03-15T18:00:00.000Z',
+            participantId: 'participant-host',
+            playerLabel: 'Host',
+            removedAt: null,
+            role: 'host'
+          },
+          {
+            joinedAt: '2026-03-15T18:00:05.000Z',
+            participantId: 'participant-guest',
+            playerLabel: 'Guest-join',
+            removedAt: null,
+            role: 'invited'
+          }
+        ],
+        settings: {
+          matchTimerMinutes: 15,
+          maxPlayers: 4,
+          ruleVariants: [],
+          turnTimerSeconds: 45
+        },
+        status: 'active',
+        visibility: 'private'
+      }
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/lobbies/private/join', {
+      body: JSON.stringify({
+        inviteCode: 'INVITE123'
+      }),
+      headers: {
+        'content-type': 'application/json',
+        'x-session-id': 'session-1'
+      },
+      method: 'POST'
+    });
+
+    await expect(
+      joinPrivateLobby({
+        inviteCode: 'MISSING123',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      errorCode: 'INVITE_NOT_FOUND',
+      kind: 'error',
+      message: 'Invite not found.',
+      retryable: false
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/lobbies/private/join', {
+      body: JSON.stringify({
+        inviteCode: 'MISSING123'
+      }),
+      headers: {
+        'content-type': 'application/json',
+        'x-guest-session-id': 'guest-1',
+        'x-player-role': 'guest_user'
+      },
+      method: 'POST'
+    });
+  });
+
+  it('returns an auth error locally and throws on unexpected join statuses', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ message: 'unexpected join' }), {
+        status: 418
+      })
+    );
+
+    await expect(
+      joinPrivateLobby({
+        inviteCode: 'INVITE123',
+        sessionContext: null
+      })
+    ).resolves.toEqual({
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before joining a private lobby.'
+    });
+
+    await expect(
+      joinPrivateLobby({
+        inviteCode: 'INVITE123',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected private lobby join response/i);
+  });
+
+  it('maps private-lobby state polling, invitee leave, and host close operations', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            graceWindowSeconds: 600,
+            hostParticipantId: 'participant-host',
+            idempotencyWindowSeconds: 30,
+            inviteCode: 'INVITE123',
+            inviteExpiresAt: '2026-03-16T18:00:00.000Z',
+            inviteLink: 'http://localhost:5173/lobbies/join/INVITE123',
+            lobbyId: 'LOBBY123',
+            participants: [],
+            settings: {
+              matchTimerMinutes: 15,
+              maxPlayers: 4,
+              ruleVariants: [],
+              turnTimerSeconds: 45
+            },
+            status: 'active',
+            visibility: 'private'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'LOBBY_EXPIRED',
+            message: 'The private lobby expired before the host reconnected.',
+            retryable: false
+          }),
+          {
+            status: 409
+          }
+        )
+      );
+
+    await expect(
+      getPrivateLobbyState({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-host',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'success',
+      lobby: {
+        graceWindowSeconds: 600,
+        hostParticipantId: 'participant-host',
+        idempotencyWindowSeconds: 30,
+        inviteCode: 'INVITE123',
+        inviteExpiresAt: '2026-03-16T18:00:00.000Z',
+        inviteLink: 'http://localhost:5173/lobbies/join/INVITE123',
+        lobbyId: 'LOBBY123',
+        participants: [],
+        settings: {
+          matchTimerMinutes: 15,
+          maxPlayers: 4,
+          ruleVariants: [],
+          turnTimerSeconds: 45
+        },
+        status: 'active',
+        visibility: 'private'
+      }
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/lobbies/private/LOBBY123/state?participantId=participant-host',
+      {
+        headers: {
+          'x-session-id': 'session-1'
+        },
+        method: 'GET'
+      }
+    );
+
+    await expect(
+      leavePrivateLobby({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-guest',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'success'
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/lobbies/private/LOBBY123/participants/participant-guest', {
+      headers: {
+        'x-guest-session-id': 'guest-1',
+        'x-player-role': 'guest_user'
+      },
+      method: 'DELETE'
+    });
+
+    await expect(
+      closePrivateLobby({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      kind: 'success'
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/lobbies/private/LOBBY123', {
+      headers: {
+        'x-session-id': 'session-1'
+      },
+      method: 'DELETE'
+    });
+
+    await expect(
+      getPrivateLobbyState({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-host',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      errorCode: 'LOBBY_EXPIRED',
+      kind: 'error',
+      message: 'The private lobby expired before the host reconnected.',
+      retryable: false
     });
   });
 

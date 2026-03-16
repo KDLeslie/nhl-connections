@@ -1,13 +1,16 @@
 /* Purpose: Map private-lobby API responses into stable UI-friendly result unions for UC-17. */
-import { deleteJson, postJson } from './apiClient';
+import { deleteJson, getJson, postJson } from './apiClient';
+import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
 import type {
   PrivateLobbyConnectPayload,
   PrivateLobbyErrorResult,
   PrivateLobbyFieldError,
   PrivateLobbyInvitePayload,
+  PrivateLobbyJoinPayload,
   PrivateLobbySettings,
   PrivateLobbySummary
 } from '../types/lobby';
+import type { ProfileSessionContext } from './profileApiClient';
 
 interface PrivateLobbyErrorPayload {
   errorCode: string;
@@ -17,7 +20,40 @@ interface PrivateLobbyErrorPayload {
   retryable?: boolean;
 }
 
-const errorStatuses = new Set([400, 401, 403, 404, 409, 429, 503]);
+const errorStatuses = new Set([400, 401, 403, 404, 409, 410, 429, 503]);
+
+function createJoinHeaders(sessionContext: ProfileSessionContext): Record<string, string> {
+  if (sessionContext.playerType === 'registered_user') {
+    return {
+      'x-session-id': sessionContext.sessionId
+    };
+  }
+
+  return {
+    'x-guest-session-id': sessionContext.guestSessionId,
+    'x-player-role': 'guest_user'
+  };
+}
+
+function buildStateEndpoint(lobbyId: string, participantId: string) {
+  const encodedLobbyId = encodeURIComponent(lobbyId);
+  const encodedParticipantId = encodeURIComponent(participantId);
+
+  return `${PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.state.replace(':lobbyId', encodedLobbyId)}?participantId=${encodedParticipantId}`;
+}
+
+function buildCloseEndpoint(lobbyId: string) {
+  return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.close.replace(
+    ':lobbyId',
+    encodeURIComponent(lobbyId)
+  );
+}
+
+function buildLeaveEndpoint(lobbyId: string, participantId: string) {
+  return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.leaveParticipant
+    .replace(':lobbyId', encodeURIComponent(lobbyId))
+    .replace(':participantId', encodeURIComponent(participantId));
+}
 
 function mapError(
   status: number,
@@ -50,7 +86,7 @@ export async function createPrivateLobby({
   settings: PrivateLobbySettings;
 }): Promise<PrivateLobbyErrorResult | { kind: 'success'; lobby: PrivateLobbySummary }> {
   const response = await postJson<PrivateLobbyErrorPayload | PrivateLobbySummary>(
-    '/api/lobbies/private',
+    PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.create,
     {
       settings
     },
@@ -86,7 +122,7 @@ export async function connectPrivateLobby({
   sessionId: string;
 }): Promise<PrivateLobbyErrorResult | { kind: 'success'; lobby: PrivateLobbyConnectPayload }> {
   const response = await postJson<PrivateLobbyConnectPayload | PrivateLobbyErrorPayload>(
-    `/api/lobbies/private/${lobbyId}/connect`,
+    PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.connect.replace(':lobbyId', encodeURIComponent(lobbyId)),
     {},
     {
       'x-session-id': sessionId
@@ -109,6 +145,47 @@ export async function connectPrivateLobby({
 }
 
 /**
+ * Join a private lobby with a shareable invite code.
+ */
+export async function joinPrivateLobby({
+  inviteCode,
+  sessionContext
+}: {
+  inviteCode: string;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PrivateLobbyErrorResult | { kind: 'success'; lobby: PrivateLobbyJoinPayload }> {
+  if (!sessionContext) {
+    return {
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before joining a private lobby.'
+    };
+  }
+
+  const response = await postJson<PrivateLobbyJoinPayload | PrivateLobbyErrorPayload>(
+    PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.join,
+    {
+      inviteCode
+    },
+    createJoinHeaders(sessionContext)
+  );
+
+  if (response.status === 200) {
+    return {
+      kind: 'success',
+      lobby: response.data as PrivateLobbyJoinPayload
+    };
+  }
+
+  const error = mapError(response.status, response.data as PrivateLobbyErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected private lobby join response received from the server.');
+}
+
+/**
  * Regenerate the invite credentials for an existing private lobby.
  */
 export async function regeneratePrivateLobbyInvite({
@@ -119,7 +196,10 @@ export async function regeneratePrivateLobbyInvite({
   sessionId: string;
 }): Promise<PrivateLobbyErrorResult | { invite: PrivateLobbyInvitePayload; kind: 'success' }> {
   const response = await postJson<PrivateLobbyInvitePayload | PrivateLobbyErrorPayload>(
-    `/api/lobbies/private/${lobbyId}/invite/regenerate`,
+    PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.regenerateInvite.replace(
+      ':lobbyId',
+      encodeURIComponent(lobbyId)
+    ),
     {},
     {
       'x-session-id': sessionId
@@ -154,7 +234,7 @@ export async function removePrivateLobbyParticipant({
   sessionId: string;
 }): Promise<PrivateLobbyErrorResult | { kind: 'success' }> {
   const response = await deleteJson<PrivateLobbyErrorPayload>(
-    `/api/lobbies/private/${lobbyId}/participants/${participantId}`,
+    buildLeaveEndpoint(lobbyId, participantId),
     {
       'x-session-id': sessionId
     }
@@ -172,4 +252,111 @@ export async function removePrivateLobbyParticipant({
   }
 
   throw new Error('Unexpected private lobby remove response received from the server.');
+}
+
+/**
+ * Read the latest private-lobby state snapshot for an active participant.
+ */
+export async function getPrivateLobbyState({
+  lobbyId,
+  participantId,
+  sessionContext
+}: {
+  lobbyId: string;
+  participantId: string;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PrivateLobbyErrorResult | { kind: 'success'; lobby: PrivateLobbySummary }> {
+  if (!sessionContext) {
+    return {
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before reading private lobby state.'
+    };
+  }
+
+  const response = await getJson<PrivateLobbySummary | PrivateLobbyErrorPayload>(
+    buildStateEndpoint(lobbyId, participantId),
+    createJoinHeaders(sessionContext)
+  );
+
+  if (response.status === 200) {
+    return {
+      kind: 'success',
+      lobby: response.data as PrivateLobbySummary
+    };
+  }
+
+  const error = mapError(response.status, response.data as PrivateLobbyErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected private lobby state response received from the server.');
+}
+
+/**
+ * Leave a private lobby as an invited participant.
+ */
+export async function leavePrivateLobby({
+  lobbyId,
+  participantId,
+  sessionContext
+}: {
+  lobbyId: string;
+  participantId: string;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PrivateLobbyErrorResult | { kind: 'success' }> {
+  if (!sessionContext) {
+    return {
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before leaving a private lobby.'
+    };
+  }
+
+  const response = await deleteJson<PrivateLobbyErrorPayload>(
+    buildLeaveEndpoint(lobbyId, participantId),
+    createJoinHeaders(sessionContext)
+  );
+
+  if (response.status === 204) {
+    return {
+      kind: 'success'
+    };
+  }
+
+  const error = mapError(response.status, response.data as PrivateLobbyErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected private lobby leave response received from the server.');
+}
+
+/**
+ * Close a private lobby as the host.
+ */
+export async function closePrivateLobby({
+  lobbyId,
+  sessionId
+}: {
+  lobbyId: string;
+  sessionId: string;
+}): Promise<PrivateLobbyErrorResult | { kind: 'success' }> {
+  const response = await deleteJson<PrivateLobbyErrorPayload>(buildCloseEndpoint(lobbyId), {
+    'x-session-id': sessionId
+  });
+
+  if (response.status === 204) {
+    return {
+      kind: 'success'
+    };
+  }
+
+  const error = mapError(response.status, response.data as PrivateLobbyErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected private lobby close response received from the server.');
 }

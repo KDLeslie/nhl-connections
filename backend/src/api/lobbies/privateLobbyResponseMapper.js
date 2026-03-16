@@ -38,6 +38,14 @@ export function toPrivateLobbyCreatedResponse(lobby) {
 }
 
 /**
+ * Return the state-poll response payload.
+ * @param {ReturnType<import('../../services/lobbyRepository.js').createLobbyRepository>['getLobby']} lobby
+ */
+export function toPrivateLobbyStateResponse(lobby) {
+  return toPrivateLobbyCreatedResponse(lobby);
+}
+
+/**
  * Return the invite-regenerated response payload.
  * @param {ReturnType<import('../../services/lobbyRepository.js').createLobbyRepository>['getLobby']} lobby
  */
@@ -63,5 +71,23 @@ export function toPrivateLobbyConnectResponse(lobby) {
     participants: getActiveParticipants(lobby),
     recoverable: true,
     status: lobby.status
+  };
+}
+
+/**
+ * Return the invite-join response payload.
+ * @param {ReturnType<import('../../services/lobbyRepository.js').createLobbyRepository>['getLobby']} lobby
+ * @param {{ participantId: string }} options
+ */
+export function toPrivateLobbyJoinResponse(lobby, { participantId }) {
+  return {
+    connectedAt: lobby.connectedAt,
+    hostParticipantId: lobby.hostParticipantId,
+    lobbyId: lobby.lobbyId,
+    participantId,
+    participants: getActiveParticipants(lobby),
+    settings: lobby.settings,
+    status: lobby.status,
+    visibility: lobby.visibility
   };
 }

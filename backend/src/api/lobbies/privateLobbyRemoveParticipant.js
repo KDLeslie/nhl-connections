@@ -1,18 +1,18 @@
-/* Purpose: Expose the UC-17 host moderation API handler for removing invited players before match start. */
+/* Purpose: Expose the private-lobby participant leave/remove API handler for hosts and invitees. */
 
 /**
  * Create the participant-removal handler.
  * @param {{
- *   lobbyParticipantService: ReturnType<import('../../services/lobbyParticipantService.js').createLobbyParticipantService>
+ *   privateLobbyLifecycleService: ReturnType<import('../../services/privateLobbyLifecycleService.js').createPrivateLobbyLifecycleService>
  * }} options
  */
-export function createPrivateLobbyRemoveParticipantHandler({ lobbyParticipantService }) {
+export function createPrivateLobbyRemoveParticipantHandler({ privateLobbyLifecycleService }) {
   return (request, response, next) => {
     try {
-      lobbyParticipantService.removeParticipant({
+      privateLobbyLifecycleService.leaveLobby({
         lobbyId: request.params.lobbyId,
         participantId: request.params.participantId,
-        sessionAccountId: request.authenticatedSession.accountId
+        player: request.privateLobbyPlayer
       });
 
       response.status(204).end();

@@ -3,6 +3,7 @@ import React, { startTransition, useState } from 'react';
 import { RegisterPage } from './components/RegisterPage/RegisterPage';
 import { FriendsPanel } from './components/friends/FriendsPanel';
 import { MatchmakingPage } from './pages/MatchmakingPage';
+import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
 import { PrivateLobbyPage } from './pages/PrivateLobbyPage';
@@ -11,8 +12,18 @@ import { createLobbyInvites, getLobbyInviteFriends } from './services/lobbyInvit
 import type { ProfileSessionContext } from './services/profileApiClient';
 import './app.css';
 
+function readPrivateLobbyInviteCode() {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  const inviteMatch = window.location.pathname.match(/^\/lobbies\/join\/([^/]+)$/i);
+  return inviteMatch ? decodeURIComponent(inviteMatch[1]) : null;
+}
+
 export function App() {
   const [profileSessionContext, setProfileSessionContext] = useState<ProfileSessionContext | null>(null);
+  const inviteCode = readPrivateLobbyInviteCode();
 
   return (
     <main className="app-shell">
@@ -35,6 +46,7 @@ export function App() {
 
       <section className="panel-card">
         <GuestEntryPage
+          initialMode={inviteCode ? 'private_lobby' : 'ranked'}
           onSessionActivated={(session) => {
             startTransition(() => {
               setProfileSessionContext(session);
@@ -50,17 +62,28 @@ export function App() {
         />
       </section>
 
-      <section className="panel-card">
-        <MatchmakingPage sessionContext={profileSessionContext} />
-      </section>
+      {inviteCode ? (
+        <section className="panel-card">
+          <PrivateLobbyInvitePage
+            inviteCode={inviteCode}
+            sessionContext={profileSessionContext}
+          />
+        </section>
+      ) : (
+        <>
+          <section className="panel-card">
+            <MatchmakingPage sessionContext={profileSessionContext} />
+          </section>
 
-      <section className="panel-card">
-        <PrivateLobbyPage
-          loadInviteFriends={getLobbyInviteFriends}
-          sendInvites={createLobbyInvites}
-          sessionContext={profileSessionContext}
-        />
-      </section>
+          <section className="panel-card">
+            <PrivateLobbyPage
+              loadInviteFriends={getLobbyInviteFriends}
+              sendInvites={createLobbyInvites}
+              sessionContext={profileSessionContext}
+            />
+          </section>
+        </>
+      )}
 
       <section className="panel-card">
         <RegisterPage />
@@ -83,13 +106,17 @@ export function App() {
         />
       </section>
 
-      <section className="panel-card">
-        <FriendsPanel sessionContext={profileSessionContext} />
-      </section>
+      {!inviteCode ? (
+        <>
+          <section className="panel-card">
+            <FriendsPanel sessionContext={profileSessionContext} />
+          </section>
 
-      <section className="panel-card">
-        <ProfilePage sessionContext={profileSessionContext} />
-      </section>
+          <section className="panel-card">
+            <ProfilePage sessionContext={profileSessionContext} />
+          </section>
+        </>
+      ) : null}
     </main>
   );
 }

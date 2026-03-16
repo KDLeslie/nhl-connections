@@ -2,7 +2,7 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLobbyEventsClient } from '../services/realtime/lobbyEvents';
 import type { InviteableLobbyFriend } from '../types/lobby';
 import { PrivateLobbyPage, type PrivateLobbyPageProps } from './PrivateLobbyPage';
@@ -91,6 +91,10 @@ function createInviteableFriends(): InviteableLobbyFriend[] {
 }
 
 describe('PrivateLobbyPage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('prompts for a registered session before showing private-lobby creation', () => {
     render(<PrivateLobbyPage sessionContext={null} />);
 
@@ -861,5 +865,80 @@ describe('PrivateLobbyPage', () => {
       expect(screen.getByText(/signed-in registered players/i)).toBeInTheDocument();
     });
     expect(screen.queryByText(/invite delivered/i)).not.toBeInTheDocument();
+  });
+
+  it('polls the latest lobby roster and lets the host stop hosting', async () => {
+    const user = userEvent.setup();
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+    const loadLobbyState = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: {
+        ...createLobbySummary(),
+        participants: [
+          ...createLobbySummary().participants,
+          {
+            joinedAt: '2026-03-15T18:02:00.000Z',
+            participantId: 'participant-new',
+            playerLabel: 'New Friend',
+            removedAt: null,
+            role: 'invited' as const
+          }
+        ],
+        status: 'active' as const
+      }
+    });
+    const closeLobby = vi.fn().mockResolvedValue({
+      kind: 'success'
+    });
+
+    render(
+      <PrivateLobbyPage
+        closeLobby={closeLobby}
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        loadLobbyState={loadLobbyState}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        stateRefreshIntervalMilliseconds={1}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/host connected\. share the invite when ready\./i)).toBeInTheDocument();
+    });
+
+    await waitFor(() => {
+      expect(loadLobbyState).toHaveBeenCalledWith({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-host',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      });
+    });
+    expect(screen.getByText(/players in lobby: 3\/4/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 open slot remaining\./i)).toBeInTheDocument();
+    expect(screen.getByText('New Friend')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /stop hosting/i }));
+    expect(closeLobby).toHaveBeenCalledWith({
+      lobbyId: 'LOBBY123',
+      sessionId: 'session-1'
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/this private lobby is closed/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('INVITE123')).not.toBeInTheDocument();
   });
 });

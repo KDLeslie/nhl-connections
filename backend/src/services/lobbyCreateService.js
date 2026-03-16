@@ -195,6 +195,7 @@ export function createLobbyCreateService({
         joinedAt: now.toISOString(),
         participantId: `participant-${lobbyId}-host`,
         playerLabel: authenticatedSession.accountId,
+        playerId: `account:${authenticatedSession.accountId}`,
         role: LOBBY_PARTICIPANT_ROLES.HOST
       });
       const inviteCredential = inviteCodeService.createInviteCredential({

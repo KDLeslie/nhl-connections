@@ -24,8 +24,18 @@ const DEFAULT_ERRORS = Object.freeze({
     retryable: false,
     status: 409
   },
+  [LOBBY_ERROR_CODES.INVALID_INVITE_CODE]: {
+    message: 'A valid private-lobby invite code is required.',
+    retryable: false,
+    status: 400
+  },
   [LOBBY_ERROR_CODES.INVALID_INVITE_REQUEST]: {
     message: 'The invite request is missing required friend identifiers.',
+    retryable: false,
+    status: 400
+  },
+  [LOBBY_ERROR_CODES.INVALID_PARTICIPANT_ID]: {
+    message: 'A valid lobby participantId is required.',
     retryable: false,
     status: 400
   },
@@ -53,6 +63,11 @@ const DEFAULT_ERRORS = Object.freeze({
     message: 'This lobby no longer allows late joins.',
     retryable: false,
     status: 409
+  },
+  [LOBBY_ERROR_CODES.LOBBY_CLOSE_FORBIDDEN]: {
+    message: 'Only the host may stop hosting this private lobby.',
+    retryable: false,
+    status: 403
   },
   [LOBBY_ERROR_CODES.LOBBY_FULL]: {
     message: 'This lobby is already full.',

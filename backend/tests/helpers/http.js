@@ -470,6 +470,53 @@ export async function postPrivateLobbyCreate(baseUrl, payload, headers = {}) {
 }
 
 /**
+ * Join an existing private lobby by invite code.
+ * @param {import('express').Express} baseUrl
+ * @param {{ inviteCode: string }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postPrivateLobbyJoin(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/lobbies/private/join'
+  });
+}
+
+/**
+ * Read the latest private-lobby state snapshot for an active participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {string} participantId
+ * @param {Record<string, string>} headers
+ */
+export async function getPrivateLobbyState(baseUrl, lobbyId, participantId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/lobbies/private/${lobbyId}/state${createQueryString({ participantId })}`
+  });
+}
+
+/**
+ * Stop hosting a private lobby and close it for all participants.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, string>} headers
+ */
+export async function deletePrivateLobby(baseUrl, lobbyId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'DELETE',
+    url: `/api/lobbies/private/${lobbyId}`
+  });
+}
+
+/**
  * Regenerate an invite for an existing private lobby.
  * @param {import('express').Express} baseUrl
  * @param {string} lobbyId

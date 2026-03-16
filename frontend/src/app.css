@@ -453,7 +453,8 @@ select {
 }
 
 .private-lobby-banner--invite_regenerated,
-.private-lobby-banner--participant_removed {
+.private-lobby-banner--participant_removed,
+.private-lobby-banner--closed {
   border-left-color: #9ad8ff;
 }
 

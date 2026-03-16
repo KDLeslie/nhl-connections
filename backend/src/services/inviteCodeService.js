@@ -18,7 +18,7 @@ function defaultGenerateValue() {
  * }} options
  */
 export function createInviteCodeService({
-  baseUrl = 'https://example.test/lobbies',
+  baseUrl = 'http://localhost:5173/lobbies',
   clock = { now: () => new Date() },
   generateValue = defaultGenerateValue,
   inviteExpiryHours = LOBBY_LIMITS.inviteExpiryHours

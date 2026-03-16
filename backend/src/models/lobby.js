@@ -32,6 +32,7 @@ export function normalizeLobbySettings(settings) {
  *   joinedAt: string,
  *   participantId: string,
  *   playerLabel: string,
+ *   playerId?: string | null,
  *   role: 'host' | 'invited',
  *   removedAt?: string | null
  * }} options
@@ -42,6 +43,7 @@ export function createLobbyParticipant({
   joinedAt,
   participantId,
   playerLabel,
+  playerId = null,
   role,
   removedAt = null
 }) {
@@ -51,6 +53,7 @@ export function createLobbyParticipant({
     joinedAt,
     participantId,
     playerLabel,
+    playerId,
     removedAt,
     role
   };

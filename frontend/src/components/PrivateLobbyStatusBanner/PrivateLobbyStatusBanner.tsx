@@ -9,6 +9,7 @@ export interface PrivateLobbyStatusBannerProps {
 }
 
 const statusHeadings: Record<PrivateLobbyBannerKind, string> = {
+  closed: 'Lobby Closed',
   connected: 'Lobby Ready',
   creating: 'Creating Lobby',
   grace_window: 'Grace Window Active',

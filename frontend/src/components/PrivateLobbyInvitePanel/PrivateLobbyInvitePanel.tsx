@@ -25,7 +25,9 @@ export function PrivateLobbyInvitePanel({
     <section className="private-lobby-card">
       <h2>Invite Access</h2>
       <p className="private-lobby-code">{inviteCode}</p>
-      <p>{inviteLink}</p>
+      <p>
+        <a href={inviteLink}>{inviteLink}</a>
+      </p>
       <p>Expires: {new Date(inviteExpiresAt).toLocaleString()}</p>
       {errorMessage ? <p role="alert">{errorMessage}</p> : null}
       {onRegenerate ? (

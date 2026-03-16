@@ -40,12 +40,11 @@ export function createLobbyInviteRouter({
 }) {
   const router = express.Router();
   const requireRegisteredPlayer = requireRole.requireRole(ROLES.REGISTERED_USER);
-  const rateLimit = lobbyRateLimitMiddleware.limitBySession();
+  const mutationRateLimit = lobbyRateLimitMiddleware.limitBySession();
 
   router.get(
     '/lobbies/:lobbyId/friends',
     requireRegisteredPlayer,
-    rateLimit,
     (request, response, next) => {
       try {
         const friends = lobbyInviteService.listFriends({
@@ -65,7 +64,7 @@ export function createLobbyInviteRouter({
   router.post(
     '/lobbies/:lobbyId/invites',
     requireRegisteredPlayer,
-    rateLimit,
+    mutationRateLimit,
     (request, response, next) => {
       try {
         const result = lobbyInviteService.createInvites({
@@ -87,7 +86,7 @@ export function createLobbyInviteRouter({
   router.post(
     '/lobbies/:lobbyId/invites/:inviteId/accept',
     requireRegisteredPlayer,
-    rateLimit,
+    mutationRateLimit,
     (request, response, next) => {
       try {
         const result = lobbyInviteService.acceptInvite({

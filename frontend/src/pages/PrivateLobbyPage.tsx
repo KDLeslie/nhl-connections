@@ -1,13 +1,16 @@
 /* Purpose: Coordinate the private-lobby host flow, retry handling, and host controls for UC-17. */
 import React, { startTransition, useEffect, useRef, useState } from 'react';
+import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
 import { InviteFriends } from '../components/InviteFriends/InviteFriends';
 import { PrivateLobbyCreateForm } from '../components/PrivateLobbyCreateForm/PrivateLobbyCreateForm';
 import { PrivateLobbyInvitePanel } from '../components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel';
 import { PrivateLobbyParticipants } from '../components/PrivateLobbyParticipants/PrivateLobbyParticipants';
 import { PrivateLobbyStatusBanner } from '../components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner';
 import {
+  closePrivateLobby as closePrivateLobbyRequest,
   connectPrivateLobby as connectPrivateLobbyRequest,
   createPrivateLobby as createPrivateLobbyRequest,
+  getPrivateLobbyState as getPrivateLobbyStateRequest,
   regeneratePrivateLobbyInvite as regeneratePrivateLobbyInviteRequest,
   removePrivateLobbyParticipant as removePrivateLobbyParticipantRequest
 } from '../services/privateLobbyService';
@@ -19,6 +22,7 @@ import type {
   LobbyClientEvent,
   PrivateLobbyBannerKind,
   PrivateLobbyConnectPayload,
+  PrivateLobbyParticipant,
   PrivateLobbySettings,
   PrivateLobbySummary
 } from '../types/lobby';
@@ -38,8 +42,10 @@ async function sendInvitesFallback() {
 }
 
 export interface PrivateLobbyPageProps {
+  closeLobby?: typeof closePrivateLobbyRequest;
   connectLobby?: typeof connectPrivateLobbyRequest;
   loadInviteFriends?: typeof getLobbyInviteFriends;
+  loadLobbyState?: typeof getPrivateLobbyStateRequest;
   createIdempotencyKey?: () => string;
   createLobby?: typeof createPrivateLobbyRequest;
   eventClient?: ReturnType<typeof createLobbyEventsClient>;
@@ -47,6 +53,7 @@ export interface PrivateLobbyPageProps {
   removeParticipant?: typeof removePrivateLobbyParticipantRequest;
   sendInvites?: typeof createLobbyInvites;
   sessionContext?: ProfileSessionContext | null;
+  stateRefreshIntervalMilliseconds?: number;
 }
 
 interface PrivateLobbyBannerState {
@@ -73,19 +80,46 @@ function mergeConnectedLobby(
   };
 }
 
+function countActiveParticipants(participants: PrivateLobbyParticipant[]) {
+  return participants.filter((participant) => participant.removedAt === null).length;
+}
+
+function describeOpenSlots({
+  maxPlayers,
+  participantCount
+}: {
+  maxPlayers: number;
+  participantCount: number;
+}) {
+  const openSlots = Math.max(maxPlayers - participantCount, 0);
+
+  if (openSlots === 0) {
+    return 'Lobby is full.';
+  }
+
+  if (openSlots === 1) {
+    return '1 open slot remaining.';
+  }
+
+  return `${openSlots} open slots remaining.`;
+}
+
 /**
  * Render the private-lobby host flow for registered players.
  */
 export function PrivateLobbyPage({
+  closeLobby = closePrivateLobbyRequest,
   connectLobby = connectPrivateLobbyRequest,
   loadInviteFriends = loadInviteFriendsFallback,
+  loadLobbyState = getPrivateLobbyStateRequest,
   createIdempotencyKey = () => `private-lobby-${Date.now()}`,
   createLobby = createPrivateLobbyRequest,
   eventClient,
   regenerateInvite = regeneratePrivateLobbyInviteRequest,
   removeParticipant = removePrivateLobbyParticipantRequest,
   sendInvites = sendInvitesFallback,
-  sessionContext = null
+  sessionContext = null,
+  stateRefreshIntervalMilliseconds = PRIVATE_LOBBY_FRONTEND_CONFIG.stateRefreshIntervalMilliseconds
 }: PrivateLobbyPageProps) {
   const [banner, setBanner] = useState<PrivateLobbyBannerState>({
     kind: 'needs_auth',
@@ -96,6 +130,7 @@ export function PrivateLobbyPage({
   const [inviteFriends, setInviteFriends] = useState<InviteableLobbyFriend[]>([]);
   const [inviteFriendErrorMessage, setInviteFriendErrorMessage] = useState<string | null>(null);
   const [inviteStatuses, setInviteStatuses] = useState<LobbyInviteStatus[]>([]);
+  const [isClosing, setIsClosing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [isLoadingInviteFriends, setIsLoadingInviteFriends] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
@@ -106,6 +141,13 @@ export function PrivateLobbyPage({
   const latestRegisteredSessionIdRef = useRef<string | null>(
     isRegisteredSession(sessionContext) ? sessionContext.sessionId : null
   );
+  const activeParticipantCount = lobby ? countActiveParticipants(lobby.participants) : 0;
+  const openSlotSummary = lobby
+    ? describeOpenSlots({
+        maxPlayers: lobby.settings.maxPlayers,
+        participantCount: activeParticipantCount
+      })
+    : null;
 
   function isLatestRegisteredSession(sessionId: string) {
     return latestRegisteredSessionIdRef.current === sessionId;
@@ -154,6 +196,73 @@ export function PrivateLobbyPage({
       ? sessionContext.sessionId
       : null;
   }, [sessionContext]);
+
+  useEffect(() => {
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+
+    let cancelled = false;
+    const participantId = lobby.hostParticipantId;
+    const lobbyId = lobby.lobbyId;
+    const activeSessionContext = sessionContext;
+
+    async function refreshLobbyState() {
+      const result = await loadLobbyState({
+        lobbyId,
+        participantId,
+        sessionContext: activeSessionContext
+      });
+      if (cancelled || !isLatestRegisteredSession(activeSessionContext.sessionId)) {
+        return;
+      }
+
+      startTransition(() => {
+        if (result.kind === 'error') {
+          if (result.errorCode === 'LOBBY_EXPIRED' || result.errorCode === 'LOBBY_NOT_FOUND') {
+            setBanner({
+              kind: 'closed',
+              message: 'This private lobby is no longer active. Create another one whenever you are ready.'
+            });
+            setInviteErrorMessage(null);
+            setInviteFriendErrorMessage(null);
+            setInviteFriends([]);
+            setInviteStatuses([]);
+            setLobby(null);
+            return;
+          }
+
+          setBanner({
+            kind: 'recoverable_error',
+            message: result.message,
+            retryAfterSeconds: result.retryAfterSeconds
+          });
+          return;
+        }
+
+        setLobby((currentLobby) => {
+          if (!currentLobby) {
+            return currentLobby;
+          }
+
+          return {
+            ...currentLobby,
+            participants: result.lobby.participants,
+            status: result.lobby.status
+          };
+        });
+      });
+    }
+
+    const intervalId = window.setInterval(() => {
+      void refreshLobbyState();
+    }, stateRefreshIntervalMilliseconds);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [lobby, loadLobbyState, sessionContext, stateRefreshIntervalMilliseconds]);
 
   useEffect(() => {
     if (isRegisteredSession(sessionContext)) {
@@ -446,6 +555,49 @@ export function PrivateLobbyPage({
     }
   }
 
+  async function handleStopHosting() {
+    /* c8 ignore start */
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+    /* c8 ignore stop */
+    const requestedSessionId = sessionContext.sessionId;
+
+    setIsClosing(true);
+    try {
+      const result = await closeLobby({
+        lobbyId: lobby.lobbyId,
+        sessionId: requestedSessionId
+      });
+      if (!isLatestRegisteredSession(requestedSessionId)) {
+        return;
+      }
+
+      startTransition(() => {
+        if (result.kind === 'error') {
+          setBanner({
+            kind: 'recoverable_error',
+            message: result.message,
+            retryAfterSeconds: result.retryAfterSeconds
+          });
+          return;
+        }
+
+        setBanner({
+          kind: 'closed',
+          message: 'This private lobby is closed. Create another one whenever you are ready.'
+        });
+        setInviteErrorMessage(null);
+        setInviteFriendErrorMessage(null);
+        setInviteFriends([]);
+        setInviteStatuses([]);
+        setLobby(null);
+      });
+    } finally {
+      setIsClosing(false);
+    }
+  }
+
   async function handleInviteFriends(friendIds: string[]) {
     /* c8 ignore start */
     if (!lobby || !isRegisteredSession(sessionContext)) {
@@ -529,6 +681,23 @@ export function PrivateLobbyPage({
       ) : null}
       {lobby ? (
         <>
+          <button
+            disabled={isClosing}
+            onClick={() => {
+              void handleStopHosting();
+            }}
+            type="button"
+          >
+            {isClosing ? 'Stopping Host Lobby' : 'Stop Hosting'}
+          </button>
+          <section className="private-lobby-card">
+            <h2>Lobby Status</h2>
+            <p>You are hosting this private lobby.</p>
+            <p>
+              Players in lobby: {activeParticipantCount}/{lobby.settings.maxPlayers}
+            </p>
+            <p>{openSlotSummary}</p>
+          </section>
           <PrivateLobbyInvitePanel
             errorMessage={inviteErrorMessage}
             inviteCode={lobby.inviteCode}

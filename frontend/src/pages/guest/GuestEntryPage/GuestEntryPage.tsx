@@ -11,6 +11,7 @@ import {
 
 export interface GuestEntryPageProps {
   endSession?: (guestSessionId: string) => Promise<{ kind: 'ended' }>;
+  initialMode?: GuestMode;
   onSessionActivated?: (session: { guestSessionId: string; playerType: 'guest_user' }) => void;
   onSessionCleared?: () => void;
   retrySession?: (
@@ -55,6 +56,7 @@ export interface GuestEntryPageProps {
  */
 export function GuestEntryPage({
   endSession = endGuestSession,
+  initialMode = 'ranked',
   onSessionActivated,
   onSessionCleared,
   retrySession = retryGuestSessionStart,
@@ -65,7 +67,7 @@ export function GuestEntryPage({
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [safeRetryState, setSafeRetryState] = useState<GuestSessionSafeRetryResult | null>(null);
-  const [selectedMode, setSelectedMode] = useState<GuestMode>('ranked');
+  const [selectedMode, setSelectedMode] = useState<GuestMode>(initialMode);
 
   async function handleStartGuestSession() {
     setIsBusy(true);

@@ -996,16 +996,17 @@ test('lobby error catalog rejects unknown codes and route handlers forward servi
 
   const participantFailure = new Error('participant failure');
   const participantHandler = createPrivateLobbyRemoveParticipantHandler({
-    lobbyParticipantService: {
-      removeParticipant() {
+    privateLobbyLifecycleService: {
+      leaveLobby() {
         throw participantFailure;
       }
     }
   });
   participantHandler(
     {
-      authenticatedSession: {
-        accountId: 'account-1'
+      privateLobbyPlayer: {
+        accountId: 'account-1',
+        role: 'registered_user'
       },
       params: {
         lobbyId: 'LOBBY-HANDLER',

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { PrivateLobbyStatusBanner } from './PrivateLobbyStatusBanner';
 
 describe('PrivateLobbyStatusBanner', () => {
-  it('renders needs-auth, recoverable-error, and connected variants', () => {
+  it('renders needs-auth, recoverable-error, connected, and closed variants', () => {
     const { rerender } = render(
       <PrivateLobbyStatusBanner
         kind="needs_auth"
@@ -35,6 +35,17 @@ describe('PrivateLobbyStatusBanner', () => {
     );
     expect(screen.getByTestId('private-lobby-status-banner')).toHaveTextContent(
       'Host connected. Share the invite when ready.'
+    );
+
+    rerender(
+      <PrivateLobbyStatusBanner
+        kind="closed"
+        message="The host closed this private lobby."
+      />
+    );
+    expect(screen.getByTestId('private-lobby-status-banner')).toHaveTextContent('Lobby Closed');
+    expect(screen.getByTestId('private-lobby-status-banner')).toHaveTextContent(
+      'The host closed this private lobby.'
     );
   });
 });

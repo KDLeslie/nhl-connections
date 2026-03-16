@@ -2,9 +2,12 @@
 import express from 'express';
 import { ROLES } from '../../security/roles.js';
 import { createPrivateLobbyConnectHandler } from './privateLobbyConnect.js';
+import { createPrivateLobbyCloseHandler } from './privateLobbyClose.js';
 import { createPrivateLobbyCreateHandler } from './privateLobbyCreate.js';
 import { createPrivateLobbyInviteRegenerateHandler } from './privateLobbyInviteRegenerate.js';
+import { createPrivateLobbyJoinHandler } from './privateLobbyJoin.js';
 import { createPrivateLobbyRemoveParticipantHandler } from './privateLobbyRemoveParticipant.js';
+import { createPrivateLobbyStateHandler } from './privateLobbyState.js';
 
 /**
  * Create the router for UC-17 private-lobby endpoints.
@@ -13,7 +16,10 @@ import { createPrivateLobbyRemoveParticipantHandler } from './privateLobbyRemove
  *   lobbyConnectService: ReturnType<import('../../services/lobbyConnectService.js').createLobbyConnectService>,
  *   lobbyCreateService: ReturnType<import('../../services/lobbyCreateService.js').createLobbyCreateService>,
  *   lobbyInviteService: ReturnType<import('../../services/lobbyInviteService.js').createLobbyInviteService>,
- *   lobbyParticipantService: ReturnType<import('../../services/lobbyParticipantService.js').createLobbyParticipantService>,
+ *   privateLobbyLifecycleService: ReturnType<import('../../services/privateLobbyLifecycleService.js').createPrivateLobbyLifecycleService>,
+ *   privateLobbyAccessGuard: ReturnType<import('../middleware/privateLobbyAccess.js').createPrivateLobbyAccessGuard>,
+ *   privateLobbyJoinService: ReturnType<import('../../services/privateLobbyJoinService.js').createPrivateLobbyJoinService>,
+ *   privateLobbyStateService: ReturnType<import('../../services/privateLobbyStateService.js').createPrivateLobbyStateService>,
  *   lobbyRateLimitMiddleware: ReturnType<import('../middleware/lobbyRateLimit.js').createLobbyRateLimitMiddleware>,
  *   requireRole: ReturnType<import('../middleware/requireRole.js').createRequireRole>
  * }} options
@@ -23,13 +29,17 @@ export function createPrivateLobbyRouter({
   lobbyConnectService,
   lobbyCreateService,
   lobbyInviteService,
-  lobbyParticipantService,
+  privateLobbyLifecycleService,
+  privateLobbyAccessGuard,
+  privateLobbyJoinService,
+  privateLobbyStateService,
   lobbyRateLimitMiddleware,
   requireRole
 }) {
   const router = express.Router();
   const requireRegisteredHost = requireRole.requireRole(ROLES.REGISTERED_USER);
-  const rateLimit = lobbyRateLimitMiddleware.limitBySession();
+  const requireJoinAccess = privateLobbyAccessGuard.requireJoinAccess();
+  const mutationRateLimit = lobbyRateLimitMiddleware.limitBySession();
   const createHandler = createPrivateLobbyCreateHandler({
     lobbyCreateService
   });
@@ -37,35 +47,59 @@ export function createPrivateLobbyRouter({
     lobbyInviteService
   });
   const removeParticipantHandler = createPrivateLobbyRemoveParticipantHandler({
-    lobbyParticipantService
+    privateLobbyLifecycleService
+  });
+  const closeHandler = createPrivateLobbyCloseHandler({
+    privateLobbyLifecycleService
+  });
+  const joinHandler = createPrivateLobbyJoinHandler({
+    privateLobbyJoinService
+  });
+  const stateHandler = createPrivateLobbyStateHandler({
+    privateLobbyStateService
   });
   const connectHandler = createPrivateLobbyConnectHandler({
     lobbyConnectService
   });
 
   router.post(
+    '/lobbies/private/join',
+    requireJoinAccess,
+    mutationRateLimit,
+    joinHandler
+  );
+  router.post(
     '/lobbies/private',
     requireRegisteredHost,
     idempotencyKeyMiddleware.attach(),
-    rateLimit,
+    mutationRateLimit,
     createHandler
+  );
+  router.get(
+    '/lobbies/private/:lobbyId/state',
+    requireJoinAccess,
+    stateHandler
   );
   router.post(
     '/lobbies/private/:lobbyId/invite/regenerate',
     requireRegisteredHost,
-    rateLimit,
+    mutationRateLimit,
     regenerateHandler
   );
   router.delete(
-    '/lobbies/private/:lobbyId/participants/:participantId',
+    '/lobbies/private/:lobbyId',
     requireRegisteredHost,
-    rateLimit,
+    closeHandler
+  );
+  router.delete(
+    '/lobbies/private/:lobbyId/participants/:participantId',
+    requireJoinAccess,
     removeParticipantHandler
   );
   router.post(
     '/lobbies/private/:lobbyId/connect',
     requireRegisteredHost,
-    rateLimit,
+    mutationRateLimit,
     connectHandler
   );
 
