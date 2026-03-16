@@ -92,5 +92,8 @@ export function errorHandler(error, _request, response, next) {
   // Keep the four-argument signature so Express recognizes this as error middleware.
   void next;
   const { status, body } = toErrorResponse(error);
+  if (error instanceof ApiError && typeof error.retryAfterSeconds === 'number') {
+    response.setHeader('Retry-After', String(error.retryAfterSeconds));
+  }
   response.status(status).json(body);
 }

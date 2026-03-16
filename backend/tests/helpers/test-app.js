@@ -66,6 +66,7 @@ export function createTestApp(options = {}) {
   const guestContext = app.locals.guestContext;
   const lobbyContext = app.locals.lobbyContext;
   const friendsContext = app.locals.friendsContext;
+  const directMessagesContext = app.locals.directMessagesContext;
   const profileContext = app.locals.profileContext;
   const graphContext = app.locals.graphContext;
   const datasetRefreshContext = app.locals.datasetRefreshContext;
@@ -87,6 +88,7 @@ export function createTestApp(options = {}) {
       profile: profileContext,
       guest: guestContext,
       friends: friendsContext,
+      directMessages: directMessagesContext,
       lobby: lobbyContext,
       datasetRefresh: {
         config: datasetRefreshContext.config,
@@ -97,6 +99,7 @@ export function createTestApp(options = {}) {
       validation: validationContext,
       models: {
         ...authContext.models,
+        ...directMessagesContext.repositories,
         ...friendsContext.repositories,
         ...profileContext.models,
         ...registrationContext.models,
@@ -104,6 +107,7 @@ export function createTestApp(options = {}) {
       },
       services: {
         ...authContext.services,
+        ...directMessagesContext.services,
         ...friendsContext.services,
         ...graphContext.services,
         ...validationContext.services,

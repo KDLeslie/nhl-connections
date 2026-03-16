@@ -4,12 +4,19 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FriendsPanel } from '../../src/components/friends/FriendsPanel';
+import type { FriendsSummarySuccessResult } from '../../src/services/friendsClient';
+import type { LobbyInviteAcceptPayload, LobbyInviteErrorResult } from '../../src/types/lobby';
 
-function createSummary(overrides: Partial<{
-  friends: Array<Record<string, unknown>>;
-  incomingRequests: Array<Record<string, unknown>>;
-  outgoingRequests: Array<Record<string, unknown>>;
-}> = {}) {
+type LobbyInviteAcceptResult =
+  | LobbyInviteErrorResult
+  | {
+      invite: LobbyInviteAcceptPayload;
+      kind: 'success';
+    };
+
+function createSummary(
+  overrides: Partial<Omit<FriendsSummarySuccessResult, 'kind'>> = {}
+): FriendsSummarySuccessResult {
   return {
     friends: [],
     incomingRequests: [],
@@ -564,8 +571,8 @@ describe('FriendsPanel', () => {
   });
 
   it('ignores a late summary response after the session resets', async () => {
-    let resolveDeferred: ((value: ReturnType<typeof createSummary>) => void) | null = null;
-    const deferred = new Promise<ReturnType<typeof createSummary>>((resolve) => {
+    let resolveDeferred: ((value: FriendsSummarySuccessResult) => void) | undefined;
+    const deferred = new Promise<FriendsSummarySuccessResult>((resolve) => {
       resolveDeferred = resolve;
     });
     const loadSummary = vi.fn(() => deferred);
@@ -580,19 +587,21 @@ describe('FriendsPanel', () => {
     );
 
     rerender(<FriendsPanel loadSummary={loadSummary} sessionContext={null} />);
-    resolveDeferred?.(
-      createSummary({
-        friends: [
-          {
-            activity: null,
-            isOnline: true,
-            lastSeenAt: null,
-            userId: 'late-friend',
-            username: 'late_friend'
-          }
-        ]
-      })
-    );
+    if (resolveDeferred) {
+      resolveDeferred(
+        createSummary({
+          friends: [
+            {
+              activity: null,
+              isOnline: true,
+              lastSeenAt: null,
+              userId: 'late-friend',
+              username: 'late_friend'
+            }
+          ]
+        })
+      );
+    }
 
     await waitFor(() => {
       expect(screen.getByTestId('friends-panel-placeholder')).toBeInTheDocument();
@@ -601,8 +610,8 @@ describe('FriendsPanel', () => {
   });
 
   it('ignores a late summary failure after the session resets', async () => {
-    let rejectDeferred: ((reason?: unknown) => void) | null = null;
-    const deferred = new Promise<ReturnType<typeof createSummary>>((_, reject) => {
+    let rejectDeferred: ((reason?: unknown) => void) | undefined;
+    const deferred = new Promise<FriendsSummarySuccessResult>((_, reject) => {
       rejectDeferred = reject;
     });
     const loadSummary = vi.fn(() => deferred);
@@ -617,7 +626,9 @@ describe('FriendsPanel', () => {
     );
 
     rerender(<FriendsPanel loadSummary={loadSummary} sessionContext={null} />);
-    rejectDeferred?.(new Error('summary boom'));
+    if (rejectDeferred) {
+      rejectDeferred(new Error('summary boom'));
+    }
 
     await waitFor(() => {
       expect(screen.getByTestId('friends-panel-placeholder')).toBeInTheDocument();
@@ -626,7 +637,7 @@ describe('FriendsPanel', () => {
   });
 
   it('ignores a late lobby-invite failure after the session resets', async () => {
-    let rejectDeferred: ((reason?: unknown) => void) | null = null;
+    let rejectDeferred: ((reason?: unknown) => void) | undefined;
     const deferred = new Promise<{ invites: []; kind: 'success' }>((_, reject) => {
       rejectDeferred = reject;
     });
@@ -643,7 +654,9 @@ describe('FriendsPanel', () => {
     );
 
     rerender(<FriendsPanel loadLobbyInvites={loadLobbyInvites} loadSummary={() => Promise.resolve(createSummary())} sessionContext={null} />);
-    rejectDeferred?.(new Error('invite boom'));
+    if (rejectDeferred) {
+      rejectDeferred(new Error('invite boom'));
+    }
 
     await waitFor(() => {
       expect(screen.getByTestId('friends-panel-placeholder')).toBeInTheDocument();
@@ -959,12 +972,10 @@ describe('FriendsPanel', () => {
 
   it('ignores stale invite refresh results after the session changes during an accept flow', async () => {
     const user = userEvent.setup();
-    let resolveAcceptLobbyInvite:
-      | ((value: Awaited<ReturnType<NonNullable<Parameters<typeof FriendsPanel>[0]['acceptLobbyInvite']>>>) => void)
-      | null = null;
+    let resolveAcceptLobbyInvite: ((value: LobbyInviteAcceptResult) => void) | undefined;
     const acceptLobbyInvite = vi.fn().mockImplementation(
       () =>
-        new Promise((resolve) => {
+        new Promise<LobbyInviteAcceptResult>((resolve) => {
           resolveAcceptLobbyInvite = resolve;
         })
     );
@@ -1025,11 +1036,13 @@ describe('FriendsPanel', () => {
 
     expect(await screen.findByTestId('private-lobby-invites-empty')).toBeInTheDocument();
 
-    resolveAcceptLobbyInvite?.({
-      errorCode: 'INVITE_EXPIRED',
-      kind: 'error',
-      message: 'Invite expired.'
-    });
+    if (resolveAcceptLobbyInvite) {
+      resolveAcceptLobbyInvite({
+        errorCode: 'INVITE_EXPIRED',
+        kind: 'error',
+        message: 'Invite expired.'
+      });
+    }
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/invite expired/i);
     expect(screen.queryByText(/stale invite refresh should be ignored\./i)).not.toBeInTheDocument();

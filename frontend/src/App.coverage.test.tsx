@@ -66,11 +66,17 @@ describe('App coverage guards', () => {
         return <section>Friends</section>;
       }
     }));
+    vi.doMock('./pages/FriendsDirectMessagesPage', () => ({
+      FriendsDirectMessagesPage() {
+        return <section>Direct Messages</section>;
+      }
+    }));
 
     const { App } = await import('./App');
     const markup = renderToStaticMarkup(<App />);
 
     expect(markup).toContain('Friends');
+    expect(markup).toContain('Direct Messages');
     expect(markup).toContain('Matchmaking');
   });
 });

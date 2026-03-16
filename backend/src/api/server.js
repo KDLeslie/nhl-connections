@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
+import { createDirectMessagesRouter } from './directMessages/index.js';
 import { createFriendsRouter } from './friends/friendsRoutes.js';
 import { createLobbyChatRouter } from './lobby/index.js';
 import { createLobbyInviteRouter } from './lobbyInviteRoutes.js';
@@ -33,11 +34,13 @@ import { createGuestAuthzGuard } from './guest/guestAuthzGuard.js';
 import { createGuestSessionRouter } from './guest/guestSessionRoutes.js';
 import { createValidationRelationshipRouter } from './internal/validation-relationship-routes.js';
 import { createProfileRouter } from './profileRoutes.js';
+import { createDirectMessageAccessGuard } from '../auth/directMessageAccessGuard.js';
 import { createRequireLobbyParticipant } from '../auth/requireLobbyParticipant.js';
 import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSession.js';
 import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
 import { createMfaChallengeModel } from '../models/auth/MfaChallenge.js';
 import { createRegisteredPlayerAccountModel } from '../models/auth/RegisteredPlayerAccount.js';
+import { createDirectMessageRetentionPolicy } from '../models/directMessages/DirectMessageRetentionPolicy.js';
 import { createRegistrationRouter } from './routes/registration.routes.js';
 import { createGuestOperationalEventModel } from '../models/guest/guestOperationalEventModel.js';
 import { createGuestSessionModel } from '../models/guest/guestSessionModel.js';
@@ -57,6 +60,14 @@ import { createGuestRealtimeIntegrityService } from '../services/guest/guestReal
 import { createGuestSessionManager } from '../services/guest/guestSessionManager.js';
 import { createGuestStartFlowService } from '../services/guest/guestStartFlowService.js';
 import { createCanonicalPlayerIdentityResolutionService } from '../services/canonical-player-identity-resolution-service.js';
+import { createDirectMessageModerationRepository } from '../services/directMessages/directMessageModerationRepository.js';
+import { createDirectMessageModerationService } from '../services/directMessages/directMessageModerationService.js';
+import { createDirectMessagePermissionService } from '../services/directMessages/directMessagePermissionService.js';
+import { createDirectMessageRateLimitService } from '../services/directMessages/directMessageRateLimitService.js';
+import { createDirectMessageRepository } from '../services/directMessages/directMessageRepository.js';
+import { createDirectMessageRetentionService } from '../services/directMessages/directMessageRetentionService.js';
+import { createDirectMessageService } from '../services/directMessages/directMessageService.js';
+import { createSendIdempotencyRepository } from '../services/directMessages/sendIdempotencyRepository.js';
 import { createGraphIngestionService } from '../services/graph-ingestion-service.js';
 import { createGraphMaintenanceObservabilityService } from '../services/graph-maintenance-observability-service.js';
 import { createGraphMaintenanceRequestValidator } from '../services/graph-maintenance-request-validator.js';
@@ -74,6 +85,8 @@ import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIn
 import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
 import { createConnectionMetadataChannel } from '../realtime/connectionMetadataChannel.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
+import { createDirectMessageBroadcaster } from '../realtime/directMessages/directMessageBroadcaster.js';
+import { createDirectMessageChannel } from '../realtime/directMessages/directMessageChannel.js';
 import { createFriendPresenceService } from '../services/friendPresenceService.js';
 import { createFriendRequestNotifier } from '../notifications/friendRequestNotifier.js';
 import { createInviteCodeService } from '../services/inviteCodeService.js';
@@ -173,6 +186,16 @@ function createClock(options = {}) {
 }
 
 /**
+ * Parse a positive integer environment value with a stable fallback.
+ * @param {string | undefined} rawValue
+ * @param {number} fallback
+ */
+function parsePositiveInteger(rawValue, fallback) {
+  const parsed = Number(rawValue);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/**
  * Build the Express application with all registration dependencies wired together.
  * @param {{
  *   databasePath?: string,
@@ -183,6 +206,9 @@ function createClock(options = {}) {
  *   testControls?: {
  *     afterGuestStartFailure?: () => void,
  *     authVerifyPasswordImplementation?: (storedHash: string, password: string) => Promise<boolean>,
+ *     directMessageHistoryFailuresRemaining?: number,
+ *     directMessageModerationUnavailableRemaining?: number,
+ *     directMessageStorageFailuresRemaining?: number,
  *     datasetRefreshSource?: {
  *       fetchFailuresRemaining?: number,
  *       forceIntegrityFailure?: boolean,
@@ -218,6 +244,25 @@ export function createApp(options = {}) {
   const authPolicy = getAuthPolicy();
   const datasetRefreshEnv = getDatasetRefreshEnv();
   const graphMaintenanceConfig = getGraphMaintenanceConfig();
+  const directMessagePolicy = createDirectMessageRetentionPolicy({
+    dedupeWindowSeconds: parsePositiveInteger(
+      process.env.DIRECT_MESSAGES_DEDUPE_WINDOW_SECONDS,
+      600
+    ),
+    maxMessageLength: parsePositiveInteger(
+      process.env.DIRECT_MESSAGES_MAX_MESSAGE_LENGTH,
+      500
+    ),
+    rateLimitMaxAccepted: parsePositiveInteger(
+      process.env.DIRECT_MESSAGES_RATE_LIMIT_MAX_ACCEPTED,
+      20
+    ),
+    rateLimitWindowSeconds: parsePositiveInteger(
+      process.env.DIRECT_MESSAGES_RATE_LIMIT_WINDOW_SECONDS,
+      60
+    ),
+    retentionDays: parsePositiveInteger(process.env.DIRECT_MESSAGES_RETENTION_DAYS, 365)
+  });
   const securityEventLogger = options.securityEventLogger ?? createSecurityEventLogger();
   const authOperationalEventLogger =
     options.authOperationalEventLogger ?? createAuthOperationalEventLogger();
@@ -388,6 +433,58 @@ export function createApp(options = {}) {
   const friendsIdempotencyService = createFriendsIdempotencyService({
     clock,
     db
+  });
+  const directMessageRepository = createDirectMessageRepository({
+    db,
+    testControls: options.testControls
+  });
+  const sendIdempotencyRepository = createSendIdempotencyRepository({
+    db
+  });
+  const directMessageModerationRepository = createDirectMessageModerationRepository({
+    db
+  });
+  const directMessageRateLimitService = createDirectMessageRateLimitService({
+    clock,
+    directMessageRepository,
+    policy: directMessagePolicy
+  });
+  const directMessageRetentionService = createDirectMessageRetentionService({
+    clock,
+    directMessageRepository,
+    policy: directMessagePolicy
+  });
+  const directMessagePermissionService = createDirectMessagePermissionService({
+    friendshipRepository,
+    playerAccountModel
+  });
+  const directMessageModerationService = createDirectMessageModerationService({
+    directMessageModerationRepository,
+    moderationEnabled:
+      String(process.env.DIRECT_MESSAGES_MODERATION_ENABLED ?? 'true').toLowerCase() !== 'false',
+    policy: directMessagePolicy,
+    testControls: options.testControls
+  });
+  const directMessageBroadcaster = createDirectMessageBroadcaster();
+  const directMessageService = createDirectMessageService({
+    authenticatedSessionModel,
+    clock,
+    db,
+    directMessageBroadcaster,
+    directMessageModerationService,
+    directMessagePermissionService,
+    directMessageRateLimitService,
+    directMessageRepository,
+    directMessageRetentionService,
+    policy: directMessagePolicy,
+    sendIdempotencyRepository
+  });
+  const directMessageChannel = createDirectMessageChannel({
+    directMessageBroadcaster,
+    directMessageService
+  });
+  const directMessageAccessGuard = createDirectMessageAccessGuard({
+    authenticatedSessionModel
   });
   const lobbyErrorCatalog = createLobbyErrorCatalog();
   const lobbyEventsPublisher = createLobbyEventsPublisher();
@@ -772,6 +869,11 @@ export function createApp(options = {}) {
     profileSessionValidationService,
     profileSummaryService
   }));
+  app.use('/api', createDirectMessagesRouter({
+    directMessageAccessGuard,
+    directMessageModerationService,
+    directMessageService
+  }));
   app.use('/api', createFriendsRouter({
     friendRemoveService,
     friendRequestResponseService,
@@ -965,6 +1067,29 @@ export function createApp(options = {}) {
       friendsLimitPolicy,
       friendsListService,
       friendsMetrics
+    }
+  };
+  app.locals.directMessagesContext = {
+    access: {
+      directMessageAccessGuard
+    },
+    clock,
+    policy: directMessagePolicy,
+    realtime: {
+      directMessageBroadcaster,
+      directMessageChannel
+    },
+    repositories: {
+      directMessageModerationRepository,
+      directMessageRepository,
+      sendIdempotencyRepository
+    },
+    services: {
+      directMessageModerationService,
+      directMessagePermissionService,
+      directMessageRateLimitService,
+      directMessageRetentionService,
+      directMessageService
     }
   };
   app.locals.graphContext = {

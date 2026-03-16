@@ -231,6 +231,32 @@ vi.mock('./components/friends/FriendsPanel', () => ({
   }
 }));
 
+vi.mock('./pages/FriendsDirectMessagesPage', () => ({
+  FriendsDirectMessagesPage({
+    sessionContext
+  }: {
+    sessionContext?:
+      | {
+          guestSessionId: string;
+          playerType: 'guest_user';
+        }
+      | {
+          playerType: 'registered_user';
+          sessionId: string;
+        }
+      | null;
+  }) {
+    return (
+      <section>
+        <h1>Direct Messages</h1>
+        <p data-testid="direct-messages-context">
+          {sessionContext ? JSON.stringify(sessionContext) : 'none'}
+        </p>
+      </section>
+    );
+  }
+}));
+
 import { App } from './App';
 
 describe('App', () => {
@@ -257,6 +283,7 @@ describe('App', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^secure login$/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^friends panel$/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /^direct messages$/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^player profile$/i })).toBeInTheDocument();
     expect(screen.getByTestId('guest-initial-mode')).toHaveTextContent('ranked');
   });
