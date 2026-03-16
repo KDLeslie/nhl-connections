@@ -206,6 +206,98 @@ export async function getProfileHistory(baseUrl, headers = {}) {
   });
 }
 
+/**
+ * Request the current friends list summary for a registered session.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function getFriendsSummary(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: '/api/friends'
+  });
+}
+
+/**
+ * Search active registered users for the add-friend flow.
+ * @param {import('express').Express} baseUrl
+ * @param {string} query
+ * @param {Record<string, string>} headers
+ */
+export async function searchFriends(baseUrl, query, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/friends/search${createQueryString({ q: query })}`
+  });
+}
+
+/**
+ * Create a new friend request for the current registered session.
+ * @param {import('express').Express} baseUrl
+ * @param {{ username: string }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postFriendRequest(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/friends/requests'
+  });
+}
+
+/**
+ * Accept a pending friend request.
+ * @param {import('express').Express} baseUrl
+ * @param {string} requestId
+ * @param {Record<string, string>} headers
+ */
+export async function postAcceptFriendRequest(baseUrl, requestId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/friends/requests/${requestId}/accept`
+  });
+}
+
+/**
+ * Decline a pending friend request.
+ * @param {import('express').Express} baseUrl
+ * @param {string} requestId
+ * @param {Record<string, string>} headers
+ */
+export async function postDeclineFriendRequest(baseUrl, requestId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/friends/requests/${requestId}/decline`
+  });
+}
+
+/**
+ * Remove an existing friend relationship.
+ * @param {import('express').Express} baseUrl
+ * @param {string} friendUserId
+ * @param {Record<string, string>} headers
+ */
+export async function deleteFriend(baseUrl, friendUserId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'DELETE',
+    url: `/api/friends/${friendUserId}`
+  });
+}
+
 function createQueryString(query = {}) {
   const params = new URLSearchParams();
 

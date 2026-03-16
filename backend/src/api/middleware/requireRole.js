@@ -15,14 +15,19 @@ export function createRequireRole({ authenticatedSessionModel }) {
   }
 
   return {
-    requireRole(requiredRole) {
+    requireRole(requiredRole, options = {}) {
+      const unauthorizedMessage =
+        options.unauthorizedMessage ?? 'You must log in before managing a private lobby.';
+      const forbiddenMessage =
+        options.forbiddenMessage ?? `Only ${requiredRole} sessions may manage private lobbies.`;
+
       return (request, _response, next) => {
         try {
           const sessionId = getSessionId(request);
           if (!sessionId) {
             throw new ApiError({
               errorCode: AUTH_ERROR_CODES.AUTHENTICATION_REQUIRED,
-              message: 'You must log in before managing a private lobby.',
+              message: unauthorizedMessage,
               status: 401
             });
           }
@@ -31,7 +36,7 @@ export function createRequireRole({ authenticatedSessionModel }) {
           if (!session || session.status !== 'active') {
             throw new ApiError({
               errorCode: AUTH_ERROR_CODES.AUTHENTICATION_REQUIRED,
-              message: 'You must log in before managing a private lobby.',
+              message: unauthorizedMessage,
               status: 401
             });
           }
@@ -39,7 +44,7 @@ export function createRequireRole({ authenticatedSessionModel }) {
           if (session.role !== requiredRole) {
             throw new ApiError({
               errorCode: AUTH_ERROR_CODES.SESSION_ROLE_FORBIDDEN,
-              message: `Only ${requiredRole} sessions may manage private lobbies.`,
+              message: forbiddenMessage,
               status: 403
             });
           }

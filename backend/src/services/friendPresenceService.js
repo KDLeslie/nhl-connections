@@ -18,6 +18,7 @@ function isActiveRegisteredAccount(account) {
  */
 export function createFriendPresenceService({
   authenticatedSessionModel,
+  friendshipRepository = null,
   playerAccountModel,
   testControls = {}
 }) {
@@ -59,13 +60,19 @@ export function createFriendPresenceService({
       const activeSessionsByAccountId = new Map(
         activeSessions.map((session) => [session.accountId, session])
       );
+      const friendIds =
+        friendshipRepository?.listFriendIdsByUser(sessionAccountId) ??
+        playerAccountModel
+          .listAll()
+          .filter(
+            (account) =>
+              account.accountId !== sessionAccountId && isActiveRegisteredAccount(account)
+          )
+          .map((account) => account.accountId);
 
-      return playerAccountModel
-        .listAll()
-        .filter(
-          (account) =>
-            account.accountId !== sessionAccountId && isActiveRegisteredAccount(account)
-        )
+      return friendIds
+        .map((friendId) => playerAccountModel.findById(friendId))
+        .filter(isActiveRegisteredAccount)
         .map((account) => buildPresence(account, activeSessionsByAccountId))
         .sort((left, right) => left.displayName.localeCompare(right.displayName));
     }

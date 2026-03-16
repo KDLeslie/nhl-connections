@@ -579,6 +579,135 @@ select {
   font-size: 1.05rem;
 }
 
+.friends-shell {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.friends-shell__header {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.friends-shell__copy {
+  color: rgba(223, 229, 241, 0.82);
+  margin: 0;
+  max-width: 36rem;
+}
+
+.friends-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+}
+
+.friends-card {
+  background: rgba(12, 22, 38, 0.78);
+  border: 1px solid rgba(122, 162, 255, 0.18);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.1rem;
+}
+
+.friends-card h2,
+.friends-card h3,
+.friends-card p {
+  margin: 0;
+}
+
+.friends-feedback {
+  background: rgba(93, 211, 158, 0.12);
+  border: 1px solid rgba(93, 211, 158, 0.28);
+  border-radius: 999px;
+  color: #dff8eb;
+  padding: 0.7rem 1rem;
+}
+
+.friends-feedback--error {
+  background: rgba(247, 112, 112, 0.12);
+  border-color: rgba(247, 112, 112, 0.28);
+  color: #ffd8d8;
+}
+
+.friends-list,
+.friend-search-results,
+.friend-requests-list {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.friends-list__row,
+.friend-search-results__row,
+.friend-requests-list__row {
+  align-items: center;
+  display: flex;
+  gap: 0.9rem;
+  justify-content: space-between;
+}
+
+.friends-list__name,
+.friend-requests-list__name {
+  font-weight: 700;
+}
+
+.friends-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.friends-presence {
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.18rem 0.55rem;
+}
+
+.friends-presence--online {
+  background: rgba(93, 211, 158, 0.18);
+  color: #bff0d3;
+}
+
+.friends-presence--offline {
+  background: rgba(148, 163, 184, 0.16);
+  color: #d4dbe5;
+}
+
+.friend-search-form {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.friend-search-form__label {
+  font-weight: 700;
+}
+
+.friend-search-form__controls {
+  display: flex;
+  gap: 0.65rem;
+}
+
+.friend-search-form__controls input {
+  flex: 1;
+}
+
+.friend-requests-list__actions {
+  display: flex;
+  gap: 0.55rem;
+}
+
+.friend-requests-list__pending {
+  color: rgba(223, 229, 241, 0.7);
+  font-size: 0.85rem;
+}
+
 @media (min-width: 900px) {
   .app-shell {
     align-items: start;

@@ -1,6 +1,7 @@
 /* Purpose: Mount the guest, registration, login, and profile flows as one runnable frontend shell. */
 import React, { startTransition, useState } from 'react';
 import { RegisterPage } from './components/RegisterPage/RegisterPage';
+import { FriendsPanel } from './components/friends/FriendsPanel';
 import { MatchmakingPage } from './pages/MatchmakingPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
@@ -80,6 +81,10 @@ export function App() {
             });
           }}
         />
+      </section>
+
+      <section className="panel-card">
+        <FriendsPanel sessionContext={profileSessionContext} />
       </section>
 
       <section className="panel-card">

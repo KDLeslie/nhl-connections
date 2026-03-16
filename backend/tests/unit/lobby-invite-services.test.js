@@ -27,6 +27,7 @@ import {
 import { createInviteCodeService } from '../../src/services/inviteCodeService.js';
 import { createFakeClock, createTestApp } from '../helpers/test-app.js';
 import { seedRegisteredAccount, seedSession } from '../helpers/auth-fixtures.js';
+import { seedFriendship } from '../helpers/friends-fixtures.js';
 
 async function createInviteServiceFixture(options = {}) {
   const clock = createFakeClock(options.now ?? '2026-03-15T18:00:00.000Z');
@@ -49,6 +50,26 @@ async function createInviteServiceFixture(options = {}) {
   });
   const availableFriend = await seedRegisteredAccount(context, {
     suffix: `${suffix}-available`
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: host.accountId,
+    userIdB: teammate.accountId
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: host.accountId,
+    userIdB: onlineFriend.accountId
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: host.accountId,
+    userIdB: offlineFriend.accountId
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: host.accountId,
+    userIdB: availableFriend.accountId
   });
 
   seedSession(context, {
@@ -179,6 +200,16 @@ test('friend presence service lists online and offline friends and honors failur
   const offlineFriend = await seedRegisteredAccount(context, {
     suffix: 'presence-offline'
   });
+  seedFriendship(context, {
+    createdAt: '2026-03-15T18:00:00.000Z',
+    userIdA: host.accountId,
+    userIdB: onlineFriend.accountId
+  });
+  seedFriendship(context, {
+    createdAt: '2026-03-15T18:00:00.000Z',
+    userIdA: host.accountId,
+    userIdB: offlineFriend.accountId
+  });
   seedSession(context, {
     accountId: onlineFriend.accountId,
     sessionId: 'session-presence-online'
@@ -302,6 +333,21 @@ test('lobby invite service allows invite-enabled teammates and rejects unauthori
   });
   const bystander = await seedRegisteredAccount(context, {
     suffix: 'uc19-unit-bystander'
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: host.accountId,
+    userIdB: teammate.accountId
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: host.accountId,
+    userIdB: friend.accountId
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: teammate.accountId,
+    userIdB: friend.accountId
   });
   seedSession(context, {
     accountId: friend.accountId,
@@ -774,6 +820,11 @@ test('joined invitees do not consume reservation capacity when a later invite is
   });
   const secondFriend = await seedRegisteredAccount(fixture.context, {
     suffix: 'uc19-reservation-filter-second'
+  });
+  seedFriendship(fixture.context, {
+    createdAt: fixture.clock.now().toISOString(),
+    userIdA: fixture.host.accountId,
+    userIdB: secondFriend.accountId
   });
   seedSession(fixture.context, {
     accountId: secondFriend.accountId,

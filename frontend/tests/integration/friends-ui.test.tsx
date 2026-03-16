@@ -1,0 +1,651 @@
+/* Purpose: Verify the UC-21 friends panel coordinates summary loading, search, request, response, removal, and recovery flows. */
+import React from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FriendsPanel } from '../../src/components/friends/FriendsPanel';
+
+function createSummary(overrides: Partial<{
+  friends: Array<Record<string, unknown>>;
+  incomingRequests: Array<Record<string, unknown>>;
+  outgoingRequests: Array<Record<string, unknown>>;
+}> = {}) {
+  return {
+    friends: [],
+    incomingRequests: [],
+    kind: 'success' as const,
+    outgoingRequests: [],
+    ...overrides
+  };
+}
+
+describe('FriendsPanel', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders the placeholder without a registered session', () => {
+    render(<FriendsPanel />);
+
+    expect(screen.getByTestId('friends-panel-placeholder')).toBeInTheDocument();
+  });
+
+  it('shows the summary-unavailable fallback when the initial load throws', async () => {
+    render(
+      <FriendsPanel
+        loadSummary={() => Promise.reject(new Error('summary boom'))}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/friends list unavailable/i);
+    expect(screen.getByTestId('friends-list-empty')).toBeInTheDocument();
+  });
+
+  it('loads friends and handles send, accept, decline, and remove flows', async () => {
+    const user = userEvent.setup();
+    const loadSummary = vi
+      .fn()
+      .mockResolvedValueOnce(
+        createSummary({
+          friends: [
+            {
+              activity: null,
+              isOnline: true,
+              lastSeenAt: '2026-03-15T20:00:00.000Z',
+              userId: 'friend-alpha',
+              username: 'friend_alpha'
+            }
+          ],
+          incomingRequests: [
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              requestId: 'request-accept',
+              requesterUserId: 'requester-1',
+              status: 'pending',
+              username: 'incoming_one'
+            },
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              requestId: 'request-decline',
+              requesterUserId: 'requester-2',
+              status: 'pending',
+              username: 'incoming_two'
+            }
+          ],
+          outgoingRequests: [
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              recipientUserId: 'recipient-1',
+              requestId: 'outgoing-1',
+              status: 'pending',
+              username: 'outgoing_one'
+            }
+          ]
+        })
+      )
+      .mockResolvedValueOnce(
+        createSummary({
+          friends: [
+            {
+              activity: null,
+              isOnline: true,
+              lastSeenAt: '2026-03-15T20:00:00.000Z',
+              userId: 'friend-alpha',
+              username: 'friend_alpha'
+            }
+          ],
+          incomingRequests: [
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              requestId: 'request-accept',
+              requesterUserId: 'requester-1',
+              status: 'pending',
+              username: 'incoming_one'
+            },
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              requestId: 'request-decline',
+              requesterUserId: 'requester-2',
+              status: 'pending',
+              username: 'incoming_two'
+            }
+          ],
+          outgoingRequests: [
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              recipientUserId: 'recipient-1',
+              requestId: 'outgoing-1',
+              status: 'pending',
+              username: 'outgoing_one'
+            },
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              recipientUserId: 'recipient-2',
+              requestId: 'outgoing-2',
+              status: 'pending',
+              username: 'search_candidate'
+            }
+          ]
+        })
+      )
+      .mockResolvedValueOnce(
+        createSummary({
+          friends: [
+            {
+              activity: null,
+              isOnline: true,
+              lastSeenAt: '2026-03-15T20:00:00.000Z',
+              userId: 'friend-alpha',
+              username: 'friend_alpha'
+            },
+            {
+              activity: null,
+              isOnline: false,
+              lastSeenAt: null,
+              userId: 'friend-beta',
+              username: 'friend_beta'
+            }
+          ],
+          incomingRequests: [
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              requestId: 'request-decline',
+              requesterUserId: 'requester-2',
+              status: 'pending',
+              username: 'incoming_two'
+            }
+          ],
+          outgoingRequests: [
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              recipientUserId: 'recipient-1',
+              requestId: 'outgoing-1',
+              status: 'pending',
+              username: 'outgoing_one'
+            }
+          ]
+        })
+      )
+      .mockResolvedValueOnce(
+        createSummary({
+          friends: [
+            {
+              activity: null,
+              isOnline: true,
+              lastSeenAt: '2026-03-15T20:00:00.000Z',
+              userId: 'friend-alpha',
+              username: 'friend_alpha'
+            },
+            {
+              activity: null,
+              isOnline: false,
+              lastSeenAt: null,
+              userId: 'friend-beta',
+              username: 'friend_beta'
+            }
+          ],
+          incomingRequests: [],
+          outgoingRequests: [
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              recipientUserId: 'recipient-1',
+              requestId: 'outgoing-1',
+              status: 'pending',
+              username: 'outgoing_one'
+            }
+          ]
+        })
+      )
+      .mockResolvedValueOnce(
+        createSummary({
+          friends: [
+            {
+              activity: null,
+              isOnline: false,
+              lastSeenAt: null,
+              userId: 'friend-beta',
+              username: 'friend_beta'
+            }
+          ],
+          incomingRequests: [],
+          outgoingRequests: [
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              recipientUserId: 'recipient-1',
+              requestId: 'outgoing-1',
+              status: 'pending',
+              username: 'outgoing_one'
+            }
+          ]
+        })
+      );
+    const searchUsers = vi.fn().mockResolvedValue({
+      kind: 'success',
+      results: [
+        {
+          userId: 'candidate-1',
+          username: 'search_candidate'
+        }
+      ]
+    });
+    const sendRequest = vi.fn().mockResolvedValue({
+      kind: 'success',
+      request: {
+        expiresAt: '2026-03-22T20:00:00.000Z',
+        recipientUserId: 'candidate-1',
+        requestId: 'request-send',
+        requesterUserId: 'session-user',
+        status: 'pending'
+      }
+    });
+    const acceptRequest = vi.fn().mockResolvedValue({
+      friendship: {
+        createdAt: '2026-03-15T20:05:00.000Z',
+        friendshipId: 'friendship-1',
+        userIdA: 'friend-beta',
+        userIdB: 'session-user'
+      },
+      kind: 'success'
+    });
+    const declineRequest = vi.fn().mockResolvedValue({
+      kind: 'success',
+      request: {
+        expiresAt: '2026-03-22T20:00:00.000Z',
+        recipientUserId: 'session-user',
+        requestId: 'request-decline',
+        requesterUserId: 'requester-2',
+        status: 'declined',
+        updatedAt: '2026-03-15T20:06:00.000Z'
+      }
+    });
+    const removeFriend = vi.fn().mockResolvedValue({
+      kind: 'success',
+      removed: true
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    render(
+      <FriendsPanel
+        acceptRequest={acceptRequest}
+        createIdempotencyKey={(prefix) => `id-${prefix}`}
+        declineRequest={declineRequest}
+        loadSummary={loadSummary}
+        removeFriend={removeFriend}
+        searchUsers={searchUsers}
+        sendRequest={sendRequest}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByText('friend_alpha')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox'), 'candidate');
+    await user.click(screen.getByRole('button', { name: /^search$/i }));
+    expect(searchUsers).toHaveBeenCalledWith({
+      query: 'candidate',
+      sessionId: 'session-1'
+    });
+
+    await user.click(await screen.findByRole('button', { name: /add search_candidate/i }));
+    await waitFor(() => {
+      expect(sendRequest).toHaveBeenCalledWith({
+        idempotencyKey: 'id-friend-request',
+        sessionId: 'session-1',
+        username: 'search_candidate'
+      });
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(/sent a friend request/i);
+
+    await user.click(screen.getAllByRole('button', { name: /^accept$/i })[0]);
+    await waitFor(() => {
+      expect(acceptRequest).toHaveBeenCalledWith({
+        idempotencyKey: 'id-friend-request-accept',
+        requestId: 'request-accept',
+        sessionId: 'session-1'
+      });
+    });
+    expect(await screen.findByText('friend_beta')).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: /^decline$/i })[0]);
+    await waitFor(() => {
+      expect(declineRequest).toHaveBeenCalledWith({
+        idempotencyKey: 'id-friend-request-decline',
+        requestId: 'request-decline',
+        sessionId: 'session-1'
+      });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('incoming_two')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /remove friend_alpha/i }));
+    await waitFor(() => {
+      expect(removeFriend).toHaveBeenCalledWith({
+        friendUserId: 'friend-alpha',
+        sessionId: 'session-1'
+      });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('friend_alpha')).not.toBeInTheDocument();
+    });
+  });
+
+  it('surfaces load, search, and action errors from result unions and thrown failures', async () => {
+    const user = userEvent.setup();
+    const loadSummary = vi
+      .fn()
+      .mockResolvedValueOnce({
+        errorCode: 'FRIENDS_SERVICE_UNAVAILABLE',
+        kind: 'error',
+        message: 'Friends list unavailable.',
+        retryable: true
+      })
+      .mockResolvedValueOnce(
+        createSummary({
+          incomingRequests: [
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              requestId: 'request-accept',
+              requesterUserId: 'requester-1',
+              status: 'pending',
+              username: 'incoming_one'
+            },
+            {
+              expiresAt: '2026-03-22T20:00:00.000Z',
+              requestId: 'request-decline',
+              requesterUserId: 'requester-2',
+              status: 'pending',
+              username: 'incoming_two'
+            }
+          ]
+        })
+      )
+      .mockRejectedValueOnce(new Error('summary boom'));
+    const searchUsers = vi
+      .fn()
+      .mockResolvedValueOnce({
+        errorCode: 'USER_NOT_FOUND',
+        kind: 'error',
+        message: 'User not found.'
+      })
+      .mockRejectedValueOnce(new Error('search boom'))
+      .mockResolvedValueOnce({
+        kind: 'success',
+        results: [
+          {
+            userId: 'candidate-1',
+            username: 'search_candidate'
+          }
+        ]
+      });
+    const sendRequest = vi
+      .fn()
+      .mockResolvedValueOnce({
+        errorCode: 'DUPLICATE_REQUEST',
+        kind: 'error',
+        message: 'A pending friend request already exists for this player pair.'
+      })
+      .mockRejectedValueOnce(new Error('send boom'));
+    const acceptRequest = vi
+      .fn()
+      .mockResolvedValueOnce({
+        errorCode: 'REQUEST_EXPIRED',
+        kind: 'error',
+        message: 'That friend request has expired.'
+      })
+      .mockRejectedValueOnce(new Error('accept boom'));
+    const declineRequest = vi
+      .fn()
+      .mockResolvedValueOnce({
+        errorCode: 'INVALID_REQUEST',
+        kind: 'error',
+        message: 'Only pending friend requests can be declined.'
+      })
+      .mockRejectedValueOnce(new Error('decline boom'));
+    const removeFriend = vi
+      .fn()
+      .mockResolvedValueOnce({
+        errorCode: 'NOT_FRIENDS',
+        kind: 'error',
+        message: 'That player is not in your friends list.'
+      })
+      .mockRejectedValueOnce(new Error('remove boom'));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    const { rerender } = render(
+      <FriendsPanel
+        acceptRequest={acceptRequest}
+        declineRequest={declineRequest}
+        loadSummary={loadSummary}
+        removeFriend={removeFriend}
+        searchUsers={searchUsers}
+        sendRequest={sendRequest}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/friends list unavailable/i);
+
+    rerender(
+      <FriendsPanel
+        acceptRequest={acceptRequest}
+        declineRequest={declineRequest}
+        loadSummary={loadSummary}
+        removeFriend={removeFriend}
+        searchUsers={searchUsers}
+        sendRequest={sendRequest}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-2'
+        }}
+      />
+    );
+
+    expect(await screen.findByText('incoming_one')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox'), 'missing');
+    await user.click(screen.getByRole('button', { name: /^search$/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/user not found/i);
+
+    await user.clear(screen.getByRole('searchbox'));
+    await user.type(screen.getByRole('searchbox'), 'boom');
+    await user.click(screen.getByRole('button', { name: /^search$/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/search is temporarily unavailable/i);
+
+    await user.clear(screen.getByRole('searchbox'));
+    await user.type(screen.getByRole('searchbox'), 'candidate');
+    await user.click(screen.getByRole('button', { name: /^search$/i }));
+    await user.click(await screen.findByRole('button', { name: /add search_candidate/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/pending friend request already exists/i);
+
+    await user.click(await screen.findByRole('button', { name: /add search_candidate/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/delivery failed/i);
+
+    await user.click(screen.getAllByRole('button', { name: /^accept$/i })[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/expired/i);
+
+    await user.click(screen.getAllByRole('button', { name: /^accept$/i })[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/acceptance failed/i);
+
+    await user.click(screen.getAllByRole('button', { name: /^decline$/i })[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/only pending friend requests can be declined/i);
+
+    await user.click(screen.getAllByRole('button', { name: /^decline$/i })[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/decline failed/i);
+
+    rerender(
+      <FriendsPanel
+        acceptRequest={acceptRequest}
+        declineRequest={declineRequest}
+        loadSummary={() =>
+          Promise.resolve(
+            createSummary({
+              friends: [
+                {
+                  activity: null,
+                  isOnline: true,
+                  lastSeenAt: null,
+                  userId: 'friend-alpha',
+                  username: 'friend_alpha'
+                }
+              ]
+            })
+          )
+        }
+        removeFriend={removeFriend}
+        searchUsers={searchUsers}
+        sendRequest={sendRequest}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-3'
+        }}
+      />
+    );
+
+    expect(await screen.findByText('friend_alpha')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /remove friend_alpha/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not in your friends list/i);
+
+    await user.click(screen.getByRole('button', { name: /remove friend_alpha/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/removal failed/i);
+  });
+
+  it('ignores a late summary response after the session resets', async () => {
+    let resolveDeferred: ((value: ReturnType<typeof createSummary>) => void) | null = null;
+    const deferred = new Promise<ReturnType<typeof createSummary>>((resolve) => {
+      resolveDeferred = resolve;
+    });
+    const loadSummary = vi.fn(() => deferred);
+    const { rerender } = render(
+      <FriendsPanel
+        loadSummary={loadSummary}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    rerender(<FriendsPanel loadSummary={loadSummary} sessionContext={null} />);
+    resolveDeferred?.(
+      createSummary({
+        friends: [
+          {
+            activity: null,
+            isOnline: true,
+            lastSeenAt: null,
+            userId: 'late-friend',
+            username: 'late_friend'
+          }
+        ]
+      })
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('friends-panel-placeholder')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('late_friend')).not.toBeInTheDocument();
+  });
+
+  it('ignores a late summary failure after the session resets', async () => {
+    let rejectDeferred: ((reason?: unknown) => void) | null = null;
+    const deferred = new Promise<ReturnType<typeof createSummary>>((_, reject) => {
+      rejectDeferred = reject;
+    });
+    const loadSummary = vi.fn(() => deferred);
+    const { rerender } = render(
+      <FriendsPanel
+        loadSummary={loadSummary}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    rerender(<FriendsPanel loadSummary={loadSummary} sessionContext={null} />);
+    rejectDeferred?.(new Error('summary boom'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('friends-panel-placeholder')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('surfaces refresh-summary errors after a successful request action', async () => {
+    const user = userEvent.setup();
+    const loadSummary = vi
+      .fn()
+      .mockResolvedValueOnce(
+        createSummary({
+          friends: [
+            {
+              activity: null,
+              isOnline: true,
+              lastSeenAt: '2026-03-15T20:00:00.000Z',
+              userId: 'friend-alpha',
+              username: 'friend_alpha'
+            }
+          ]
+        })
+      )
+      .mockResolvedValueOnce({
+        errorCode: 'FRIENDS_SERVICE_UNAVAILABLE',
+        kind: 'error',
+        message: 'Friends list unavailable.',
+        retryable: true
+      });
+    const searchUsers = vi.fn().mockResolvedValue({
+      kind: 'success',
+      results: [
+        {
+          userId: 'candidate-1',
+          username: 'search_candidate'
+        }
+      ]
+    });
+    const sendRequest = vi.fn().mockResolvedValue({
+      kind: 'success',
+      request: {
+        expiresAt: '2026-03-22T20:00:00.000Z',
+        recipientUserId: 'candidate-1',
+        requestId: 'request-send',
+        requesterUserId: 'session-user',
+        status: 'pending'
+      }
+    });
+
+    render(
+      <FriendsPanel
+        createIdempotencyKey={(prefix) => `id-${prefix}`}
+        loadSummary={loadSummary}
+        searchUsers={searchUsers}
+        sendRequest={sendRequest}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByText('friend_alpha')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox'), 'candidate');
+    await user.click(screen.getByRole('button', { name: /^search$/i }));
+    await user.click(await screen.findByRole('button', { name: /add search_candidate/i }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/sent a friend request/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/friends list unavailable/i);
+    expect(screen.getByTestId('friends-list-empty')).toBeInTheDocument();
+  });
+});

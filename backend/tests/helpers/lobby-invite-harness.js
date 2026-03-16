@@ -4,6 +4,7 @@ import {
   seedRegisteredAccount,
   seedSession
 } from './auth-fixtures.js';
+import { seedFriendship } from './friends-fixtures.js';
 import { startTestServer } from './http.js';
 import { createFakeClock, createTestApp } from './test-app.js';
 
@@ -44,6 +45,21 @@ export async function createLobbyInviteHarness(options = {}) {
   const teammateSession = seedSession(context, {
     accountId: teammateAccount.accountId,
     sessionId: 'session-invite-teammate'
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: hostAccount.accountId,
+    userIdB: onlineFriendAccount.accountId
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: hostAccount.accountId,
+    userIdB: offlineFriendAccount.accountId
+  });
+  seedFriendship(context, {
+    createdAt: clock.now().toISOString(),
+    userIdA: hostAccount.accountId,
+    userIdB: teammateAccount.accountId
   });
 
   return {

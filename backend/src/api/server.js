@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
+import { createFriendsRouter } from './friends/friendsRoutes.js';
 import { createLobbyInviteRouter } from './lobbyInviteRoutes.js';
 import { createPublicLobbyRouter } from './publicLobbyRoutes.js';
 import { createAuthRouter } from './auth/routes.js';
@@ -68,6 +69,7 @@ import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIn
 import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
 import { createFriendPresenceService } from '../services/friendPresenceService.js';
+import { createFriendRequestNotifier } from '../notifications/friendRequestNotifier.js';
 import { createInviteCodeService } from '../services/inviteCodeService.js';
 import { createInviteDeliveryService } from '../services/inviteDeliveryService.js';
 import { createJoinAttemptService } from '../services/joinAttemptService.js';
@@ -86,6 +88,7 @@ import { createPublicLobbyStateService } from '../services/publicLobbyStateServi
 import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js';
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
+import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
 import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
 import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
@@ -97,6 +100,17 @@ import { createProfileErrorStateService } from '../services/profileErrorStateSer
 import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
 import { createProfileSummaryService } from '../services/profileSummaryService.js';
 import { createRetryWindowPolicy } from '../services/guest/retryWindowPolicy.js';
+import { createFriendRequestExpiryWorker } from '../services/friends/friendRequestExpiryWorker.js';
+import { createFriendRequestRepository } from '../services/friends/friendRequestRepository.js';
+import { createFriendRequestResponseService } from '../services/friends/friendRequestResponseService.js';
+import { createFriendRequestService } from '../services/friends/friendRequestService.js';
+import { createFriendRemoveService } from '../services/friends/friendRemoveService.js';
+import { createFriendSearchService } from '../services/friends/friendSearchService.js';
+import { createFriendshipRepository } from '../services/friends/friendshipRepository.js';
+import { createFriendsIdempotencyService } from '../services/friends/friendsIdempotencyService.js';
+import { createFriendsLimitPolicy } from '../services/friends/friendsLimitPolicy.js';
+import { createFriendsListService } from '../services/friends/friendsListService.js';
+import { createFriendsMetrics } from '../services/friends/friendsMetrics.js';
 import { createAuthOperationalEventLogger } from '../services/auth/AuthOperationalEventLogger.js';
 import { createLockoutPolicyService } from '../services/auth/LockoutPolicyService.js';
 import { createLoginService } from '../services/auth/LoginService.js';
@@ -208,6 +222,8 @@ export function createApp(options = {}) {
   const mfaChallengeModel = createMfaChallengeModel({ db });
   const registrationAttemptWindowModel = createRegistrationAttemptWindowModel({ db });
   const registrationIdempotencyModel = createRegistrationIdempotencyModel({ db });
+  const friendRequestRepository = createFriendRequestRepository({ db });
+  const friendshipRepository = createFriendshipRepository({ db });
   const registrationTransactionService = createRegistrationTransactionService({
     clock,
     db,
@@ -325,13 +341,72 @@ export function createApp(options = {}) {
   const inviteCodeService = createInviteCodeService({
     clock
   });
+  const friendsEventsPublisher = createFriendsEventsPublisher();
+  const friendRequestNotifier = createFriendRequestNotifier();
+  const friendsMetrics = createFriendsMetrics();
+  const friendsLimitPolicy = createFriendsLimitPolicy();
+  const friendsIdempotencyService = createFriendsIdempotencyService({
+    clock,
+    db
+  });
   const lobbyErrorCatalog = createLobbyErrorCatalog();
   const lobbyEventsPublisher = createLobbyEventsPublisher();
   const lobbyInviteEventsPublisher = createLobbyInviteEventsPublisher();
   const publicLobbyEventsPublisher = createPublicLobbyEventsPublisher();
   const friendPresenceService = createFriendPresenceService({
     authenticatedSessionModel,
+    friendshipRepository,
     playerAccountModel,
+    testControls: options.testControls
+  });
+  const friendRequestExpiryWorker = createFriendRequestExpiryWorker({
+    clock,
+    friendRequestRepository,
+    friendsEventsPublisher,
+    friendsMetrics
+  });
+  const friendsListService = createFriendsListService({
+    authenticatedSessionModel,
+    friendRequestExpiryWorker,
+    friendRequestRepository,
+    friendshipRepository,
+    friendsMetrics,
+    playerAccountModel,
+    testControls: options.testControls
+  });
+  const friendSearchService = createFriendSearchService({
+    playerAccountModel,
+    testControls: options.testControls
+  });
+  const friendRequestService = createFriendRequestService({
+    clock,
+    friendRequestExpiryWorker,
+    friendRequestNotifier,
+    friendRequestRepository,
+    friendshipRepository,
+    friendsEventsPublisher,
+    friendsLimitPolicy,
+    friendsMetrics,
+    playerAccountModel,
+    testControls: options.testControls
+  });
+  const friendRequestResponseService = createFriendRequestResponseService({
+    clock,
+    friendRequestExpiryWorker,
+    friendRequestNotifier,
+    friendRequestRepository,
+    friendshipRepository,
+    friendsEventsPublisher,
+    friendsLimitPolicy,
+    friendsMetrics,
+    playerAccountModel,
+    testControls: options.testControls
+  });
+  const friendRemoveService = createFriendRemoveService({
+    clock,
+    friendshipRepository,
+    friendsEventsPublisher,
+    friendsMetrics,
     testControls: options.testControls
   });
   const inviteDeliveryService = createInviteDeliveryService({
@@ -586,6 +661,15 @@ export function createApp(options = {}) {
     profileSessionValidationService,
     profileSummaryService
   }));
+  app.use('/api', createFriendsRouter({
+    friendRemoveService,
+    friendRequestResponseService,
+    friendRequestService,
+    friendSearchService,
+    friendsIdempotencyService,
+    friendsListService,
+    requireRole
+  }));
   app.use('/api', createPublicLobbyRouter({
     idempotencyKeyMiddleware,
     publicLobbyCreateService,
@@ -722,6 +806,30 @@ export function createApp(options = {}) {
       publicLobbyLeaveService,
       publicLobbyStateService,
       requireRole
+    }
+  };
+  app.locals.friendsContext = {
+    clock,
+    notifications: {
+      friendRequestNotifier
+    },
+    realtime: {
+      friendsEventsPublisher
+    },
+    repositories: {
+      friendRequestRepository,
+      friendshipRepository
+    },
+    services: {
+      friendRemoveService,
+      friendRequestExpiryWorker,
+      friendRequestResponseService,
+      friendRequestService,
+      friendSearchService,
+      friendsIdempotencyService,
+      friendsLimitPolicy,
+      friendsListService,
+      friendsMetrics
     }
   };
   app.locals.graphContext = {
