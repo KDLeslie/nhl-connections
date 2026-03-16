@@ -18,10 +18,20 @@ function hasActiveReservation(invite: ReceivedLobbyInvite) {
   );
 }
 
+function getActiveReservationExpiryLabel(invite: ReceivedLobbyInvite) {
+  if (!hasActiveReservation(invite) || typeof invite.reservationExpiresAt !== 'string') {
+    return null;
+  }
+
+  return new Date(invite.reservationExpiresAt).toLocaleString();
+}
+
 function getInviteStatusCopy(invite: ReceivedLobbyInvite) {
   if (invite.status === 'accepted') {
-    return hasActiveReservation(invite)
-      ? `Reservation held until ${new Date(invite.reservationExpiresAt).toLocaleString()}.`
+    const reservationExpiryLabel = getActiveReservationExpiryLabel(invite);
+
+    return reservationExpiryLabel
+      ? `Reservation held until ${reservationExpiryLabel}.`
       : 'Reservation expired. Accept again to retry joining.';
   }
 
