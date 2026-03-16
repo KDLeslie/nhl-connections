@@ -333,6 +333,89 @@ textarea {
   justify-content: space-between;
 }
 
+.direct-messages-shell {
+  display: grid;
+  gap: 1rem;
+}
+
+.direct-messages-shell__sidebar,
+.direct-messages-shell__panel,
+.direct-messages-shell__empty-panel,
+.direct-message-thread-panel,
+.direct-message-composer {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+}
+
+.direct-messages-shell__header h2,
+.direct-messages-shell__empty-panel h3,
+.direct-message-composer h4,
+.direct-message-thread-panel__header h3 {
+  margin: 0;
+}
+
+.direct-messages-shell__thread-list,
+.direct-message-thread-panel__messages {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.direct-message-thread-list-item,
+.direct-message-thread-panel__message {
+  align-items: center;
+  background: rgba(17, 24, 39, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.85rem;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+}
+
+.direct-message-thread-list-item--selected {
+  border-color: rgba(125, 211, 252, 0.55);
+  box-shadow: 0 0 0 2px rgba(125, 211, 252, 0.12);
+}
+
+.direct-message-thread-list-item__name,
+.direct-message-thread-panel__message p {
+  margin: 0;
+}
+
+.direct-message-thread-list-item__meta,
+.direct-message-thread-list-item__preview,
+.direct-message-thread-panel__header p,
+.direct-message-thread-panel__message-meta {
+  color: rgba(245, 242, 232, 0.72);
+  margin: 0.2rem 0 0;
+}
+
+.direct-message-thread-panel__header,
+.direct-message-thread-panel__message-meta,
+.direct-message-composer__meta {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.direct-message-composer__form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.direct-message-composer__textarea {
+  min-height: 6rem;
+  width: 100%;
+}
+
 @media (max-width: 700px) {
   .lobby-chat-panel__header,
   .lobby-chat-panel__queued,
@@ -340,6 +423,20 @@ textarea {
   .lobby-chat-composer__meta {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .direct-message-thread-list-item,
+  .direct-message-thread-panel__header,
+  .direct-message-thread-panel__message-meta,
+  .direct-message-composer__meta {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@media (min-width: 701px) {
+  .direct-messages-shell {
+    grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
   }
 }
 

@@ -2,6 +2,7 @@
 import React, { startTransition, useEffect, useState } from 'react';
 import { RegisterPage } from './components/RegisterPage/RegisterPage';
 import { FriendsPanel } from './components/friends/FriendsPanel';
+import { FriendsDirectMessagesPage } from './pages/FriendsDirectMessagesPage';
 import { LobbyPage } from './pages/LobbyPage';
 import { MatchmakingPage } from './pages/MatchmakingPage';
 import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
@@ -149,6 +150,10 @@ export function App() {
               onLobbyInviteOpened={openPrivateLobbyInvite}
               sessionContext={profileSessionContext}
             />
+          </section>
+
+          <section className="panel-card">
+            <FriendsDirectMessagesPage sessionContext={profileSessionContext} />
           </section>
 
           <section className="panel-card">

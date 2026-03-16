@@ -914,3 +914,43 @@ test('createApp, startServer, and runCliEntry cover bootstrapping branches', () 
     }
   }
 });
+
+test('createApp applies positive direct-message environment overrides', () => {
+  const envKeys = [
+    'DIRECT_MESSAGES_DEDUPE_WINDOW_SECONDS',
+    'DIRECT_MESSAGES_MAX_MESSAGE_LENGTH',
+    'DIRECT_MESSAGES_RATE_LIMIT_MAX_ACCEPTED',
+    'DIRECT_MESSAGES_RATE_LIMIT_WINDOW_SECONDS',
+    'DIRECT_MESSAGES_RETENTION_DAYS'
+  ];
+  const originalEnv = Object.fromEntries(
+    envKeys.map((key) => [key, process.env[key]])
+  );
+
+  process.env.DIRECT_MESSAGES_DEDUPE_WINDOW_SECONDS = '120';
+  process.env.DIRECT_MESSAGES_MAX_MESSAGE_LENGTH = '280';
+  process.env.DIRECT_MESSAGES_RATE_LIMIT_MAX_ACCEPTED = '7';
+  process.env.DIRECT_MESSAGES_RATE_LIMIT_WINDOW_SECONDS = '45';
+  process.env.DIRECT_MESSAGES_RETENTION_DAYS = '30';
+
+  try {
+    const app = createApp({
+      databasePath: ':memory:'
+    });
+
+    assert.equal(app.locals.directMessagesContext.policy.dedupeWindowSeconds, 120);
+    assert.equal(app.locals.directMessagesContext.policy.maxMessageLength, 280);
+    assert.equal(app.locals.directMessagesContext.policy.rateLimitMaxAccepted, 7);
+    assert.equal(app.locals.directMessagesContext.policy.rateLimitWindowSeconds, 45);
+    assert.equal(app.locals.directMessagesContext.policy.retentionDays, 30);
+    app.locals.registrationContext.db.close();
+  } finally {
+    for (const key of envKeys) {
+      if (originalEnv[key] === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = originalEnv[key];
+      }
+    }
+  }
+});

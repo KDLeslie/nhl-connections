@@ -50,6 +50,7 @@ async function sendJsonRequest({
 
   return {
     body: response._isJSON() ? response._getJSONData() : {},
+    headers: response.getHeaders(),
     status: response.statusCode
   };
 }
@@ -217,6 +218,68 @@ export async function getFriendsSummary(baseUrl, headers = {}) {
     headers,
     method: 'GET',
     url: '/api/friends'
+  });
+}
+
+/**
+ * Load one direct-message thread for a confirmed friend.
+ * @param {import('express').Express} baseUrl
+ * @param {string} friendId
+ * @param {Record<string, string>} headers
+ */
+export async function getDirectMessageThread(baseUrl, friendId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/friends/${friendId}/dm-thread`
+  });
+}
+
+/**
+ * Hide one direct-message thread locally for the requester.
+ * @param {import('express').Express} baseUrl
+ * @param {string} friendId
+ * @param {Record<string, string>} headers
+ */
+export async function deleteDirectMessageThread(baseUrl, friendId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'DELETE',
+    url: `/api/friends/${friendId}/dm-thread`
+  });
+}
+
+/**
+ * Send one direct message to a confirmed friend.
+ * @param {import('express').Express} baseUrl
+ * @param {string} friendId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postDirectMessage(baseUrl, friendId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/friends/${friendId}/dm-thread/messages`
+  });
+}
+
+/**
+ * Load one direct-message moderation event as an admin reviewer.
+ * @param {import('express').Express} baseUrl
+ * @param {string} eventId
+ * @param {Record<string, string>} headers
+ */
+export async function getDirectMessageModerationEvent(baseUrl, eventId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/admin/direct-message-moderation-events/${eventId}`
   });
 }
 
