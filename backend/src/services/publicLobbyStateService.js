@@ -9,6 +9,12 @@ function listActiveParticipants(lobby) {
   return lobby.participants.filter((participant) => !participant.removedAt);
 }
 
+function stablePlayerIdentity(player) {
+  return player.role === 'guest_user'
+    ? `guest:${player.guestSessionId}`
+    : `account:${player.accountId}`;
+}
+
 function normalizeParticipantId(participantId) {
   const normalizedParticipantId = String(participantId ?? '').trim();
 
@@ -39,16 +45,19 @@ export function createPublicLobbyStateService({
   lobbyRepository
 }) {
   return {
-    getLobbyState({ lobbyId, participantId }) {
+    getLobbyState({ lobbyId, participantId, player }) {
       const normalizedParticipantId = normalizeParticipantId(participantId);
       const lobby = lobbyRepository.getLobby(lobbyId);
+      const playerIdentity = stablePlayerIdentity(player);
 
       if (!lobby || lobby.visibility !== 'public') {
         throw createPublicLobbyError(PUBLIC_LOBBY_ERROR_CODES.LOBBY_NOT_FOUND);
       }
 
       const hasActiveAssignment = listActiveParticipants(lobby).some(
-        (participant) => participant.participantId === normalizedParticipantId
+        (participant) =>
+          participant.participantId === normalizedParticipantId &&
+          participant.playerId === playerIdentity
       );
 
       if (!hasActiveAssignment) {

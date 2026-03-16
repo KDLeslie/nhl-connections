@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  deletePublicLobbyParticipant,
   getPublicLobbyState,
   postPublicLobbyCreate,
   postPublicLobbyJoin
@@ -177,6 +178,92 @@ test('players already in a public lobby can fetch a refreshed snapshot after ano
         joinedLobby.body.assignment.stateSnapshot.participants[1].displayName
       ]
     );
+  } finally {
+    await harness.close();
+  }
+});
+
+test('players already in a public lobby see the count decrement when another participant leaves and the leaver can rejoin cleanly', async () => {
+  const harness = await createPublicLobbyHarness();
+
+  try {
+    const createdLobby = await postPublicLobbyCreate(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      harness.guestHeaders
+    );
+
+    const joinedLobby = await postPublicLobbyJoin(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      harness.registeredHeaders
+    );
+
+    const leaveResponse = await deletePublicLobbyParticipant(
+      harness.server.baseUrl,
+      joinedLobby.body.assignment.lobbyId,
+      joinedLobby.body.assignment.participantId,
+      harness.registeredHeaders
+    );
+
+    assert.equal(leaveResponse.status, 204);
+
+    const refreshedState = await getPublicLobbyState(
+      harness.server.baseUrl,
+      createdLobby.body.assignment.lobbyId,
+      {
+        participantId: createdLobby.body.assignment.participantId
+      },
+      harness.guestHeaders
+    );
+
+    assert.equal(refreshedState.status, 200);
+    assert.equal(refreshedState.body.stateSnapshot.participants.length, 1);
+    assert.equal(
+      refreshedState.body.stateSnapshot.participants[0].participantId,
+      createdLobby.body.assignment.participantId
+    );
+
+    const rejoinedLobby = await postPublicLobbyJoin(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      harness.registeredHeaders
+    );
+
+    assert.equal(rejoinedLobby.status, 200);
+    assert.equal(rejoinedLobby.body.result, 'assigned');
+    assert.notEqual(
+      rejoinedLobby.body.assignment.assignmentId,
+      joinedLobby.body.assignment.assignmentId
+    );
+    assert.equal(rejoinedLobby.body.assignment.stateSnapshot.participants.length, 2);
   } finally {
     await harness.close();
   }

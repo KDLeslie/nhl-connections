@@ -141,6 +141,7 @@ export function createPublicLobbyCreateService({
         displayName: player.displayName,
         joinedAt: createdAt,
         participantId: randomUUID(),
+        playerId: playerIdentity,
         ready: false
       });
       const lobby = createPublicLobbyRecord({

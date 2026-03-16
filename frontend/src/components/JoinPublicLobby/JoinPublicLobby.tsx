@@ -1,4 +1,4 @@
-/* Purpose: Render the UC-18 public matchmaking flow, including retry and no-lobby recovery options. */
+/* Purpose: Render the UC-18 public matchmaking flow, including retry, leave, and state refresh flows. */
 import React, { startTransition, useEffect, useState } from 'react';
 import {
   defaultPublicLobbyPreferences,
@@ -8,7 +8,8 @@ import {
 import {
   createPublicLobby as createPublicLobbyRequest,
   getPublicLobbyState as getPublicLobbyStateRequest,
-  joinPublicLobby as joinPublicLobbyRequest
+  joinPublicLobby as joinPublicLobbyRequest,
+  leavePublicLobby as leavePublicLobbyRequest
 } from '../../services/publicLobbyApi';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
 import type {
@@ -23,6 +24,7 @@ export interface JoinPublicLobbyProps {
   createIdempotencyKey?: () => string;
   getLobbyState?: typeof getPublicLobbyStateRequest;
   joinLobby?: typeof joinPublicLobbyRequest;
+  leaveLobby?: typeof leavePublicLobbyRequest;
   onContinueAsGuest?: () => void;
   onCreatePublicLobby?: () => void;
   onReturnToMainMenu?: () => void;
@@ -52,6 +54,7 @@ export function JoinPublicLobby({
   createIdempotencyKey = () => `public-lobby-${Date.now()}`,
   getLobbyState = getPublicLobbyStateRequest,
   joinLobby = joinPublicLobbyRequest,
+  leaveLobby = leavePublicLobbyRequest,
   onContinueAsGuest,
   onCreatePublicLobby,
   onReturnToMainMenu,
@@ -63,9 +66,12 @@ export function JoinPublicLobby({
     'Start a guest session or log in before joining public matchmaking.'
   );
   const [isJoining, setIsJoining] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
   const [pendingCreateConfirmation, setPendingCreateConfirmation] = useState(false);
   const [stateKind, setStateKind] = useState<JoinPublicLobbyStateKind>('idle');
   const [visibleOptions, setVisibleOptions] = useState<PublicLobbyNoLobbyOption[]>([]);
+  const assignedLobbyId = assignment?.lobbyId ?? null;
+  const assignedParticipantId = assignment?.participantId ?? null;
 
   useEffect(() => {
     if (sessionContext) {
@@ -90,11 +96,12 @@ export function JoinPublicLobby({
   }, [assignment]);
 
   useEffect(() => {
-    if (!assignment || !sessionContext) {
+    if (!assignedLobbyId || !assignedParticipantId || !sessionContext) {
       return;
     }
 
-    const { lobbyId, participantId } = assignment;
+    const lobbyId = assignedLobbyId!;
+    const participantId = assignedParticipantId!;
     let isCancelled = false;
 
     async function refreshLobbyState() {
@@ -113,8 +120,8 @@ export function JoinPublicLobby({
           setAssignment((currentAssignment) => {
             if (
               !currentAssignment ||
-              currentAssignment.lobbyId !== lobbyId ||
-              currentAssignment.participantId !== participantId ||
+              currentAssignment.lobbyId !== assignedLobbyId ||
+              currentAssignment.participantId !== assignedParticipantId ||
               currentAssignment.stateSnapshot.stateVersion === latestStateSnapshot.stateVersion
             ) {
               return currentAssignment;
@@ -139,7 +146,31 @@ export function JoinPublicLobby({
       isCancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [assignment, getLobbyState, sessionContext]);
+  }, [assignedLobbyId, assignedParticipantId, getLobbyState, sessionContext]);
+
+  useEffect(() => {
+    if (!assignedLobbyId || !assignedParticipantId || !sessionContext) {
+      return;
+    }
+
+    const lobbyId = assignedLobbyId!;
+    const participantId = assignedParticipantId!;
+
+    function handlePageHide() {
+      void leaveLobby({
+        keepalive: true,
+        lobbyId,
+        participantId,
+        sessionContext
+      });
+    }
+
+    window.addEventListener('pagehide', handlePageHide);
+
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [assignedLobbyId, assignedParticipantId, leaveLobby, sessionContext]);
 
   function applyJoinResult(result: PublicLobbyJoinResult) {
     setAssignment(null);
@@ -237,10 +268,43 @@ export function JoinPublicLobby({
     }
   }
 
+  async function leaveAssignedLobby(assignedLobby: PublicLobbyAssignment) {
+    setIsLeaving(true);
+
+    try {
+      const result = await leaveLobby({
+        lobbyId: assignedLobby.lobbyId,
+        participantId: assignedLobby.participantId,
+        sessionContext
+      });
+
+      startTransition(() => {
+        if (result.kind === 'success') {
+          setAssignment(null);
+          setErrorResult(null);
+          setPendingCreateConfirmation(false);
+          setStateKind('idle');
+          setVisibleOptions([]);
+          setFeedbackMessage(`Left lobby ${assignedLobby.lobbyId}.`);
+          return;
+        }
+
+        setErrorResult(result);
+        setFeedbackMessage(result.message);
+        setStateKind('error');
+      });
+    } finally {
+      setIsLeaving(false);
+    }
+  }
+
   const showRetryButton =
-    stateKind === 'retrying' ||
-    stateKind === 'late_join_denied' ||
-    (stateKind === 'error' && Boolean(errorResult?.retryable));
+    !assignment &&
+    (
+      stateKind === 'retrying' ||
+      stateKind === 'late_join_denied' ||
+      (stateKind === 'error' && Boolean(errorResult?.retryable))
+    );
 
   return (
     <section className="join-public-lobby">
@@ -259,7 +323,7 @@ export function JoinPublicLobby({
 
         <div className="public-lobby-action-row">
           <button
-            disabled={!sessionContext || isJoining}
+            disabled={!sessionContext || isJoining || isLeaving || Boolean(assignment)}
             onClick={() => {
               void executeJoin();
             }}
@@ -267,6 +331,18 @@ export function JoinPublicLobby({
           >
             {isJoining ? 'Joining Lobby' : PUBLIC_LOBBY_FRONTEND_CONFIG.joinButtonLabel}
           </button>
+
+          {assignment ? (
+            <button
+              disabled={isLeaving}
+              onClick={() => {
+                void leaveAssignedLobby(assignment);
+              }}
+              type="button"
+            >
+              {isLeaving ? 'Leaving Lobby' : PUBLIC_LOBBY_FRONTEND_CONFIG.leaveButtonLabel}
+            </button>
+          ) : null}
 
           {showRetryButton ? (
             <button

@@ -1,7 +1,12 @@
 /* Purpose: Verify the public-lobby API client maps registered, guest, retry, and auth-failure branches. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PublicLobbyMatchmakingPreferences } from '../types/publicLobby';
-import { createPublicLobby, getPublicLobbyState, joinPublicLobby } from './publicLobbyApi';
+import {
+  createPublicLobby,
+  getPublicLobbyState,
+  joinPublicLobby,
+  leavePublicLobby
+} from './publicLobbyApi';
 
 describe('publicLobbyApi', () => {
   afterEach(() => {
@@ -351,6 +356,103 @@ describe('publicLobbyApi', () => {
         }
       })
     ).rejects.toThrow(/unexpected public lobby state response/i);
+  });
+
+  it('leaves an assigned public lobby and forwards keepalive when requested', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, {
+        status: 204
+      })
+    );
+
+    await expect(
+      leavePublicLobby({
+        keepalive: true,
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-1',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'success'
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/lobbies/public/PUBLIC-1/participants/participant-1',
+      {
+        headers: {
+          'x-guest-session-id': 'guest-1',
+          'x-player-role': 'guest_user'
+        },
+        keepalive: true,
+        method: 'DELETE'
+      }
+    );
+  });
+
+  it('returns a local auth error for leave, maps leave errors, and throws on unexpected leave responses', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'LOBBY_NOT_FOUND',
+            message: 'The requested public lobby could not be found.'
+          }),
+          {
+            status: 404
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'teapot' }), {
+          status: 418
+        })
+      );
+
+    await expect(
+      leavePublicLobby({
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-1',
+        sessionContext: null
+      })
+    ).resolves.toEqual({
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or log in before joining public matchmaking.'
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await expect(
+      leavePublicLobby({
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-1',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      continuationHint: undefined,
+      errorCode: 'LOBBY_NOT_FOUND',
+      fieldErrors: undefined,
+      kind: 'error',
+      message: 'The requested public lobby could not be found.',
+      retryAfterSeconds: undefined,
+      retryable: undefined
+    });
+
+    await expect(
+      leavePublicLobby({
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-1',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected public lobby leave response/i);
   });
 
   it('maps guest no-lobby outcomes and retry-style success branches', async () => {

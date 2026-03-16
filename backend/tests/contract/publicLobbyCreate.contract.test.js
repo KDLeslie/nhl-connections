@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  deletePublicLobbyParticipant,
   getPublicLobbyState,
   postPublicLobbyCreate,
   postPublicLobbyJoin
@@ -136,6 +137,75 @@ test('public-lobby state returns the latest participant list for an assigned pla
         reason: 'required'
       }
     ]);
+  } finally {
+    await harness.close();
+  }
+});
+
+test('public-lobby participants can leave their assigned lobby and release capacity for the remaining players', async () => {
+  const harness = await createPublicLobbyHarness();
+
+  try {
+    const createResponse = await postPublicLobbyCreate(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      harness.guestHeaders
+    );
+
+    const joinResponse = await postPublicLobbyJoin(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 4,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      harness.registeredHeaders
+    );
+
+    const leaveResponse = await deletePublicLobbyParticipant(
+      harness.server.baseUrl,
+      joinResponse.body.assignment.lobbyId,
+      joinResponse.body.assignment.participantId,
+      harness.registeredHeaders
+    );
+
+    assert.equal(leaveResponse.status, 204);
+
+    const refreshedState = await getPublicLobbyState(
+      harness.server.baseUrl,
+      createResponse.body.assignment.lobbyId,
+      {
+        participantId: createResponse.body.assignment.participantId
+      },
+      harness.guestHeaders
+    );
+
+    assert.equal(refreshedState.status, 200);
+    assert.equal(refreshedState.body.stateSnapshot.participants.length, 1);
+
+    const forbiddenLeave = await deletePublicLobbyParticipant(
+      harness.server.baseUrl,
+      createResponse.body.assignment.lobbyId,
+      createResponse.body.assignment.participantId,
+      harness.registeredHeaders
+    );
+
+    assert.equal(forbiddenLeave.status, 404);
+    assert.equal(forbiddenLeave.body.errorCode, 'LOBBY_NOT_FOUND');
   } finally {
     await harness.close();
   }

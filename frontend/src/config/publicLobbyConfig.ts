@@ -21,9 +21,11 @@ export const PUBLIC_LOBBY_FRONTEND_CONFIG = Object.freeze({
   endpoints: {
     create: '/api/lobbies/public',
     join: '/api/lobbies/public/join',
+    leave: '/api/lobbies/public/:lobbyId/participants/:participantId',
     state: '/api/lobbies/public/:lobbyId/state'
   },
   joinButtonLabel: 'Join Public Lobby',
+  leaveButtonLabel: 'Leave Public Lobby',
   retryButtonLabel: 'Retry Matchmaking',
   stateRefreshIntervalMilliseconds: 1000
 });

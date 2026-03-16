@@ -56,6 +56,7 @@ export async function createPublicLobbyHarness(options = {}) {
         joinedAt: options.joinedAt ?? clock.now().toISOString(),
         participantId:
           options.participantId ?? `participant-${Math.random().toString(16).slice(2, 10)}`,
+        playerId: options.playerId ?? null,
         ready: options.ready ?? false
       });
     },

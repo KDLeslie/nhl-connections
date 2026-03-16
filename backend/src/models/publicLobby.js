@@ -169,6 +169,7 @@ export function buildPublicLobbyPreferencesFingerprint(preferences) {
  *   displayName: string,
  *   joinedAt: string,
  *   participantId: string,
+ *   playerId?: string | null,
  *   ready?: boolean,
  *   removedAt?: string | null,
  *   role?: string
@@ -178,6 +179,7 @@ export function createPublicLobbyParticipant({
   displayName,
   joinedAt,
   participantId,
+  playerId = null,
   ready = false,
   removedAt = null,
   role = 'player'
@@ -186,6 +188,7 @@ export function createPublicLobbyParticipant({
     displayName,
     joinedAt,
     participantId,
+    playerId,
     ready,
     removedAt,
     role

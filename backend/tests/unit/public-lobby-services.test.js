@@ -24,6 +24,7 @@ import { createLobbyIdService } from '../../src/services/lobbyIdService.js';
 import { createLobbyRepository } from '../../src/services/lobbyRepository.js';
 import { createMatchmakingService } from '../../src/services/matchmakingService.js';
 import { createPublicLobbyCreateService } from '../../src/services/publicLobbyCreateService.js';
+import { createPublicLobbyLeaveService } from '../../src/services/publicLobbyLeaveService.js';
 import { createPublicLobbyStateService } from '../../src/services/publicLobbyStateService.js';
 import {
   createPublicLobbyEventsPublisher,
@@ -227,12 +228,14 @@ test('public-lobby state service returns current snapshots and rejects missing o
   const activeParticipant = createPublicLobbyParticipant({
     displayName: 'Host Skater',
     joinedAt: '2026-03-15T18:00:00.000Z',
-    participantId: 'participant-host'
+    participantId: 'participant-host',
+    playerId: 'account:host'
   });
   const removedParticipant = createPublicLobbyParticipant({
     displayName: 'Removed Skater',
     joinedAt: '2026-03-15T18:00:00.000Z',
     participantId: 'participant-removed',
+    playerId: 'account:removed',
     removedAt: '2026-03-15T18:05:00.000Z'
   });
 
@@ -249,7 +252,13 @@ test('public-lobby state service returns current snapshots and rejects missing o
 
   const stateResult = publicLobbyStateService.getLobbyState({
     lobbyId: 'PUBLIC-STATE',
-    participantId: ' participant-host '
+    participantId: ' participant-host ',
+    player: {
+      accountId: 'host',
+      displayName: 'Host Skater',
+      role: ROLES.REGISTERED_USER,
+      sessionId: 'session-host'
+    }
   });
   assert.equal(stateResult.stateSnapshot.participants.length, 1);
   assert.equal(stateResult.stateSnapshot.participants[0].participantId, 'participant-host');
@@ -259,7 +268,13 @@ test('public-lobby state service returns current snapshots and rejects missing o
   });
   const defaultClockResult = defaultClockStateService.getLobbyState({
     lobbyId: 'PUBLIC-STATE',
-    participantId: 'participant-host'
+    participantId: 'participant-host',
+    player: {
+      accountId: 'host',
+      displayName: 'Host Skater',
+      role: ROLES.REGISTERED_USER,
+      sessionId: 'session-host'
+    }
   });
   assert.equal(defaultClockResult.stateSnapshot.lobbyId, 'PUBLIC-STATE');
 
@@ -267,7 +282,13 @@ test('public-lobby state service returns current snapshots and rejects missing o
     () => {
       publicLobbyStateService.getLobbyState({
         lobbyId: 'PUBLIC-STATE',
-        participantId: 'participant-removed'
+        participantId: 'participant-removed',
+        player: {
+          accountId: 'removed',
+          displayName: 'Removed Skater',
+          role: ROLES.REGISTERED_USER,
+          sessionId: 'session-removed'
+        }
       });
     },
     (error) => {
@@ -280,7 +301,13 @@ test('public-lobby state service returns current snapshots and rejects missing o
     () => {
       publicLobbyStateService.getLobbyState({
         lobbyId: 'PUBLIC-MISSING',
-        participantId: 'participant-host'
+        participantId: 'participant-host',
+        player: {
+          accountId: 'host',
+          displayName: 'Host Skater',
+          role: ROLES.REGISTERED_USER,
+          sessionId: 'session-host'
+        }
       });
     },
     (error) => {
@@ -293,13 +320,193 @@ test('public-lobby state service returns current snapshots and rejects missing o
     () => {
       publicLobbyStateService.getLobbyState({
         lobbyId: 'PUBLIC-STATE',
-        participantId: '   '
+        participantId: '   ',
+        player: {
+          accountId: 'host',
+          displayName: 'Host Skater',
+          role: ROLES.REGISTERED_USER,
+          sessionId: 'session-host'
+        }
       });
     },
     (error) => {
       assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.INVALID_PREFERENCES, 400);
       return true;
     }
+  );
+});
+
+test('public-lobby leave service removes the player, reopens capacity, and clears stale join outcomes', () => {
+  const clock = createFakeClock('2026-03-15T18:00:00.000Z');
+  const lobbyRepository = createLobbyRepository();
+  const publicLobbyEventsPublisher = createPublicLobbyEventsPublisher();
+  const matchmakingService = createMatchmakingService({
+    lobbyRepository
+  });
+  const joinAttemptService = createJoinAttemptService({
+    clock,
+    lobbyRepository,
+    matchmakingService,
+    publicLobbyEventsPublisher
+  });
+  const publicLobbyLeaveService = createPublicLobbyLeaveService({
+    clock,
+    joinAttemptService,
+    lobbyRepository,
+    publicLobbyEventsPublisher
+  });
+  const player = {
+    accountId: 'account-1',
+    displayName: 'Skater One',
+    role: ROLES.REGISTERED_USER,
+    sessionId: 'session-1'
+  };
+
+  lobbyRepository.seedLobby(createPublicLobbyRecord({
+    createdAt: '2026-03-15T18:00:00.000Z',
+    lobbyId: 'PUBLIC-LEAVE',
+    participants: [
+      createPublicLobbyParticipant({
+        displayName: 'Existing Skater',
+        joinedAt: '2026-03-15T18:00:00.000Z',
+        participantId: 'participant-existing',
+        playerId: 'account:existing'
+      })
+    ],
+    settings: {
+      maxPlayers: 4,
+      ruleVariants: ['captains_pick'],
+      timerRules: 'standard'
+    }
+  }));
+
+  const joinResult = joinAttemptService.joinPublicLobby({
+    idempotencyKey: 'join-public-leave-1',
+    player,
+    preferences: createPreferences()
+  });
+  assert.equal(joinResult.result, 'assigned');
+  assert.equal(joinAttemptService.listAssignments().length, 1);
+
+  publicLobbyLeaveService.leavePublicLobby({
+    lobbyId: 'PUBLIC-LEAVE',
+    participantId: joinResult.assignment.participantId,
+    player
+  });
+
+  const updatedLobby = lobbyRepository.getLobby('PUBLIC-LEAVE');
+  assert.equal(updatedLobby.currentPlayers, 1);
+  assert.equal(updatedLobby.stateVersion, 3);
+  assert.equal(updatedLobby.status, 'open');
+  assert.equal(
+    updatedLobby.participants.find(
+      (participant) => participant.participantId === joinResult.assignment.participantId
+    )?.removedAt !== null,
+    true
+  );
+  assert.equal(joinAttemptService.listAssignments().length, 0);
+
+  const rejoinResult = joinAttemptService.joinPublicLobby({
+    idempotencyKey: 'join-public-leave-1',
+    player,
+    preferences: createPreferences()
+  });
+  assert.equal(rejoinResult.result, 'assigned');
+  assert.notEqual(
+    rejoinResult.assignment.assignmentId,
+    joinResult.assignment.assignmentId
+  );
+
+  assert.throws(
+    () => {
+      publicLobbyLeaveService.leavePublicLobby({
+        lobbyId: 'PUBLIC-LEAVE',
+        participantId: 'participant-existing',
+        player
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.LOBBY_NOT_FOUND, 404);
+      return true;
+    }
+  );
+
+  assert.throws(
+    () => {
+      publicLobbyLeaveService.leavePublicLobby({
+        lobbyId: 'PUBLIC-MISSING',
+        participantId: 'participant-ghost',
+        player
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.LOBBY_NOT_FOUND, 404);
+      return true;
+    }
+  );
+
+  lobbyRepository.seedLobby({
+    createdAt: '2026-03-15T18:10:00.000Z',
+    inviteCredentials: [],
+    lobbyId: 'PRIVATE-LEAVE',
+    participants: [],
+    readyStatus: {},
+    status: 'open',
+    updatedAt: '2026-03-15T18:10:00.000Z',
+    visibility: 'private'
+  });
+  assert.throws(
+    () => {
+      publicLobbyLeaveService.leavePublicLobby({
+        lobbyId: 'PRIVATE-LEAVE',
+        participantId: 'participant-ghost',
+        player
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.LOBBY_NOT_FOUND, 404);
+      return true;
+    }
+  );
+
+  const defaultClockLeaveService = createPublicLobbyLeaveService({
+    joinAttemptService,
+    lobbyRepository,
+    publicLobbyEventsPublisher
+  });
+  const guestPlayer = {
+    displayName: 'Guest Skater',
+    guestSessionId: 'guest-1',
+    role: ROLES.GUEST_USER
+  };
+  lobbyRepository.seedLobby(createPublicLobbyRecord({
+    createdAt: '2026-03-15T18:12:00.000Z',
+    lobbyId: 'PUBLIC-IN-PROGRESS',
+    participants: [
+      createPublicLobbyParticipant({
+        displayName: 'Guest Skater',
+        joinedAt: '2026-03-15T18:12:00.000Z',
+        participantId: 'participant-guest',
+        playerId: 'guest:guest-1'
+      })
+    ],
+    settings: {
+      maxPlayers: 4,
+      ruleVariants: ['captains_pick'],
+      timerRules: 'standard'
+    },
+    status: 'in_progress'
+  }));
+
+  defaultClockLeaveService.leavePublicLobby({
+    lobbyId: 'PUBLIC-IN-PROGRESS',
+    participantId: 'participant-guest',
+    player: guestPlayer
+  });
+
+  assert.equal(
+    lobbyRepository.getLobby('PUBLIC-IN-PROGRESS').status,
+    'in_progress'
   );
 });
 

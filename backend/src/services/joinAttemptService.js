@@ -184,6 +184,7 @@ export function createJoinAttemptService({
       displayName: player.displayName,
       joinedAt,
       participantId: randomUUID(),
+      playerId: stablePlayerIdentity(player),
       ready: false
     });
     const updatedLobby = lobbyRepository.updateLobby(lobby.lobbyId, (currentLobby) => {
@@ -258,6 +259,33 @@ export function createJoinAttemptService({
   }
 
   return {
+    clearPlayerState({ player }) {
+      const playerIdentity = stablePlayerIdentity(player);
+
+      for (const [assignmentId, assignment] of assignmentsById.entries()) {
+        if (assignment.playerId === playerIdentity) {
+          assignmentsById.delete(assignmentId);
+        }
+      }
+
+      for (const [storageKey] of joinAttemptsByIdempotencyKey.entries()) {
+        if (storageKey.startsWith(`${playerIdentity}::`)) {
+          joinAttemptsByIdempotencyKey.delete(storageKey);
+        }
+      }
+
+      for (const [attemptKey, joinAttempt] of joinAttemptsByOutcome.entries()) {
+        if (joinAttempt.playerId === playerIdentity) {
+          joinAttemptsByOutcome.delete(attemptKey);
+        }
+      }
+
+      for (const [requestId, request] of matchmakingRequestsById.entries()) {
+        if (request.playerId === playerIdentity) {
+          matchmakingRequestsById.delete(requestId);
+        }
+      }
+    },
     findAssignment(assignmentId) {
       const assignment = assignmentsById.get(assignmentId);
       return assignment ? cloneValue(assignment) : null;

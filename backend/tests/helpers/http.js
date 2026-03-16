@@ -470,3 +470,19 @@ export async function getPublicLobbyState(baseUrl, lobbyId, query = {}, headers 
     url: `/api/lobbies/public/${lobbyId}/state${createQueryString(query)}`
   });
 }
+
+/**
+ * Leave a public lobby as the assigned participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {string} participantId
+ * @param {Record<string, string>} headers
+ */
+export async function deletePublicLobbyParticipant(baseUrl, lobbyId, participantId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'DELETE',
+    url: `/api/lobbies/public/${lobbyId}/participants/${participantId}`
+  });
+}

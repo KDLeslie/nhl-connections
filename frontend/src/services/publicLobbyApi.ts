@@ -100,6 +100,12 @@ function mapErrorResponse(
   };
 }
 
+function buildLeaveEndpoint(lobbyId: string, participantId: string) {
+  return PUBLIC_LOBBY_FRONTEND_CONFIG.endpoints.leave
+    .replace(':lobbyId', encodeURIComponent(lobbyId))
+    .replace(':participantId', encodeURIComponent(participantId));
+}
+
 function buildStateEndpoint(lobbyId: string, participantId: string) {
   const encodedParticipantId = encodeURIComponent(participantId);
 
@@ -152,6 +158,44 @@ async function postPublicLobbyRequest({
   }
 
   throw new Error('Unexpected public lobby join response received from the server.');
+}
+
+async function deletePublicLobbyRequest({
+  endpoint,
+  keepalive = false,
+  sessionContext
+}: {
+  endpoint: string;
+  keepalive?: boolean;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PublicLobbyErrorResult | { kind: 'success' }> {
+  if (!sessionContext) {
+    return {
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or log in before joining public matchmaking.'
+    };
+  }
+
+  const response = await fetch(endpoint, {
+    headers: createJoinHeaders(sessionContext),
+    keepalive,
+    method: 'DELETE'
+  });
+  const text = await response.text();
+  const payload = text ? (JSON.parse(text) as PublicLobbyJoinApiErrorPayload) : null;
+
+  if (response.status === 204) {
+    return {
+      kind: 'success'
+    };
+  }
+
+  if ([400, 401, 403, 404, 409, 429, 503].includes(response.status) && payload) {
+    return mapErrorResponse(payload, sessionContext);
+  }
+
+  throw new Error('Unexpected public lobby leave response received from the server.');
 }
 
 /**
@@ -226,4 +270,25 @@ export async function getPublicLobbyState({
   }
 
   throw new Error('Unexpected public lobby state response received from the server.');
+}
+
+/**
+ * Leave the assigned public lobby for the current participant.
+ */
+export async function leavePublicLobby({
+  keepalive = false,
+  lobbyId,
+  participantId,
+  sessionContext
+}: {
+  keepalive?: boolean;
+  lobbyId: string;
+  participantId: string;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PublicLobbyErrorResult | { kind: 'success' }> {
+  return deletePublicLobbyRequest({
+    endpoint: buildLeaveEndpoint(lobbyId, participantId),
+    keepalive,
+    sessionContext
+  });
 }

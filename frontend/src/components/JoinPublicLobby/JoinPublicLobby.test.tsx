@@ -109,6 +109,8 @@ describe('JoinPublicLobby', () => {
     });
     expect(screen.getByText(/waiting for 2 more players/i)).toBeInTheDocument();
     expect(screen.getByText(/skater 1/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /leave public lobby/i })).toBeInTheDocument();
   });
 
   it('refreshes the lobby snapshot while assigned so existing players see new arrivals', async () => {
@@ -158,6 +160,42 @@ describe('JoinPublicLobby', () => {
     });
     expect(screen.getByText(/skater 2/i)).toBeInTheDocument();
     expect(screen.getByText(/waiting for 2 more players/i)).toBeInTheDocument();
+  });
+
+  it('refreshes the lobby snapshot while assigned so existing players see departures', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(2, 4));
+    const getLobbyState = vi.fn().mockResolvedValueOnce({
+      ...createAssignedResult(1, 4).assignment.stateSnapshot,
+      stateVersion: 3
+    });
+    const intervalCallbacks = capturePublicLobbyPollingIntervals();
+
+    render(
+      <JoinPublicLobby
+        getLobbyState={getLobbyState}
+        joinLobby={joinLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/participants: 2\/4/i)).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      intervalCallbacks[0]?.();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/participants: 1\/4/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/waiting for 3 more players/i)).toBeInTheDocument();
   });
 
   it('ignores polling responses that do not include a fresher lobby snapshot', async () => {
@@ -270,6 +308,9 @@ describe('JoinPublicLobby', () => {
       .mockResolvedValueOnce(createAssignedResult(3, 4))
       .mockResolvedValueOnce(noLobbyResult)
       .mockResolvedValueOnce(noLobbyResult);
+    const leaveLobby = vi.fn().mockResolvedValue({
+      kind: 'success' as const
+    });
     const onCreatePublicLobby = vi.fn();
     const onReturnToMainMenu = vi.fn();
 
@@ -277,6 +318,7 @@ describe('JoinPublicLobby', () => {
       <JoinPublicLobby
         createLobby={createLobby}
         joinLobby={joinLobby}
+        leaveLobby={leaveLobby}
         onCreatePublicLobby={onCreatePublicLobby}
         onReturnToMainMenu={onReturnToMainMenu}
         sessionContext={{
@@ -295,6 +337,11 @@ describe('JoinPublicLobby', () => {
     await waitFor(() => {
       expect(screen.getByTestId('public-lobby-assignment')).toBeInTheDocument();
     });
+    expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /leave public lobby/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('public-lobby-assignment')).not.toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
     await waitFor(() => {
@@ -310,6 +357,10 @@ describe('JoinPublicLobby', () => {
     });
     expect(createLobby).toHaveBeenCalledTimes(1);
     expect(onCreatePublicLobby).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: /leave public lobby/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('public-lobby-assignment')).not.toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
     await waitFor(() => {
@@ -318,6 +369,7 @@ describe('JoinPublicLobby', () => {
     await user.click(screen.getByRole('button', { name: /return to main menu/i }));
     expect(onReturnToMainMenu).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/returned to the main menu/i)).toBeInTheDocument();
+    expect(leaveLobby).toHaveBeenCalledTimes(2);
   });
 
   it('renders create-lobby failures without firing the success callback', async () => {
@@ -361,6 +413,81 @@ describe('JoinPublicLobby', () => {
       );
     });
     expect(onCreatePublicLobby).not.toHaveBeenCalled();
+  });
+
+  it('renders leave-lobby failures without clearing the current assignment', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(2, 4));
+    const leaveLobby = vi.fn().mockResolvedValue({
+      errorCode: 'SERVICE_UNAVAILABLE',
+      kind: 'error' as const,
+      message: 'Unable to leave the public lobby right now.',
+      retryable: true
+    });
+
+    render(
+      <JoinPublicLobby
+        joinLobby={joinLobby}
+        leaveLobby={leaveLobby}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('public-lobby-assignment')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /leave public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /unable to leave the public lobby right now/i
+      );
+    });
+    expect(screen.getByTestId('public-lobby-assignment')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
+  });
+
+  it('requests a keepalive leave when the browser page hides during an assigned lobby', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(2, 4));
+    const leaveLobby = vi.fn().mockResolvedValue({
+      kind: 'success' as const
+    });
+
+    render(
+      <JoinPublicLobby
+        joinLobby={joinLobby}
+        leaveLobby={leaveLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('public-lobby-assignment')).toBeInTheDocument();
+    });
+
+    window.dispatchEvent(new Event('pagehide'));
+
+    await waitFor(() => {
+      expect(leaveLobby).toHaveBeenCalledWith({
+        keepalive: true,
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-joiner',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      });
+    });
   });
 
   it('shows retry UI for late-join denials and full-lobby assignments', async () => {
