@@ -1,6 +1,7 @@
 /* Purpose: Verify the runnable frontend app wires guest and registered session context into the profile shell. */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./components/RegisterPage/RegisterPage', () => ({
@@ -224,6 +225,7 @@ import { App } from './App';
 
 describe('App', () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     window.history.pushState({}, '', '/');
   });
 
@@ -300,5 +302,15 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { level: 1, name: /^private lobby$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: /^friends panel$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: /^player profile$/i })).not.toBeInTheDocument();
+  });
+
+  it('treats missing window as no invite code during server rendering', () => {
+    vi.stubGlobal('window', undefined);
+
+    const markup = renderToStaticMarkup(<App />);
+
+    expect(markup).toContain('Play as Guest');
+    expect(markup).toContain('Public Matchmaking');
+    expect(markup).not.toContain('Private Lobby Invite');
   });
 });

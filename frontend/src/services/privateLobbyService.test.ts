@@ -541,6 +541,130 @@ describe('privateLobbyService', () => {
     });
   });
 
+  it('returns local auth errors and handles mapped or unexpected state, leave, and close failures', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'unexpected state' }), {
+          status: 418
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'LOBBY_FORBIDDEN',
+            message: 'Only invited participants can leave this lobby.',
+            retryable: false
+          }),
+          {
+            status: 403
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'unexpected leave' }), {
+          status: 418
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'LOBBY_FORBIDDEN',
+            message: 'Only the host may close this private lobby.',
+            retryable: false
+          }),
+          {
+            status: 403
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'unexpected close' }), {
+          status: 418
+        })
+      );
+
+    await expect(
+      getPrivateLobbyState({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-host',
+        sessionContext: null
+      })
+    ).resolves.toEqual({
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before reading private lobby state.'
+    });
+
+    await expect(
+      getPrivateLobbyState({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-host',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected private lobby state response/i);
+
+    await expect(
+      leavePrivateLobby({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-guest',
+        sessionContext: null
+      })
+    ).resolves.toEqual({
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before leaving a private lobby.'
+    });
+
+    await expect(
+      leavePrivateLobby({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-guest',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      errorCode: 'LOBBY_FORBIDDEN',
+      kind: 'error',
+      message: 'Only invited participants can leave this lobby.',
+      retryable: false
+    });
+
+    await expect(
+      leavePrivateLobby({
+        lobbyId: 'LOBBY123',
+        participantId: 'participant-guest',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).rejects.toThrow(/unexpected private lobby leave response/i);
+
+    await expect(
+      closePrivateLobby({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      errorCode: 'LOBBY_FORBIDDEN',
+      kind: 'error',
+      message: 'Only the host may close this private lobby.',
+      retryable: false
+    });
+
+    await expect(
+      closePrivateLobby({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).rejects.toThrow(/unexpected private lobby close response/i);
+  });
+
   it('maps regenerate/remove errors and throws on unexpected connect, regenerate, and remove statuses', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
