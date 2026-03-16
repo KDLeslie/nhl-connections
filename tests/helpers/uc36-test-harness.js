@@ -92,15 +92,20 @@ export function createSubmissionPayload(overrides = {}) {
 
 export async function createUc36Harness({ evidenceCandidates = null, useGuestSubmitter = false } = {}) {
   const harness = await createUc35Harness({ useGuestSubmitter });
+  const setEvidenceCandidates = (candidates) => {
+    harness.context.validation.services.nhlEvidenceLookupService.setEvidenceOverride({
+      candidates,
+      currentPlayerId: CURRENT_PLAYER_ID,
+      submittedCanonicalPlayerId: SUBMITTED_CANONICAL_PLAYER_ID
+    });
+  };
+
+  if (evidenceCandidates !== null) {
+    setEvidenceCandidates(evidenceCandidates);
+  }
 
   return {
     ...harness,
-    setEvidenceCandidates(candidates) {
-      harness.context.validation.services.nhlEvidenceLookupService.setEvidenceOverride({
-        candidates,
-        currentPlayerId: CURRENT_PLAYER_ID,
-        submittedCanonicalPlayerId: SUBMITTED_CANONICAL_PLAYER_ID
-      });
-    }
+    setEvidenceCandidates
   };
 }
