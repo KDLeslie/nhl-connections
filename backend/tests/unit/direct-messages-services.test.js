@@ -192,6 +192,14 @@ test('direct-message moderation, rate-limit, and retention services cover valida
   assert.throws(
     () =>
       moderationService.normalizeSubmission({
+        clientMessageId: 123,
+        content: 'hello'
+      }),
+    (error) => error.errorCode === 'DIRECT_MESSAGE_CLIENT_MESSAGE_ID_INVALID'
+  );
+  assert.throws(
+    () =>
+      moderationService.normalizeSubmission({
         clientMessageId: 'valid',
         content: 'x'.repeat(501)
       }),
@@ -286,6 +294,28 @@ test('direct-message moderation, rate-limit, and retention services cover valida
   assert.equal(blockedRateLimit.allowed, false);
   assert.equal(blockedRateLimit.retryAfterSeconds, 30);
 
+  const defaultClockRateLimitStates = new Map();
+  const defaultClockRateLimitService = createDirectMessageRateLimitService({
+    directMessageRepository: {
+      getRateLimitState(senderId) {
+        return defaultClockRateLimitStates.get(senderId) ?? null;
+      },
+      saveRateLimitState(state) {
+        defaultClockRateLimitStates.set(state.senderId, state);
+        return state;
+      }
+    },
+    policy: createDirectMessageRetentionPolicy({
+      rateLimitMaxAccepted: 2,
+      rateLimitWindowSeconds: 60
+    })
+  });
+  const defaultClockRateLimit = defaultClockRateLimitService.consume({
+    senderId: 'sender-default'
+  });
+  assert.equal(defaultClockRateLimit.allowed, true);
+  assert.equal(Number.isNaN(Date.parse(defaultClockRateLimit.state.windowStartedAt)), false);
+
   const retentionService = createDirectMessageRetentionService({
     clock: {
       now: () => new Date('2026-03-16T20:00:00.000Z')
@@ -308,6 +338,20 @@ test('direct-message moderation, rate-limit, and retention services cover valida
   );
   assert.deepEqual(retentionService.purgeExpiredHistory(), ['2026-03-16T20:00:00.000Z']);
   assert.equal(retentionService.applyEarlierRemoval({ threadId: 'thread-1' }), true);
+
+  const defaultClockRetentionService = createDirectMessageRetentionService({
+    directMessageRepository: {
+      purgeExpiredThreads({ cutoffIso }) {
+        return cutoffIso;
+      },
+      removeThreadHistory() {
+        return false;
+      }
+    },
+    policy
+  });
+  const defaultRetentionCutoff = defaultClockRetentionService.purgeExpiredHistory();
+  assert.equal(Number.isNaN(Date.parse(defaultRetentionCutoff)), false);
 });
 
 test('direct-message realtime helpers clone events and publish pending reconnect deliveries on subscribe', async () => {
@@ -505,6 +549,7 @@ test('direct-message controller, repositories, and service edge branches stay st
     });
     moderationRepository.create(moderationEvent);
     assert.equal(moderationRepository.listEvents().length, 1);
+    assert.equal(moderationRepository.findById('missing-event'), null);
 
     const directMessageRepository = createDirectMessageRepository({
       db
@@ -516,11 +561,104 @@ test('direct-message controller, repositories, and service edge branches stay st
       }),
       null
     );
+    assert.equal(directMessageRepository.findMessageById('missing-message'), null);
   } finally {
     db.close();
   }
 
   const policy = createDirectMessageRetentionPolicy();
+  const blockedModerationEvents = [];
+  const blockedService = createDirectMessageService({
+    authenticatedSessionModel: {
+      findActiveByAccountId() {
+        return null;
+      }
+    },
+    db: {
+      transaction(callback) {
+        return (input) => callback(input);
+      }
+    },
+    directMessageModerationService: {
+      evaluateMessage() {
+        return {
+          allowed: false,
+          reasonCode: 'blocked_term'
+        };
+      },
+      normalizeSubmission({ clientMessageId, content }) {
+        return {
+          clientMessageId,
+          content
+        };
+      },
+      recordBlockedMessage(event) {
+        blockedModerationEvents.push(event);
+        return {
+          eventId: 'event-blocked'
+        };
+      }
+    },
+    directMessagePermissionService: {
+      ensureConfirmedFriendAccess() {}
+    },
+    directMessageRateLimitService: {
+      consume() {
+        return {
+          allowed: true
+        };
+      }
+    },
+    directMessageRepository: {
+      findThreadByParticipants() {
+        return {
+          threadId: 'thread-existing'
+        };
+      },
+      getOrCreateThread() {
+        return {
+          threadId: 'thread-existing'
+        };
+      },
+      listMessages() {
+        return [];
+      },
+      markMessagesPresentedAfterReconnect() {
+        return [];
+      },
+      setThreadVisibility() {
+        return null;
+      },
+      storeAcceptedMessage() {
+        throw new Error('blocked messages must not be stored');
+      }
+    },
+    directMessageRetentionService: {
+      calculateExpiresAt() {
+        return '2026-03-17T20:00:00.000Z';
+      }
+    },
+    policy,
+    sendIdempotencyRepository: {
+      deleteExpired() {},
+      findActiveRecord() {
+        return null;
+      },
+      saveAcceptedRecord() {}
+    }
+  });
+  assert.throws(
+    () =>
+      blockedService.sendMessage({
+        clientMessageId: 'dm-blocked',
+        content: 'forbidden text',
+        friendId: 'friend-1',
+        requesterId: 'sender-1'
+      }),
+    (error) => error.errorCode === 'DIRECT_MESSAGE_MODERATION_BLOCKED'
+  );
+  assert.equal(blockedModerationEvents[0]?.threadId, 'thread-existing');
+
   const service = createDirectMessageService({
     authenticatedSessionModel: {
       findActiveByAccountId() {

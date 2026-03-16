@@ -6,6 +6,21 @@ import { describe, expect, it, vi } from 'vitest';
 import { FriendsDirectMessagesPage } from '../../../src/pages/FriendsDirectMessagesPage';
 import { createDirectMessageRealtimeClient } from '../../../src/services/directMessages/directMessageRealtimeClient';
 
+function createDeferredPromise<T>() {
+  let resolvePromise: (value: T) => void = () => {};
+  let rejectPromise: (reason?: unknown) => void = () => {};
+  const promise = new Promise<T>((resolve, reject) => {
+    resolvePromise = resolve;
+    rejectPromise = reject;
+  });
+
+  return {
+    promise,
+    reject: rejectPromise,
+    resolve: resolvePromise
+  };
+}
+
 describe('FriendsDirectMessagesPage', () => {
   it('shows registered-only guidance when no registered session is available', () => {
     render(<FriendsDirectMessagesPage sessionContext={null} />);
@@ -177,6 +192,137 @@ describe('FriendsDirectMessagesPage', () => {
     });
   });
 
+  it('surfaces generic thread-load errors and unavailable-thread fetch failures', async () => {
+    const user = userEvent.setup();
+    const loadFriends = vi.fn().mockResolvedValue({
+      friends: [
+        {
+          activity: null,
+          isOnline: true,
+          lastSeenAt: null,
+          userId: 'friend-1',
+          username: 'Riley'
+        }
+      ],
+      incomingRequests: [],
+      kind: 'success',
+      outgoingRequests: []
+    });
+    const loadThread = vi.fn()
+      .mockResolvedValueOnce({
+        errorCode: 'DIRECT_MESSAGE_FORBIDDEN',
+        kind: 'error',
+        message: 'You can no longer message this friend.'
+      })
+      .mockRejectedValueOnce(new Error('offline'));
+
+    render(
+      <FriendsDirectMessagesPage
+        loadFriends={loadFriends}
+        loadThread={loadThread}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /open riley/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /open riley/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/no longer message this friend/i);
+    });
+    expect(screen.queryByText(/chat history unavailable\. you can still send a message\./i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /open riley/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/direct messages are unavailable right now/i);
+    });
+    expect(screen.queryByText(/loading conversation/i)).not.toBeInTheDocument();
+    expect(loadThread).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores late friend-list responses after the page leaves a registered session', async () => {
+    const successfulLoad = createDeferredPromise<{
+      friends: Array<{
+        activity: null;
+        isOnline: boolean;
+        lastSeenAt: null;
+        userId: string;
+        username: string;
+      }>;
+      incomingRequests: [];
+      kind: 'success';
+      outgoingRequests: [];
+    }>();
+    const failedLoad = createDeferredPromise<never>();
+    const loadFriends = vi.fn()
+      .mockReturnValueOnce(successfulLoad.promise)
+      .mockReturnValueOnce(failedLoad.promise);
+
+    const { rerender } = render(
+      <FriendsDirectMessagesPage
+        loadFriends={loadFriends}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(loadFriends).toHaveBeenCalledTimes(1);
+    });
+
+    rerender(<FriendsDirectMessagesPage loadFriends={loadFriends} sessionContext={null} />);
+    successfulLoad.resolve({
+      friends: [
+        {
+          activity: null,
+          isOnline: true,
+          lastSeenAt: null,
+          userId: 'friend-1',
+          username: 'Taylor'
+        }
+      ],
+      incomingRequests: [],
+      kind: 'success',
+      outgoingRequests: []
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByTestId('direct-messages-placeholder')).toBeInTheDocument();
+
+    rerender(
+      <FriendsDirectMessagesPage
+        loadFriends={loadFriends}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+    await waitFor(() => {
+      expect(loadFriends).toHaveBeenCalledTimes(2);
+    });
+
+    rerender(<FriendsDirectMessagesPage loadFriends={loadFriends} sessionContext={null} />);
+    failedLoad.reject(new Error('offline'));
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByTestId('direct-messages-placeholder')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('surfaces empty, failed, and unavailable friend-list states for registered users', async () => {
     const emptyLoadFriends = vi.fn().mockResolvedValue({
       friends: [],
@@ -257,6 +403,16 @@ describe('FriendsDirectMessagesPage', () => {
         friendId: 'friend-1',
         messages: [
           {
+            clientMessageId: 'existing-2',
+            content: 'Same timestamp peer',
+            createdAt: '2026-03-16T19:59:00.000Z',
+            deliveryState: 'delivered_online',
+            messageId: 'message-2',
+            recipientId: 'account-1',
+            senderId: 'friend-1',
+            threadId: 'thread-1'
+          },
+          {
             clientMessageId: 'existing-1',
             content: 'Existing message',
             createdAt: '2026-03-16T19:59:00.000Z',
@@ -310,6 +466,55 @@ describe('FriendsDirectMessagesPage', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /open taylor/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Existing message')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Same timestamp peer')).toBeInTheDocument();
+
+    await act(async () => {
+      eventClient.publish({
+        messageId: 'message-pending-1',
+        recipientId: 'account-1',
+        threadId: 'thread-1',
+        type: 'dm.delivery.pending'
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/pending delivery/i);
+    });
+
+    await act(async () => {
+      eventClient.publish({
+        hiddenLocally: true,
+        threadId: 'thread-1',
+        type: 'dm.thread.hidden'
+      });
+      eventClient.publish({
+        hiddenLocally: true,
+        threadId: 'thread-1',
+        type: 'dm.thread.hidden'
+      });
+      eventClient.publish({
+        message: {
+          clientMessageId: 'incoming-after-hidden',
+          content: 'Late after hide',
+          createdAt: '2026-03-16T20:00:10.000Z',
+          deliveryState: 'delivered_online',
+          messageId: 'message-after-hidden',
+          recipientId: 'account-1',
+          senderId: 'friend-1',
+          threadId: 'thread-1'
+        },
+        threadId: 'thread-1',
+        type: 'dm.message.received'
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/hidden conversations/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Late after hide')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /reopen taylor/i }));
     await waitFor(() => {
       expect(screen.getByText('Existing message')).toBeInTheDocument();
     });

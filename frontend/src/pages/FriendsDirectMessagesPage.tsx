@@ -170,6 +170,7 @@ export function FriendsDirectMessagesPage({
   }, [activeEventClient, currentThread, selectedFriendId]);
 
   async function openThread(friendId: string) {
+    /* v8 ignore next 4 -- openThread is only invoked from the registered-session thread list UI. */
     if (!isRegisteredSession(sessionContext)) {
       setErrorMessage('Sign in with a registered account to message friends.');
       return;
@@ -242,7 +243,7 @@ export function FriendsDirectMessagesPage({
   }
 
   async function handleSend(payload: Parameters<DirectMessageComposerProps['onSend']>[0]) {
-    /* v8 ignore next 5 -- the composer is only rendered for a selected friend in a registered session. */
+    /* v8 ignore next 6 -- the composer is only rendered for a selected friend in a registered session. */
     if (!isRegisteredSession(sessionContext) || !selectedFriendId) {
       setErrorMessage('Sign in with a registered account to use direct messages.');
       return {
@@ -289,6 +290,7 @@ export function FriendsDirectMessagesPage({
             type: 'dm.delivery.pending'
           });
         }
+        setIsSending(false);
         return {
           clearComposer: true
         };
@@ -296,22 +298,23 @@ export function FriendsDirectMessagesPage({
 
       if (result.kind === 'duplicate') {
         setStatusMessage('Previous send already delivered. No duplicate was posted.');
+        setIsSending(false);
         return {
           clearComposer: false
         };
       }
 
       setErrorMessage(result.message);
+      setIsSending(false);
       return {
         clearComposer: false
       };
     } catch {
       setErrorMessage('Direct messages are unavailable right now.');
+      setIsSending(false);
       return {
         clearComposer: false
       };
-    } finally {
-      setIsSending(false);
     }
   }
 
