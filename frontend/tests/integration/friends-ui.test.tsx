@@ -22,6 +22,7 @@ function createSummary(overrides: Partial<{
 describe('FriendsPanel', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('renders the placeholder without a registered session', () => {
@@ -43,6 +44,48 @@ describe('FriendsPanel', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/friends list unavailable/i);
     expect(screen.getByTestId('friends-list-empty')).toBeInTheDocument();
+  });
+
+  it('shows the lobby-invite fallback when the initial invite load throws', async () => {
+    render(
+      <FriendsPanel
+        loadLobbyInvites={() => Promise.reject(new Error('invite boom'))}
+        loadSummary={() => Promise.resolve(createSummary())}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /private lobby invites are temporarily unavailable/i
+    );
+    expect(screen.getByTestId('private-lobby-invites-empty')).toBeInTheDocument();
+  });
+
+  it('shows the lobby-invite error state when invite loading returns an error result', async () => {
+    render(
+      <FriendsPanel
+        loadLobbyInvites={() =>
+          Promise.resolve({
+            errorCode: 'INVITES_UNAVAILABLE',
+            kind: 'error' as const,
+            message: 'Private lobby invites are unavailable right now.'
+          })
+        }
+        loadSummary={() => Promise.resolve(createSummary())}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /private lobby invites are unavailable right now/i
+    );
+    expect(screen.getByTestId('private-lobby-invites-empty')).toBeInTheDocument();
   });
 
   it('loads friends and handles send, accept, decline, and remove flows', async () => {
@@ -582,6 +625,32 @@ describe('FriendsPanel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('ignores a late lobby-invite failure after the session resets', async () => {
+    let rejectDeferred: ((reason?: unknown) => void) | null = null;
+    const deferred = new Promise<{ invites: []; kind: 'success' }>((_, reject) => {
+      rejectDeferred = reject;
+    });
+    const loadLobbyInvites = vi.fn(() => deferred);
+    const { rerender } = render(
+      <FriendsPanel
+        loadLobbyInvites={loadLobbyInvites}
+        loadSummary={() => Promise.resolve(createSummary())}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    rerender(<FriendsPanel loadLobbyInvites={loadLobbyInvites} loadSummary={() => Promise.resolve(createSummary())} sessionContext={null} />);
+    rejectDeferred?.(new Error('invite boom'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('friends-panel-placeholder')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('surfaces refresh-summary errors after a successful request action', async () => {
     const user = userEvent.setup();
     const loadSummary = vi
@@ -647,5 +716,322 @@ describe('FriendsPanel', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(/sent a friend request/i);
     expect(await screen.findByRole('alert')).toHaveTextContent(/friends list unavailable/i);
     expect(screen.getByTestId('friends-list-empty')).toBeInTheDocument();
+  });
+
+  it('reactively shows new private lobby invites and accepts them without a page refresh', async () => {
+    const user = userEvent.setup();
+    const loadSummary = vi.fn().mockResolvedValue(createSummary());
+    const loadLobbyInvites = vi
+      .fn()
+      .mockResolvedValueOnce({
+        invites: [],
+        kind: 'success'
+      })
+      .mockResolvedValue({
+        invites: [
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            inviteCode: 'INVITE123',
+            inviteId: 'invite-1',
+            inviteLink: 'https://example.test/lobbies/join/INVITE123',
+            inviterDisplayName: 'friend_alpha',
+            lobbyId: 'LOBBY123',
+            message: 'Join up',
+            reservationExpiresAt: null,
+            sentAt: '2026-03-15T18:00:00.000Z',
+            status: 'delivered' as const
+          }
+        ],
+        kind: 'success'
+      });
+    const acceptLobbyInvite = vi.fn().mockResolvedValue({
+      invite: {
+        inviteCode: 'INVITE123',
+        inviteId: 'invite-1',
+        inviteLink: 'https://example.test/lobbies/join/INVITE123',
+        joinStatus: 'joined',
+        lobbyId: 'LOBBY123',
+        reservationExpiresAt: '2026-03-15T18:02:00.000Z'
+      },
+      kind: 'success'
+    });
+    const onLobbyInviteOpened = vi.fn();
+
+    render(
+      <FriendsPanel
+        acceptLobbyInvite={acceptLobbyInvite}
+        loadLobbyInvites={loadLobbyInvites}
+        loadSummary={loadSummary}
+        lobbyInviteRefreshIntervalMilliseconds={25}
+        onLobbyInviteOpened={onLobbyInviteOpened}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByTestId('private-lobby-invites-empty')).toBeInTheDocument();
+
+    expect(await screen.findByText('friend_alpha')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /accept & join/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /accept & join/i }));
+
+    await waitFor(() => {
+      expect(acceptLobbyInvite).toHaveBeenCalledWith({
+        inviteId: 'invite-1',
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      });
+    });
+    expect(onLobbyInviteOpened).toHaveBeenCalledWith('INVITE123');
+  });
+
+  it('surfaces lobby-invite acceptance errors and thrown failures', async () => {
+    const user = userEvent.setup();
+    const loadSummary = vi.fn().mockResolvedValue(createSummary());
+    const loadLobbyInvites = vi
+      .fn()
+      .mockResolvedValueOnce({
+        invites: [
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            inviteCode: 'INVITE123',
+            inviteId: 'invite-1',
+            inviteLink: 'https://example.test/lobbies/join/INVITE123',
+            inviterDisplayName: 'friend_alpha',
+            lobbyId: 'LOBBY123',
+            message: null,
+            reservationExpiresAt: null,
+            sentAt: '2026-03-15T18:00:00.000Z',
+            status: 'delivered' as const
+          }
+        ],
+        kind: 'success'
+      })
+      .mockResolvedValue({
+        invites: [
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            inviteCode: 'INVITE123',
+            inviteId: 'invite-1',
+            inviteLink: 'https://example.test/lobbies/join/INVITE123',
+            inviterDisplayName: 'friend_alpha',
+            lobbyId: 'LOBBY123',
+            message: null,
+            reservationExpiresAt: null,
+            sentAt: '2026-03-15T18:00:00.000Z',
+            status: 'delivered' as const
+          }
+        ],
+        kind: 'success'
+      });
+    const acceptLobbyInvite = vi
+      .fn()
+      .mockResolvedValueOnce({
+        errorCode: 'INVITE_EXPIRED',
+        kind: 'error',
+        message: 'Invite expired.'
+      })
+      .mockRejectedValueOnce(new Error('accept boom'));
+    const onLobbyInviteOpened = vi.fn();
+
+    render(
+      <FriendsPanel
+        acceptLobbyInvite={acceptLobbyInvite}
+        loadLobbyInvites={loadLobbyInvites}
+        loadSummary={loadSummary}
+        onLobbyInviteOpened={onLobbyInviteOpened}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByText('friend_alpha')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /accept & join/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/invite expired/i);
+    expect(loadLobbyInvites).toHaveBeenCalledTimes(2);
+    expect(onLobbyInviteOpened).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /accept & join/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /private lobby acceptance failed\. please retry\./i
+    );
+    expect(onLobbyInviteOpened).not.toHaveBeenCalled();
+  });
+
+  it('uses the default lobby-invite accept fallback when no accept handler is provided', async () => {
+    const user = userEvent.setup();
+    const loadLobbyInvites = vi.fn().mockResolvedValue({
+      invites: [
+        {
+          expiresAt: '2026-03-16T18:00:00.000Z',
+          inviteCode: 'INVITE123',
+          inviteId: 'invite-1',
+          inviteLink: 'https://example.test/lobbies/join/INVITE123',
+          inviterDisplayName: 'friend_alpha',
+          lobbyId: 'LOBBY123',
+          message: null,
+          reservationExpiresAt: null,
+          sentAt: '2026-03-15T18:00:00.000Z',
+          status: 'delivered' as const
+        }
+      ],
+      kind: 'success' as const
+    });
+
+    render(
+      <FriendsPanel
+        loadLobbyInvites={loadLobbyInvites}
+        loadSummary={() => Promise.resolve(createSummary())}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByText('friend_alpha')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /accept & join/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /private lobby invites are unavailable right now/i
+    );
+    expect(loadLobbyInvites).toHaveBeenCalledTimes(2);
+  });
+
+  it('surfaces invite-refresh errors after an invite acceptance error', async () => {
+    const user = userEvent.setup();
+    const loadLobbyInvites = vi
+      .fn()
+      .mockResolvedValueOnce({
+        invites: [
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            inviteCode: 'INVITE123',
+            inviteId: 'invite-1',
+            inviteLink: 'https://example.test/lobbies/join/INVITE123',
+            inviterDisplayName: 'friend_alpha',
+            lobbyId: 'LOBBY123',
+            message: null,
+            reservationExpiresAt: null,
+            sentAt: '2026-03-15T18:00:00.000Z',
+            status: 'delivered' as const
+          }
+        ],
+        kind: 'success' as const
+      })
+      .mockResolvedValueOnce({
+        errorCode: 'INVITES_UNAVAILABLE',
+        kind: 'error' as const,
+        message: 'Private lobby inbox refresh failed.'
+      });
+    const acceptLobbyInvite = vi.fn().mockResolvedValue({
+      errorCode: 'INVITE_EXPIRED',
+      kind: 'error' as const,
+      message: 'Invite expired.'
+    });
+
+    render(
+      <FriendsPanel
+        acceptLobbyInvite={acceptLobbyInvite}
+        loadLobbyInvites={loadLobbyInvites}
+        loadSummary={() => Promise.resolve(createSummary())}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByText('friend_alpha')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /accept & join/i }));
+
+    expect(await screen.findByText(/invite expired\./i)).toBeInTheDocument();
+    expect(screen.getByText(/private lobby inbox refresh failed\./i)).toBeInTheDocument();
+  });
+
+  it('ignores stale invite refresh results after the session changes during an accept flow', async () => {
+    const user = userEvent.setup();
+    let resolveAcceptLobbyInvite:
+      | ((value: Awaited<ReturnType<NonNullable<Parameters<typeof FriendsPanel>[0]['acceptLobbyInvite']>>>) => void)
+      | null = null;
+    const acceptLobbyInvite = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveAcceptLobbyInvite = resolve;
+        })
+    );
+    const loadLobbyInvites = vi
+      .fn()
+      .mockResolvedValueOnce({
+        invites: [
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            inviteCode: 'INVITE123',
+            inviteId: 'invite-1',
+            inviteLink: 'https://example.test/lobbies/join/INVITE123',
+            inviterDisplayName: 'friend_alpha',
+            lobbyId: 'LOBBY123',
+            message: null,
+            reservationExpiresAt: null,
+            sentAt: '2026-03-15T18:00:00.000Z',
+            status: 'delivered' as const
+          }
+        ],
+        kind: 'success' as const
+      })
+      .mockResolvedValueOnce({
+        invites: [],
+        kind: 'success' as const
+      })
+      .mockResolvedValueOnce({
+        errorCode: 'INVITES_UNAVAILABLE',
+        kind: 'error' as const,
+        message: 'Stale invite refresh should be ignored.'
+      });
+    const { rerender } = render(
+      <FriendsPanel
+        acceptLobbyInvite={acceptLobbyInvite}
+        loadLobbyInvites={loadLobbyInvites}
+        loadSummary={() => Promise.resolve(createSummary())}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByText('friend_alpha')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /accept & join/i }));
+
+    rerender(
+      <FriendsPanel
+        acceptLobbyInvite={acceptLobbyInvite}
+        loadLobbyInvites={loadLobbyInvites}
+        loadSummary={() => Promise.resolve(createSummary())}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-2'
+        }}
+      />
+    );
+
+    expect(await screen.findByTestId('private-lobby-invites-empty')).toBeInTheDocument();
+
+    resolveAcceptLobbyInvite?.({
+      errorCode: 'INVITE_EXPIRED',
+      kind: 'error',
+      message: 'Invite expired.'
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/invite expired/i);
+    expect(screen.queryByText(/stale invite refresh should be ignored\./i)).not.toBeInTheDocument();
   });
 });

@@ -25,6 +25,21 @@ function toInviteStatusResponse(invite) {
   };
 }
 
+function toReceivedInviteResponse(invite) {
+  return {
+    expiresAt: invite.expiresAt,
+    inviteCode: invite.inviteCode,
+    inviteId: invite.inviteId,
+    inviteLink: invite.inviteLink,
+    inviterDisplayName: invite.inviterDisplayName,
+    lobbyId: invite.lobbyId,
+    message: invite.message,
+    reservationExpiresAt: invite.reservationExpiresAt,
+    sentAt: invite.sentAt,
+    status: invite.status
+  };
+}
+
 /**
  * Create the lobby-invite router.
  * @param {{
@@ -41,6 +56,19 @@ export function createLobbyInviteRouter({
   const router = express.Router();
   const requireRegisteredPlayer = requireRole.requireRole(ROLES.REGISTERED_USER);
   const mutationRateLimit = lobbyRateLimitMiddleware.limitBySession();
+
+  router.get('/lobby-invites/received', requireRegisteredPlayer, (request, response, next) => {
+    try {
+      const invites = lobbyInviteService.listReceivedInvites({
+        sessionAccountId: request.authenticatedSession.accountId
+      });
+      response.status(200).json({
+        invites: invites.map(toReceivedInviteResponse)
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
 
   router.get(
     '/lobbies/:lobbyId/friends',

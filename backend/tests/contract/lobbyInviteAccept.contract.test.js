@@ -29,7 +29,9 @@ test('lobby invite accept returns the documented join payload shape', async () =
     );
 
     assert.equal(response.status, 200);
+    assert.equal(response.body.inviteCode, lobby.inviteCode);
     assert.equal(response.body.inviteId, inviteResponse.body.invites[0].inviteId);
+    assert.equal(response.body.inviteLink, lobby.inviteLink);
     assert.equal(response.body.lobbyId, lobby.lobbyId);
     assert.equal(response.body.joinStatus, 'joined');
     assert.equal(typeof response.body.reservationExpiresAt, 'string');

@@ -221,6 +221,20 @@ export async function getFriendsSummary(baseUrl, headers = {}) {
 }
 
 /**
+ * Request the current registered player's actionable private-lobby invite inbox.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function getReceivedLobbyInvites(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: '/api/lobby-invites/received'
+  });
+}
+
+/**
  * Search active registered users for the add-friend flow.
  * @param {import('express').Express} baseUrl
  * @param {string} query

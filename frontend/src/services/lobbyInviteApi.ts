@@ -4,7 +4,8 @@ import type {
   InviteableLobbyFriend,
   LobbyInviteAcceptPayload,
   LobbyInviteErrorResult,
-  LobbyInviteStatus
+  LobbyInviteStatus,
+  ReceivedLobbyInvite
 } from '../types/lobby';
 
 interface LobbyInviteErrorPayload {
@@ -31,6 +32,36 @@ function mapError(
     retryAfterSeconds: payload.retryAfterSeconds,
     retryable: payload.retryable
   };
+}
+
+/**
+ * Load the current user's actionable private-lobby invites.
+ */
+export async function getReceivedLobbyInvites({
+  sessionId
+}: {
+  sessionId: string;
+}): Promise<LobbyInviteErrorResult | { invites: ReceivedLobbyInvite[]; kind: 'success' }> {
+  const response = await getJson<{ invites: ReceivedLobbyInvite[] } | LobbyInviteErrorPayload>(
+    '/api/lobby-invites/received',
+    {
+      'x-session-id': sessionId
+    }
+  );
+
+  if (response.status === 200) {
+    return {
+      invites: (response.data as { invites: ReceivedLobbyInvite[] }).invites,
+      kind: 'success'
+    };
+  }
+
+  const error = mapError(response.status, response.data as LobbyInviteErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected received lobby invites response received from the server.');
 }
 
 /**

@@ -1,6 +1,11 @@
-/* Purpose: Coordinate the UC-21 friends list, search, request, and removal workflows for registered sessions. */
-import React, { startTransition, useEffect, useState } from 'react';
+/* Purpose: Coordinate the UC-21 friends list and the private-lobby social inbox for registered sessions. */
+import React, { startTransition, useEffect, useRef, useState } from 'react';
+import { lobbyInviteConfig } from '../../config/inviteConfig';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
+import {
+  acceptLobbyInvite as acceptLobbyInviteRequest,
+  getReceivedLobbyInvites as getReceivedLobbyInvitesRequest
+} from '../../services/lobbyInviteApi';
 import {
   acceptFriendRequest as acceptFriendRequestRequest,
   declineFriendRequest as declineFriendRequestRequest,
@@ -13,15 +18,32 @@ import type {
   FriendsSummaryPayload,
   FriendSearchResult
 } from '../../types/friends';
+import type { ReceivedLobbyInvite } from '../../types/lobby';
 import { AddFriendForm } from './AddFriendForm';
 import { FriendRequests } from './FriendRequests';
 import { FriendsList } from './FriendsList';
+import { PrivateLobbyInvites } from './PrivateLobbyInvites';
 
 const emptySummary: FriendsSummaryPayload = {
   friends: [],
   incomingRequests: [],
   outgoingRequests: []
 };
+
+async function loadLobbyInvitesFallback() {
+  return {
+    invites: [],
+    kind: 'success' as const
+  };
+}
+
+async function acceptLobbyInviteFallback() {
+  return {
+    errorCode: 'UNAVAILABLE',
+    kind: 'error' as const,
+    message: 'Private lobby invites are unavailable right now.'
+  };
+}
 
 function isRegisteredSession(
   sessionContext: ProfileSessionContext | null | undefined
@@ -30,10 +52,14 @@ function isRegisteredSession(
 }
 
 export interface FriendsPanelProps {
+  acceptLobbyInvite?: typeof acceptLobbyInviteRequest;
   acceptRequest?: typeof acceptFriendRequestRequest;
   createIdempotencyKey?: (prefix: string) => string;
   declineRequest?: typeof declineFriendRequestRequest;
+  loadLobbyInvites?: typeof getReceivedLobbyInvitesRequest;
   loadSummary?: typeof getFriendsSummaryRequest;
+  lobbyInviteRefreshIntervalMilliseconds?: number;
+  onLobbyInviteOpened?: (inviteCode: string) => void;
   removeFriend?: typeof removeFriendRequest;
   searchUsers?: typeof searchFriendUsersRequest;
   sendRequest?: typeof sendFriendRequestRequest;
@@ -44,10 +70,14 @@ export interface FriendsPanelProps {
  * Render the friends dashboard for registered users and a placeholder for everyone else.
  */
 export function FriendsPanel({
+  acceptLobbyInvite = acceptLobbyInviteFallback,
   acceptRequest = acceptFriendRequestRequest,
   createIdempotencyKey = (prefix) => `${prefix}-${Date.now()}`,
   declineRequest = declineFriendRequestRequest,
+  loadLobbyInvites = loadLobbyInvitesFallback,
   loadSummary = getFriendsSummaryRequest,
+  lobbyInviteRefreshIntervalMilliseconds = lobbyInviteConfig.incomingRefreshIntervalMilliseconds,
+  onLobbyInviteOpened,
   removeFriend = removeFriendRequest,
   searchUsers = searchFriendUsersRequest,
   sendRequest = sendFriendRequestRequest,
@@ -56,15 +86,24 @@ export function FriendsPanel({
   const [summary, setSummary] = useState<FriendsSummaryPayload>(emptySummary);
   const [searchResults, setSearchResults] = useState<FriendSearchResult[]>([]);
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
+  const [isLoadingLobbyInvites, setIsLoadingLobbyInvites] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [acceptingLobbyInviteId, setAcceptingLobbyInviteId] = useState<string | null>(null);
   const [acceptingRequestId, setAcceptingRequestId] = useState<string | null>(null);
   const [decliningRequestId, setDecliningRequestId] = useState<string | null>(null);
+  const [lobbyInvites, setLobbyInvites] = useState<ReceivedLobbyInvite[]>([]);
+  const [lobbyInviteErrorMessage, setLobbyInviteErrorMessage] = useState<string | null>(null);
   const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
   const [summaryErrorMessage, setSummaryErrorMessage] = useState<string | null>(null);
   const [searchErrorMessage, setSearchErrorMessage] = useState<string | null>(null);
   const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const latestRegisteredSessionIdRef = useRef<string | null>(null);
+
+  function isLatestRegisteredSession(sessionId: string) {
+    return latestRegisteredSessionIdRef.current === sessionId;
+  }
 
   async function refreshSummary(sessionId: string) {
     const result = await loadSummary({
@@ -83,15 +122,41 @@ export function FriendsPanel({
     });
   }
 
+  async function refreshLobbyInvites(sessionId: string) {
+    const result = await loadLobbyInvites({
+      sessionId
+    });
+
+    startTransition(() => {
+      if (!isLatestRegisteredSession(sessionId)) {
+        return;
+      }
+
+      if (result.kind === 'error') {
+        setLobbyInvites([]);
+        setLobbyInviteErrorMessage(result.message);
+        return;
+      }
+
+      setLobbyInvites(result.invites);
+      setLobbyInviteErrorMessage(null);
+    });
+  }
+
   useEffect(() => {
     if (!isRegisteredSession(sessionContext)) {
+      latestRegisteredSessionIdRef.current = null;
       startTransition(() => {
+        setAcceptingLobbyInviteId(null);
         setAcceptingRequestId(null);
         setActionErrorMessage(null);
         setDecliningRequestId(null);
+        setIsLoadingLobbyInvites(false);
         setIsLoadingSummary(false);
         setIsSearching(false);
         setIsSubmitting(false);
+        setLobbyInvites([]);
+        setLobbyInviteErrorMessage(null);
         setRemovingFriendId(null);
         setSearchErrorMessage(null);
         setSearchResults([]);
@@ -102,6 +167,7 @@ export function FriendsPanel({
       return;
     }
 
+    latestRegisteredSessionIdRef.current = sessionContext.sessionId;
     let cancelled = false;
     setIsLoadingSummary(true);
     setSummaryErrorMessage(null);
@@ -149,6 +215,63 @@ export function FriendsPanel({
     };
   }, [loadSummary, sessionContext]);
 
+  useEffect(() => {
+    if (!isRegisteredSession(sessionContext)) {
+      return;
+    }
+
+    let cancelled = false;
+    const requestedSessionId = sessionContext.sessionId;
+
+    setIsLoadingLobbyInvites(true);
+    setLobbyInviteErrorMessage(null);
+
+    async function loadInvites() {
+      try {
+        const result = await loadLobbyInvites({
+          sessionId: requestedSessionId
+        });
+        if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+          return;
+        }
+
+        startTransition(() => {
+          if (result.kind === 'error') {
+            setLobbyInvites([]);
+            setLobbyInviteErrorMessage(result.message);
+            return;
+          }
+
+          setLobbyInvites(result.invites);
+          setLobbyInviteErrorMessage(null);
+        });
+      } catch {
+        if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+          return;
+        }
+
+        startTransition(() => {
+          setLobbyInvites([]);
+          setLobbyInviteErrorMessage('Private lobby invites are temporarily unavailable.');
+        });
+      } finally {
+        if (!cancelled && isLatestRegisteredSession(requestedSessionId)) {
+          setIsLoadingLobbyInvites(false);
+        }
+      }
+    }
+
+    void loadInvites();
+    const intervalId = window.setInterval(() => {
+      void loadInvites();
+    }, lobbyInviteRefreshIntervalMilliseconds);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [loadLobbyInvites, lobbyInviteRefreshIntervalMilliseconds, sessionContext]);
+
   const registeredSession = isRegisteredSession(sessionContext) ? sessionContext : null;
 
   if (!registeredSession) {
@@ -161,6 +284,35 @@ export function FriendsPanel({
   }
 
   const sessionId = registeredSession.sessionId;
+
+  async function handleAcceptLobbyInvite(invite: ReceivedLobbyInvite) {
+    setActionErrorMessage(null);
+    setStatusMessage(null);
+    setAcceptingLobbyInviteId(invite.inviteId);
+
+    try {
+      const result = await acceptLobbyInvite({
+        inviteId: invite.inviteId,
+        lobbyId: invite.lobbyId,
+        sessionId
+      });
+
+      if (result.kind === 'error') {
+        setActionErrorMessage(result.message);
+        await refreshLobbyInvites(sessionId);
+        return;
+      }
+
+      startTransition(() => {
+        setStatusMessage(`Opening ${invite.inviterDisplayName}'s private lobby.`);
+      });
+      onLobbyInviteOpened?.(result.invite.inviteCode);
+    } catch {
+      setActionErrorMessage('Private lobby acceptance failed. Please retry.');
+    } finally {
+      setAcceptingLobbyInviteId(null);
+    }
+  }
 
   async function handleSearch(query: string) {
     setActionErrorMessage(null);
@@ -337,6 +489,13 @@ export function FriendsPanel({
           onAccept={handleAccept}
           onDecline={handleDecline}
           outgoingRequests={summary.outgoingRequests}
+        />
+        <PrivateLobbyInvites
+          acceptingInviteId={acceptingLobbyInviteId}
+          errorMessage={lobbyInviteErrorMessage}
+          invites={lobbyInvites}
+          isLoading={isLoadingLobbyInvites}
+          onAccept={handleAcceptLobbyInvite}
         />
         <FriendsList
           errorMessage={summaryErrorMessage}

@@ -118,8 +118,23 @@ export interface LobbyInviteStatus {
   status: 'delivered' | 'failed' | 'pending';
 }
 
-export interface LobbyInviteAcceptPayload {
+export interface ReceivedLobbyInvite {
+  expiresAt: string;
+  inviteCode: string;
   inviteId: string;
+  inviteLink: string;
+  inviterDisplayName: string;
+  lobbyId: string;
+  message: string | null;
+  reservationExpiresAt: string | null;
+  sentAt: string;
+  status: 'accepted' | 'delivered' | 'pending';
+}
+
+export interface LobbyInviteAcceptPayload {
+  inviteCode: string;
+  inviteId: string;
+  inviteLink: string;
   joinStatus: 'connecting' | 'joined';
   lobbyId: string;
   reservationExpiresAt: string;

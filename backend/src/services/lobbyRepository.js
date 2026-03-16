@@ -174,6 +174,11 @@ export function createLobbyRepository() {
         .filter(Boolean)
         .map(cloneValue);
     },
+    listReceivedInvites(friendPlayerId) {
+      return [...invitesById.values()]
+        .filter((invite) => invite.friendPlayerId === friendPlayerId)
+        .map(cloneValue);
+    },
     listPublicLobbies() {
       return [...lobbiesById.values()]
         .filter((lobby) => lobby.visibility === 'public')

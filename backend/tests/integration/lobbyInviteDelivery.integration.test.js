@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  getReceivedLobbyInvites,
   getLobbyInviteFriends,
   postLobbyInvites
 } from '../helpers/http.js';
@@ -109,6 +110,38 @@ test('delivery failures are retryable without creating duplicate invite records'
     const invites = harness.context.lobby.services.lobbyRepository.listLobbyInvites(lobby.lobbyId);
     assert.equal(invites.length, 1);
     assert.equal(invites[0].deliveries.length, 4);
+  } finally {
+    await harness.close();
+  }
+});
+
+test('invited friends can read their actionable private-lobby invite inbox without refreshing lobby state manually', async () => {
+  const harness = await createLobbyInviteHarness();
+
+  try {
+    const lobby = await harness.createLobby();
+    const inviteResponse = await postLobbyInvites(
+      harness.server.baseUrl,
+      lobby.lobbyId,
+      {
+        friendIds: [harness.onlineFriendAccount.accountId]
+      },
+      harness.hostHeaders
+    );
+
+    assert.equal(inviteResponse.status, 201);
+
+    const inboxResponse = await getReceivedLobbyInvites(
+      harness.server.baseUrl,
+      harness.onlineFriendHeaders
+    );
+
+    assert.equal(inboxResponse.status, 200);
+    assert.equal(inboxResponse.body.invites.length, 1);
+    assert.equal(inboxResponse.body.invites[0].inviteId, inviteResponse.body.invites[0].inviteId);
+    assert.equal(inboxResponse.body.invites[0].inviteCode, lobby.inviteCode);
+    assert.equal(inboxResponse.body.invites[0].lobbyId, lobby.lobbyId);
+    assert.equal(inboxResponse.body.invites[0].status, 'delivered');
   } finally {
     await harness.close();
   }

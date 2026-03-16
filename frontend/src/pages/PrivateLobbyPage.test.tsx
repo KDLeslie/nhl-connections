@@ -931,9 +931,16 @@ describe('PrivateLobbyPage', () => {
         }
       });
     });
-    expect(screen.getByText(/players in lobby: 3\/4/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 open slot remaining\./i)).toBeInTheDocument();
-    expect(screen.getByText('New Friend')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          (_, node) =>
+            node?.tagName === 'P' && /players in lobby:\s*3\/4/i.test(node.textContent ?? '')
+        )
+      ).toBeInTheDocument();
+      expect(screen.getByText(/1 open slot remaining\./i)).toBeInTheDocument();
+      expect(screen.getByText('New Friend')).toBeInTheDocument();
+    });
 
     await user.click(screen.getByRole('button', { name: /stop hosting/i }));
     expect(closeLobby).toHaveBeenCalledWith({
@@ -1142,6 +1149,78 @@ describe('PrivateLobbyPage', () => {
 
     expect(screen.queryByText(/this private lobby is no longer active/i)).not.toBeInTheDocument();
     expect(screen.getByText(/private lobbies are available to signed-in registered players/i)).toBeInTheDocument();
+  });
+
+  it('ignores a late lobby-state success after the host closes the lobby', async () => {
+    const user = userEvent.setup();
+    let resolveLoadLobbyState: ((value: LoadLobbyStateResult) => void) | undefined;
+    let resolveCloseLobby: ((value: CloseLobbyResult) => void) | undefined;
+    const loadLobbyStateRequest = new Promise<LoadLobbyStateResult>((resolve) => {
+      resolveLoadLobbyState = resolve;
+    });
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+    const closeLobbyRequest = new Promise<CloseLobbyResult>((resolve) => {
+      resolveCloseLobby = resolve;
+    });
+    const closeLobby = vi.fn().mockImplementation(() => closeLobbyRequest);
+    const loadLobbyState = vi.fn().mockImplementation(() => loadLobbyStateRequest);
+
+    render(
+      <PrivateLobbyPage
+        closeLobby={closeLobby}
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        loadLobbyState={loadLobbyState}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        stateRefreshIntervalMilliseconds={1}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+    await waitFor(() => {
+      expect(loadLobbyState).toHaveBeenCalled();
+    });
+
+    await user.click(screen.getByRole('button', { name: /stop hosting/i }));
+
+    await act(async () => {
+      resolveCloseLobby?.({
+        kind: 'success'
+      });
+      resolveLoadLobbyState?.({
+        kind: 'success',
+        lobby: {
+          ...createLobbySummary(),
+          participants: [
+            ...createLobbySummary().participants,
+            {
+              joinedAt: '2026-03-15T18:02:00.000Z',
+              participantId: 'participant-late',
+              playerLabel: 'Late Joiner',
+              removedAt: null,
+              role: 'invited' as const
+            }
+          ],
+          status: 'active'
+        }
+      });
+      await closeLobbyRequest;
+      await loadLobbyStateRequest;
+    });
+
+    expect(screen.getByText(/this private lobby is closed/i)).toBeInTheDocument();
+    expect(screen.queryByText('Late Joiner')).not.toBeInTheDocument();
+    expect(screen.queryByText('INVITE123')).not.toBeInTheDocument();
   });
 
   it('keeps the lobby open when stop hosting returns an error', async () => {

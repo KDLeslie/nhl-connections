@@ -709,6 +709,11 @@ select {
   font-size: 0.85rem;
 }
 
+.private-lobby-invites__message {
+  color: rgba(223, 229, 241, 0.7);
+  font-size: 0.9rem;
+}
+
 @media (min-width: 900px) {
   .app-shell {
     align-items: start;

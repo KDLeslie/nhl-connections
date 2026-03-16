@@ -1,5 +1,5 @@
 /* Purpose: Mount the guest, registration, login, and profile flows as one runnable frontend shell. */
-import React, { startTransition, useState } from 'react';
+import React, { startTransition, useEffect, useState } from 'react';
 import { RegisterPage } from './components/RegisterPage/RegisterPage';
 import { FriendsPanel } from './components/friends/FriendsPanel';
 import { MatchmakingPage } from './pages/MatchmakingPage';
@@ -8,7 +8,12 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
 import { PrivateLobbyPage } from './pages/PrivateLobbyPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { createLobbyInvites, getLobbyInviteFriends } from './services/lobbyInviteApi';
+import {
+  acceptLobbyInvite,
+  createLobbyInvites,
+  getLobbyInviteFriends,
+  getReceivedLobbyInvites
+} from './services/lobbyInviteApi';
 import type { ProfileSessionContext } from './services/profileApiClient';
 import './app.css';
 
@@ -23,7 +28,36 @@ function readPrivateLobbyInviteCode() {
 
 export function App() {
   const [profileSessionContext, setProfileSessionContext] = useState<ProfileSessionContext | null>(null);
-  const inviteCode = readPrivateLobbyInviteCode();
+  const [inviteCode, setInviteCode] = useState<string | null>(() => readPrivateLobbyInviteCode());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    function handleRouteChange() {
+      setInviteCode(readPrivateLobbyInviteCode());
+    }
+
+    window.addEventListener('popstate', handleRouteChange);
+
+    return () => {
+      window.removeEventListener('popstate', handleRouteChange);
+    };
+  }, []);
+
+  function openPrivateLobbyInvite(inviteCodeToOpen: string) {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const nextPath = `/lobbies/join/${encodeURIComponent(inviteCodeToOpen)}`;
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+
+    setInviteCode(inviteCodeToOpen);
+  }
 
   return (
     <main className="app-shell">
@@ -109,7 +143,12 @@ export function App() {
       {!inviteCode ? (
         <>
           <section className="panel-card">
-            <FriendsPanel sessionContext={profileSessionContext} />
+            <FriendsPanel
+              acceptLobbyInvite={acceptLobbyInvite}
+              loadLobbyInvites={getReceivedLobbyInvites}
+              onLobbyInviteOpened={openPrivateLobbyInvite}
+              sessionContext={profileSessionContext}
+            />
           </section>
 
           <section className="panel-card">

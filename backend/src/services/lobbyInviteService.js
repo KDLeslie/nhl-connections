@@ -9,7 +9,7 @@ import {
   isReservationActive,
   LOBBY_INVITE_STATUS
 } from '../models/lobbyInvite.js';
-import { LOBBY_ERROR_CODES } from '../types/lobby.js';
+import { INVITE_CREDENTIAL_STATUS, LOBBY_ERROR_CODES } from '../types/lobby.js';
 import { createLobbyInviteStreamId } from './realtime/lobbyInviteEvents.js';
 
 /**
@@ -157,6 +157,32 @@ export function createLobbyInviteService({
     return !isInviteExpired(invite, clock.now());
   }
 
+  function getCurrentInviteCredential(lobby) {
+    const currentCredential =
+      lobby.inviteCredentials?.find((credential) => credential.inviteCode === lobby.inviteCode) ??
+      null;
+    if (!currentCredential) {
+      return null;
+    }
+
+    if (
+      currentCredential.status !== INVITE_CREDENTIAL_STATUS.ACTIVE ||
+      inviteCodeService.isExpired(currentCredential)
+    ) {
+      return null;
+    }
+
+    return currentCredential;
+  }
+
+  function resolveDisplayName(accountId) {
+    try {
+      return friendPresenceService.getPresence(accountId)?.displayName ?? accountId;
+    } catch {
+      return accountId;
+    }
+  }
+
   function publishInviteRealtimeEvent(invite, eventType, payload) {
     if (!lobbyInviteEventsPublisher) {
       return;
@@ -230,6 +256,8 @@ export function createLobbyInviteService({
       if (existingParticipant) {
         return {
           inviteId: invite.inviteId,
+          inviteCode: lobby.inviteCode,
+          inviteLink: lobby.inviteLink,
           joinStatus: 'joined',
           lobbyId,
           reservationExpiresAt:
@@ -310,6 +338,8 @@ export function createLobbyInviteService({
 
       return {
         inviteId: acceptedInvite.inviteId,
+        inviteCode: lobby.inviteCode,
+        inviteLink: lobby.inviteLink,
         joinStatus: 'joined',
         lobbyId,
         reservationExpiresAt: acceptedInvite.reservationExpiresAt
@@ -387,6 +417,60 @@ export function createLobbyInviteService({
         invites,
         lobbyId
       };
+    },
+    listReceivedInvites({ sessionAccountId }) {
+      assertInviteDependencies();
+
+      const latestInviteByLobbyId = new Map();
+      for (const invite of lobbyRepository.listReceivedInvites(sessionAccountId)) {
+        const existingInvite = latestInviteByLobbyId.get(invite.lobbyId);
+        if (
+          !existingInvite ||
+          new Date(invite.createdAt).getTime() > new Date(existingInvite.createdAt).getTime()
+        ) {
+          latestInviteByLobbyId.set(invite.lobbyId, invite);
+        }
+      }
+
+      return [...latestInviteByLobbyId.values()]
+        .map((invite) => maybeExpireInvite(invite))
+        .map((invite) => {
+          const lobby = lobbyRepository.getLobby(invite.lobbyId);
+          if (!lobby) {
+            return null;
+          }
+
+          const currentInviteCredential = getCurrentInviteCredential(lobby);
+          if (!currentInviteCredential) {
+            return null;
+          }
+
+          if (findParticipantByAccountId(lobby, sessionAccountId)) {
+            return null;
+          }
+
+          if (
+            invite.status === LOBBY_INVITE_STATUS.EXPIRED ||
+            invite.status === LOBBY_INVITE_STATUS.FAILED
+          ) {
+            return null;
+          }
+
+          return {
+            expiresAt: invite.expiresAt,
+            inviteCode: currentInviteCredential.inviteCode,
+            inviteId: invite.inviteId,
+            inviteLink: currentInviteCredential.inviteLink,
+            inviterDisplayName: resolveDisplayName(invite.senderPlayerId),
+            lobbyId: invite.lobbyId,
+            message: invite.message,
+            reservationExpiresAt: invite.reservationExpiresAt,
+            sentAt: invite.createdAt,
+            status: invite.status
+          };
+        })
+        .filter(Boolean)
+        .sort((left, right) => new Date(right.sentAt).getTime() - new Date(left.sentAt).getTime());
     },
     listFriends({ lobbyId, sessionAccountId }) {
       assertInviteDependencies();

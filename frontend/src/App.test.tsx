@@ -1,6 +1,6 @@
 /* Purpose: Verify the runnable frontend app wires guest and registered session context into the profile shell. */
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -197,8 +197,10 @@ vi.mock('./pages/MatchmakingPage', () => ({
 
 vi.mock('./components/friends/FriendsPanel', () => ({
   FriendsPanel({
+    onLobbyInviteOpened,
     sessionContext
   }: {
+    onLobbyInviteOpened?: (inviteCode: string) => void;
     sessionContext?:
       | {
           guestSessionId: string;
@@ -216,6 +218,14 @@ vi.mock('./components/friends/FriendsPanel', () => ({
         <p data-testid="friends-context">
           {sessionContext ? JSON.stringify(sessionContext) : 'none'}
         </p>
+        <button
+          onClick={() => {
+            onLobbyInviteOpened?.('INVITE999');
+          }}
+          type="button"
+        >
+          Open Invite Route
+        </button>
       </section>
     );
   }
@@ -302,6 +312,33 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { level: 1, name: /^private lobby$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: /^friends panel$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: /^player profile$/i })).not.toBeInTheDocument();
+  });
+
+  it('navigates into the private-lobby invite flow without dropping the active session context', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+    fireEvent.click(screen.getByRole('button', { name: /open invite route/i }));
+
+    expect(screen.getByRole('heading', { level: 1, name: /^private lobby invite$/i })).toBeInTheDocument();
+    expect(screen.getByTestId('private-lobby-invite-code')).toHaveTextContent('INVITE999');
+    expect(screen.getByTestId('private-lobby-invite-context')).toHaveTextContent(
+      '"playerType":"registered_user"'
+    );
+  });
+
+  it('updates the invite route when browser navigation emits popstate', () => {
+    render(<App />);
+
+    act(() => {
+      window.history.pushState({}, '', '/lobbies/join/INVITE321');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    return waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: /^private lobby invite$/i })).toBeInTheDocument();
+      expect(screen.getByTestId('private-lobby-invite-code')).toHaveTextContent('INVITE321');
+    });
   });
 
   it('treats missing window as no invite code during server rendering', () => {

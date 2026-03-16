@@ -739,6 +739,300 @@ test('lobby invite service maps friend-list states for available, invited, retry
   assert.equal(friendById.get(fixture.availableFriend.accountId).activeInviteStatus, null);
 });
 
+test('lobby invite service lists actionable received invites with current invite-link metadata', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-invites'
+  });
+
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      message: 'Come play',
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      acceptedAt: fixture.clock.now().toISOString(),
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.offlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      reservationExpiresAt: createReservationExpiry(fixture.clock.now().toISOString()),
+      senderPlayerId: fixture.host.accountId,
+      status: 'accepted'
+    })
+  );
+
+  const invites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.equal(invites.length, 1);
+  assert.equal(invites[0].inviteCode, fixture.repository.getLobby(fixture.lobby.lobbyId).inviteCode);
+  assert.equal(invites[0].inviterDisplayName, fixture.host.username);
+  assert.equal(invites[0].message, 'Come play');
+  assert.equal(invites[0].status, 'delivered');
+});
+
+test('lobby invite service keeps only the newest received invite for a lobby inbox entry', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-latest'
+  });
+
+  const olderInvite = fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: '2026-03-15T18:00:00.000Z',
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'pending'
+    })
+  );
+  const newerInvite = fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: '2026-03-15T18:01:00.000Z',
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+
+  const invites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.equal(invites.length, 1);
+  assert.equal(invites[0].inviteId, newerInvite.inviteId);
+  assert.notEqual(invites[0].inviteId, olderInvite.inviteId);
+});
+
+test('lobby invite service omits received invites when the invitee is already in the lobby', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-already-joined'
+  });
+
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  fixture.repository.addParticipant({
+    accountId: fixture.onlineFriend.accountId,
+    joinedAt: fixture.clock.now().toISOString(),
+    lobbyId: fixture.lobby.lobbyId,
+    participantId: 'participant-online-friend',
+    playerLabel: fixture.onlineFriend.username,
+    role: 'invited'
+  });
+
+  const invites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.deepEqual(invites, []);
+});
+
+test('lobby invite service omits failed and expired received invites from the inbox', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-filtered-status'
+  });
+
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'failed'
+    })
+  );
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: '2026-03-14T18:00:00.000Z',
+      expiresAt: '2026-03-14T19:00:00.000Z',
+      friendPlayerId: fixture.offlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'pending'
+    })
+  );
+
+  const failedInvites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+  const expiredInvites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.offlineFriend.accountId
+  });
+
+  assert.deepEqual(failedInvites, []);
+  assert.deepEqual(expiredInvites, []);
+});
+
+test('lobby invite service omits received invites that reference a missing lobby', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-missing-lobby'
+  });
+
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: 'LOBBY-MISSING',
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+
+  const invites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.deepEqual(invites, []);
+});
+
+test('lobby invite service omits received invites when the current lobby invite credential is inactive', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-inactive-credential'
+  });
+
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  fixture.repository.updateLobby(fixture.lobby.lobbyId, (currentLobby) => ({
+    ...currentLobby,
+    inviteCredentials: currentLobby.inviteCredentials.map((credential) => ({
+      ...credential,
+      status: 'invalidated'
+    }))
+  }));
+
+  const invites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.deepEqual(invites, []);
+});
+
+test('lobby invite service omits received invites when the current lobby invite credential is missing', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-missing-credential'
+  });
+
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  fixture.repository.updateLobby(fixture.lobby.lobbyId, (currentLobby) => ({
+    ...currentLobby,
+    inviteCredentials: []
+  }));
+
+  const invites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.deepEqual(invites, []);
+});
+
+test('lobby invite service falls back to the inviter account id when presence lookup fails for inbox display', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-display-fallback'
+  });
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  const service = createLobbyInviteService({
+    friendPresenceService: {
+      getPresence() {
+        throw new Error('presence unavailable during inbox render');
+      },
+      listFriends(sessionAccountId) {
+        return fixture.context.lobby.services.friendPresenceService.listFriends(sessionAccountId);
+      }
+    },
+    clock: {
+      now: () => fixture.clock.now()
+    },
+    errorCatalog: fixture.context.lobby.services.lobbyErrorCatalog,
+    inviteCodeService: fixture.context.lobby.services.inviteCodeService,
+    inviteDeliveryService: fixture.context.lobby.services.inviteDeliveryService,
+    lobbyEventsPublisher: fixture.context.lobby.realtime.lobbyEventsPublisher,
+    lobbyRepository: fixture.repository
+  });
+
+  const invites = service.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.equal(invites.length, 1);
+  assert.equal(invites[0].inviterDisplayName, fixture.host.accountId);
+});
+
+test('lobby invite service falls back to the inviter account id when presence lookup returns no display name', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-display-nullish'
+  });
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  const service = createLobbyInviteService({
+    friendPresenceService: {
+      getPresence() {
+        return null;
+      },
+      listFriends(sessionAccountId) {
+        return fixture.context.lobby.services.friendPresenceService.listFriends(sessionAccountId);
+      }
+    },
+    clock: {
+      now: () => fixture.clock.now()
+    },
+    errorCatalog: fixture.context.lobby.services.lobbyErrorCatalog,
+    inviteCodeService: fixture.context.lobby.services.inviteCodeService,
+    inviteDeliveryService: fixture.context.lobby.services.inviteDeliveryService,
+    lobbyEventsPublisher: fixture.context.lobby.realtime.lobbyEventsPublisher,
+    lobbyRepository: fixture.repository
+  });
+
+  const invites = service.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.equal(invites.length, 1);
+  assert.equal(invites[0].inviterDisplayName, fixture.host.accountId);
+});
+
 test('lobby invite acceptance succeeds without invite realtime publishing and falls back to the account id when presence lookup fails', async () => {
   const fixture = await createInviteServiceFixture({
     suffix: 'uc19-accept-fallback'
