@@ -18,6 +18,8 @@ import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.j
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
+import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
+import { createConnectionMetadataHistoryApi } from './connectionMetadataHistoryApi.js';
 import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
 import { createSubmissionsController } from './matches/submissionsController.js';
 import { createSecurityEventLogger } from '../observability/security-events.js';
@@ -70,6 +72,7 @@ import { createRefreshRunRepository } from '../services/datasetRefresh/refreshRu
 import { createSourceFailureClassifier } from '../services/datasetRefresh/sourceFailureClassifier.js';
 import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIngestionClient.js';
 import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
+import { createConnectionMetadataChannel } from '../realtime/connectionMetadataChannel.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
 import { createFriendPresenceService } from '../services/friendPresenceService.js';
 import { createFriendRequestNotifier } from '../notifications/friendRequestNotifier.js';
@@ -95,6 +98,11 @@ import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js'
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
 import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
+import {
+  createConnectionMetadataAccessService
+} from '../services/connectionMetadataAccessService.js';
+import { createConnectionMetadataRepository } from '../services/connectionMetadataRepository.js';
+import { createConnectionMetadataService } from '../services/connectionMetadataService.js';
 import {
   createLobbyChatRealtimePublisher,
   createLobbyChatSocket
@@ -683,10 +691,23 @@ export function createApp(options = {}) {
   const validationEvidenceService = createValidationEvidenceService({
     clock
   });
+  const connectionMetadataRepository = createConnectionMetadataRepository();
+  const connectionMetadataChannel = createConnectionMetadataChannel();
+  const connectionMetadataAccessService = createConnectionMetadataAccessService({
+    matchRuntimeService
+  });
+  const connectionMetadataService = createConnectionMetadataService({
+    clock,
+    connectionMetadataAccessService,
+    connectionMetadataRepository,
+    validationEvidenceService
+  });
   const connectionValidationPublisher = createConnectionValidationPublisher();
   const validationLatencyMetricsService = createValidationLatencyMetricsService();
   const connectionValidationService = createConnectionValidationService({
     clock,
+    connectionMetadataChannel,
+    connectionMetadataService,
     connectionValidationPublisher,
     matchRuntimeService,
     nhlEvidenceLookupService,
@@ -704,6 +725,12 @@ export function createApp(options = {}) {
   });
   const evidenceReferenceController = createEvidenceReferenceController({
     connectionValidationService
+  });
+  const connectionMetadataHistoryApi = createConnectionMetadataHistoryApi({
+    connectionMetadataService
+  });
+  const connectionMetadataContextsApi = createConnectionMetadataContextsApi({
+    connectionMetadataService
   });
 
   app.use(express.json());
@@ -793,6 +820,8 @@ export function createApp(options = {}) {
     refreshResponseMapper
   }));
   app.use('/api/matches', createMatchRouter({
+    connectionMetadataContextsApi,
+    connectionMetadataHistoryApi,
     evidenceReferenceController,
     matchSubmissionAuthGuard,
     submissionsController
@@ -981,9 +1010,13 @@ export function createApp(options = {}) {
   app.locals.validationContext = {
     clock,
     realtime: {
+      connectionMetadataChannel,
       connectionValidationPublisher
     },
     services: {
+      connectionMetadataAccessService,
+      connectionMetadataRepository,
+      connectionMetadataService,
       connectionValidationService,
       matchRuntimeService,
       matchSubmissionAuthGuard,

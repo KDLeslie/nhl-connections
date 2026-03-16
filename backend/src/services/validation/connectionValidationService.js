@@ -1,8 +1,16 @@
 /* Purpose: Orchestrate authoritative UC-35 identity resolution, evidence checks, outcomes, and audit state. */
 import { ApiError } from '../../api/error-handler.js';
 
-function buildAcceptedEvent({ participantId, responseBody, submissionId }) {
+function buildAcceptedEvent({
+  canonicalPlayerId,
+  connectionMetadata,
+  participantId,
+  responseBody,
+  submissionId
+}) {
   return {
+    canonicalPlayerId,
+    connectionMetadata,
     evidenceSummary: { ...responseBody.evidenceSummary },
     participantId,
     stateChanged: true,
@@ -55,6 +63,8 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  * Create the UC-35 connection-validation orchestration service.
  * @param {{
  *   clock: { now: () => Date },
+ *   connectionMetadataChannel?: { publishAcceptedConnectionMetadata: ({ matchId: string, payload: Record<string, unknown> }) => unknown },
+ *   connectionMetadataService?: { recordAcceptedConnectionMetadata: (options: Record<string, unknown>) => Record<string, unknown> | null },
  *   connectionValidationPublisher: ReturnType<import('../../realtime/connectionValidationPublisher.js').createConnectionValidationPublisher>,
  *   matchRuntimeService: ReturnType<import('./matchRuntimeService.js').createMatchRuntimeService>,
  *   nhlEvidenceLookupService: ReturnType<import('./nhlEvidenceLookupService.js').createNhlEvidenceLookupService>,
@@ -65,6 +75,16 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  */
 export function createConnectionValidationService({
   clock,
+  connectionMetadataChannel = {
+    publishAcceptedConnectionMetadata() {
+      return null;
+    }
+  },
+  connectionMetadataService = {
+    recordAcceptedConnectionMetadata() {
+      return null;
+    }
+  },
   connectionValidationPublisher,
   matchRuntimeService,
   nhlEvidenceLookupService,
@@ -290,9 +310,20 @@ export function createConnectionValidationService({
           evaluatedAt: validatedAt,
           matchId
         });
+        const connectionMetadata =
+          connectionMetadataService.recordAcceptedConnectionMetadata({
+            acceptedPlayerId: resolutionResult.canonicalPlayerId,
+            evidenceReference,
+            matchId,
+            qualifyingCandidates: lookupResult.qualifyingCandidates,
+            submissionId,
+            turnId,
+            validatedAt
+          });
         const response = {
           body: {
             canonicalPlayerId: resolutionResult.canonicalPlayerId,
+            connectionMetadata,
             evidenceSummary: {
               evidenceSource: evidenceReference.evidenceSource,
               gameType: evidenceReference.gameType,
@@ -308,10 +339,18 @@ export function createConnectionValidationService({
           status: 202
         };
         const eventPayload = buildAcceptedEvent({
+          canonicalPlayerId: resolutionResult.canonicalPlayerId,
+          connectionMetadata,
           participantId,
           responseBody: response.body,
           submissionId
         });
+        if (connectionMetadata) {
+          connectionMetadataChannel.publishAcceptedConnectionMetadata({
+            matchId,
+            payload: connectionMetadata
+          });
+        }
         validationLatencyMetricsService.recordOutcome({
           outcome: 'accepted',
           receivedAt,

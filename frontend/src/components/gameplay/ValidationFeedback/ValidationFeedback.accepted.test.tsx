@@ -32,6 +32,7 @@ describe('ValidationFeedback accepted state', () => {
 
     expect(screen.getByText(/real nhl evidence confirmed this connection/i)).toBeInTheDocument();
     expect(screen.getByText(/edmonton oilers/i)).toBeInTheDocument();
+    expect(screen.getByText(/2025-2026/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /review evidence/i }));
 
@@ -57,7 +58,8 @@ describe('ValidationFeedback accepted state', () => {
       />
     );
 
-    expect(screen.getByText(/supporting context: 22, 2025-2026, regular season/i)).toBeInTheDocument();
+    expect(screen.getByText(/^22$/u)).toBeInTheDocument();
+    expect(screen.getByText(/regular season/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /review evidence/i })).not.toBeInTheDocument();
   });
 });

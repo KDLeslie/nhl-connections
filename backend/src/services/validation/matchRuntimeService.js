@@ -229,6 +229,11 @@ export function createMatchRuntimeService({ clock }) {
 
       return Object.values(match.submissions).map((submission) => structuredClone(submission));
     },
+    setMatchStatus(matchId, status) {
+      const match = assertMatch(matchId);
+      match.status = status;
+      return cloneMatch(match);
+    },
     registerSubmission({
       matchId,
       participantId,
