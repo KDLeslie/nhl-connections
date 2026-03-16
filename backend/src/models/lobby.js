@@ -27,6 +27,8 @@ export function normalizeLobbySettings(settings) {
 /**
  * Create a participant snapshot for a private lobby.
  * @param {{
+ *   accountId?: string | null,
+ *   canInvite?: boolean,
  *   joinedAt: string,
  *   participantId: string,
  *   playerLabel: string,
@@ -35,6 +37,8 @@ export function normalizeLobbySettings(settings) {
  * }} options
  */
 export function createLobbyParticipant({
+  accountId = null,
+  canInvite = false,
   joinedAt,
   participantId,
   playerLabel,
@@ -42,6 +46,8 @@ export function createLobbyParticipant({
   removedAt = null
 }) {
   return {
+    accountId,
+    canInvite,
     joinedAt,
     participantId,
     playerLabel,
@@ -95,6 +101,7 @@ export function createInviteCredentialRecord({
  * }} options
  */
 export function createPrivateLobbyRecord({
+  allowLateJoin = false,
   createdAt,
   hostAccountId,
   hostParticipant,
@@ -104,6 +111,7 @@ export function createPrivateLobbyRecord({
   visibility = LOBBY_VISIBILITY.PRIVATE
 }) {
   return {
+    allowLateJoin,
     connectedAt: null,
     createdAt,
     graceWindowExpiresAt: null,

@@ -6,6 +6,7 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
 import { PrivateLobbyPage } from './pages/PrivateLobbyPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { createLobbyInvites, getLobbyInviteFriends } from './services/lobbyInviteApi';
 import type { ProfileSessionContext } from './services/profileApiClient';
 import './app.css';
 
@@ -53,7 +54,11 @@ export function App() {
       </section>
 
       <section className="panel-card">
-        <PrivateLobbyPage sessionContext={profileSessionContext} />
+        <PrivateLobbyPage
+          loadInviteFriends={getLobbyInviteFriends}
+          sendInvites={createLobbyInvites}
+          sessionContext={profileSessionContext}
+        />
       </section>
 
       <section className="panel-card">

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import express from 'express';
+import { createLobbyInviteRouter } from './lobbyInviteRoutes.js';
 import { createPublicLobbyRouter } from './publicLobbyRoutes.js';
 import { createAuthRouter } from './auth/routes.js';
 import { createDatasetRefreshAdminRouter } from './admin/datasetRefresh/index.js';
@@ -66,7 +67,9 @@ import { createSourceFailureClassifier } from '../services/datasetRefresh/source
 import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIngestionClient.js';
 import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
+import { createFriendPresenceService } from '../services/friendPresenceService.js';
 import { createInviteCodeService } from '../services/inviteCodeService.js';
+import { createInviteDeliveryService } from '../services/inviteDeliveryService.js';
 import { createJoinAttemptService } from '../services/joinAttemptService.js';
 import { createLobbyConnectionService } from '../services/lobbyConnectionService.js';
 import { createLobbyConnectService } from '../services/lobbyConnectService.js';
@@ -82,6 +85,7 @@ import { createPublicLobbyLeaveService } from '../services/publicLobbyLeaveServi
 import { createPublicLobbyStateService } from '../services/publicLobbyStateService.js';
 import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js';
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
+import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
 import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
 import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
@@ -323,7 +327,19 @@ export function createApp(options = {}) {
   });
   const lobbyErrorCatalog = createLobbyErrorCatalog();
   const lobbyEventsPublisher = createLobbyEventsPublisher();
+  const lobbyInviteEventsPublisher = createLobbyInviteEventsPublisher();
   const publicLobbyEventsPublisher = createPublicLobbyEventsPublisher();
+  const friendPresenceService = createFriendPresenceService({
+    authenticatedSessionModel,
+    playerAccountModel,
+    testControls: options.testControls
+  });
+  const inviteDeliveryService = createInviteDeliveryService({
+    clock,
+    lobbyInviteEventsPublisher,
+    lobbyRepository,
+    testControls: options.testControls
+  });
   const matchmakingService = createMatchmakingService({
     clock,
     lobbyRepository,
@@ -345,11 +361,15 @@ export function createApp(options = {}) {
     lobbyRepository
   });
   const lobbyInviteService = createLobbyInviteService({
+    friendPresenceService,
     clock,
     errorCatalog: lobbyErrorCatalog,
     inviteCodeService,
+    inviteDeliveryService,
     lobbyEventsPublisher,
-    lobbyRepository
+    lobbyInviteEventsPublisher,
+    lobbyRepository,
+    testControls: options.testControls
   });
   const lobbyParticipantService = createLobbyParticipantService({
     clock,
@@ -575,6 +595,11 @@ export function createApp(options = {}) {
     lobbyRateLimitMiddleware,
     publicLobbyAuthGuard
   }));
+  app.use('/api', createLobbyInviteRouter({
+    lobbyInviteService,
+    lobbyRateLimitMiddleware,
+    requireRole
+  }));
   app.use('/api', createPrivateLobbyRouter({
     idempotencyKeyMiddleware,
     lobbyConnectService,
@@ -672,11 +697,14 @@ export function createApp(options = {}) {
   app.locals.lobbyContext = {
     clock,
     realtime: {
+      lobbyInviteEventsPublisher,
       lobbyEventsPublisher,
       publicLobbyEventsPublisher
     },
     services: {
+      friendPresenceService,
       idempotencyKeyMiddleware,
+      inviteDeliveryService,
       inviteCodeService,
       joinAttemptService,
       lobbyConnectService,

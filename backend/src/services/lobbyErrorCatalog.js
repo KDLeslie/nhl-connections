@@ -9,10 +9,55 @@ const DEFAULT_ERRORS = Object.freeze({
     retryable: false,
     status: 409
   },
+  [LOBBY_ERROR_CODES.DELIVERY_FAILED]: {
+    message: 'The invite notification could not be delivered, but retrying is allowed.',
+    retryable: true,
+    status: 503
+  },
+  [LOBBY_ERROR_CODES.FRIEND_ALREADY_IN_LOBBY]: {
+    message: 'That friend is already in the lobby.',
+    retryable: false,
+    status: 409
+  },
+  [LOBBY_ERROR_CODES.FRIEND_ALREADY_INVITED]: {
+    message: 'That friend already has an active invite for this lobby.',
+    retryable: false,
+    status: 409
+  },
+  [LOBBY_ERROR_CODES.INVALID_INVITE_REQUEST]: {
+    message: 'The invite request is missing required friend identifiers.',
+    retryable: false,
+    status: 400
+  },
   [LOBBY_ERROR_CODES.INVALID_SETTINGS]: {
     message: 'The requested lobby settings are outside the supported bounds.',
     retryable: false,
     status: 400
+  },
+  [LOBBY_ERROR_CODES.INVITE_EXPIRED]: {
+    message: 'The requested invite expired before it could be accepted.',
+    retryable: false,
+    status: 410
+  },
+  [LOBBY_ERROR_CODES.INVITE_NOT_FOUND]: {
+    message: 'The requested invite could not be found.',
+    retryable: false,
+    status: 404
+  },
+  [LOBBY_ERROR_CODES.INVITE_PERMISSION_REQUIRED]: {
+    message: 'Only lobby participants with invite permission may send or accept this invite.',
+    retryable: false,
+    status: 403
+  },
+  [LOBBY_ERROR_CODES.LATE_JOIN_DENIED]: {
+    message: 'This lobby no longer allows late joins.',
+    retryable: false,
+    status: 409
+  },
+  [LOBBY_ERROR_CODES.LOBBY_FULL]: {
+    message: 'This lobby is already full.',
+    retryable: false,
+    status: 409
   },
   [LOBBY_ERROR_CODES.LOBBY_EXPIRED]: {
     message: 'The private lobby expired before the host reconnected.',

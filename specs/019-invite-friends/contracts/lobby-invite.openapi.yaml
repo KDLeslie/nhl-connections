@@ -4,6 +4,48 @@ info:
   version: 1.0.0
   description: Contracts for inviting friends to a lobby and handling acceptance outcomes.
 paths:
+  /lobbies/{lobbyId}/friends:
+    get:
+      summary: List inviteable registered friends for a lobby
+      parameters:
+        - name: lobbyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Inviteable friend list loaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendListResponse"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Invite permission required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
+        "404":
+          description: Lobby not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitError"
+        "503":
+          description: Friend presence lookup unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
   /lobbies/{lobbyId}/invites:
     post:
       summary: Send lobby invites to friends
@@ -36,6 +78,16 @@ paths:
           description: Unauthorized
         "403":
           description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
+        "404":
+          description: Lobby not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
         "409":
           description: Duplicate invite or friend already in lobby
           content:
@@ -48,6 +100,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RateLimitError"
+        "503":
+          description: Friend presence lookup unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
   /lobbies/{lobbyId}/invites/{inviteId}/accept:
     post:
       summary: Accept a lobby invite
@@ -73,8 +131,12 @@ paths:
           description: Unauthorized
         "403":
           description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteError"
         "404":
-          description: Invite not found
+          description: Invite or lobby not found
           content:
             application/json:
               schema:
@@ -99,6 +161,39 @@ paths:
                 $ref: "#/components/schemas/InviteError"
 components:
   schemas:
+    FriendListResponse:
+      type: object
+      required: [lobbyId, friends]
+      properties:
+        lobbyId:
+          type: string
+        friends:
+          type: array
+          items:
+            $ref: "#/components/schemas/InviteableFriend"
+    InviteableFriend:
+      type: object
+      required:
+        [playerId, displayName, onlineStatus, lastSeenAt, inviteState, activeInviteStatus]
+      properties:
+        playerId:
+          type: string
+        displayName:
+          type: string
+        onlineStatus:
+          type: string
+          enum: [online, offline]
+        lastSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+        inviteState:
+          type: string
+          enum: [available, retry_available, already_invited, already_in_lobby]
+        activeInviteStatus:
+          type: string
+          enum: [accepted, delivered, failed, pending]
+          nullable: true
     InviteRequest:
       type: object
       required: [friendIds]
@@ -149,7 +244,7 @@ components:
           format: date-time
         joinStatus:
           type: string
-          enum: [connecting, joined]
+          enum: [joined]
     InviteError:
       type: object
       required: [errorCode, message, retryable]
@@ -157,15 +252,17 @@ components:
         errorCode:
           type: string
           enum:
-            - INVALID_REQUEST
-            - NOT_AUTHORIZED
-            - FRIEND_ALREADY_INVITED
+            - DELIVERY_FAILED
             - FRIEND_ALREADY_IN_LOBBY
+            - FRIEND_ALREADY_INVITED
+            - INVALID_INVITE_REQUEST
             - INVITE_EXPIRED
+            - INVITE_NOT_FOUND
+            - INVITE_PERMISSION_REQUIRED
+            - LOBBY_NOT_FOUND
             - LOBBY_FULL
             - LATE_JOIN_DENIED
             - REALTIME_CONNECT_FAILED
-            - DELIVERY_FAILED
         message:
           type: string
         retryable:
@@ -178,7 +275,7 @@ components:
       properties:
         errorCode:
           type: string
-          enum: [RATE_LIMITED]
+          enum: [LOBBY_RATE_LIMITED]
         message:
           type: string
         retryAfterSeconds:

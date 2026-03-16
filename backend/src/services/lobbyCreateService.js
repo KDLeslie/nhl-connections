@@ -190,6 +190,8 @@ export function createLobbyCreateService({
       }
 
       const hostParticipant = createLobbyParticipant({
+        accountId: authenticatedSession.accountId,
+        canInvite: true,
         joinedAt: now.toISOString(),
         participantId: `participant-${lobbyId}-host`,
         playerLabel: authenticatedSession.accountId,

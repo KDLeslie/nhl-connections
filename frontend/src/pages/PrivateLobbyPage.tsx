@@ -1,5 +1,6 @@
 /* Purpose: Coordinate the private-lobby host flow, retry handling, and host controls for UC-17. */
 import React, { startTransition, useEffect, useRef, useState } from 'react';
+import { InviteFriends } from '../components/InviteFriends/InviteFriends';
 import { PrivateLobbyCreateForm } from '../components/PrivateLobbyCreateForm/PrivateLobbyCreateForm';
 import { PrivateLobbyInvitePanel } from '../components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel';
 import { PrivateLobbyParticipants } from '../components/PrivateLobbyParticipants/PrivateLobbyParticipants';
@@ -10,6 +11,8 @@ import {
   regeneratePrivateLobbyInvite as regeneratePrivateLobbyInviteRequest,
   removePrivateLobbyParticipant as removePrivateLobbyParticipantRequest
 } from '../services/privateLobbyService';
+import type { LobbyInviteStatus, InviteableLobbyFriend } from '../types/lobby';
+import { createLobbyInvites, getLobbyInviteFriends } from '../services/lobbyInviteApi';
 import type { ProfileSessionContext } from '../services/profileApiClient';
 import { createLobbyEventsClient } from '../services/realtime/lobbyEvents';
 import type {
@@ -20,13 +23,29 @@ import type {
   PrivateLobbySummary
 } from '../types/lobby';
 
+async function loadInviteFriendsFallback() {
+  return {
+    friends: [],
+    kind: 'success' as const
+  };
+}
+
+async function sendInvitesFallback() {
+  return {
+    invites: [],
+    kind: 'success' as const
+  };
+}
+
 export interface PrivateLobbyPageProps {
   connectLobby?: typeof connectPrivateLobbyRequest;
+  loadInviteFriends?: typeof getLobbyInviteFriends;
   createIdempotencyKey?: () => string;
   createLobby?: typeof createPrivateLobbyRequest;
   eventClient?: ReturnType<typeof createLobbyEventsClient>;
   regenerateInvite?: typeof regeneratePrivateLobbyInviteRequest;
   removeParticipant?: typeof removePrivateLobbyParticipantRequest;
+  sendInvites?: typeof createLobbyInvites;
   sessionContext?: ProfileSessionContext | null;
 }
 
@@ -59,11 +78,13 @@ function mergeConnectedLobby(
  */
 export function PrivateLobbyPage({
   connectLobby = connectPrivateLobbyRequest,
+  loadInviteFriends = loadInviteFriendsFallback,
   createIdempotencyKey = () => `private-lobby-${Date.now()}`,
   createLobby = createPrivateLobbyRequest,
   eventClient,
   regenerateInvite = regeneratePrivateLobbyInviteRequest,
   removeParticipant = removePrivateLobbyParticipantRequest,
+  sendInvites = sendInvitesFallback,
   sessionContext = null
 }: PrivateLobbyPageProps) {
   const [banner, setBanner] = useState<PrivateLobbyBannerState>({
@@ -72,8 +93,13 @@ export function PrivateLobbyPage({
   });
   const [formErrorMessage, setFormErrorMessage] = useState<string | null>(null);
   const [inviteErrorMessage, setInviteErrorMessage] = useState<string | null>(null);
+  const [inviteFriends, setInviteFriends] = useState<InviteableLobbyFriend[]>([]);
+  const [inviteFriendErrorMessage, setInviteFriendErrorMessage] = useState<string | null>(null);
+  const [inviteStatuses, setInviteStatuses] = useState<LobbyInviteStatus[]>([]);
   const [isCreating, setIsCreating] = useState(false);
+  const [isLoadingInviteFriends, setIsLoadingInviteFriends] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [isSendingInvites, setIsSendingInvites] = useState(false);
   const [lobby, setLobby] = useState<PrivateLobbySummary | null>(null);
   const [removingParticipantId, setRemovingParticipantId] = useState<string | null>(null);
   const activeEventClient = useState(() => eventClient ?? createLobbyEventsClient())[0];
@@ -143,8 +169,57 @@ export function PrivateLobbyPage({
       message: 'Sign in with a registered account to create a private lobby.'
     });
     setFormErrorMessage(null);
+    setInviteFriendErrorMessage(null);
+    setInviteFriends([]);
+    setInviteStatuses([]);
     setLobby(null);
   }, [sessionContext]);
+
+  useEffect(() => {
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      setInviteFriendErrorMessage(null);
+      setInviteFriends([]);
+      setInviteStatuses([]);
+      setIsLoadingInviteFriends(false);
+      return;
+    }
+
+    let cancelled = false;
+    const requestedSessionId = sessionContext.sessionId;
+
+    setIsLoadingInviteFriends(true);
+    setInviteFriendErrorMessage(null);
+    void loadInviteFriends({
+      lobbyId: lobby.lobbyId,
+      sessionId: requestedSessionId
+    })
+      .then((result) => {
+        if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+          return;
+        }
+
+        startTransition(() => {
+          if (result.kind === 'error') {
+            setInviteFriendErrorMessage(result.message);
+            setInviteFriends([]);
+            return;
+          }
+
+          setInviteFriends(result.friends);
+        });
+      })
+      .finally(() => {
+        if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+          return;
+        }
+
+        setIsLoadingInviteFriends(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [lobby, loadInviteFriends, sessionContext]);
 
   async function connectExistingLobby(lobbyToConnect: PrivateLobbySummary) {
     /* c8 ignore start */
@@ -371,6 +446,53 @@ export function PrivateLobbyPage({
     }
   }
 
+  async function handleInviteFriends(friendIds: string[]) {
+    /* c8 ignore start */
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+    /* c8 ignore stop */
+    const requestedSessionId = sessionContext.sessionId;
+
+    setIsSendingInvites(true);
+    setInviteFriendErrorMessage(null);
+    try {
+      const result = await sendInvites({
+        friendIds,
+        lobbyId: lobby.lobbyId,
+        sessionId: requestedSessionId
+      });
+      if (!isLatestRegisteredSession(requestedSessionId)) {
+        return;
+      }
+
+      startTransition(() => {
+        if (result.kind === 'error') {
+          setInviteFriendErrorMessage(result.message);
+          return;
+        }
+
+        setInviteStatuses(result.invites);
+        setInviteFriends((currentFriends) =>
+          currentFriends.map((friend) => {
+            const inviteStatus = result.invites.find((invite) => invite.friendId === friend.playerId);
+            if (!inviteStatus) {
+              return friend;
+            }
+
+            return {
+              ...friend,
+              activeInviteStatus: inviteStatus.status,
+              inviteState: inviteStatus.status === 'failed' ? 'retry_available' : 'already_invited'
+            };
+          })
+        );
+      });
+    } finally {
+      setIsSendingInvites(false);
+    }
+  }
+
   if (!isRegisteredSession(sessionContext)) {
     return (
       <section className="private-lobby-page">
@@ -414,6 +536,14 @@ export function PrivateLobbyPage({
             inviteLink={lobby.inviteLink}
             isRegenerating={isRegenerating}
             onRegenerate={handleRegenerateInvite}
+          />
+          <InviteFriends
+            errorMessage={inviteFriendErrorMessage}
+            friends={inviteFriends}
+            inviteStatuses={inviteStatuses}
+            isLoading={isLoadingInviteFriends}
+            isSubmitting={isSendingInvites}
+            onInvite={handleInviteFriends}
           />
           <PrivateLobbyParticipants
             hostParticipantId={lobby.hostParticipantId}

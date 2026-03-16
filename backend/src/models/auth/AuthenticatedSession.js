@@ -145,6 +145,25 @@ export function createAuthenticatedSessionModel({ db }) {
     WHERE account_id = ?
     ORDER BY created_at ASC
   `);
+  const listActiveStatement = db.prepare(`
+    SELECT
+      session_id AS sessionId,
+      account_id AS accountId,
+      role,
+      status,
+      remember_me AS rememberMe,
+      remember_me_token_hash AS rememberMeTokenHash,
+      remember_me_expires_at AS rememberMeExpiresAt,
+      created_at AS createdAt,
+      last_authenticated_at AS lastAuthenticatedAt,
+      terminated_at AS terminatedAt,
+      termination_reason AS terminationReason,
+      superseded_by_session_id AS supersededBySessionId,
+      updated_at AS updatedAt
+    FROM authenticated_sessions
+    WHERE status = 'active'
+    ORDER BY created_at DESC
+  `);
 
   return {
     clearRememberTokensForAccount({ accountId, updatedAt }) {
@@ -176,6 +195,9 @@ export function createAuthenticatedSessionModel({ db }) {
     },
     listByAccountId(accountId) {
       return listByAccountIdStatement.all(accountId).map(hydrateSession);
+    },
+    listActive() {
+      return listActiveStatement.all().map(hydrateSession);
     },
     update(session) {
       updateStatement.run({

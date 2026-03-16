@@ -9,6 +9,8 @@ function cloneValue(value) {
  */
 export function createLobbyRepository() {
   const lobbiesById = new Map();
+  const invitesById = new Map();
+  const inviteIdsByLobbyId = new Map();
   const inviteCredentialsByCode = new Map();
   const creationAttempts = [];
 
@@ -18,9 +20,20 @@ export function createLobbyRepository() {
     }
   }
 
+  function indexLobbyInvite(invite) {
+    const inviteIds = inviteIdsByLobbyId.get(invite.lobbyId) ?? new Set();
+    inviteIds.add(invite.inviteId);
+    inviteIdsByLobbyId.set(invite.lobbyId, inviteIds);
+    invitesById.set(invite.inviteId, cloneValue({
+      ...invite,
+      deliveries: invite.deliveries ?? []
+    }));
+  }
+
   function normalizeLobbyRecord(lobby) {
     return cloneValue({
       ...lobby,
+      allowLateJoin: Boolean(lobby.allowLateJoin),
       inviteCredentials:
         lobby.inviteCredentials ??
         [
@@ -51,13 +64,23 @@ export function createLobbyRepository() {
   }
 
   return {
-    addParticipant({ joinedAt, lobbyId, participantId, playerLabel, role }) {
+    addParticipant({
+      accountId = null,
+      canInvite = false,
+      joinedAt,
+      lobbyId,
+      participantId,
+      playerLabel,
+      role
+    }) {
       const lobby = lobbiesById.get(lobbyId);
       if (!lobby) {
         return null;
       }
 
       const participant = {
+        accountId,
+        canInvite,
         joinedAt,
         participantId,
         playerLabel,
@@ -73,6 +96,14 @@ export function createLobbyRepository() {
     },
     countLobbies() {
       return lobbiesById.size;
+    },
+    createInvite(invite) {
+      if (invitesById.has(invite.inviteId)) {
+        return null;
+      }
+
+      indexLobbyInvite(invite);
+      return this.getInvite(invite.inviteId);
     },
     createLobby(lobby) {
       if (lobbiesById.has(lobby.lobbyId)) {
@@ -122,9 +153,24 @@ export function createLobbyRepository() {
       const credential = inviteCredentialsByCode.get(inviteCode);
       return credential ? cloneValue(credential) : null;
     },
+    findLatestInviteForFriend({ friendPlayerId, lobbyId }) {
+      return this.listLobbyInvites(lobbyId)
+        .filter((invite) => invite.friendPlayerId === friendPlayerId)
+        .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())[0] ?? null;
+    },
+    getInvite(inviteId) {
+      const invite = invitesById.get(inviteId);
+      return invite ? cloneValue(invite) : null;
+    },
     getLobby(lobbyId) {
       const lobby = lobbiesById.get(lobbyId);
       return lobby ? cloneValue(lobby) : null;
+    },
+    listLobbyInvites(lobbyId) {
+      return [...(inviteIdsByLobbyId.get(lobbyId) ?? new Set())]
+        .map((inviteId) => invitesById.get(inviteId))
+        .filter(Boolean)
+        .map(cloneValue);
     },
     listPublicLobbies() {
       return [...lobbiesById.values()]
@@ -149,6 +195,16 @@ export function createLobbyRepository() {
 
       const nextLobby = updater(cloneValue(currentLobby));
       return saveLobby(nextLobby);
+    },
+    updateInvite(inviteId, updater) {
+      const currentInvite = invitesById.get(inviteId);
+      if (!currentInvite) {
+        return null;
+      }
+
+      const nextInvite = updater(cloneValue(currentInvite));
+      indexLobbyInvite(nextInvite);
+      return this.getInvite(inviteId);
     }
   };
 }

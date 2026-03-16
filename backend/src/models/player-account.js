@@ -70,6 +70,19 @@ export function createPlayerAccountModel({ db }) {
   `);
 
   const countStatement = db.prepare('SELECT COUNT(*) AS count FROM player_accounts');
+  const listAllStatement = db.prepare(`
+    SELECT
+      account_id AS accountId,
+      username,
+      email_canonical AS emailCanonical,
+      password_hash AS passwordHash,
+      role,
+      status,
+      created_at AS createdAt,
+      creation_source AS creationSource
+    FROM player_accounts
+    ORDER BY username ASC, account_id ASC
+  `);
 
   return {
     create(account) {
@@ -93,6 +106,9 @@ export function createPlayerAccountModel({ db }) {
     },
     findByUsername(username) {
       return findByUsernameStatement.get(username) ?? null;
+    },
+    listAll() {
+      return listAllStatement.all();
     }
   };
 }

@@ -82,6 +82,38 @@ export interface PrivateLobbyErrorResult {
   retryable?: boolean;
 }
 
+export interface LobbyInviteErrorResult {
+  errorCode: string;
+  kind: 'error';
+  message: string;
+  retryAfterSeconds?: number;
+  retryable?: boolean;
+}
+
+export interface InviteableLobbyFriend {
+  activeInviteStatus: 'accepted' | 'delivered' | 'failed' | 'pending' | null;
+  displayName: string;
+  inviteState: 'already_in_lobby' | 'already_invited' | 'available' | 'retry_available';
+  lastSeenAt: string | null;
+  onlineStatus: 'offline' | 'online';
+  playerId: string;
+}
+
+export interface LobbyInviteStatus {
+  deliveryChannel?: 'in_app' | 'push';
+  expiresAt: string;
+  friendId: string;
+  inviteId: string;
+  status: 'delivered' | 'failed' | 'pending';
+}
+
+export interface LobbyInviteAcceptPayload {
+  inviteId: string;
+  joinStatus: 'connecting' | 'joined';
+  lobbyId: string;
+  reservationExpiresAt: string;
+}
+
 export interface PrivateLobbySuccessResult<TPayload> {
   kind: 'success';
   payload: TPayload;

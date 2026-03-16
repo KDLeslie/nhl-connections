@@ -9,6 +9,7 @@ on:
       - 'specs/004-view-player-profile/**'
       - 'specs/017-private-lobby/**'
       - 'specs/018-join-public-lobby/**'
+      - 'specs/019-invite-friends/**'
       - 'specs/037-player-relationship-graph/**'
       - '.github/workflows/ci.yml'
   push:
@@ -90,6 +91,23 @@ jobs:
           src/components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel.test.tsx
           src/components/PrivateLobbyParticipants/PrivateLobbyParticipants.test.tsx
           src/components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner.test.tsx
+          src/pages/PrivateLobbyPage.test.tsx
+          src/App.test.tsx
+          src/pages/page-exports.test.tsx
+
+      - name: Run UC-19 invite backend suites
+        run: >
+          node --test --test-concurrency=1
+          backend/tests/unit/lobby-invite-routes.test.js
+          backend/tests/unit/lobby-invite-services.test.js
+          backend/tests/contract/lobbyInvite*.contract.test.js
+          backend/tests/integration/lobbyInvite*.integration.test.js
+
+      - name: Run UC-19 invite frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/lobbyInviteApi.test.ts
+          src/components/InviteFriends/InviteFriends.test.tsx
           src/pages/PrivateLobbyPage.test.tsx
           src/App.test.tsx
           src/pages/page-exports.test.tsx

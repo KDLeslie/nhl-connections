@@ -4,6 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { createLobbyEventsClient } from '../services/realtime/lobbyEvents';
+import type { InviteableLobbyFriend } from '../types/lobby';
 import { PrivateLobbyPage, type PrivateLobbyPageProps } from './PrivateLobbyPage';
 
 type CreateLobbyResult = Awaited<ReturnType<NonNullable<PrivateLobbyPageProps['createLobby']>>>;
@@ -13,6 +14,12 @@ type RegenerateInviteResult = Awaited<
 >;
 type RemoveParticipantResult = Awaited<
   ReturnType<NonNullable<PrivateLobbyPageProps['removeParticipant']>>
+>;
+type LoadInviteFriendsResult = Awaited<
+  ReturnType<NonNullable<PrivateLobbyPageProps['loadInviteFriends']>>
+>;
+type SendInvitesResult = Awaited<
+  ReturnType<NonNullable<PrivateLobbyPageProps['sendInvites']>>
 >;
 
 function createLobbySummary() {
@@ -60,6 +67,27 @@ function createConnectedLobby() {
     recoverable: true,
     status: 'active' as const
   };
+}
+
+function createInviteableFriends(): InviteableLobbyFriend[] {
+  return [
+    {
+      activeInviteStatus: null,
+      displayName: 'Online Friend',
+      inviteState: 'available' as const,
+      lastSeenAt: '2026-03-15T18:00:00.000Z',
+      onlineStatus: 'online' as const,
+      playerId: 'account-online'
+    },
+    {
+      activeInviteStatus: 'failed',
+      displayName: 'Retry Friend',
+      inviteState: 'retry_available' as const,
+      lastSeenAt: '2026-03-15T17:45:00.000Z',
+      onlineStatus: 'offline' as const,
+      playerId: 'account-retry'
+    }
+  ];
 }
 
 describe('PrivateLobbyPage', () => {
@@ -491,5 +519,347 @@ describe('PrivateLobbyPage', () => {
       expect(screen.getByText(/signed-in registered players/i)).toBeInTheDocument();
     });
     expect(screen.queryByText('INVITE123')).not.toBeInTheDocument();
+  });
+
+  it('loads inviteable friends after the lobby connects and sends selected invites', async () => {
+    const user = userEvent.setup();
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+    const loadInviteFriends = vi.fn().mockResolvedValue({
+      friends: createInviteableFriends(),
+      kind: 'success'
+    });
+    const sendInvites = vi.fn().mockResolvedValue({
+      invites: [
+        {
+          deliveryChannel: 'in_app',
+          expiresAt: '2026-03-16T18:00:00.000Z',
+          friendId: 'account-online',
+          inviteId: 'invite-online',
+          status: 'delivered' as const
+        },
+        {
+          expiresAt: '2026-03-16T18:00:00.000Z',
+          friendId: 'account-retry',
+          inviteId: 'invite-retry',
+          status: 'pending' as const
+        }
+      ],
+      kind: 'success'
+    });
+
+    render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        loadInviteFriends={loadInviteFriends}
+        sendInvites={sendInvites}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox', { name: /select online friend/i })).toBeInTheDocument();
+    });
+    expect(loadInviteFriends).toHaveBeenCalledWith({
+      lobbyId: 'LOBBY123',
+      sessionId: 'session-1'
+    });
+
+    await user.click(screen.getByRole('checkbox', { name: /select online friend/i }));
+    await user.click(screen.getByRole('checkbox', { name: /select retry friend/i }));
+    await user.click(screen.getByRole('button', { name: /send invites/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/invite delivered/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/queued until the friend logs back in/i)).toBeInTheDocument();
+    expect(sendInvites).toHaveBeenCalledWith({
+      friendIds: ['account-online', 'account-retry'],
+      lobbyId: 'LOBBY123',
+      sessionId: 'session-1'
+    });
+  });
+
+  it('surfaces invite friend list loading errors after the lobby connects', async () => {
+    const user = userEvent.setup();
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+    const loadInviteFriends = vi.fn().mockResolvedValue({
+      errorCode: 'DELIVERY_FAILED',
+      kind: 'error',
+      message: 'Friends service is unavailable.',
+      retryable: true
+    });
+
+    render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        loadInviteFriends={loadInviteFriends}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Friends service is unavailable.');
+    });
+  });
+
+  it('surfaces invite send errors after the lobby connects', async () => {
+    const user = userEvent.setup();
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+    const loadInviteFriends = vi.fn().mockResolvedValue({
+      friends: createInviteableFriends(),
+      kind: 'success'
+    });
+    const sendInvites = vi.fn().mockResolvedValue({
+      errorCode: 'FRIEND_ALREADY_INVITED',
+      kind: 'error',
+      message: 'Invite already exists.',
+      retryable: false
+    });
+
+    render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        loadInviteFriends={loadInviteFriends}
+        sendInvites={sendInvites}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox', { name: /select online friend/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('checkbox', { name: /select online friend/i }));
+    await user.click(screen.getByRole('button', { name: /send invites/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Invite already exists.');
+    });
+  });
+
+  it('keeps existing friend rows when the default invite sender returns no statuses', async () => {
+    const user = userEvent.setup();
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+    const loadInviteFriends = vi.fn().mockResolvedValue({
+      friends: createInviteableFriends(),
+      kind: 'success'
+    });
+
+    render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        loadInviteFriends={loadInviteFriends}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox', { name: /select online friend/i })).toBeInTheDocument();
+    });
+
+    const onlineFriendCheckbox = screen.getByRole('checkbox', {
+      name: /select online friend/i
+    });
+    await user.click(onlineFriendCheckbox);
+    await user.click(screen.getByRole('button', { name: /send invites/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /send invites/i })).toBeEnabled();
+    });
+    expect(onlineFriendCheckbox).toBeChecked();
+    expect(screen.getByText(/online now\./i)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('maps failed invite send results back into retryable friend state', async () => {
+    const user = userEvent.setup();
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+    const loadInviteFriends = vi.fn().mockResolvedValue({
+      friends: createInviteableFriends(),
+      kind: 'success'
+    });
+    const sendInvites = vi.fn().mockResolvedValue({
+      invites: [
+        {
+          expiresAt: '2026-03-16T18:00:00.000Z',
+          friendId: 'account-online',
+          inviteId: 'invite-online',
+          status: 'failed' as const
+        }
+      ],
+      kind: 'success'
+    });
+
+    render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        loadInviteFriends={loadInviteFriends}
+        sendInvites={sendInvites}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox', { name: /select online friend/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('checkbox', { name: /select online friend/i }));
+    await user.click(screen.getByRole('button', { name: /send invites/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/delivery failed\. retry available/i)).toBeInTheDocument();
+    });
+  });
+
+  it('drops late invite friend loads and invite-send results after the session resets', async () => {
+    const user = userEvent.setup();
+    let resolveLoadInviteFriends: ((value: LoadInviteFriendsResult) => void) | undefined;
+    let resolveSendInvites: ((value: SendInvitesResult) => void) | undefined;
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+    const loadInviteFriends: NonNullable<PrivateLobbyPageProps['loadInviteFriends']> = vi.fn(
+      () =>
+        new Promise<LoadInviteFriendsResult>((resolve) => {
+          resolveLoadInviteFriends = resolve;
+        })
+    );
+    const sendInvites: NonNullable<PrivateLobbyPageProps['sendInvites']> = vi.fn(
+      () =>
+        new Promise<SendInvitesResult>((resolve) => {
+          resolveSendInvites = resolve;
+        })
+    );
+
+    const { rerender } = render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        loadInviteFriends={loadInviteFriends}
+        sendInvites={sendInvites}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/loading friend presence/i)).toBeInTheDocument();
+    });
+    rerender(<PrivateLobbyPage sessionContext={null} />);
+    resolveLoadInviteFriends?.({
+      friends: createInviteableFriends(),
+      kind: 'success'
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/signed-in registered players/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('checkbox', { name: /select online friend/i })).not.toBeInTheDocument();
+
+    rerender(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        loadInviteFriends={vi.fn().mockResolvedValue({
+          friends: createInviteableFriends(),
+          kind: 'success'
+        })}
+        sendInvites={sendInvites}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox', { name: /select online friend/i })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('checkbox', { name: /select online friend/i }));
+    await user.click(screen.getByRole('button', { name: /send invites/i }));
+    rerender(<PrivateLobbyPage sessionContext={null} />);
+    resolveSendInvites?.({
+      invites: [
+        {
+          deliveryChannel: 'in_app',
+          expiresAt: '2026-03-16T18:00:00.000Z',
+          friendId: 'account-online',
+          inviteId: 'invite-online',
+          status: 'delivered'
+        }
+      ],
+      kind: 'success'
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/signed-in registered players/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/invite delivered/i)).not.toBeInTheDocument();
   });
 });

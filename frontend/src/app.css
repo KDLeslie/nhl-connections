@@ -484,6 +484,74 @@ select {
   overflow-wrap: anywhere;
 }
 
+.invite-friends-card {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.invite-friends-meta {
+  color: rgba(245, 242, 232, 0.72);
+  font-size: 0.92rem;
+}
+
+.invite-friends-list {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.invite-friends-row {
+  align-items: center;
+  background: rgba(9, 19, 29, 0.45);
+  border-radius: 0.9rem;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.85rem;
+}
+
+.invite-friends-select {
+  align-items: center;
+  display: flex;
+  gap: 0.8rem;
+}
+
+.invite-friends-select input {
+  accent-color: #f3c86a;
+  margin: 0;
+}
+
+.invite-friends-name {
+  font-weight: 700;
+}
+
+.invite-friends-details {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: end;
+  text-align: right;
+}
+
+.invite-presence {
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  text-transform: uppercase;
+}
+
+.invite-presence--online {
+  background: rgba(100, 231, 198, 0.14);
+  color: #64e7c6;
+}
+
+.invite-presence--offline {
+  background: rgba(255, 155, 84, 0.14);
+  color: #ffb47d;
+}
+
 .private-lobby-participant-list {
   display: grid;
   gap: 0.75rem;

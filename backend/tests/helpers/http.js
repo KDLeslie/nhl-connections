@@ -409,6 +409,54 @@ export async function deletePrivateLobbyParticipant(baseUrl, lobbyId, participan
 }
 
 /**
+ * Fetch the inviteable friend list for a lobby.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, string>} headers
+ */
+export async function getLobbyInviteFriends(baseUrl, lobbyId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/lobbies/${lobbyId}/friends`
+  });
+}
+
+/**
+ * Create one or more lobby-friend invites.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postLobbyInvites(baseUrl, lobbyId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/lobbies/${lobbyId}/invites`
+  });
+}
+
+/**
+ * Accept an existing lobby-friend invite.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {string} inviteId
+ * @param {Record<string, string>} headers
+ */
+export async function postLobbyInviteAccept(baseUrl, lobbyId, inviteId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'POST',
+    url: `/api/lobbies/${lobbyId}/invites/${inviteId}/accept`
+  });
+}
+
+/**
  * Connect a host to an existing private lobby.
  * @param {import('express').Express} baseUrl
  * @param {string} lobbyId

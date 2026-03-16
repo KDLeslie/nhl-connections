@@ -22,9 +22,9 @@ description: "Task list for Invite Friends to Lobby implementation"
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Confirm `backend/` and `frontend/` base folders exist per plan.md structure (create if missing) in `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\backend\` and `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\frontend\`
-- [ ] T002 [P] Add invite configuration (expiry 24h, reservation 2m) in `backend/src/config/inviteConfig.ts`
-- [ ] T003 [P] Add frontend invite configuration (channels, copy) in `frontend/src/config/inviteConfig.ts`
+- [X] T001 Confirm `backend/` and `frontend/` base folders exist per plan.md structure (create if missing) in `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\backend\` and `C:\Users\Mohammad\Documents\ECE493\Project\ece493_2026w_group09\frontend\`
+- [X] T002 [P] Add invite configuration (expiry 24h, reservation 2m) in `backend/src/config/inviteConfig.ts`
+- [X] T003 [P] Add frontend invite configuration (channels, copy) in `frontend/src/config/inviteConfig.ts`
 
 ---
 
@@ -34,15 +34,15 @@ description: "Task list for Invite Friends to Lobby implementation"
 
 **CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 [P] Define invite data models for `LobbyInvite`, `InviteDelivery`, `FriendPresence` in `backend/src/models/lobbyInvite.ts`
-- [ ] T005 [P] Add/verify auth + RBAC guard for invite actions in `backend/src/middleware/auth.ts`
-- [ ] T006 Implement invite delivery service interface in `backend/src/services/inviteDeliveryService.ts`
-- [ ] T007 Implement invite persistence and state transitions in `backend/src/services/lobbyInviteService.ts`
-- [ ] T008 Implement presence lookup adapter in `backend/src/services/friendPresenceService.ts`
-- [ ] T009 Implement realtime event emitter interface for invite events in `backend/src/services/realtime/lobbyInviteEvents.ts`
-- [ ] T010 Define REST route skeleton for invite endpoints in `backend/src/api/lobbyInviteRoutes.ts`
-- [ ] T011 [P] Add traceability updates in `UCs/UC-19.md`, `SCs/SC-19.md`, and `ATs/AT-19.md`
-- [ ] T012 [P] Update CI workflow to run contract + integration suites on push/PR in `.github/workflows/ci.yml`
+- [X] T004 [P] Define invite data models for `LobbyInvite`, `InviteDelivery`, `FriendPresence` in `backend/src/models/lobbyInvite.ts`
+- [X] T005 [P] Add/verify auth + RBAC guard for invite actions in `backend/src/middleware/auth.ts`
+- [X] T006 Implement invite delivery service interface in `backend/src/services/inviteDeliveryService.ts`
+- [X] T007 Implement invite persistence and state transitions in `backend/src/services/lobbyInviteService.ts`
+- [X] T008 Implement presence lookup adapter in `backend/src/services/friendPresenceService.ts`
+- [X] T009 Implement realtime event emitter interface for invite events in `backend/src/services/realtime/lobbyInviteEvents.ts`
+- [X] T010 Define REST route skeleton for invite endpoints in `backend/src/api/lobbyInviteRoutes.ts`
+- [X] T011 [P] Add traceability updates in `UCs/UC-19.md`, `SCs/SC-19.md`, and `ATs/AT-19.md`
+- [X] T012 [P] Update CI workflow to run contract + integration suites on push/PR in `.github/workflows/ci.yml`
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -56,25 +56,25 @@ description: "Task list for Invite Friends to Lobby implementation"
 
 ### Tests for User Story 1 (REQUIRED)
 
-- [ ] T013 [P] [US1] Contract test for invite create endpoint in `backend/tests/contract/lobbyInviteCreate.contract.test.ts`
-- [ ] T014 [P] [US1] Contract test for invite accept endpoint in `backend/tests/contract/lobbyInviteAccept.contract.test.ts`
-- [ ] T015 [P] [US1] Contract test for invite realtime events in `backend/tests/contract/lobbyInviteRealtime.contract.test.ts`
-- [ ] T016 [P] [US1] Integration test for invite send + delivery outcomes in `backend/tests/integration/lobbyInviteDelivery.integration.test.ts`
-- [ ] T017 [P] [US1] Integration test for invite accept (capacity/late-join/realtime failure) in `backend/tests/integration/lobbyInviteAccept.integration.test.ts`
-- [ ] T018 [P] [US1] Integration test for dependency failure retry behavior in `backend/tests/integration/lobbyInviteDependencyFailure.integration.test.ts`
-- [ ] T019 [P] [US1] Performance assertion test for SC-001/SC-002 thresholds in `backend/tests/integration/lobbyInvitePerformance.integration.test.ts`
+- [X] T013 [P] [US1] Contract test for invite create endpoint in `backend/tests/contract/lobbyInviteCreate.contract.test.ts`
+- [X] T014 [P] [US1] Contract test for invite accept endpoint in `backend/tests/contract/lobbyInviteAccept.contract.test.ts`
+- [X] T015 [P] [US1] Contract test for invite realtime events in `backend/tests/contract/lobbyInviteRealtime.contract.test.ts`
+- [X] T016 [P] [US1] Integration test for invite send + delivery outcomes in `backend/tests/integration/lobbyInviteDelivery.integration.test.ts`
+- [X] T017 [P] [US1] Integration test for invite accept (capacity/late-join/realtime failure) in `backend/tests/integration/lobbyInviteAccept.integration.test.ts`
+- [X] T018 [P] [US1] Integration test for dependency failure retry behavior in `backend/tests/integration/lobbyInviteDependencyFailure.integration.test.ts`
+- [X] T019 [P] [US1] Performance assertion test for SC-001/SC-002 thresholds in `backend/tests/integration/lobbyInvitePerformance.integration.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T020 [P] [US1] Implement invite creation + duplicate prevention in `backend/src/services/lobbyInviteService.ts`
-- [ ] T021 [P] [US1] Implement delivery orchestration + retry without duplicates in `backend/src/services/inviteDeliveryService.ts`
-- [ ] T022 [P] [US1] Implement invite acceptance capacity/late-join checks in `backend/src/services/lobbyInviteService.ts`
-- [ ] T023 [US1] Implement invite endpoints (create/accept) with validation and error mapping in `backend/src/api/lobbyInviteRoutes.ts`
-- [ ] T024 [P] [US1] Emit realtime events for invite lifecycle in `backend/src/services/realtime/lobbyInviteEvents.ts`
-- [ ] T025 [P] [US1] Implement frontend API client for invites in `frontend/src/services/lobbyInviteApi.ts`
-- [ ] T026 [P] [US1] Implement invite friends UI component in `frontend/src/components/InviteFriends/InviteFriends.tsx`
-- [ ] T027 [P] [US1] Add invite friends Storybook story in `frontend/src/components/InviteFriends/InviteFriends.stories.tsx`
-- [ ] T028 [US1] Wire invite flow into lobby page in `frontend/src/pages/LobbyPage.tsx`
+- [X] T020 [P] [US1] Implement invite creation + duplicate prevention in `backend/src/services/lobbyInviteService.ts`
+- [X] T021 [P] [US1] Implement delivery orchestration + retry without duplicates in `backend/src/services/inviteDeliveryService.ts`
+- [X] T022 [P] [US1] Implement invite acceptance capacity/late-join checks in `backend/src/services/lobbyInviteService.ts`
+- [X] T023 [US1] Implement invite endpoints (create/accept) with validation and error mapping in `backend/src/api/lobbyInviteRoutes.ts`
+- [X] T024 [P] [US1] Emit realtime events for invite lifecycle in `backend/src/services/realtime/lobbyInviteEvents.ts`
+- [X] T025 [P] [US1] Implement frontend API client for invites in `frontend/src/services/lobbyInviteApi.ts`
+- [X] T026 [P] [US1] Implement invite friends UI component in `frontend/src/components/InviteFriends/InviteFriends.tsx`
+- [X] T027 [P] [US1] Add invite friends Storybook story in `frontend/src/components/InviteFriends/InviteFriends.stories.tsx`
+- [X] T028 [US1] Implement invite flow wiring in the private-lobby page (`frontend/src/pages/PrivateLobbyPage.tsx`) to match the current repo structure
 
 **Checkpoint**: User Story 1 should be fully functional and testable independently
 
@@ -84,11 +84,11 @@ description: "Task list for Invite Friends to Lobby implementation"
 
 **Purpose**: Improvements that affect multiple parts of the story
 
-- [ ] T029 [P] Add file header and function-level documentation for new backend files in `backend/src/api/lobbyInviteRoutes.ts`, `backend/src/services/lobbyInviteService.ts`, and `backend/src/services/inviteDeliveryService.ts`
-- [ ] T030 [P] Add file header and function-level documentation for new frontend files in `frontend/src/services/lobbyInviteApi.ts` and `frontend/src/components/InviteFriends/InviteFriends.tsx`
-- [ ] T031 [P] Update quickstart validation notes if flows changed in `specs/019-invite-friends/quickstart.md`
-- [ ] T032 [P] Update contract docs if endpoint or event shapes changed in `specs/019-invite-friends/contracts/lobby-invite.openapi.yaml` and `specs/019-invite-friends/contracts/realtime-events.md`
-- [ ] T033 [P] Run `npm test && npm run lint` and capture results in `specs/019-invite-friends/quickstart.md`
+- [X] T029 [P] Add file header and function-level documentation for new backend files in `backend/src/api/lobbyInviteRoutes.ts`, `backend/src/services/lobbyInviteService.ts`, and `backend/src/services/inviteDeliveryService.ts`
+- [X] T030 [P] Add file header and function-level documentation for new frontend files in `frontend/src/services/lobbyInviteApi.ts` and `frontend/src/components/InviteFriends/InviteFriends.tsx`
+- [X] T031 [P] Update quickstart validation notes if flows changed in `specs/019-invite-friends/quickstart.md`
+- [X] T032 [P] Update contract docs if endpoint or event shapes changed in `specs/019-invite-friends/contracts/lobby-invite.openapi.yaml` and `specs/019-invite-friends/contracts/realtime-events.md`
+- [X] T033 [P] Run `npm test && npm run lint` and capture results in `specs/019-invite-friends/quickstart.md`
 
 ---
 
@@ -96,7 +96,7 @@ description: "Task list for Invite Friends to Lobby implementation"
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T034 [P] Add component-level test coverage for InviteFriends in `frontend/src/components/InviteFriends/InviteFriends.test.tsx`
+- [X] T034 [P] Add component-level test coverage for InviteFriends in `frontend/src/components/InviteFriends/InviteFriends.test.tsx`
 
 ## Dependencies & Execution Order
 
