@@ -7,7 +7,20 @@ function normalizeString(value) {
 }
 
 function containsUnsupportedCharacters(value) {
-  return /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(value);
+  for (const character of value) {
+    const code = character.charCodeAt(0);
+    if (
+      (code >= 0x00 && code <= 0x08) ||
+      code === 0x0B ||
+      code === 0x0C ||
+      (code >= 0x0E && code <= 0x1F) ||
+      code === 0x7F
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
