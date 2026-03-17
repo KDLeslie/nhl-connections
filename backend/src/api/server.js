@@ -20,12 +20,18 @@ import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.j
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
+import { createJoinMatchController } from './controllers/joinMatchController.js';
+import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
+import { createConnectionExplanationSupportingRecordsApi } from './connectionExplanationSupportingRecordsApi.js';
+import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
+import { createConnectionMetadataHistoryApi } from './connectionMetadataHistoryApi.js';
 import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
 import { createSubmissionsController } from './matches/submissionsController.js';
 import { createSecurityEventLogger } from '../observability/security-events.js';
 import { createRegistrationMetrics } from '../observability/registration-metrics.js';
+import { createJoinFlowLogger } from '../observability/logger.js';
 import { getAuthPolicy } from '../config/authPolicy.js';
-import { getDatasetRefreshEnv } from '../config/env.js';
+import { getDatasetRefreshEnv, getJoinMatchEnv } from '../config/env.js';
 import { getGraphMaintenanceConfig } from '../config/graph-maintenance-config.js';
 import { createSqliteConnection } from '../db/sqlite.js';
 import { errorHandler } from './error-handler.js';
@@ -33,8 +39,10 @@ import { createGuestAuthzGuard } from './guest/guestAuthzGuard.js';
 import { createGuestSessionRouter } from './guest/guestSessionRoutes.js';
 import { createValidationRelationshipRouter } from './internal/validation-relationship-routes.js';
 import { createProfileRouter } from './profileRoutes.js';
+import { createJoinMatchRouter } from './routes/matchRoutes.js';
 import { createDirectMessageAccessGuard } from '../auth/directMessageAccessGuard.js';
 import { createRequireLobbyParticipant } from '../auth/requireLobbyParticipant.js';
+import { createSessionAuthMiddleware } from '../middleware/sessionAuth.js';
 import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSession.js';
 import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
 import { createMfaChallengeModel } from '../models/auth/MfaChallenge.js';
@@ -83,6 +91,8 @@ import { createRefreshRunRepository } from '../services/datasetRefresh/refreshRu
 import { createSourceFailureClassifier } from '../services/datasetRefresh/sourceFailureClassifier.js';
 import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIngestionClient.js';
 import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
+import { createConnectionMetadataChannel } from '../realtime/connectionMetadataChannel.js';
+import { createConnectionExplanationChannel } from '../realtime/connectionExplanationChannel.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
 import { createDirectMessageBroadcaster } from '../realtime/directMessages/directMessageBroadcaster.js';
 import { createDirectMessageChannel } from '../realtime/directMessages/directMessageChannel.js';
@@ -106,10 +116,24 @@ import { createMatchmakingService } from '../services/matchmakingService.js';
 import { createPublicLobbyCreateService } from '../services/publicLobbyCreateService.js';
 import { createPublicLobbyLeaveService } from '../services/publicLobbyLeaveService.js';
 import { createPublicLobbyStateService } from '../services/publicLobbyStateService.js';
+import { createJoinDeduplicationService } from '../services/joinDeduplicationService.js';
+import { createJoinPlacementService } from '../services/joinPlacementService.js';
+import { createJoinValidationService } from '../services/joinValidationService.js';
 import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js';
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
 import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
+import { createMatchChannel } from '../realtime/matchChannel.js';
+import {
+  createConnectionExplanationAccessService
+} from '../services/connectionExplanationAccessService.js';
+import { createConnectionExplanationRepository } from '../services/connectionExplanationRepository.js';
+import { createConnectionExplanationService } from '../services/connectionExplanationService.js';
+import {
+  createConnectionMetadataAccessService
+} from '../services/connectionMetadataAccessService.js';
+import { createConnectionMetadataRepository } from '../services/connectionMetadataRepository.js';
+import { createConnectionMetadataService } from '../services/connectionMetadataService.js';
 import {
   createLobbyChatRealtimePublisher,
   createLobbyChatSocket
@@ -246,6 +270,7 @@ export function createApp(options = {}) {
 
   const authPolicy = getAuthPolicy();
   const datasetRefreshEnv = getDatasetRefreshEnv();
+  const joinMatchEnv = getJoinMatchEnv();
   const graphMaintenanceConfig = getGraphMaintenanceConfig();
   const directMessagePolicy = createDirectMessageRetentionPolicy({
     dedupeWindowSeconds: parsePositiveInteger(
@@ -429,6 +454,10 @@ export function createApp(options = {}) {
     authenticatedSessionModel,
     guestSessionModel
   });
+  const sessionAuthMiddleware = createSessionAuthMiddleware({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
   const privateLobbyAccessGuard = createPrivateLobbyAccessGuard({
     authenticatedSessionModel,
     guestSessionModel
@@ -522,6 +551,8 @@ export function createApp(options = {}) {
   const lobbyEventsPublisher = createLobbyEventsPublisher();
   const lobbyInviteEventsPublisher = createLobbyInviteEventsPublisher();
   const publicLobbyEventsPublisher = createPublicLobbyEventsPublisher();
+  const matchChannel = createMatchChannel();
+  const joinFlowLogger = createJoinFlowLogger();
   const chatPolicyService = createChatPolicyService({
     clock
   });
@@ -680,6 +711,23 @@ export function createApp(options = {}) {
     publicLobbyEventsPublisher,
     testControls: options.testControls
   });
+  const joinValidationService = createJoinValidationService();
+  const joinDeduplicationService = createJoinDeduplicationService();
+  const joinPlacementService = createJoinPlacementService({
+    clock,
+    joinAttemptService,
+    joinEnv: joinMatchEnv,
+    lobbyRepository,
+    privateLobbyJoinService
+  });
+  const joinMatchController = createJoinMatchController({
+    clock,
+    joinDeduplicationService,
+    joinFlowLogger,
+    joinPlacementService,
+    joinValidationService,
+    matchChannel
+  });
   const publicLobbyCreateService = createPublicLobbyCreateService({
     clock,
     lobbyIdService,
@@ -820,10 +868,36 @@ export function createApp(options = {}) {
   const validationEvidenceService = createValidationEvidenceService({
     clock
   });
+  const connectionExplanationRepository = createConnectionExplanationRepository();
+  const connectionExplanationChannel = createConnectionExplanationChannel();
+  const connectionExplanationAccessService = createConnectionExplanationAccessService({
+    matchRuntimeService
+  });
+  const connectionMetadataRepository = createConnectionMetadataRepository();
+  const connectionMetadataChannel = createConnectionMetadataChannel();
+  const connectionMetadataAccessService = createConnectionMetadataAccessService({
+    matchRuntimeService
+  });
+  const connectionMetadataService = createConnectionMetadataService({
+    clock,
+    connectionMetadataAccessService,
+    connectionMetadataRepository,
+    validationEvidenceService
+  });
+  const connectionExplanationService = createConnectionExplanationService({
+    clock,
+    connectionExplanationAccessService,
+    connectionExplanationRepository,
+    connectionMetadataService
+  });
   const connectionValidationPublisher = createConnectionValidationPublisher();
   const validationLatencyMetricsService = createValidationLatencyMetricsService();
   const connectionValidationService = createConnectionValidationService({
     clock,
+    connectionExplanationChannel,
+    connectionExplanationService,
+    connectionMetadataChannel,
+    connectionMetadataService,
     connectionValidationPublisher,
     matchRuntimeService,
     nhlEvidenceLookupService,
@@ -842,6 +916,19 @@ export function createApp(options = {}) {
   const evidenceReferenceController = createEvidenceReferenceController({
     connectionValidationService
   });
+  const connectionMetadataHistoryApi = createConnectionMetadataHistoryApi({
+    connectionMetadataService
+  });
+  const connectionMetadataContextsApi = createConnectionMetadataContextsApi({
+    connectionMetadataService
+  });
+  const connectionExplanationHistoryApi = createConnectionExplanationHistoryApi({
+    connectionExplanationService
+  });
+  const connectionExplanationSupportingRecordsApi =
+    createConnectionExplanationSupportingRecordsApi({
+      connectionExplanationService
+    });
 
   app.use(express.json());
   app.use('/api/admin/dataset-refresh', createDatasetRefreshAdminRouter({
@@ -887,6 +974,10 @@ export function createApp(options = {}) {
     competitiveRatingEnsureService,
     competitiveRatingReadService,
     competitiveRatingRequestPolicy
+  }));
+  app.use('/api', createJoinMatchRouter({
+    joinMatchController,
+    sessionAuthMiddleware
   }));
   app.use('/api', createDirectMessagesRouter({
     directMessageAccessGuard,
@@ -941,6 +1032,10 @@ export function createApp(options = {}) {
     refreshResponseMapper
   }));
   app.use('/api/matches', createMatchRouter({
+    connectionExplanationHistoryApi,
+    connectionExplanationSupportingRecordsApi,
+    connectionMetadataContextsApi,
+    connectionMetadataHistoryApi,
     evidenceReferenceController,
     matchSubmissionAuthGuard,
     submissionsController
@@ -1034,6 +1129,21 @@ export function createApp(options = {}) {
       retryWindowPolicy
     },
     testControls: options.testControls
+  };
+  app.locals.joinMatchContext = {
+    config: joinMatchEnv,
+    observability: {
+      joinFlowLogger
+    },
+    realtime: {
+      matchChannel
+    },
+    services: {
+      joinDeduplicationService,
+      joinPlacementService,
+      joinValidationService,
+      sessionAuthMiddleware
+    }
   };
   app.locals.lobbyContext = {
     clock,
@@ -1170,9 +1280,17 @@ export function createApp(options = {}) {
   app.locals.validationContext = {
     clock,
     realtime: {
+      connectionExplanationChannel,
+      connectionMetadataChannel,
       connectionValidationPublisher
     },
     services: {
+      connectionExplanationAccessService,
+      connectionExplanationRepository,
+      connectionExplanationService,
+      connectionMetadataAccessService,
+      connectionMetadataRepository,
+      connectionMetadataService,
       connectionValidationService,
       matchRuntimeService,
       matchSubmissionAuthGuard,

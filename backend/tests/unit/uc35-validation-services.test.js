@@ -13,7 +13,10 @@ import { createConnectionValidationService } from '../../src/services/validation
 import { createMatchRuntimeService } from '../../src/services/validation/matchRuntimeService.js';
 import { createNhlEvidenceLookupService } from '../../src/services/validation/nhlEvidenceLookupService.js';
 import { createPlayerIdentityResolutionService } from '../../src/services/validation/playerIdentityResolutionService.js';
-import { createValidationEvidenceService } from '../../src/services/validation/validationEvidenceService.js';
+import {
+  createValidationEvidenceService,
+  sortEvidenceCandidates
+} from '../../src/services/validation/validationEvidenceService.js';
 import { createValidationLatencyMetricsService } from '../../src/services/validation/validationLatencyMetricsService.js';
 
 function createClock(iso = '2026-03-15T18:00:00.000Z') {
@@ -279,6 +282,159 @@ test('validation evidence and latency metrics keep deterministic accepted eviden
     submissionId: 'submission-same-order'
   });
   assert.equal(evidenceService.listEvidenceReferences().length, 3);
+  assert.equal(
+    sortEvidenceCandidates(
+      {
+        supportingGameId: 'game-2',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: null
+      },
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ) < 0,
+    true
+  );
+  assert.equal(
+    sortEvidenceCandidates(
+      {
+        supportingGameId: 'game-2',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: null,
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ) < 0,
+    true
+  );
+  assert.equal(
+    sortEvidenceCandidates(
+      {
+        supportingGameId: 'game-2',
+        supportingGameType: null,
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ) < 0,
+    true
+  );
+  assert.equal(
+    sortEvidenceCandidates(
+      {
+        supportingGameId: null,
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ) < 0,
+    true
+  );
+  assert.equal(
+    sortEvidenceCandidates(
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: null
+      }
+    ) > 0,
+    true
+  );
+  assert.equal(
+    sortEvidenceCandidates(
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: null,
+        supportingTeamId: '22'
+      }
+    ) > 0,
+    true
+  );
+  assert.equal(
+    sortEvidenceCandidates(
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: null,
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ) > 0,
+    true
+  );
+  assert.equal(
+    sortEvidenceCandidates(
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: null,
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ) > 0,
+    true
+  );
+  assert.equal(
+    sortEvidenceCandidates(
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        supportingGameId: 'game-1',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ),
+    0
+  );
   assert.equal(metricsService.listMeasurements().length, 1);
   assert.deepEqual(metricsService.summarize(), {
     attemptCount: 1,
@@ -1113,4 +1269,142 @@ test('match runtime and validation service cover replay, forbidden, not-found, a
       }),
     /No evidence reference exists/u
   );
+});
+
+test('validation service accepted path covers default metadata no-ops without changing accepted responses', () => {
+  const clock = createClock();
+  const evidenceService = createValidationEvidenceService({ clock });
+  const metrics = createValidationLatencyMetricsService();
+
+  const runtimeWithDefaultChannel = createMatchRuntimeService({ clock });
+  runtimeWithDefaultChannel.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-default-channel',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const serviceWithDefaultChannel = createConnectionValidationService({
+    clock,
+    connectionExplanationService: {
+      recordAcceptedConnectionExplanation() {
+        return {
+          submissionId: 'submission-default-channel'
+        };
+      }
+    },
+    connectionMetadataService: {
+      recordAcceptedConnectionMetadata() {
+        return {
+          metadataSnapshotId: 'snapshot-1',
+          submissionId: 'submission-default-channel'
+        };
+      }
+    },
+    connectionValidationPublisher: createConnectionValidationPublisher(),
+    matchRuntimeService: runtimeWithDefaultChannel,
+    nhlEvidenceLookupService: {
+      lookupEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ]
+        };
+      }
+    },
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    validationEvidenceService: evidenceService,
+    validationLatencyMetricsService: metrics
+  });
+
+  const responseWithDefaultChannel = serviceWithDefaultChannel.submitConnection({
+    matchId: 'match-default-channel',
+    participantId: 'participant-1',
+    submissionId: 'submission-default-channel',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(responseWithDefaultChannel.status, 202);
+  assert.equal(
+    responseWithDefaultChannel.body.connectionMetadata.metadataSnapshotId,
+    'snapshot-1'
+  );
+  assert.equal(
+    responseWithDefaultChannel.body.connectionExplanation.submissionId,
+    'submission-default-channel'
+  );
+
+  const runtimeWithDefaultMetadataService = createMatchRuntimeService({ clock });
+  runtimeWithDefaultMetadataService.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-default-metadata',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const serviceWithDefaultMetadataService = createConnectionValidationService({
+    clock,
+    connectionValidationPublisher: createConnectionValidationPublisher(),
+    matchRuntimeService: runtimeWithDefaultMetadataService,
+    nhlEvidenceLookupService: {
+      lookupEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021043',
+              supportingGameType: 'playoff',
+              supportingSeasonLabel: '2024-2025',
+              supportingTeamId: '22'
+            }
+          ]
+        };
+      }
+    },
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    validationEvidenceService: evidenceService,
+    validationLatencyMetricsService: metrics
+  });
+
+  const responseWithDefaultMetadataService = serviceWithDefaultMetadataService.submitConnection({
+    matchId: 'match-default-metadata',
+    participantId: 'participant-1',
+    submissionId: 'submission-default-metadata',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(responseWithDefaultMetadataService.status, 202);
+  assert.equal(responseWithDefaultMetadataService.body.connectionMetadata, null);
 });

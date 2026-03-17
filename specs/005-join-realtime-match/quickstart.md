@@ -25,6 +25,18 @@ Verify that a player can join a live match (random or private) and receive synch
 ## Error Path Spot Checks
 
 - Enter an invalid/expired lobby code and confirm a clear rejection message appears.
-- Attempt to join a full lobby and verify the “lobby full” path offers alternatives.
+- Attempt to join a full lobby and verify the "lobby full" path offers alternatives.
 - Simulate realtime connection failure and verify retry is offered.
 - Wait for the 60-second Random Match timeout and verify the retry/alternative options.
+
+## Validation Notes (2026-03-16)
+
+- Automated acceptance coverage for AT-05 is implemented in `backend/tests/acceptance/join-match.at-05.acceptance.test.js`.
+- Contract coverage for `/api/matches/join` and realtime events is implemented in:
+  - `backend/tests/contract/joinMatch.openapi.test.js`
+  - `backend/tests/contract/realtime-events.test.js`
+- Integration and threshold checks are implemented in:
+  - `backend/tests/integration/joinRandomMatch.test.js`
+  - `backend/tests/integration/joinPrivateLobby.test.js`
+  - `backend/tests/integration/joinFailures.test.js`
+  - `backend/tests/integration/joinMetrics.test.js`

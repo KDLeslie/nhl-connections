@@ -64,6 +64,7 @@ export function createTestApp(options = {}) {
   const registrationContext = app.locals.registrationContext;
   const authContext = app.locals.authContext;
   const guestContext = app.locals.guestContext;
+  const joinMatchContext = app.locals.joinMatchContext;
   const lobbyContext = app.locals.lobbyContext;
   const friendsContext = app.locals.friendsContext;
   const directMessagesContext = app.locals.directMessagesContext;
@@ -88,6 +89,7 @@ export function createTestApp(options = {}) {
       jobs: graphContext.jobs,
       profile: profileContext,
       guest: guestContext,
+      joinMatch: joinMatchContext,
       friends: friendsContext,
       directMessages: directMessagesContext,
       lobby: lobbyContext,

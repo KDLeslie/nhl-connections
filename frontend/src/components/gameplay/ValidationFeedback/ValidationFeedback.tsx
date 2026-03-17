@@ -1,7 +1,9 @@
 /* Purpose: Render accepted, rejected, ambiguous, and unavailable UC-35 feedback with evidence review. */
 import React from 'react';
 import type { ConnectionValidationResult } from '../../../services/connectionValidationApi';
+import { getAcceptedConnectionMetadata } from '../../../services/connectionMetadataClient';
 import type { ConnectionValidationPanelState } from '../../../state/connectionValidationStore';
+import { ConnectionMetadata } from '../ConnectionMetadata';
 import { ValidationEvidencePanel } from './ValidationEvidencePanel';
 
 export interface ValidationFeedbackProps {
@@ -16,14 +18,13 @@ function renderResultBody(
   onOpenEvidence?: (submissionId: string) => void
 ) {
   if (result.kind === 'accepted') {
+    const metadata = getAcceptedConnectionMetadata(result);
+
     return (
       <div data-testid="validation-feedback-accepted">
         <p className="validation-feedback__eyebrow">Connection Accepted</p>
         <h2>Real NHL evidence confirmed this connection.</h2>
-        <p>
-          Supporting context: {result.evidenceSummary.teamDisplayName ?? result.evidenceSummary.teamId},{' '}
-          {result.evidenceSummary.seasonLabel}, {result.evidenceSummary.gameType.replace('_', ' ')}.
-        </p>
+        <ConnectionMetadata metadata={metadata} />
         {onOpenEvidence ? (
           <button onClick={() => onOpenEvidence(result.submissionId)} type="button">
             Review evidence

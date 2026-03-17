@@ -13,12 +13,14 @@ function cloneReference(reference) {
 
 function sortEvidenceCandidates(left, right) {
   return [
-    left.supportingTeamId.localeCompare(right.supportingTeamId),
-    left.supportingSeasonLabel.localeCompare(right.supportingSeasonLabel),
-    left.supportingGameType.localeCompare(right.supportingGameType),
-    left.supportingGameId.localeCompare(right.supportingGameId)
+    (left.supportingTeamId ?? '').localeCompare(right.supportingTeamId ?? ''),
+    (left.supportingSeasonLabel ?? '').localeCompare(right.supportingSeasonLabel ?? ''),
+    (left.supportingGameType ?? '').localeCompare(right.supportingGameType ?? ''),
+    (left.supportingGameId ?? '').localeCompare(right.supportingGameId ?? '')
   ].find((comparison) => comparison !== 0) ?? 0;
 }
+
+export { sortEvidenceCandidates };
 
 /**
  * Create the evidence-reference persistence service.

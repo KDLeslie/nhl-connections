@@ -23,10 +23,10 @@
 
 **Purpose**: Create the feature scaffolding and traceability points needed by all stories
 
-- [ ] T001 Create backend feature entry files for connection explanations in `backend/src/api/connectionExplanationHistoryApi.js`, `backend/src/api/connectionExplanationSupportingRecordsApi.js`, `backend/src/services/connectionExplanationService.js`, `backend/src/services/connectionExplanationRepository.js`, `backend/src/services/connectionExplanationAccessService.js`, `backend/src/models/connectionExplanationModels.js`, `backend/src/models/connectionExplanationViewModels.js`, and `backend/src/realtime/connectionExplanationChannel.js`
-- [ ] T002 Create frontend feature entry files in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`, `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`, `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`, `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanationHistory.tsx`, and `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanationHistory.test.tsx`
-- [ ] T003 [P] Create frontend component barrel export and shared client scaffolding in `frontend/src/components/gameplay/ConnectionExplanation/index.ts` and `frontend/src/services/connectionExplanationClient.ts`
-- [ ] T004 [P] Create contract and integration test scaffolding for UC-39 in `tests/contract/` and `tests/integration/`
+- [X] T001 Create backend feature entry files for connection explanations in `backend/src/api/connectionExplanationHistoryApi.js`, `backend/src/api/connectionExplanationSupportingRecordsApi.js`, `backend/src/services/connectionExplanationService.js`, `backend/src/services/connectionExplanationRepository.js`, `backend/src/services/connectionExplanationAccessService.js`, `backend/src/models/connectionExplanationModels.js`, `backend/src/models/connectionExplanationViewModels.js`, and `backend/src/realtime/connectionExplanationChannel.js`
+- [X] T002 Create frontend feature entry files in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`, `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`, `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`, `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanationHistory.tsx`, and `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanationHistory.test.tsx`
+- [X] T003 [P] Create frontend component barrel export and shared client scaffolding in `frontend/src/components/gameplay/ConnectionExplanation/index.ts` and `frontend/src/services/connectionExplanationClient.ts`
+- [X] T004 [P] Create contract and integration test scaffolding for UC-39 in `tests/contract/` and `tests/integration/`
 
 ---
 
@@ -36,14 +36,14 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T005 Create `AcceptedConnectionExplanationSnapshot`, `SupportingEvidenceRecord`, and `LiveAcceptedExplanationResult` models in `backend/src/models/connectionExplanationModels.js`
-- [ ] T006 [P] Create `SupportingRecordView`, `ExplanationWarningRecord`, and `MatchHistoryExplanationEntry` models in `backend/src/models/connectionExplanationViewModels.js`
-- [ ] T007 [P] Implement explanation snapshot persistence, warning persistence, and supporting-record lookup helpers in `backend/src/services/connectionExplanationRepository.js`
-- [ ] T008 [P] Implement match-participant and admin access helpers for live/history/supporting-record explanation access in `backend/src/services/connectionExplanationAccessService.js`
-- [ ] T009 Implement server-authoritative explanation orchestration in `backend/src/services/connectionExplanationService.js`
-- [ ] T010 [P] Implement realtime accepted-explanation broadcast plumbing in `backend/src/realtime/connectionExplanationChannel.js`
-- [ ] T011 [P] Define frontend explanation payload types, adapters, and subscription helpers in `frontend/src/services/connectionExplanationClient.ts`
-- [ ] T012 Wire FR traceability comments from `specs/039-explain-valid-connection/spec.md` into `backend/src/services/connectionExplanationService.js` and `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
+- [X] T005 Create `AcceptedConnectionExplanationSnapshot`, `SupportingEvidenceRecord`, and `LiveAcceptedExplanationResult` models in `backend/src/models/connectionExplanationModels.js`
+- [X] T006 [P] Create `SupportingRecordView`, `ExplanationWarningRecord`, and `MatchHistoryExplanationEntry` models in `backend/src/models/connectionExplanationViewModels.js`
+- [X] T007 [P] Implement explanation snapshot persistence, warning persistence, and supporting-record lookup helpers in `backend/src/services/connectionExplanationRepository.js`
+- [X] T008 [P] Implement match-participant and admin access helpers for live/history/supporting-record explanation access in `backend/src/services/connectionExplanationAccessService.js`
+- [X] T009 Implement server-authoritative explanation orchestration in `backend/src/services/connectionExplanationService.js`
+- [X] T010 [P] Implement realtime accepted-explanation broadcast plumbing in `backend/src/realtime/connectionExplanationChannel.js`
+- [X] T011 [P] Define frontend explanation payload types, adapters, and subscription helpers in `frontend/src/services/connectionExplanationClient.ts`
+- [X] T012 Wire FR traceability comments from `specs/039-explain-valid-connection/spec.md` into `backend/src/services/connectionExplanationService.js` and `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -59,19 +59,19 @@
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T013 [P] [US1] Add contract test for the live accepted explanation event in `tests/contract/test_connection_explanation_live_event.js`
-- [ ] T014 [P] [US1] Add contract test for historical explanation retrieval in `tests/contract/test_connection_explanation_history_api.js`
-- [ ] T015 [P] [US1] Add integration test for accepted explanation display, persistence, and next-turn progression in `tests/integration/test_connection_explanation_primary_flow.js`
+- [X] T013 [P] [US1] Add contract test for the live accepted explanation event in `tests/contract/test_connection_explanation_live_event.js`
+- [X] T014 [P] [US1] Add contract test for historical explanation retrieval in `tests/contract/test_connection_explanation_history_api.js`
+- [X] T015 [P] [US1] Add integration test for accepted explanation display, persistence, and next-turn progression in `tests/integration/test_connection_explanation_primary_flow.js`
 
 ### Implementation for User Story 1
 
-- [ ] T016 [P] [US1] Implement primary supporting-evidence retrieval and explanation snapshot creation in `backend/src/services/connectionExplanationService.js`
-- [ ] T017 [US1] Implement live accepted explanation event publishing in `backend/src/realtime/connectionExplanationChannel.js`
-- [ ] T018 [US1] Implement historical explanation retrieval endpoint in `backend/src/api/connectionExplanationHistoryApi.js`
-- [ ] T019 [P] [US1] Implement frontend live explanation display component in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
-- [ ] T020 [P] [US1] Add component tests for primary explanation rendering and accepted-result progression in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`
-- [ ] T021 [US1] Connect live explanation subscription and history fetch client behavior in `frontend/src/services/connectionExplanationClient.ts`
-- [ ] T022 [US1] Add Storybook story for primary accepted explanation display in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`
+- [X] T016 [P] [US1] Implement primary supporting-evidence retrieval and explanation snapshot creation in `backend/src/services/connectionExplanationService.js`
+- [X] T017 [US1] Implement live accepted explanation event publishing in `backend/src/realtime/connectionExplanationChannel.js`
+- [X] T018 [US1] Implement historical explanation retrieval endpoint in `backend/src/api/connectionExplanationHistoryApi.js`
+- [X] T019 [P] [US1] Implement frontend live explanation display component in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
+- [X] T020 [P] [US1] Add component tests for primary explanation rendering and accepted-result progression in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`
+- [X] T021 [US1] Connect live explanation subscription and history fetch client behavior in `frontend/src/services/connectionExplanationClient.ts`
+- [X] T022 [US1] Add Storybook story for primary accepted explanation display in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -85,16 +85,16 @@
 
 ### Tests for User Story 2 (REQUIRED) ⚠️
 
-- [ ] T023 [P] [US2] Add contract test ensuring rejected submissions never emit the accepted explanation interface in `tests/contract/test_connection_explanation_rejection_boundaries.js`
-- [ ] T024 [P] [US2] Add integration test for invalid-submission feedback separation in `tests/integration/test_connection_explanation_rejected_flow.js`
+- [X] T023 [P] [US2] Add contract test ensuring rejected submissions never emit the accepted explanation interface in `tests/contract/test_connection_explanation_rejection_boundaries.js`
+- [X] T024 [P] [US2] Add integration test for invalid-submission feedback separation in `tests/integration/test_connection_explanation_rejected_flow.js`
 
 ### Implementation for User Story 2
 
-- [ ] T025 [P] [US2] Implement rejection-path guards that suppress explanation snapshot creation and live explanation publication in `backend/src/services/connectionExplanationService.js`
-- [ ] T026 [US2] Implement invalid-result feedback state mapping that bypasses accepted-explanation history flows in `frontend/src/services/connectionExplanationClient.ts`
-- [ ] T027 [P] [US2] Implement frontend rejected-result rendering that excludes accepted explanation UI in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
-- [ ] T028 [P] [US2] Add component tests for invalid-result feedback and accepted-explanation suppression in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`
-- [ ] T029 [US2] Extend Storybook coverage for rejected-submission states in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`
+- [X] T025 [P] [US2] Implement rejection-path guards that suppress explanation snapshot creation and live explanation publication in `backend/src/services/connectionExplanationService.js`
+- [X] T026 [US2] Implement invalid-result feedback state mapping that bypasses accepted-explanation history flows in `frontend/src/services/connectionExplanationClient.ts`
+- [X] T027 [P] [US2] Implement frontend rejected-result rendering that excludes accepted explanation UI in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
+- [X] T028 [P] [US2] Add component tests for invalid-result feedback and accepted-explanation suppression in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`
+- [X] T029 [US2] Extend Storybook coverage for rejected-submission states in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
@@ -108,16 +108,16 @@
 
 ### Tests for User Story 3 (REQUIRED) ⚠️
 
-- [ ] T030 [P] [US3] Add contract test for additional supporting-record retrieval and empty-result behavior in `tests/contract/test_connection_explanation_supporting_records_api.js`
-- [ ] T031 [P] [US3] Add integration test for multi-record explanation review by active participants in `tests/integration/test_connection_explanation_supporting_records_flow.js`
+- [X] T030 [P] [US3] Add contract test for additional supporting-record retrieval and empty-result behavior in `tests/contract/test_connection_explanation_supporting_records_api.js`
+- [X] T031 [P] [US3] Add integration test for multi-record explanation review by active participants in `tests/integration/test_connection_explanation_supporting_records_flow.js`
 
 ### Implementation for User Story 3
 
-- [ ] T032 [P] [US3] Implement supporting-record selection, ordering, and empty-result handling in `backend/src/services/connectionExplanationService.js`
-- [ ] T033 [US3] Implement additional supporting-record retrieval endpoint in `backend/src/api/connectionExplanationSupportingRecordsApi.js`
-- [ ] T034 [P] [US3] Implement frontend supporting-record detail-view state in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
-- [ ] T035 [P] [US3] Add component tests for supporting-record review, participant visibility, and zero-additional-record behavior in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`
-- [ ] T036 [US3] Extend Storybook coverage for primary-versus-additional supporting-record review in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`
+- [X] T032 [P] [US3] Implement supporting-record selection, ordering, and empty-result handling in `backend/src/services/connectionExplanationService.js`
+- [X] T033 [US3] Implement additional supporting-record retrieval endpoint in `backend/src/api/connectionExplanationSupportingRecordsApi.js`
+- [X] T034 [P] [US3] Implement frontend supporting-record detail-view state in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
+- [X] T035 [P] [US3] Add component tests for supporting-record review, participant visibility, and zero-additional-record behavior in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`
+- [X] T036 [US3] Extend Storybook coverage for primary-versus-additional supporting-record review in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`
 
 **Checkpoint**: At this point, User Stories 1, 2, and 3 should all work independently
 
@@ -131,17 +131,17 @@
 
 ### Tests for User Story 4 (REQUIRED) ⚠️
 
-- [ ] T037 [P] [US4] Add contract test for explanation warning payloads in live and history interfaces in `tests/contract/test_connection_explanation_warning_payloads.js`
-- [ ] T038 [P] [US4] Add integration test for post-validation explanation failure handling in `tests/integration/test_connection_explanation_warning_flow.js`
+- [X] T037 [P] [US4] Add contract test for explanation warning payloads in live and history interfaces in `tests/contract/test_connection_explanation_warning_payloads.js`
+- [X] T038 [P] [US4] Add integration test for post-validation explanation failure handling in `tests/integration/test_connection_explanation_warning_flow.js`
 
 ### Implementation for User Story 4
 
-- [ ] T039 [US4] Persist warning records and warning-history replay fields in `backend/src/services/connectionExplanationRepository.js`
-- [ ] T040 [P] [US4] Implement incomplete-versus-unavailable warning generation in `backend/src/services/connectionExplanationService.js`
-- [ ] T041 [P] [US4] Implement frontend transparency-warning rendering for accepted explanations in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
-- [ ] T042 [P] [US4] Add component tests for incomplete/unavailable warning messaging and non-blocking progression in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`
-- [ ] T043 [US4] Implement historical warning-context rendering in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanationHistory.tsx`
-- [ ] T044 [P] [US4] Add component tests for historical warning replay in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanationHistory.test.tsx`
+- [X] T039 [US4] Persist warning records and warning-history replay fields in `backend/src/services/connectionExplanationRepository.js`
+- [X] T040 [P] [US4] Implement incomplete-versus-unavailable warning generation in `backend/src/services/connectionExplanationService.js`
+- [X] T041 [P] [US4] Implement frontend transparency-warning rendering for accepted explanations in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.tsx`
+- [X] T042 [P] [US4] Add component tests for incomplete/unavailable warning messaging and non-blocking progression in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx`
+- [X] T043 [US4] Implement historical warning-context rendering in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanationHistory.tsx`
+- [X] T044 [P] [US4] Add component tests for historical warning replay in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanationHistory.test.tsx`
 
 **Checkpoint**: All user stories should now be independently functional
 
@@ -151,11 +151,11 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T045 [P] Verify unchanged SQLite and Neo4j ownership boundaries in `backend/src/services/connectionExplanationService.js` and `backend/src/models/connectionExplanationModels.js`
-- [ ] T046 [P] Add latency integration coverage for live explanation and retrieval timing in `tests/integration/test_connection_explanation_latency.js`
-- [ ] T047 Update quickstart verification notes and traceability references in `specs/039-explain-valid-connection/quickstart.md`
-- [ ] T048 [P] Add file headers and function-level documentation for new backend/frontend files in `backend/src/` and `frontend/src/components/gameplay/ConnectionExplanation/`
-- [ ] T049 [P] Update Storybook states for primary, rejected, supporting-record, and warning scenarios in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`
+- [X] T045 [P] Verify unchanged SQLite and Neo4j ownership boundaries in `backend/src/services/connectionExplanationService.js` and `backend/src/models/connectionExplanationModels.js`
+- [X] T046 [P] Add latency integration coverage for live explanation and retrieval timing in `tests/integration/test_connection_explanation_latency.js`
+- [X] T047 Update quickstart verification notes and traceability references in `specs/039-explain-valid-connection/quickstart.md`
+- [X] T048 [P] Add file headers and function-level documentation for new backend/frontend files in `backend/src/` and `frontend/src/components/gameplay/ConnectionExplanation/`
+- [X] T049 [P] Update Storybook states for primary, rejected, supporting-record, and warning scenarios in `frontend/src/components/gameplay/ConnectionExplanation/ConnectionExplanation.stories.tsx`
 - [ ] T050 Run the UC-39 quickstart validation steps from `specs/039-explain-valid-connection/quickstart.md`
 
 ---
@@ -164,7 +164,7 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T051 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [X] T051 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
 
 ## Dependencies & Execution Order
 

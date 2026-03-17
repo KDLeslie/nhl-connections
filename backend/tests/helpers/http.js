@@ -561,6 +561,90 @@ export async function getSubmissionEvidenceReference(baseUrl, matchId, submissio
 }
 
 /**
+ * Fetch the additional valid metadata contexts for an accepted submission.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getSubmissionConnectionContexts(
+  baseUrl,
+  matchId,
+  submissionId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/connection-contexts`
+  });
+}
+
+/**
+ * Fetch the stored historical metadata snapshot for an accepted submission.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getSubmissionConnectionMetadataHistory(
+  baseUrl,
+  matchId,
+  submissionId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/history/${submissionId}/connection-metadata`
+  });
+}
+
+/**
+ * Fetch the additional supporting explanation records for an accepted submission.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getSubmissionConnectionExplanationSupportingRecords(
+  baseUrl,
+  matchId,
+  submissionId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/connection-explanations/supporting-records`
+  });
+}
+
+/**
+ * Fetch the stored historical explanation snapshot for an accepted submission.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getSubmissionConnectionExplanationHistory(
+  baseUrl,
+  matchId,
+  submissionId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/history/${submissionId}/connection-explanation`
+  });
+}
+
+/**
  * Submit a private-lobby creation request.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, unknown>} payload
@@ -778,6 +862,22 @@ export async function postPublicLobbyJoin(baseUrl, payload, headers = {}) {
     headers,
     method: 'POST',
     url: '/api/lobbies/public/join'
+  });
+}
+
+/**
+ * Submit a UC-05 join-match request.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchJoin(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/matches/join'
   });
 }
 

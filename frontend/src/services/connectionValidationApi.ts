@@ -1,5 +1,6 @@
 /* Purpose: Map UC-35 submission and evidence-review HTTP responses into typed frontend result unions. */
 import { getJson, postJson } from './apiClient';
+import type { LiveAcceptedConnectionMetadata } from './connectionMetadataClient';
 
 export interface RegisteredMatchSessionContext {
   participantId: string;
@@ -37,6 +38,8 @@ export interface ValidationEvidenceSummary {
 
 export interface AcceptedValidationResult {
   canonicalPlayerId: string;
+  connectionExplanation?: import('./connectionExplanationClient').LiveAcceptedConnectionExplanation;
+  connectionMetadata?: LiveAcceptedConnectionMetadata;
   evidenceSummary: ValidationEvidenceSummary;
   kind: 'accepted';
   stateChanged: true;
@@ -90,6 +93,8 @@ export type ConnectionValidationResult =
 
 export interface ValidationRealtimeEvent {
   canonicalPlayerId?: string | null;
+  connectionExplanation?: import('./connectionExplanationClient').LiveAcceptedConnectionExplanation;
+  connectionMetadata?: LiveAcceptedConnectionMetadata;
   disambiguation?: AmbiguousValidationResult['disambiguation'];
   evidenceSummary?: ValidationEvidenceSummary;
   errors?: Array<{
@@ -182,6 +187,8 @@ export function mapRealtimeValidationEvent(
   if (payload.validationStatus === 'accepted') {
     return {
       canonicalPlayerId: payload.canonicalPlayerId ?? '',
+      connectionExplanation: payload.connectionExplanation,
+      connectionMetadata: payload.connectionMetadata,
       evidenceSummary: payload.evidenceSummary ?? {
         evidenceSource: 'derived_from_nhl_game_records',
         gameType: 'regular_season',
