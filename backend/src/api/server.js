@@ -12,6 +12,7 @@ import { createAuthRouter } from './auth/routes.js';
 import { createDatasetRefreshAdminRouter } from './admin/datasetRefresh/index.js';
 import { createGraphIngestionRouter } from './admin/graph-ingestion-routes.js';
 import { createCompetitiveRatingRouter } from './competitiveRating/competitiveRatingRoutes.js';
+import { createCompetitiveLeaderboardController } from './leaderboards/index.js';
 import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
 import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
@@ -47,6 +48,7 @@ import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSes
 import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
 import { createMfaChallengeModel } from '../models/auth/MfaChallenge.js';
 import { createRegisteredPlayerAccountModel } from '../models/auth/RegisteredPlayerAccount.js';
+import { createCompetitiveLeaderboardOperationalEventModel } from '../models/leaderboards/competitiveLeaderboardOperationalEventModel.js';
 import { createCompetitiveRatingOperationalEventModel } from '../models/competitiveRating/competitiveRatingOperationalEventModel.js';
 import { createDirectMessageRetentionPolicy } from '../models/directMessages/DirectMessageRetentionPolicy.js';
 import { createRegistrationRouter } from './routes/registration.routes.js';
@@ -181,7 +183,10 @@ import { createRegistrationValidationService } from '../services/registration-va
 import { createRoleAccessService } from '../services/auth/RoleAccessService.js';
 import { createSessionReplacementService } from '../services/auth/SessionReplacementService.js';
 import { createSessionValidityGuard } from '../services/auth/SessionValidityGuard.js';
+import { createCompetitiveLeaderboardPolicy } from '../policies/leaderboards/competitiveLeaderboardPolicy.js';
+import { createCompetitiveLeaderboardRepository } from '../repositories/leaderboards/competitiveLeaderboardRepository.js';
 import { createCompetitiveRatingRepository } from '../repositories/competitiveRating/competitiveRatingRepository.js';
+import { createCompetitiveLeaderboardService } from '../services/leaderboards/competitiveLeaderboardService.js';
 import { createCompetitiveRatingAccessService } from '../services/competitiveRating/competitiveRatingAccessService.js';
 import { createCompetitiveRatingEnsureService } from '../services/competitiveRating/competitiveRatingEnsureService.js';
 import { createCompetitiveRatingMatchProjectionService } from '../services/competitiveRating/competitiveRatingMatchProjectionService.js';
@@ -231,6 +236,9 @@ function parsePositiveInteger(rawValue, fallback) {
  *   testControls?: {
  *     afterGuestStartFailure?: () => void,
  *     authVerifyPasswordImplementation?: (storedHash: string, password: string) => Promise<boolean>,
+ *     competitiveLeaderboardResponseDelayMsByView?: Record<string, number>,
+ *     competitiveLeaderboardRows?: Array<Record<string, unknown>>,
+ *     competitiveLeaderboardTemporaryFailuresRemaining?: number,
  *     competitiveRatingStorageFailuresRemaining?: number,
  *     directMessageHistoryFailuresRemaining?: number,
  *     directMessageModerationUnavailableRemaining?: number,
@@ -298,6 +306,8 @@ export function createApp(options = {}) {
   const guestSessionModel = createGuestSessionModel();
   const guestThrottlePolicyModel = createGuestThrottlePolicyModel();
   const guestOperationalEventModel = createGuestOperationalEventModel();
+  const competitiveLeaderboardOperationalEventModel =
+    createCompetitiveLeaderboardOperationalEventModel();
   const competitiveRatingOperationalEventModel = createCompetitiveRatingOperationalEventModel();
   const lobbyRepository = createLobbyRepository();
   const playerRelationshipRepository = createPlayerRelationshipRepository({
@@ -417,6 +427,17 @@ export function createApp(options = {}) {
   const profileSummaryService = createProfileSummaryService({
     clock,
     profileDataAccessService
+  });
+  const competitiveLeaderboardPolicy = createCompetitiveLeaderboardPolicy();
+  const competitiveLeaderboardRepository = createCompetitiveLeaderboardRepository({
+    db,
+    policy: competitiveLeaderboardPolicy,
+    testControls: options.testControls
+  });
+  const competitiveLeaderboardService = createCompetitiveLeaderboardService({
+    clock,
+    operationalEventModel: competitiveLeaderboardOperationalEventModel,
+    repository: competitiveLeaderboardRepository
   });
   const competitiveRatingRequestPolicy = createCompetitiveRatingRequestPolicy({
     authenticatedSessionModel,
@@ -975,6 +996,12 @@ export function createApp(options = {}) {
     competitiveRatingReadService,
     competitiveRatingRequestPolicy
   }));
+  app.use('/api/leaderboards', createCompetitiveLeaderboardController({
+    authenticatedSessionModel,
+    competitiveLeaderboardPolicy,
+    competitiveLeaderboardService,
+    guestSessionModel
+  }));
   app.use('/api', createJoinMatchRouter({
     joinMatchController,
     sessionAuthMiddleware
@@ -1091,6 +1118,21 @@ export function createApp(options = {}) {
       competitiveRatingOperationalEventService,
       competitiveRatingReadService,
       competitiveRatingRequestPolicy
+    }
+  };
+  app.locals.competitiveLeaderboardContext = {
+    clock,
+    models: {
+      competitiveLeaderboardOperationalEventModel
+    },
+    policies: {
+      competitiveLeaderboardPolicy
+    },
+    repositories: {
+      competitiveLeaderboardRepository
+    },
+    services: {
+      competitiveLeaderboardService
     }
   };
   app.locals.authContext = {

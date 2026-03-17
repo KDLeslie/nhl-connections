@@ -238,6 +238,33 @@ export async function getCompetitiveRating(baseUrl, headers = {}) {
 }
 
 /**
+ * Retrieve one competitive leaderboard view for UC-29 contract and integration tests.
+ * @param {import('express').Express} baseUrl
+ * @param {{
+ *   scope?: 'global' | 'regional' | 'seasonal',
+ *   qualifier?: string,
+ *   source?: 'page_open' | 'view_switch' | 'auto_retry' | 'manual_retry'
+ * }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getCompetitiveLeaderboard(baseUrl, query = {}, headers = {}) {
+  const scope = query.scope ?? 'global';
+  const source = query.source ?? 'page_open';
+  const qualifier = typeof query.qualifier === 'string' ? query.qualifier : undefined;
+
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/leaderboards/competitive${createQueryString({
+      ...(qualifier === undefined ? {} : { qualifier }),
+      scope,
+      source
+    })}`
+  });
+}
+
+/**
  * Request the current friends list summary for a registered session.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, string>} headers

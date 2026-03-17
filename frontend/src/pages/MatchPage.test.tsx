@@ -86,7 +86,9 @@ describe('MatchPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId('competitive-rating-warning')).toBeInTheDocument();
+      expect(screen.getByTestId('competitive-rating-warning-message')).toHaveTextContent(
+        'temporarily unavailable while your existing record is repaired'
+      );
     });
     expect(screen.getByRole('button', { name: 'Ranked Match Unavailable' })).toBeDisabled();
     expect(screen.getByTestId('competitive-rating-warning-blocked')).toBeInTheDocument();

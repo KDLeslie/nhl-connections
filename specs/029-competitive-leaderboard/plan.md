@@ -110,6 +110,13 @@ Implement UC-29 so players can open a competitive leaderboard, view ordered stan
 - Constitution gates remain satisfied post-design.
 - No unresolved clarifications or gate violations remain.
 
+## Implementation Notes (2026-03-17)
+
+- Backend UC-29 implementation is wired through `backend/src/api/leaderboards/competitiveLeaderboardController.js`, `backend/src/services/leaderboards/competitiveLeaderboardService.js`, `backend/src/repositories/leaderboards/competitiveLeaderboardRepository.js`, `backend/src/policies/leaderboards/competitiveLeaderboardPolicy.js`, and `backend/src/models/leaderboards/` helpers, with route registration in `backend/src/api/server.js`.
+- Frontend UC-29 implementation is wired through `frontend/src/services/competitiveLeaderboardApi.ts`, `frontend/src/state/competitiveLeaderboardState.ts`, `frontend/src/components/leaderboard/`, and `frontend/src/pages/CompetitiveLeaderboardPage.tsx`.
+- UC-29 backend contract/integration suites are implemented in `tests/contract/leaderboards/` and `tests/integration/leaderboards/`, with reusable fixture support in `tests/helpers/uc29-test-harness.js`.
+- CI workflow coverage for UC-29 feature suites is registered in `.github/workflows/ci.yml` for push and pull-request validation.
+
 ## Post-Design Constitution Re-Check
 
 - [x] **Architecture Gate**: Design artifacts preserve backend-owned leaderboard retrieval and ranking-policy evaluation, frontend-only leaderboard presentation, SQLite-only ownership for persistent leaderboard and rating values, and unchanged Neo4j ownership for NHL graph validation.

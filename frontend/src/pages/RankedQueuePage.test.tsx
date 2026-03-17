@@ -86,7 +86,9 @@ describe('RankedQueuePage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId('competitive-rating-warning')).toBeInTheDocument();
+      expect(screen.getByTestId('competitive-rating-warning-message')).toHaveTextContent(
+        'temporarily unavailable while storage recovers'
+      );
     });
     expect(screen.getByRole('button', { name: 'Ranked Queue Unavailable' })).toBeDisabled();
     expect(screen.getByTestId('competitive-rating-warning-blocked')).toBeInTheDocument();

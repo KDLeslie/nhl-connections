@@ -17,9 +17,9 @@
 
 **Purpose**: Create the leaderboard feature structure described by the plan.
 
-- [ ] T001 Create leaderboard feature directories in `backend/src/api/leaderboards`, `backend/src/services/leaderboards`, `backend/src/repositories/leaderboards`, `backend/src/policies/leaderboards`, `frontend/src/components/leaderboard`, `frontend/src/pages`, `frontend/src/services`, `frontend/src/state`, `tests/contract/leaderboards`, and `tests/integration/leaderboards`
-- [ ] T002 [P] Add leaderboard feature barrel or route registration scaffold in `backend/src/api/index.ts` and `backend/src/api/leaderboards/index.ts`
-- [ ] T003 [P] Add leaderboard feature page-route scaffold in `frontend/src/pages/CompetitiveLeaderboardPage.tsx`
+- [X] T001 Create leaderboard feature directories in `backend/src/api/leaderboards`, `backend/src/services/leaderboards`, `backend/src/repositories/leaderboards`, `backend/src/policies/leaderboards`, `frontend/src/components/leaderboard`, `frontend/src/pages`, `frontend/src/services`, `frontend/src/state`, `tests/contract/leaderboards`, and `tests/integration/leaderboards`
+- [X] T002 [P] Add leaderboard feature barrel or route registration scaffold in `backend/src/api/index.ts` and `backend/src/api/leaderboards/index.ts`
+- [X] T003 [P] Add leaderboard feature page-route scaffold in `frontend/src/pages/CompetitiveLeaderboardPage.tsx`
 
 ---
 
@@ -29,13 +29,13 @@
 
 **⚠️ CRITICAL**: No user story work should begin until this phase is complete.
 
-- [ ] T004 Define shared leaderboard request and response types in `backend/src/models/leaderboards/competitiveLeaderboard.ts`
-- [ ] T005 [P] Implement leaderboard qualifier and ranking-policy helper utilities in `backend/src/policies/leaderboards/competitiveLeaderboardPolicy.ts`
-- [ ] T006 [P] Implement SQLite leaderboard read repository interface for views, entries, and own-rank context in `backend/src/repositories/leaderboards/competitiveLeaderboardRepository.ts`
-- [ ] T007 Implement leaderboard service skeleton with stale-result suppression and retry-state hooks in `backend/src/services/leaderboards/competitiveLeaderboardService.ts`
-- [ ] T008 [P] Implement frontend API client for `/api/leaderboards/competitive` in `frontend/src/services/competitiveLeaderboardApi.ts`
-- [ ] T009 [P] Implement shared leaderboard page state container for active view, retry state, and own-rank context in `frontend/src/state/competitiveLeaderboardState.ts`
-- [ ] T010 Define feature traceability comments mapping UC-29, SC-29, and AT-29 to the implementation entry points in `backend/src/api/leaderboards/competitiveLeaderboardController.ts` and `frontend/src/pages/CompetitiveLeaderboardPage.tsx`
+- [X] T004 Define shared leaderboard request and response types in `backend/src/models/leaderboards/competitiveLeaderboard.ts`
+- [X] T005 [P] Implement leaderboard qualifier and ranking-policy helper utilities in `backend/src/policies/leaderboards/competitiveLeaderboardPolicy.ts`
+- [X] T006 [P] Implement SQLite leaderboard read repository interface for views, entries, and own-rank context in `backend/src/repositories/leaderboards/competitiveLeaderboardRepository.ts`
+- [X] T007 Implement leaderboard service skeleton with stale-result suppression and retry-state hooks in `backend/src/services/leaderboards/competitiveLeaderboardService.ts`
+- [X] T008 [P] Implement frontend API client for `/api/leaderboards/competitive` in `frontend/src/services/competitiveLeaderboardApi.ts`
+- [X] T009 [P] Implement shared leaderboard page state container for active view, retry state, and own-rank context in `frontend/src/state/competitiveLeaderboardState.ts`
+- [X] T010 Define feature traceability comments mapping UC-29, SC-29, and AT-29 to the implementation entry points in `backend/src/api/leaderboards/competitiveLeaderboardController.ts` and `frontend/src/pages/CompetitiveLeaderboardPage.tsx`
 
 **Checkpoint**: Foundation ready. User story implementation can now begin.
 
@@ -49,19 +49,19 @@
 
 ### Tests for User Story 1 (REQUIRED) ⚠️
 
-- [ ] T011 [P] [US1] Add contract test for populated leaderboard retrieval and qualifier handling in `tests/contract/leaderboards/competitiveLeaderboard.contract.test.ts`
-- [ ] T012 [P] [US1] Add integration test for populated leaderboard load and populated view switching in `tests/integration/leaderboards/competitiveLeaderboardView.integration.test.ts`
+- [X] T011 [P] [US1] Add contract test for populated leaderboard retrieval and qualifier handling in `tests/contract/leaderboards/competitiveLeaderboard.contract.test.ts`
+- [X] T012 [P] [US1] Add integration test for populated leaderboard load and populated view switching in `tests/integration/leaderboards/competitiveLeaderboardView.integration.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T013 [P] [US1] Implement populated leaderboard repository queries for global, regional, and seasonal views in `backend/src/repositories/leaderboards/competitiveLeaderboardRepository.ts`
-- [ ] T014 [US1] Implement populated leaderboard retrieval, qualifier validation, and stable ordering logic in `backend/src/services/leaderboards/competitiveLeaderboardService.ts`
-- [ ] T015 [US1] Implement the `GET /api/leaderboards/competitive` controller path for populated responses in `backend/src/api/leaderboards/competitiveLeaderboardController.ts`
-- [ ] T016 [P] [US1] Build the leaderboard row component with rank, player name, ELO, and win-loss display in `frontend/src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.tsx`
-- [ ] T017 [P] [US1] Build leaderboard filter tabs for global, regional, and seasonal view selection in `frontend/src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.tsx`
-- [ ] T018 [US1] Build the populated leaderboard container and page integration in `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.tsx` and `frontend/src/pages/CompetitiveLeaderboardPage.tsx`
-- [ ] T019 [P] [US1] Add Storybook stories for populated leaderboard rows and filter tabs in `frontend/src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.stories.tsx` and `frontend/src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.stories.tsx`
-- [ ] T020 [P] [US1] Add component tests for populated row rendering and active-view switching in `frontend/src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.test.tsx` and `frontend/src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.test.tsx`
+- [X] T013 [P] [US1] Implement populated leaderboard repository queries for global, regional, and seasonal views in `backend/src/repositories/leaderboards/competitiveLeaderboardRepository.ts`
+- [X] T014 [US1] Implement populated leaderboard retrieval, qualifier validation, and stable ordering logic in `backend/src/services/leaderboards/competitiveLeaderboardService.ts`
+- [X] T015 [US1] Implement the `GET /api/leaderboards/competitive` controller path for populated responses in `backend/src/api/leaderboards/competitiveLeaderboardController.ts`
+- [X] T016 [P] [US1] Build the leaderboard row component with rank, player name, ELO, and win-loss display in `frontend/src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.tsx`
+- [X] T017 [P] [US1] Build leaderboard filter tabs for global, regional, and seasonal view selection in `frontend/src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.tsx`
+- [X] T018 [US1] Build the populated leaderboard container and page integration in `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.tsx` and `frontend/src/pages/CompetitiveLeaderboardPage.tsx`
+- [X] T019 [P] [US1] Add Storybook stories for populated leaderboard rows and filter tabs in `frontend/src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.stories.tsx` and `frontend/src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.stories.tsx`
+- [X] T020 [P] [US1] Add component tests for populated row rendering and active-view switching in `frontend/src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.test.tsx` and `frontend/src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.test.tsx`
 
 **Checkpoint**: User Story 1 should now be functional and independently testable as the MVP.
 
@@ -75,18 +75,18 @@
 
 ### Tests for User Story 2 (REQUIRED) ⚠️
 
-- [ ] T021 [P] [US2] Add contract test for own-rank context and signed-in gating semantics in `tests/contract/leaderboards/competitiveLeaderboardOwnRank.contract.test.ts`
-- [ ] T022 [P] [US2] Add integration test for highlighted-row, separate-rank, unranked, and guest-view cases in `tests/integration/leaderboards/competitiveLeaderboardOwnRank.integration.test.ts`
-- [ ] T023 [US2] Add contract and integration coverage for `admin` read-only parity with the player-facing leaderboard surface in `tests/contract/leaderboards/competitiveLeaderboardOwnRank.contract.test.ts` and `tests/integration/leaderboards/competitiveLeaderboardOwnRank.integration.test.ts`
+- [X] T021 [P] [US2] Add contract test for own-rank context and signed-in gating semantics in `tests/contract/leaderboards/competitiveLeaderboardOwnRank.contract.test.ts`
+- [X] T022 [P] [US2] Add integration test for highlighted-row, separate-rank, unranked, and guest-view cases in `tests/integration/leaderboards/competitiveLeaderboardOwnRank.integration.test.ts`
+- [X] T023 [US2] Add contract and integration coverage for `admin` read-only parity with the player-facing leaderboard surface in `tests/contract/leaderboards/competitiveLeaderboardOwnRank.contract.test.ts` and `tests/integration/leaderboards/competitiveLeaderboardOwnRank.integration.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T024 [P] [US2] Extend repository reads for requesting-player rank lookup and unranked detection in `backend/src/repositories/leaderboards/competitiveLeaderboardRepository.ts`
-- [ ] T025 [US2] Implement own-rank context mapping, signed-in identity gating, and `admin` read-only parity rules in `backend/src/services/leaderboards/competitiveLeaderboardService.ts`
-- [ ] T026 [US2] Extend the leaderboard controller response schema to return `ownRankContext` only when allowed and to keep `admin` output aligned to the same player-facing fields in `backend/src/api/leaderboards/competitiveLeaderboardController.ts`
-- [ ] T027 [P] [US2] Build the own-rank summary component for separate-rank and unranked states in `frontend/src/components/leaderboard/OwnRankSummary/OwnRankSummary.tsx`
-- [ ] T028 [US2] Integrate highlighted-row and own-rank summary behavior into `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.tsx`
-- [ ] T029 [P] [US2] Add Storybook stories and component tests for own-rank states in `frontend/src/components/leaderboard/OwnRankSummary/OwnRankSummary.stories.tsx` and `frontend/src/components/leaderboard/OwnRankSummary/OwnRankSummary.test.tsx`
+- [X] T024 [P] [US2] Extend repository reads for requesting-player rank lookup and unranked detection in `backend/src/repositories/leaderboards/competitiveLeaderboardRepository.ts`
+- [X] T025 [US2] Implement own-rank context mapping, signed-in identity gating, and `admin` read-only parity rules in `backend/src/services/leaderboards/competitiveLeaderboardService.ts`
+- [X] T026 [US2] Extend the leaderboard controller response schema to return `ownRankContext` only when allowed and to keep `admin` output aligned to the same player-facing fields in `backend/src/api/leaderboards/competitiveLeaderboardController.ts`
+- [X] T027 [P] [US2] Build the own-rank summary component for separate-rank and unranked states in `frontend/src/components/leaderboard/OwnRankSummary/OwnRankSummary.tsx`
+- [X] T028 [US2] Integrate highlighted-row and own-rank summary behavior into `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.tsx`
+- [X] T029 [P] [US2] Add Storybook stories and component tests for own-rank states in `frontend/src/components/leaderboard/OwnRankSummary/OwnRankSummary.stories.tsx` and `frontend/src/components/leaderboard/OwnRankSummary/OwnRankSummary.test.tsx`
 
 **Checkpoint**: User Stories 1 and 2 should both work independently, and signed-in personalization should be correctly scoped.
 
@@ -100,17 +100,17 @@
 
 ### Tests for User Story 3 (REQUIRED) ⚠️
 
-- [ ] T030 [P] [US3] Add contract test for empty responses, temporary failure responses, retry timing, and state message keys in `tests/contract/leaderboards/competitiveLeaderboardRecovery.contract.test.ts`
-- [ ] T031 [P] [US3] Add integration test for empty-state recovery, temporary failure recovery, and overlapping-request suppression in `tests/integration/leaderboards/competitiveLeaderboardRecovery.integration.test.ts`
+- [X] T030 [P] [US3] Add contract test for empty responses, temporary failure responses, retry timing, and state message keys in `tests/contract/leaderboards/competitiveLeaderboardRecovery.contract.test.ts`
+- [X] T031 [P] [US3] Add integration test for empty-state recovery, temporary failure recovery, and overlapping-request suppression in `tests/integration/leaderboards/competitiveLeaderboardRecovery.integration.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T032 [P] [US3] Implement retry scheduling, stale-result suppression, and operational-event recording in `backend/src/services/leaderboards/competitiveLeaderboardService.ts`
-- [ ] T033 [US3] Implement empty and temporary-unavailable response handling while preserving read-only public leaderboard semantics in `backend/src/api/leaderboards/competitiveLeaderboardController.ts`
-- [ ] T034 [P] [US3] Build temporary-error and empty-state UI components with canonical state-key handling in `frontend/src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.tsx`
-- [ ] T035 [US3] Integrate automatic retry, manual retry, and stale-result suppression into `frontend/src/state/competitiveLeaderboardState.ts`
-- [ ] T036 [US3] Wire empty-state fallback navigation and temporary-error retry flows into `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.tsx`
-- [ ] T037 [P] [US3] Add Storybook stories and component tests for empty and temporary-unavailable states in `frontend/src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.stories.tsx` and `frontend/src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.test.tsx`
+- [X] T032 [P] [US3] Implement retry scheduling, stale-result suppression, and operational-event recording in `backend/src/services/leaderboards/competitiveLeaderboardService.ts`
+- [X] T033 [US3] Implement empty and temporary-unavailable response handling while preserving read-only public leaderboard semantics in `backend/src/api/leaderboards/competitiveLeaderboardController.ts`
+- [X] T034 [P] [US3] Build temporary-error and empty-state UI components with canonical state-key handling in `frontend/src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.tsx`
+- [X] T035 [US3] Integrate automatic retry, manual retry, and stale-result suppression into `frontend/src/state/competitiveLeaderboardState.ts`
+- [X] T036 [US3] Wire empty-state fallback navigation and temporary-error retry flows into `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.tsx`
+- [X] T037 [P] [US3] Add Storybook stories and component tests for empty and temporary-unavailable states in `frontend/src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.stories.tsx` and `frontend/src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.test.tsx`
 
 **Checkpoint**: All user stories should now be independently functional and reviewable.
 
@@ -120,11 +120,11 @@
 
 **Purpose**: Finalize cross-story quality, documentation, and validation.
 
-- [ ] T038 [P] Add backend integration for operational logging and secret-safe diagnostics in `backend/src/services/leaderboards/competitiveLeaderboardService.ts` and `backend/src/models/leaderboards/competitiveLeaderboard.ts`
-- [ ] T039 [P] Add accessibility and localization-safe message key coverage to the leaderboard page tests in `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.test.tsx`
-- [ ] T040 Add source-file purpose comments and function-level documentation for the changed leaderboard backend and frontend files in `backend/src/api/leaderboards/competitiveLeaderboardController.ts`, `backend/src/services/leaderboards/competitiveLeaderboardService.ts`, `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.tsx`, `frontend/src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.tsx`, `frontend/src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.tsx`, `frontend/src/components/leaderboard/OwnRankSummary/OwnRankSummary.tsx`, and `frontend/src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.tsx`
-- [ ] T041 Update feature documentation references and implementation notes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/quickstart.md` and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/plan.md`
-- [ ] T042 Run the full UC-29 validation flow from `npm test`, `npm run lint`, and the quickstart scenarios documented in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/quickstart.md`
+- [X] T038 [P] Add backend integration for operational logging and secret-safe diagnostics in `backend/src/services/leaderboards/competitiveLeaderboardService.ts` and `backend/src/models/leaderboards/competitiveLeaderboard.ts`
+- [X] T039 [P] Add accessibility and localization-safe message key coverage to the leaderboard page tests in `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.test.tsx`
+- [X] T040 Add source-file purpose comments and function-level documentation for the changed leaderboard backend and frontend files in `backend/src/api/leaderboards/competitiveLeaderboardController.ts`, `backend/src/services/leaderboards/competitiveLeaderboardService.ts`, `frontend/src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.tsx`, `frontend/src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.tsx`, `frontend/src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.tsx`, `frontend/src/components/leaderboard/OwnRankSummary/OwnRankSummary.tsx`, and `frontend/src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.tsx`
+- [X] T041 Update feature documentation references and implementation notes in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/quickstart.md` and `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/plan.md`
+- [X] T042 Run the full UC-29 validation flow from `npm test`, `npm run lint`, and the quickstart scenarios documented in `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/029-competitive-leaderboard/quickstart.md`
 
 ---
 
@@ -132,9 +132,9 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T043 Implement explicit session/auth/RBAC enforcement for feature endpoints, subscriptions, and read paths in `backend/src/api/` and `backend/src/middleware/`
-- [ ] T044 [P] Add contract/integration coverage for unauthorized and forbidden access paths in `backend/tests/contract/` and `backend/tests/integration/`
-- [ ] T045 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [X] T043 Implement explicit session/auth/RBAC enforcement for feature endpoints, subscriptions, and read paths in `backend/src/api/` and `backend/src/middleware/`
+- [X] T044 [P] Add contract/integration coverage for unauthorized and forbidden access paths in `backend/tests/contract/` and `backend/tests/integration/`
+- [X] T045 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
 
 ## Dependencies & Execution Order
 

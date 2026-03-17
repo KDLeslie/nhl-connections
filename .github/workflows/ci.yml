@@ -13,6 +13,7 @@ on:
       - 'specs/021-friends-list/**'
       - 'specs/023-lobby-chat/**'
       - 'specs/025-maintain-player-elo/**'
+      - 'specs/029-competitive-leaderboard/**'
       - 'specs/039-explain-valid-connection/**'
       - 'specs/037-player-relationship-graph/**'
       - 'specs/005-join-realtime-match/**'
@@ -129,6 +130,24 @@ jobs:
         run: >
           node --test --test-concurrency=1
           tests/integration/competitive-rating/*.test.js
+
+      - name: Run UC-29 competitive-leaderboard backend suites
+        run: >
+          node --test --test-concurrency=1
+          tests/contract/leaderboards/*.test.js
+          tests/integration/leaderboards/*.test.js
+
+      - name: Run UC-29 competitive-leaderboard frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/competitiveLeaderboardApi.test.ts
+          src/state/competitiveLeaderboardState.test.ts
+          src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.test.tsx
+          src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.test.tsx
+          src/components/leaderboard/OwnRankSummary/OwnRankSummary.test.tsx
+          src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.test.tsx
+          src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.test.tsx
+          src/pages/CompetitiveLeaderboardPage.test.tsx
 
       - name: Run UC-19 invite backend suites
         run: >

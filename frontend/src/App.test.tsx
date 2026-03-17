@@ -257,6 +257,32 @@ vi.mock('./pages/FriendsDirectMessagesPage', () => ({
   }
 }));
 
+vi.mock('./pages/CompetitiveLeaderboardPage', () => ({
+  CompetitiveLeaderboardPage({
+    sessionContext
+  }: {
+    sessionContext?:
+      | {
+          guestSessionId: string;
+          playerType: 'guest_user';
+        }
+      | {
+          playerType: 'registered_user';
+          sessionId: string;
+        }
+      | null;
+  }) {
+    return (
+      <section>
+        <h1>Competitive Leaderboard Page</h1>
+        <p data-testid="leaderboard-page-context">
+          {sessionContext ? JSON.stringify(sessionContext) : 'none'}
+        </p>
+      </section>
+    );
+  }
+}));
+
 import { App } from './App';
 
 describe('App', () => {
@@ -285,6 +311,9 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: /^friends panel$/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^direct messages$/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^player profile$/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /^open competitive leaderboard$/i })
+    ).toBeInTheDocument();
     expect(screen.getByTestId('guest-initial-mode')).toHaveTextContent('ranked');
   });
 
@@ -339,6 +368,42 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { level: 1, name: /^private lobby$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: /^friends panel$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: /^player profile$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /competitive leaderboard/i })).not.toBeInTheDocument();
+  });
+
+  it('renders the competitive leaderboard route from the browser location', () => {
+    window.history.pushState({}, '', '/leaderboards/competitive');
+
+    render(<App />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: /^competitive leaderboard page$/i })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('leaderboard-page-context')).toHaveTextContent('none');
+    expect(screen.getByRole('button', { name: /^back to main menu$/i })).toBeInTheDocument();
+
+    expect(screen.queryByRole('heading', { level: 1, name: /^public matchmaking$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: /^private lobby$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: /^friends panel$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: /^player profile$/i })).not.toBeInTheDocument();
+  });
+
+  it('opens leaderboard route from the main shell and preserves session context', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^open competitive leaderboard$/i }));
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: /^competitive leaderboard page$/i })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('leaderboard-page-context')).toHaveTextContent(
+      '"playerType":"registered_user"'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^back to main menu$/i }));
+    expect(screen.getByRole('heading', { level: 1, name: /^public matchmaking$/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /^player profile$/i })).toBeInTheDocument();
   });
 
   it('navigates into the private-lobby invite flow without dropping the active session context', () => {

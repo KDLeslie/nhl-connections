@@ -5,6 +5,7 @@ import { FriendsPanel } from './components/friends/FriendsPanel';
 import { FriendsDirectMessagesPage } from './pages/FriendsDirectMessagesPage';
 import { LobbyPage } from './pages/LobbyPage';
 import { MatchmakingPage } from './pages/MatchmakingPage';
+import { CompetitiveLeaderboardPage } from './pages/CompetitiveLeaderboardPage';
 import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
@@ -27,9 +28,20 @@ function readPrivateLobbyInviteCode() {
   return inviteMatch ? decodeURIComponent(inviteMatch[1]) : null;
 }
 
+function readCompetitiveLeaderboardRouteState() {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
+  return /^\/leaderboards\/competitive\/?$/i.test(window.location.pathname);
+}
+
 export function App() {
   const [profileSessionContext, setProfileSessionContext] = useState<ProfileSessionContext | null>(null);
   const [inviteCode, setInviteCode] = useState<string | null>(() => readPrivateLobbyInviteCode());
+  const [isCompetitiveLeaderboardRoute, setIsCompetitiveLeaderboardRoute] = useState<boolean>(() =>
+    readCompetitiveLeaderboardRouteState()
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -38,6 +50,7 @@ export function App() {
 
     function handleRouteChange() {
       setInviteCode(readPrivateLobbyInviteCode());
+      setIsCompetitiveLeaderboardRoute(readCompetitiveLeaderboardRouteState());
     }
 
     window.addEventListener('popstate', handleRouteChange);
@@ -58,6 +71,27 @@ export function App() {
     }
 
     setInviteCode(inviteCodeToOpen);
+    setIsCompetitiveLeaderboardRoute(false);
+  }
+
+  function openCompetitiveLeaderboardRoute() {
+    const nextPath = '/leaderboards/competitive';
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+
+    setInviteCode(null);
+    setIsCompetitiveLeaderboardRoute(true);
+  }
+
+  function openMainMenuRoute() {
+    const nextPath = '/';
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+
+    setInviteCode(null);
+    setIsCompetitiveLeaderboardRoute(false);
   }
 
   return (
@@ -77,6 +111,24 @@ export function App() {
             Proxying `/api` requests to the backend on port 3100.
           </span>
         </div>
+        {!inviteCode ? (
+          <div className="status-row">
+            <button
+              className="hero-route-button"
+              onClick={() => {
+                if (isCompetitiveLeaderboardRoute) {
+                  openMainMenuRoute();
+                  return;
+                }
+
+                openCompetitiveLeaderboardRoute();
+              }}
+              type="button"
+            >
+              {isCompetitiveLeaderboardRoute ? 'Back to Main Menu' : 'Open Competitive Leaderboard'}
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <section className="panel-card">
@@ -103,6 +155,10 @@ export function App() {
             inviteCode={inviteCode}
             sessionContext={profileSessionContext}
           />
+        </section>
+      ) : isCompetitiveLeaderboardRoute ? (
+        <section className="panel-card">
+          <CompetitiveLeaderboardPage sessionContext={profileSessionContext} />
         </section>
       ) : (
         <>
@@ -141,7 +197,7 @@ export function App() {
         />
       </section>
 
-      {!inviteCode ? (
+      {!inviteCode && !isCompetitiveLeaderboardRoute ? (
         <>
           <section className="panel-card">
             <FriendsPanel
