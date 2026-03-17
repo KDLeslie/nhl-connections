@@ -12,6 +12,7 @@ on:
       - 'specs/019-invite-friends/**'
       - 'specs/021-friends-list/**'
       - 'specs/023-lobby-chat/**'
+      - 'specs/025-maintain-player-elo/**'
       - 'specs/037-player-relationship-graph/**'
       - '.github/workflows/ci.yml'
   push:
@@ -116,6 +117,16 @@ jobs:
           src/pages/PrivateLobbyInvitePage.test.tsx
           src/App.test.tsx
           src/pages/page-exports.test.tsx
+
+      - name: Run UC-25 competitive-rating contract suites
+        run: >
+          node --test --test-concurrency=1
+          tests/contract/competitive-rating/*.test.js
+
+      - name: Run UC-25 competitive-rating integration suites
+        run: >
+          node --test --test-concurrency=1
+          tests/integration/competitive-rating/*.test.js
 
       - name: Run UC-19 invite backend suites
         run: >

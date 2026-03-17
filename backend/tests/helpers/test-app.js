@@ -68,6 +68,7 @@ export function createTestApp(options = {}) {
   const friendsContext = app.locals.friendsContext;
   const directMessagesContext = app.locals.directMessagesContext;
   const profileContext = app.locals.profileContext;
+  const competitiveRatingContext = app.locals.competitiveRatingContext;
   const graphContext = app.locals.graphContext;
   const datasetRefreshContext = app.locals.datasetRefreshContext;
   const validationContext = app.locals.validationContext;
@@ -96,9 +97,11 @@ export function createTestApp(options = {}) {
         repositories: datasetRefreshContext.repositories,
         services: datasetRefreshContext.services
       },
+      competitiveRating: competitiveRatingContext,
       validation: validationContext,
       models: {
         ...authContext.models,
+        ...competitiveRatingContext.models,
         ...directMessagesContext.repositories,
         ...friendsContext.repositories,
         ...profileContext.models,
@@ -107,6 +110,7 @@ export function createTestApp(options = {}) {
       },
       services: {
         ...authContext.services,
+        ...competitiveRatingContext.services,
         ...directMessagesContext.services,
         ...friendsContext.services,
         ...graphContext.services,

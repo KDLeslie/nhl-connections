@@ -208,6 +208,36 @@ export async function getProfileHistory(baseUrl, headers = {}) {
 }
 
 /**
+ * Ensure the current player's competitive rating exists for one requested context.
+ * @param {import('express').Express} baseUrl
+ * @param {{ requestedContext: 'competitive_profile' | 'ranked_queue' | 'ranked_match' }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postCompetitiveRatingEnsure(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/competitive-rating/ensure'
+  });
+}
+
+/**
+ * Retrieve the current persistent competitive rating for a registered account.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function getCompetitiveRating(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: '/api/competitive-rating'
+  });
+}
+
+/**
  * Request the current friends list summary for a registered session.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, string>} headers
