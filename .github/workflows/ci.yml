@@ -12,6 +12,7 @@ on:
       - 'specs/019-invite-friends/**'
       - 'specs/021-friends-list/**'
       - 'specs/023-lobby-chat/**'
+      - 'specs/039-explain-valid-connection/**'
       - 'specs/037-player-relationship-graph/**'
       - '.github/workflows/ci.yml'
   push:
@@ -43,7 +44,7 @@ jobs:
 
       - name: Run secure-login backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/auth-services.test.js
           backend/tests/unit/auth-coverage.test.js
           backend/tests/contract/auth/*.test.js
@@ -63,7 +64,7 @@ jobs:
 
       - name: Run profile backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/profile-services.test.js
           backend/tests/contract/profile-summary.contract.test.js
           backend/tests/integration/profile-summary.integration.test.js
@@ -79,7 +80,7 @@ jobs:
 
       - name: Run private-lobby backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/private-lobby-services.test.js
           backend/tests/contract/private-lobby-*.contract.test.js
           backend/tests/integration/private-lobby-*.integration.test.js
@@ -99,7 +100,7 @@ jobs:
 
       - name: Run UC-23 lobby-chat backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/lobby-chat-services.test.js
           backend/tests/contract/lobbyChat*.test.js
           backend/tests/integration/lobbyChat*.test.js
@@ -119,7 +120,7 @@ jobs:
 
       - name: Run UC-19 invite backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/lobby-invite-routes.test.js
           backend/tests/unit/lobby-invite-services.test.js
           backend/tests/contract/lobbyInvite*.contract.test.js
@@ -136,7 +137,7 @@ jobs:
 
       - name: Run UC-21 friends backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/friends-services.test.js
           backend/tests/contract/friends-*.contract.test.js
           backend/tests/integration/friends-*.integration.test.js
@@ -151,7 +152,7 @@ jobs:
 
       - name: Run public-lobby backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/public-lobby-services.test.js
           backend/tests/contract/publicLobbyJoin.contract.test.js
           backend/tests/contract/publicLobbyRealtime.contract.test.js
@@ -169,14 +170,14 @@ jobs:
 
       - name: Run UC-37 graph backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/graph-maintenance.test.js
           backend/tests/contract/player-relationship-graph/*.test.js
           backend/tests/integration/player-relationship-graph/*.test.js
 
       - name: Run UC-35 validation backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/uc35-validation-services.test.js
           tests/contract/uc35-*.test.js
           tests/integration/uc35-*.test.js
@@ -191,6 +192,21 @@ jobs:
           src/components/gameplay/ValidationFeedback/ValidationFeedback.unavailable.test.tsx
           src/components/gameplay/ValidationFeedback/ValidationFeedback.test.tsx
           src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.test.tsx
+
+      - name: Run UC-39 explanation backend suites
+        run: >
+          node --test
+          backend/tests/unit/uc39-connection-explanation.test.js
+          tests/contract/test_connection_explanation_*.test.js
+          tests/integration/test_connection_explanation_*.test.js
+          backend/tests/acceptance/connection-explanation.at-39.acceptance.test.js
+
+      - name: Run UC-39 explanation frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/connectionExplanationClient.test.ts
+          src/components/gameplay/ConnectionExplanation/ConnectionExplanation.test.tsx
+          src/components/gameplay/ConnectionExplanation/ConnectionExplanationHistory.test.tsx
 
       - name: Run backend coverage gate
         run: npm run coverage -w backend

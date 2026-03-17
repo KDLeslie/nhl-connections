@@ -34,9 +34,9 @@ describe('ConnectionMetadata', () => {
       />
     );
 
-    expect(screen.getByText(/edmonton oilers/i)).toBeInTheDocument();
-    expect(screen.getByText(/2025-2026/i)).toBeInTheDocument();
-    expect(screen.getByText(/regular season/i)).toBeInTheDocument();
+    expect(screen.getByText(/^edmonton oilers$/i, { selector: 'dd' })).toBeInTheDocument();
+    expect(screen.getByText(/^2025-2026$/i, { selector: 'dd' })).toBeInTheDocument();
+    expect(screen.getByText(/^regular season$/i, { selector: 'dd' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /review 2 other valid contexts/i }));
 

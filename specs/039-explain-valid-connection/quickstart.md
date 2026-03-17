@@ -87,3 +87,12 @@ Expected:
 - Research: `specs/039-explain-valid-connection/research.md`
 - Data model: `specs/039-explain-valid-connection/data-model.md`
 - Contract: `specs/039-explain-valid-connection/contracts/connection-explanation-api.md`
+
+## Automated Verification Mapping
+
+- AT-39-01: `backend/tests/acceptance/connection-explanation.at-39.acceptance.test.js` (`AT-39-01`)
+- AT-39-02: `backend/tests/acceptance/connection-explanation.at-39.acceptance.test.js` (`AT-39-02`)
+- AT-39-03: `backend/tests/acceptance/connection-explanation.at-39.acceptance.test.js` (`AT-39-03`)
+- AT-39-04: `backend/tests/acceptance/connection-explanation.at-39.acceptance.test.js` (`AT-39-04`)
+- Contract suite: `tests/contract/test_connection_explanation_*.test.js`
+- Integration suite: `tests/integration/test_connection_explanation_*.test.js`

@@ -573,6 +573,48 @@ export async function getSubmissionConnectionMetadataHistory(
 }
 
 /**
+ * Fetch the additional supporting explanation records for an accepted submission.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getSubmissionConnectionExplanationSupportingRecords(
+  baseUrl,
+  matchId,
+  submissionId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/connection-explanations/supporting-records`
+  });
+}
+
+/**
+ * Fetch the stored historical explanation snapshot for an accepted submission.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getSubmissionConnectionExplanationHistory(
+  baseUrl,
+  matchId,
+  submissionId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/history/${submissionId}/connection-explanation`
+  });
+}
+
+/**
  * Submit a private-lobby creation request.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, unknown>} payload

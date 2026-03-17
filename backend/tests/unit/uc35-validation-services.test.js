@@ -1292,6 +1292,13 @@ test('validation service accepted path covers default metadata no-ops without ch
 
   const serviceWithDefaultChannel = createConnectionValidationService({
     clock,
+    connectionExplanationService: {
+      recordAcceptedConnectionExplanation() {
+        return {
+          submissionId: 'submission-default-channel'
+        };
+      }
+    },
     connectionMetadataService: {
       recordAcceptedConnectionMetadata() {
         return {
@@ -1340,6 +1347,10 @@ test('validation service accepted path covers default metadata no-ops without ch
   assert.equal(
     responseWithDefaultChannel.body.connectionMetadata.metadataSnapshotId,
     'snapshot-1'
+  );
+  assert.equal(
+    responseWithDefaultChannel.body.connectionExplanation.submissionId,
+    'submission-default-channel'
   );
 
   const runtimeWithDefaultMetadataService = createMatchRuntimeService({ clock });

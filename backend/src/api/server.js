@@ -19,6 +19,8 @@ import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.j
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
+import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
+import { createConnectionExplanationSupportingRecordsApi } from './connectionExplanationSupportingRecordsApi.js';
 import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
 import { createConnectionMetadataHistoryApi } from './connectionMetadataHistoryApi.js';
 import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
@@ -84,6 +86,7 @@ import { createSourceFailureClassifier } from '../services/datasetRefresh/source
 import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIngestionClient.js';
 import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
 import { createConnectionMetadataChannel } from '../realtime/connectionMetadataChannel.js';
+import { createConnectionExplanationChannel } from '../realtime/connectionExplanationChannel.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
 import { createDirectMessageBroadcaster } from '../realtime/directMessages/directMessageBroadcaster.js';
 import { createDirectMessageChannel } from '../realtime/directMessages/directMessageChannel.js';
@@ -111,6 +114,11 @@ import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js'
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
 import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
+import {
+  createConnectionExplanationAccessService
+} from '../services/connectionExplanationAccessService.js';
+import { createConnectionExplanationRepository } from '../services/connectionExplanationRepository.js';
+import { createConnectionExplanationService } from '../services/connectionExplanationService.js';
 import {
   createConnectionMetadataAccessService
 } from '../services/connectionMetadataAccessService.js';
@@ -788,6 +796,11 @@ export function createApp(options = {}) {
   const validationEvidenceService = createValidationEvidenceService({
     clock
   });
+  const connectionExplanationRepository = createConnectionExplanationRepository();
+  const connectionExplanationChannel = createConnectionExplanationChannel();
+  const connectionExplanationAccessService = createConnectionExplanationAccessService({
+    matchRuntimeService
+  });
   const connectionMetadataRepository = createConnectionMetadataRepository();
   const connectionMetadataChannel = createConnectionMetadataChannel();
   const connectionMetadataAccessService = createConnectionMetadataAccessService({
@@ -799,10 +812,18 @@ export function createApp(options = {}) {
     connectionMetadataRepository,
     validationEvidenceService
   });
+  const connectionExplanationService = createConnectionExplanationService({
+    clock,
+    connectionExplanationAccessService,
+    connectionExplanationRepository,
+    connectionMetadataService
+  });
   const connectionValidationPublisher = createConnectionValidationPublisher();
   const validationLatencyMetricsService = createValidationLatencyMetricsService();
   const connectionValidationService = createConnectionValidationService({
     clock,
+    connectionExplanationChannel,
+    connectionExplanationService,
     connectionMetadataChannel,
     connectionMetadataService,
     connectionValidationPublisher,
@@ -829,6 +850,13 @@ export function createApp(options = {}) {
   const connectionMetadataContextsApi = createConnectionMetadataContextsApi({
     connectionMetadataService
   });
+  const connectionExplanationHistoryApi = createConnectionExplanationHistoryApi({
+    connectionExplanationService
+  });
+  const connectionExplanationSupportingRecordsApi =
+    createConnectionExplanationSupportingRecordsApi({
+      connectionExplanationService
+    });
 
   app.use(express.json());
   app.use('/api/admin/dataset-refresh', createDatasetRefreshAdminRouter({
@@ -922,6 +950,8 @@ export function createApp(options = {}) {
     refreshResponseMapper
   }));
   app.use('/api/matches', createMatchRouter({
+    connectionExplanationHistoryApi,
+    connectionExplanationSupportingRecordsApi,
     connectionMetadataContextsApi,
     connectionMetadataHistoryApi,
     evidenceReferenceController,
@@ -1135,10 +1165,14 @@ export function createApp(options = {}) {
   app.locals.validationContext = {
     clock,
     realtime: {
+      connectionExplanationChannel,
       connectionMetadataChannel,
       connectionValidationPublisher
     },
     services: {
+      connectionExplanationAccessService,
+      connectionExplanationRepository,
+      connectionExplanationService,
       connectionMetadataAccessService,
       connectionMetadataRepository,
       connectionMetadataService,

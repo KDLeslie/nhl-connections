@@ -4,6 +4,8 @@ import express from 'express';
 /**
  * Create the UC-35 match router.
  * @param {{
+ *   connectionExplanationHistoryApi: ReturnType<import('../connectionExplanationHistoryApi.js').createConnectionExplanationHistoryApi>,
+ *   connectionExplanationSupportingRecordsApi: ReturnType<import('../connectionExplanationSupportingRecordsApi.js').createConnectionExplanationSupportingRecordsApi>,
  *   connectionMetadataContextsApi: ReturnType<import('../connectionMetadataContextsApi.js').createConnectionMetadataContextsApi>,
  *   connectionMetadataHistoryApi: ReturnType<import('../connectionMetadataHistoryApi.js').createConnectionMetadataHistoryApi>,
  *   evidenceReferenceController: ReturnType<import('./evidenceReferenceController.js').createEvidenceReferenceController>,
@@ -12,6 +14,8 @@ import express from 'express';
  * }} options
  */
 export function createMatchRouter({
+  connectionExplanationHistoryApi,
+  connectionExplanationSupportingRecordsApi,
   connectionMetadataContextsApi,
   connectionMetadataHistoryApi,
   evidenceReferenceController,
@@ -36,9 +40,19 @@ export function createMatchRouter({
     connectionMetadataContextsApi.get
   );
   router.get(
+    '/:matchId/submissions/:submissionId/connection-explanations/supporting-records',
+    matchSubmissionAuthGuard.requireEvidenceViewer(),
+    connectionExplanationSupportingRecordsApi.get
+  );
+  router.get(
     '/:matchId/history/:submissionId/connection-metadata',
     matchSubmissionAuthGuard.requireEvidenceViewer(),
     connectionMetadataHistoryApi.get
+  );
+  router.get(
+    '/:matchId/history/:submissionId/connection-explanation',
+    matchSubmissionAuthGuard.requireEvidenceViewer(),
+    connectionExplanationHistoryApi.get
   );
 
   return router;

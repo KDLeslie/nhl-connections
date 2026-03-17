@@ -92,11 +92,19 @@ export function createSubmissionPayload(overrides = {}) {
 
 export async function createUc36Harness({ evidenceCandidates = null, useGuestSubmitter = false } = {}) {
   const harness = await createUc35Harness({ useGuestSubmitter });
-  const setEvidenceCandidates = (candidates) => {
+  const setEvidenceCandidates = (
+    candidates,
+    { currentPlayerId, submittedCanonicalPlayerId = SUBMITTED_CANONICAL_PLAYER_ID } = {}
+  ) => {
+    const activeCurrentPlayerId =
+      currentPlayerId ??
+      harness.context.validation.services.matchRuntimeService.getMatch(harness.matchId)?.currentPlayerId ??
+      CURRENT_PLAYER_ID;
+
     harness.context.validation.services.nhlEvidenceLookupService.setEvidenceOverride({
       candidates,
-      currentPlayerId: CURRENT_PLAYER_ID,
-      submittedCanonicalPlayerId: SUBMITTED_CANONICAL_PLAYER_ID
+      currentPlayerId: activeCurrentPlayerId,
+      submittedCanonicalPlayerId
     });
   };
 

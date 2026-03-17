@@ -3,6 +3,7 @@ import { ApiError } from '../../api/error-handler.js';
 
 function buildAcceptedEvent({
   canonicalPlayerId,
+  connectionExplanation,
   connectionMetadata,
   participantId,
   responseBody,
@@ -10,6 +11,7 @@ function buildAcceptedEvent({
 }) {
   return {
     canonicalPlayerId,
+    connectionExplanation,
     connectionMetadata,
     evidenceSummary: { ...responseBody.evidenceSummary },
     participantId,
@@ -63,6 +65,8 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  * Create the UC-35 connection-validation orchestration service.
  * @param {{
  *   clock: { now: () => Date },
+ *   connectionExplanationChannel?: { publishAcceptedConnectionExplanation: ({ matchId: string, payload: Record<string, unknown> }) => unknown },
+ *   connectionExplanationService?: { recordAcceptedConnectionExplanation: (options: Record<string, unknown>) => Record<string, unknown> | null },
  *   connectionMetadataChannel?: { publishAcceptedConnectionMetadata: ({ matchId: string, payload: Record<string, unknown> }) => unknown },
  *   connectionMetadataService?: { recordAcceptedConnectionMetadata: (options: Record<string, unknown>) => Record<string, unknown> | null },
  *   connectionValidationPublisher: ReturnType<import('../../realtime/connectionValidationPublisher.js').createConnectionValidationPublisher>,
@@ -75,6 +79,16 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  */
 export function createConnectionValidationService({
   clock,
+  connectionExplanationChannel = {
+    publishAcceptedConnectionExplanation() {
+      return null;
+    }
+  },
+  connectionExplanationService = {
+    recordAcceptedConnectionExplanation() {
+      return null;
+    }
+  },
   connectionMetadataChannel = {
     publishAcceptedConnectionMetadata() {
       return null;
@@ -320,9 +334,21 @@ export function createConnectionValidationService({
             turnId,
             validatedAt
           });
+        const connectionExplanation =
+          connectionExplanationService.recordAcceptedConnectionExplanation({
+            acceptedPlayerId: resolutionResult.canonicalPlayerId,
+            connectionMetadata,
+            evidenceReference,
+            matchId,
+            qualifyingCandidates: lookupResult.qualifyingCandidates,
+            submissionId,
+            turnId,
+            validatedAt
+          });
         const response = {
           body: {
             canonicalPlayerId: resolutionResult.canonicalPlayerId,
+            connectionExplanation,
             connectionMetadata,
             evidenceSummary: {
               evidenceSource: evidenceReference.evidenceSource,
@@ -340,6 +366,7 @@ export function createConnectionValidationService({
         };
         const eventPayload = buildAcceptedEvent({
           canonicalPlayerId: resolutionResult.canonicalPlayerId,
+          connectionExplanation,
           connectionMetadata,
           participantId,
           responseBody: response.body,
@@ -349,6 +376,12 @@ export function createConnectionValidationService({
           connectionMetadataChannel.publishAcceptedConnectionMetadata({
             matchId,
             payload: connectionMetadata
+          });
+        }
+        if (connectionExplanation) {
+          connectionExplanationChannel.publishAcceptedConnectionExplanation({
+            matchId,
+            payload: connectionExplanation
           });
         }
         validationLatencyMetricsService.recordOutcome({
