@@ -14,6 +14,7 @@ on:
       - 'specs/023-lobby-chat/**'
       - 'specs/039-explain-valid-connection/**'
       - 'specs/037-player-relationship-graph/**'
+      - 'specs/005-join-realtime-match/**'
       - '.github/workflows/ci.yml'
   push:
     branches:
@@ -167,6 +168,24 @@ jobs:
           src/components/JoinPublicLobby/JoinPublicLobby.test.tsx
           src/pages/page-exports.test.tsx
           src/App.test.tsx
+
+      - name: Run UC-05 join backend suites
+        run: >
+          node --test
+          backend/tests/unit/join-match-services.test.js
+          backend/tests/contract/joinMatch.openapi.test.js
+          backend/tests/contract/realtime-events.test.js
+          backend/tests/integration/joinRandomMatch.test.js
+          backend/tests/integration/joinPrivateLobby.test.js
+          backend/tests/integration/joinFailures.test.js
+          backend/tests/acceptance/join-match.at-05.acceptance.test.js
+
+      - name: Run UC-05 join frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/matchJoin.test.ts
+          src/services/realtimeMatchSync.test.ts
+          src/components/JoinMatchStatus/JoinMatchStatus.test.tsx
 
       - name: Run UC-37 graph backend suites
         run: >

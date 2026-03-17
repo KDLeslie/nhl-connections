@@ -836,6 +836,22 @@ export async function postPublicLobbyJoin(baseUrl, payload, headers = {}) {
 }
 
 /**
+ * Submit a UC-05 join-match request.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchJoin(baseUrl, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/matches/join'
+  });
+}
+
+/**
  * Read the latest public-lobby snapshot for an assigned participant.
  * @param {import('express').Express} baseUrl
  * @param {string} lobbyId

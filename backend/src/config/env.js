@@ -10,6 +10,13 @@ const DEFAULTS = Object.freeze({
   retryDelayMilliseconds: 0
 });
 
+const JOIN_DEFAULTS = Object.freeze({
+  dependencyUnavailableTimeoutMilliseconds: 3000,
+  randomMatchTimeoutSeconds: 60,
+  realtimeEndpoint: '/realtime/matches',
+  stateSnapshotMaxStalenessMilliseconds: 2000
+});
+
 function parsePositiveInteger(value, fallback) {
   const parsed = Number.parseInt(value ?? '', 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
@@ -52,5 +59,27 @@ export function getDatasetRefreshEnv() {
       DEFAULTS.retryDelayMilliseconds
     ),
     sourceApiToken: process.env.DATASET_REFRESH_SOURCE_API_TOKEN ?? 'change_me'
+  });
+}
+
+/**
+ * Return join-match environment configuration for realtime endpoint and timeout behavior.
+ */
+export function getJoinMatchEnv() {
+  return Object.freeze({
+    dependencyUnavailableTimeoutMilliseconds: parsePositiveInteger(
+      process.env.JOIN_MATCH_DEPENDENCY_TIMEOUT_MS,
+      JOIN_DEFAULTS.dependencyUnavailableTimeoutMilliseconds
+    ),
+    randomMatchTimeoutSeconds: parsePositiveInteger(
+      process.env.JOIN_MATCH_TIMEOUT_SECONDS,
+      JOIN_DEFAULTS.randomMatchTimeoutSeconds
+    ),
+    realtimeEndpoint:
+      process.env.JOIN_MATCH_REALTIME_ENDPOINT ?? JOIN_DEFAULTS.realtimeEndpoint,
+    stateSnapshotMaxStalenessMilliseconds: parsePositiveInteger(
+      process.env.JOIN_MATCH_STATE_STALE_LIMIT_MS,
+      JOIN_DEFAULTS.stateSnapshotMaxStalenessMilliseconds
+    )
   });
 }
