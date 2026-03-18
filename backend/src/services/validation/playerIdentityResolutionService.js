@@ -43,8 +43,23 @@ export function createPlayerIdentityResolutionService({
         )
         .map((player) => ({
           canonicalPlayerId: player.canonicalPlayerId,
+          birthYear: Number.isInteger(player.sourceAttributes?.birthYear)
+            ? player.sourceAttributes.birthYear
+            : undefined,
           displayName: player.displayName,
-          normalizedName: player.normalizedName
+          normalizedName: player.normalizedName,
+          position:
+            typeof player.sourceAttributes?.position === 'string'
+              ? player.sourceAttributes.position
+              : undefined,
+          seasonLabel:
+            typeof player.sourceAttributes?.seasonLabel === 'string'
+              ? player.sourceAttributes.seasonLabel
+              : undefined,
+          teamDisplayName:
+            typeof player.sourceAttributes?.teamDisplayName === 'string'
+              ? player.sourceAttributes.teamDisplayName
+              : undefined
         }));
 
       if (candidates.length === 0) {

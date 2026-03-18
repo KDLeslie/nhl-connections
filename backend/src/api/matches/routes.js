@@ -1,5 +1,6 @@
 /* Purpose: Wire the UC-35 submission and evidence endpoints into the backend match API. */
 import express from 'express';
+import { createTurnRoutes } from '../routes/turnRoutes.js';
 
 /**
  * Create the UC-35 match router.
@@ -10,7 +11,8 @@ import express from 'express';
  *   connectionMetadataHistoryApi: ReturnType<import('../connectionMetadataHistoryApi.js').createConnectionMetadataHistoryApi>,
  *   evidenceReferenceController: ReturnType<import('./evidenceReferenceController.js').createEvidenceReferenceController>,
  *   matchSubmissionAuthGuard: ReturnType<import('../middleware/matchSubmissionAuthGuard.js').createMatchSubmissionAuthGuard>,
- *   submissionsController: ReturnType<import('./submissionsController.js').createSubmissionsController>
+ *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
+ *   turnSubmissionController: ReturnType<import('../controllers/turnSubmissionController.js').createTurnSubmissionController>
  * }} options
  */
 export function createMatchRouter({
@@ -20,15 +22,16 @@ export function createMatchRouter({
   connectionMetadataHistoryApi,
   evidenceReferenceController,
   matchSubmissionAuthGuard,
-  submissionsController
+  turnDisambiguateController,
+  turnSubmissionController
 }) {
   const router = express.Router();
 
-  router.post(
-    '/:matchId/submissions',
-    matchSubmissionAuthGuard.requireActiveParticipant(),
-    submissionsController.submit
-  );
+  router.use(createTurnRoutes({
+    matchSubmissionAuthGuard,
+    turnDisambiguateController,
+    turnSubmissionController
+  }));
   router.get(
     '/:matchId/submissions/:submissionId/evidence-reference',
     matchSubmissionAuthGuard.requireEvidenceViewer(),

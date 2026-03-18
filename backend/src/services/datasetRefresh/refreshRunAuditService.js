@@ -1,5 +1,6 @@
 /* Purpose: Record UC-38 refresh-run lifecycle metadata, fallback visibility, and active dataset outcomes. */
 
+import { ApiError } from '../../api/error-handler.js';
 import {
   ACTIVE_DATASET_STATES,
   DAILY_REFRESH_RUN_STATUSES,
@@ -55,6 +56,15 @@ export function createRefreshRunAuditService({
       });
     },
     createRun({ scheduledStartAt, sourceCutoffAt, triggerType }) {
+      const activeRun = refreshRunRepository.findInProgressRun();
+      if (activeRun) {
+        throw new ApiError({
+          errorCode: 'dataset_refresh_run_in_progress',
+          message: `Refresh run ${activeRun.refreshRunId} is still in progress.`,
+          status: 409
+        });
+      }
+
       const currentDataset = datasetVersionRepository.getCurrentDatasetOrThrow();
       return refreshRunRepository.createRun({
         activeDatasetStateAfterRun: ACTIVE_DATASET_STATES.LAST_KNOWN_GOOD,
@@ -74,6 +84,9 @@ export function createRefreshRunAuditService({
     getRun(refreshRunId) {
       return refreshRunRepository.getRun(refreshRunId);
     },
+    findInProgressRun() {
+      return refreshRunRepository.findInProgressRun();
+    },
     hasOpenAlert(refreshRunId) {
       return refreshRunRepository.hasOpenAlertForRunId(refreshRunId);
     },
@@ -82,4 +95,3 @@ export function createRefreshRunAuditService({
     }
   };
 }
-

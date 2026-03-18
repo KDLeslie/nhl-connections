@@ -17,6 +17,7 @@ import type {
   PublicLobbyAssignment,
   PublicLobbyErrorResult,
   PublicLobbyJoinResult,
+  PublicLobbyMatchmakingPreferences,
   PublicLobbyNoLobbyOption
 } from '../../types/publicLobby';
 
@@ -33,6 +34,7 @@ export interface JoinPublicLobbyProps {
 }
 
 type JoinPublicLobbyStateKind = 'assigned' | 'error' | 'idle' | 'late_join_denied' | 'no_lobby' | 'retrying';
+type PreferredLobbySize = 'default' | 2 | 3 | 4;
 
 function describeAssignment(assignment: PublicLobbyAssignment) {
   const remainingPlayers = Math.max(
@@ -45,6 +47,22 @@ function describeAssignment(assignment: PublicLobbyAssignment) {
   }
 
   return `Joined lobby ${assignment.lobbyId}. Waiting for ${remainingPlayers} more player${remainingPlayers === 1 ? '' : 's'}.`;
+}
+
+function createPreferencesWithSelectedLobbySize(
+  preferredLobbySize: PreferredLobbySize
+): PublicLobbyMatchmakingPreferences {
+  if (preferredLobbySize === 'default') {
+    return defaultPublicLobbyPreferences;
+  }
+
+  return {
+    ...defaultPublicLobbyPreferences,
+    settings: {
+      ...defaultPublicLobbyPreferences.settings,
+      maxPlayers: preferredLobbySize
+    }
+  };
 }
 
 /**
@@ -69,6 +87,7 @@ export function JoinPublicLobby({
   const [isJoining, setIsJoining] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [pendingCreateConfirmation, setPendingCreateConfirmation] = useState(false);
+  const [preferredLobbySize, setPreferredLobbySize] = useState<PreferredLobbySize>('default');
   const [stateKind, setStateKind] = useState<JoinPublicLobbyStateKind>('idle');
   const [visibleOptions, setVisibleOptions] = useState<PublicLobbyNoLobbyOption[]>([]);
   const assignedLobbyId = assignment?.lobbyId ?? null;
@@ -215,7 +234,7 @@ export function JoinPublicLobby({
     try {
       const result = await joinLobby({
         idempotencyKey: createIdempotencyKey(),
-        preferences: defaultPublicLobbyPreferences,
+        preferences: createPreferencesWithSelectedLobbySize(preferredLobbySize),
         sessionContext
       });
 
@@ -254,7 +273,7 @@ export function JoinPublicLobby({
     try {
       const result = await createLobby({
         idempotencyKey: createIdempotencyKey(),
-        preferences: defaultPublicLobbyPreferences,
+        preferences: createPreferencesWithSelectedLobbySize(preferredLobbySize),
         sessionContext
       });
 
@@ -321,6 +340,35 @@ export function JoinPublicLobby({
       <div className="public-lobby-card">
         <p role="status">{feedbackMessage}</p>
         {errorResult ? <p role="alert">{errorResult.message}</p> : null}
+        <label htmlFor="public-lobby-size-select">
+          Preferred lobby size
+        </label>
+        <select
+          disabled={isJoining || isLeaving || Boolean(assignment)}
+          id="public-lobby-size-select"
+          onChange={(event) => {
+            const selectedValue = event.target.value;
+            setPreferredLobbySize(
+              selectedValue === 'default'
+                ? 'default'
+                : Number(selectedValue) as 2 | 3 | 4
+            );
+          }}
+          value={preferredLobbySize}
+        >
+          <option value="default">
+            Default (2 players)
+          </option>
+          <option value="2">
+            2 players
+          </option>
+          <option value="3">
+            3 players
+          </option>
+          <option value="4">
+            4 players
+          </option>
+        </select>
 
         <div className="public-lobby-action-row">
           <button

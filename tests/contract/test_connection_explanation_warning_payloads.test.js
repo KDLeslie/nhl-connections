@@ -47,12 +47,16 @@ test('live and history payloads preserve incomplete and unavailable transparency
         supportingSeasonLabel: undefined,
         supportingTeamId: undefined
       })
-    ]);
+    ], {
+      currentPlayerId: '8477934',
+      submittedCanonicalPlayerId: '8475786'
+    });
     const unavailableResponse = await postMatchSubmission(
       harness.app,
       harness.matchId,
       createSubmissionPayload({
         submissionId: 'submission-warning-unavailable',
+        submittedPlayerText: 'Zach Hyman',
         turnId: 'turn-2'
       }),
       harness.opponentHeaders

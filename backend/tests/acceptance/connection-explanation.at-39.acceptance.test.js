@@ -139,12 +139,16 @@ test('AT-39-04 keeps accepted moves authoritative when explanation retrieval is 
         supportingSeasonLabel: undefined,
         supportingTeamId: undefined
       })
-    ]);
+    ], {
+      currentPlayerId: '8477934',
+      submittedCanonicalPlayerId: '8475786'
+    });
     const unavailableResponse = await postMatchSubmission(
       harness.app,
       harness.matchId,
       createSubmissionPayload({
         submissionId: 'at39-04-unavailable',
+        submittedPlayerText: 'Zach Hyman',
         turnId: 'turn-2'
       }),
       harness.opponentHeaders

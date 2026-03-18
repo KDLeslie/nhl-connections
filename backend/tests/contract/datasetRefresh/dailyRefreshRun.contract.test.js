@@ -100,3 +100,38 @@ test('manual recovery requests are accepted for backend_service callers and vali
   }
 });
 
+test('scheduled trigger rejects duplicate slot starts with a conflict response', async () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const { app, context } = createTestApp({
+    now: () => clock.now(),
+    testControls: {
+      datasetRefreshSource: {
+        records: [createSourceRecord()]
+      }
+    }
+  });
+  seedPublishedDataset(context, {
+    sourceCutoffAt: '2026-03-14T00:00:00.000Z'
+  });
+  const server = await startTestServer(app);
+
+  try {
+    const payload = createScheduledRefreshPayload();
+    const first = await postDatasetRefreshRun(
+      server.baseUrl,
+      payload,
+      adminHeaders()
+    );
+    const duplicate = await postDatasetRefreshRun(
+      server.baseUrl,
+      payload,
+      adminHeaders()
+    );
+
+    assert.equal(first.status, 202);
+    assert.equal(duplicate.status, 409);
+    assert.equal(duplicate.body.errorCode, 'dataset_refresh_slot_already_started');
+  } finally {
+    await server.close();
+  }
+});

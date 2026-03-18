@@ -1,0 +1,60 @@
+name: Deploy Production
+
+on:
+  workflow_run:
+    workflows: ["CI Checks"]
+    types: [completed]
+    branches: [production]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') }}
+    runs-on: [self-hosted, linux]
+    env:
+      LOCAL_DEPLOY_PATH: ${{ vars.LOCAL_DEPLOY_PATH }}
+
+    steps:
+      - name: Validate deploy path
+        run: |
+          DEPLOY_PATH="${LOCAL_DEPLOY_PATH:-$HOME/server/ece493_2026w_group09}"
+          test -d "${DEPLOY_PATH}"
+          test -d "${DEPLOY_PATH}/.git"
+
+      - name: Deploy production stack on local host
+        run: |
+          set -euo pipefail
+          DEPLOY_PATH="${LOCAL_DEPLOY_PATH:-$HOME/server/ece493_2026w_group09}"
+          cd "${DEPLOY_PATH}"
+          git fetch --all --prune
+          git checkout production
+          git pull --ff-only origin production
+
+          mkdir -p ops-data/sqlite \
+                   ops-data/neo4j/data \
+                   ops-data/neo4j/logs \
+                   ops-data/neo4j/import \
+                   ops-data/neo4j/plugins \
+                   ops-data/caddy/data \
+                   ops-data/caddy/config \
+                   ops-data/backups
+
+          if [ ! -f deploy/production/backend.env ]; then
+            cp deploy/production/backend.env.example deploy/production/backend.env
+            echo "Created deploy/production/backend.env from example. Update secrets on server before first prod run."
+          fi
+
+          if [ ! -f deploy/production/neo4j.env ]; then
+            cp deploy/production/neo4j.env.example deploy/production/neo4j.env
+            echo "Created deploy/production/neo4j.env from example. Update credentials on server before first prod run."
+          fi
+
+          docker compose -f docker-compose.production.yml up -d --build
+          docker compose -f docker-compose.production.yml ps

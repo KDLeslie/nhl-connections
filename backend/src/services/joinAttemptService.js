@@ -47,12 +47,75 @@ function stablePlayerIdentity(player) {
     : `account:${player.accountId}`;
 }
 
+const DEFAULT_STARTING_PLAYER_ID = '8478402';
+const DEFAULT_STARTING_TURN_ID = 'turn-1';
+const GUEST_PLAYER_ID_PREFIX = 'guest:';
+const ACCOUNT_PLAYER_ID_PREFIX = 'account:';
+
+function toMatchParticipant(participant) {
+  if (
+    typeof participant.playerId === 'string' &&
+    participant.playerId.startsWith(ACCOUNT_PLAYER_ID_PREFIX)
+  ) {
+    return {
+      accountId: participant.playerId.slice(ACCOUNT_PLAYER_ID_PREFIX.length),
+      participantId: participant.participantId,
+      role: 'registered_user'
+    };
+  }
+
+  if (
+    typeof participant.playerId === 'string' &&
+    participant.playerId.startsWith(GUEST_PLAYER_ID_PREFIX)
+  ) {
+    return {
+      guestSessionId: participant.playerId.slice(GUEST_PLAYER_ID_PREFIX.length),
+      participantId: participant.participantId,
+      role: 'guest_user'
+    };
+  }
+
+  return {
+    participantId: participant.participantId,
+    role: 'guest_user'
+  };
+}
+
+function resolveStartingPlayerId(playerRelationshipRepository) {
+  if (typeof playerRelationshipRepository?.listRelationships !== 'function') {
+    return DEFAULT_STARTING_PLAYER_ID;
+  }
+
+  const activeRelationships = playerRelationshipRepository.listRelationships();
+  if (!Array.isArray(activeRelationships) || activeRelationships.length === 0) {
+    return DEFAULT_STARTING_PLAYER_ID;
+  }
+
+  const defaultPlayerHasRelationship = activeRelationships.some(
+    (relationship) =>
+      relationship?.playerAId === DEFAULT_STARTING_PLAYER_ID ||
+      relationship?.playerBId === DEFAULT_STARTING_PLAYER_ID
+  );
+  if (defaultPlayerHasRelationship) {
+    return DEFAULT_STARTING_PLAYER_ID;
+  }
+
+  const fallbackRelationship = activeRelationships.find(
+    (relationship) =>
+      typeof relationship?.playerAId === 'string' && relationship.playerAId.trim().length > 0
+  );
+
+  return fallbackRelationship?.playerAId ?? DEFAULT_STARTING_PLAYER_ID;
+}
+
 /**
  * Create the public-lobby join-attempt service.
  * @param {{
  *   clock?: { now: () => Date },
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   matchRuntimeService?: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   matchmakingService: ReturnType<import('./matchmakingService.js').createMatchmakingService>,
+ *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
  *   publicLobbyEventsPublisher: ReturnType<import('./realtime/publicLobbyEvents.js').createPublicLobbyEventsPublisher>,
  *   testControls?: {
  *     publicLobbyRealtimeFailuresRemaining?: number
@@ -62,7 +125,9 @@ function stablePlayerIdentity(player) {
 export function createJoinAttemptService({
   clock = { now: () => new Date() },
   lobbyRepository,
+  matchRuntimeService = null,
   matchmakingService,
+  playerRelationshipRepository = null,
   publicLobbyEventsPublisher,
   testControls = {}
 }) {
@@ -204,7 +269,7 @@ export function createJoinAttemptService({
         stateVersion: Number(currentLobby.stateVersion) + 1,
         status:
           nextCurrentPlayers >= maxPlayers
-            ? PUBLIC_LOBBY_STATUS.FILLING
+            ? PUBLIC_LOBBY_STATUS.IN_PROGRESS
             : currentLobby.status,
         updatedAt: joinedAt
       };
@@ -234,6 +299,30 @@ export function createJoinAttemptService({
       participant,
       updatedLobby
     };
+  }
+
+  function ensurePublicMatchRuntime(lobby) {
+    if (typeof matchRuntimeService?.getMatch !== 'function' || typeof matchRuntimeService?.createMatch !== 'function') {
+      return;
+    }
+
+    if (matchRuntimeService.getMatch(lobby.lobbyId)) {
+      return;
+    }
+
+    const participants = listActiveParticipants(lobby).map(toMatchParticipant);
+    if (participants.length < 2) {
+      return;
+    }
+
+    matchRuntimeService.createMatch({
+      activeTurnParticipantId: participants[0].participantId,
+      currentPlayerId: resolveStartingPlayerId(playerRelationshipRepository),
+      matchId: lobby.lobbyId,
+      participants,
+      turnId: DEFAULT_STARTING_TURN_ID,
+      turnSequence: 1
+    });
   }
 
   function cleanupFailedAssignment(assignment, participantId) {
@@ -430,7 +519,7 @@ export function createJoinAttemptService({
         return response;
       }
 
-      const { assignment, participant } = assignmentResult;
+      const { assignment, participant, updatedLobby } = assignmentResult;
 
       if (shouldFailRealtimeConnect()) {
         assignmentsById.set(assignment.assignmentId, {
@@ -455,6 +544,10 @@ export function createJoinAttemptService({
             lobbyId: assignment.lobbyId
           }
         });
+      }
+
+      if (updatedLobby.status === PUBLIC_LOBBY_STATUS.IN_PROGRESS) {
+        ensurePublicMatchRuntime(updatedLobby);
       }
 
       const refreshedLobby = lobbyRepository.getLobby(assignment.lobbyId);

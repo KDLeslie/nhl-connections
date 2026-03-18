@@ -26,6 +26,15 @@ On bash, run `export CODEX_HOME="$PWD/.codex"` before development.
   - `npm run coverage -w frontend`
   - `npm run build -w frontend`
 
+## Production Deployment
+
+- Deployment artifacts and local-host runbook: `docs/production-deployment.md`
+- Beginner end-to-end local hosting guide: `docs/deploy-free-local-beginner.md`
+- Compose stack file: `docker-compose.production.yml`
+- Production env templates:
+  - `deploy/production/backend.env.example`
+  - `deploy/production/neo4j.env.example`
+
 ## Feature Scope
 
 This repository currently includes the UC-01 optional player account implementation

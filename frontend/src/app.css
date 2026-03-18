@@ -1,8 +1,6 @@
 :root {
   color: #f5f2e8;
-  background:
-    radial-gradient(circle at top, rgba(255, 196, 92, 0.16), transparent 30%),
-    linear-gradient(180deg, #102233 0%, #09131d 100%);
+  background: #09131d;
   font-family: "Trebuchet MS", "Segoe UI", sans-serif;
   line-height: 1.5;
   font-weight: 400;
@@ -13,6 +11,7 @@
 }
 
 body {
+  background: #09131d;
   margin: 0;
   min-height: 100vh;
 }
@@ -39,31 +38,11 @@ textarea {
 
 .hero-card,
 .panel-card {
-  background:
-    linear-gradient(180deg, rgba(18, 33, 47, 0.96) 0%, rgba(9, 19, 29, 0.92) 100%),
-    rgba(7, 15, 24, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #122337;
+  border: 1px solid #2a3f56;
   border-radius: 1.5rem;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 12px 30px rgba(0, 0, 0, 0.24);
-  overflow: hidden;
-  position: relative;
-}
-
-.hero-card::before,
-.panel-card::before {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), transparent 55%);
-  content: '';
-  inset: 0;
-  pointer-events: none;
-  position: absolute;
-}
-
-.hero-card > *,
-.panel-card > * {
-  position: relative;
-  z-index: 1;
+  box-shadow: none;
+  overflow: visible;
 }
 
 .hero-card {
@@ -71,8 +50,7 @@ textarea {
 }
 
 .panel-card {
-  contain-intrinsic-size: 36rem;
-  content-visibility: auto;
+  contain: paint;
   padding: 1.5rem;
 }
 
@@ -124,33 +102,25 @@ textarea {
 }
 
 .hero-route-button {
-  background: linear-gradient(135deg, #f3c86a 0%, #ff9b54 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #f3c86a;
+  border: 1px solid #f3c86a;
   border-radius: 999px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 10px 22px rgba(0, 0, 0, 0.26);
+  box-shadow: none;
   color: #0f1d2a;
   cursor: pointer;
   font-weight: 800;
   letter-spacing: 0.02em;
   padding: 0.6rem 1.1rem;
-  transition:
-    box-shadow 140ms ease,
-    filter 140ms ease,
-    transform 140ms ease;
+  transition: none;
 }
 
 .hero-route-button:hover {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 12px 24px rgba(0, 0, 0, 0.3);
-  filter: saturate(1.04);
-  transform: translateY(-1px);
+  filter: none;
+  transform: none;
 }
 
 .hero-route-button:active {
-  transform: translateY(0);
+  transform: none;
 }
 
 .hero-route-button:focus-visible {
@@ -249,14 +219,12 @@ textarea {
 }
 
 .lobby-chat-panel {
-  background:
-    linear-gradient(160deg, rgba(18, 33, 47, 0.9) 0%, rgba(9, 19, 29, 0.95) 100%),
-    rgba(7, 15, 24, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #122337;
+  border: 1px solid #2a3f56;
   border-radius: 1.2rem;
   display: grid;
   gap: 1rem;
-  overflow: hidden;
+  overflow: visible;
   padding: 1.25rem;
 }
 
@@ -1014,4 +982,45 @@ textarea {
   .private-lobby-rule-group {
     grid-column: 1 / -1;
   }
+}
+
+/* Performance-first surface overrides to reduce costly layer blending during scroll. */
+.lobby-chat-history,
+.lobby-chat-history__item,
+.direct-messages-shell__sidebar,
+.direct-messages-shell__panel,
+.direct-messages-shell__empty-panel,
+.direct-message-thread-panel,
+.direct-message-composer,
+.direct-message-thread-list-item,
+.direct-message-thread-panel__message,
+.public-lobby-card,
+.public-lobby-snapshot,
+.public-lobby-confirmation,
+.profile-placeholder,
+.profile-callout,
+.profile-history,
+.profile-content,
+.profile-stat-card,
+.recent-games-list li,
+.profile-history-list li,
+.private-lobby-rule-group,
+.private-lobby-card,
+.private-lobby-banner,
+.invite-friends-row,
+.private-lobby-participant-row,
+.friends-card {
+  background: #122337;
+  border-color: #2a3f56;
+  box-shadow: none;
+}
+
+.panel-card button,
+.private-lobby-page > button,
+.private-lobby-card button,
+.private-lobby-form button {
+  background: #f3c86a;
+  box-shadow: none;
+  filter: none;
+  transition: none;
 }

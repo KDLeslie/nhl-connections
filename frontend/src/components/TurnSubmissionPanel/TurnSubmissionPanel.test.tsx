@@ -1,0 +1,414 @@
+/* Purpose: Verify TurnSubmissionPanel idle, accepted, ambiguous, rejected, and unavailable rendering branches. */
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import * as turnSubmissionService from '../../services/turnSubmission';
+import { TurnSubmissionPanel } from './TurnSubmissionPanel';
+
+const registeredSession = {
+  participantId: 'participant-1',
+  playerType: 'registered_user' as const,
+  sessionId: 'session-1'
+};
+
+describe('TurnSubmissionPanel', () => {
+  it('renders idle guidance before a result exists', () => {
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
+      /submit a teammate name/i
+    );
+  });
+
+  it('submits and renders accepted status', async () => {
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      canonicalPlayerId: '8477934',
+      kind: 'accepted',
+      nextParticipantId: 'participant-2',
+      stateChanged: true,
+      submissionId: 'submission-1',
+      turnAdvanced: true,
+      validationStatus: 'accepted'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Leon Draisaitl'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/accepted/i);
+    });
+  });
+
+  it('renders rejected guidance from reason-copy mappings', async () => {
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      errors: [
+        {
+          message: 'Invalid input',
+          reasonCode: 'invalid_submitted_player_text'
+        }
+      ],
+      kind: 'rejected',
+      stateChanged: false,
+      submissionId: 'submission-rejected',
+      turnAdvanced: false,
+      validationStatus: 'rejected'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Invalid!'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
+        /use 1-60 characters/i
+      );
+    });
+  });
+
+  it('falls back to the backend error message when reason copy does not exist', async () => {
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      errors: [
+        {
+          message: 'Backend provided fallback message',
+          reasonCode: 'unknown_reason_code'
+        }
+      ],
+      kind: 'rejected',
+      stateChanged: false,
+      submissionId: 'submission-rejected-unknown-reason',
+      turnAdvanced: false,
+      validationStatus: 'rejected'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Invalid!'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
+        /backend provided fallback message/i
+      );
+    });
+  });
+
+  it('falls back to generic rejected status copy when no error entries are provided', async () => {
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      errors: [],
+      kind: 'rejected',
+      stateChanged: false,
+      submissionId: 'submission-rejected-empty-errors',
+      turnAdvanced: false,
+      validationStatus: 'rejected'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Invalid!'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/submission rejected/i);
+    });
+  });
+
+  it('renders prior occurrence details when duplicate metadata is provided', async () => {
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      errors: [
+        {
+          message: 'That player is already in the chain.',
+          priorChainEntryId: 'chain-entry-2',
+          priorOrderIndex: 2,
+          reasonCode: 'duplicate_player_in_chain'
+        }
+      ],
+      kind: 'rejected',
+      stateChanged: false,
+      submissionId: 'submission-rejected-duplicate',
+      turnAdvanced: false,
+      validationStatus: 'rejected'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Wayne Gretzky'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-prior-occurrence')).toHaveTextContent(
+        /chain-entry-2 \(position 3\)/i
+      );
+    });
+  });
+
+  it('does not crash when a rejected result omits the errors array entirely', async () => {
+    const rejectedWithoutErrors = {
+      kind: 'rejected',
+      stateChanged: false,
+      submissionId: 'submission-rejected-no-errors-array',
+      turnAdvanced: false,
+      validationStatus: 'rejected'
+    } as unknown as turnSubmissionService.TurnSubmissionResult;
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce(
+      rejectedWithoutErrors
+    );
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Invalid!'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/submission rejected/i);
+    });
+  });
+
+  it('renders unavailable status and keeps no ambiguity controls', async () => {
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      kind: 'validation_unavailable',
+      retryContext: {
+        reasonCode: 'nhl_validation_temporarily_unavailable',
+        retryMode: 'auto_retry_then_manual',
+        stateExpectation: 'match_progress_unchanged'
+      },
+      stateChanged: false,
+      submissionId: 'submission-unavailable',
+      turnAdvanced: false,
+      validationStatus: 'validation_unavailable'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Leon Draisaitl'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/temporarily unavailable/i);
+    });
+    expect(screen.queryByTestId('turn-submission-ambiguity')).not.toBeInTheDocument();
+  });
+
+  it('falls back to generic rejected status copy when validationStatus is unknown', async () => {
+    const acceptedWithUnknownStatus = {
+      canonicalPlayerId: '8477934',
+      kind: 'accepted',
+      nextParticipantId: 'participant-2',
+      stateChanged: true,
+      submissionId: 'submission-unknown-status',
+      turnAdvanced: true,
+      validationStatus: 'unexpected_status'
+    } as unknown as turnSubmissionService.TurnSubmissionResult;
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce(
+      acceptedWithUnknownStatus
+    );
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Leon Draisaitl'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/submission rejected/i);
+    });
+  });
+
+  it('renders ambiguity options and resolves a selected candidate', async () => {
+    const onResult = vi.fn();
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      disambiguation: {
+        candidates: [
+          {
+            birthYear: 1991,
+            candidateId: 'candidate-1',
+            displayName: 'John Smith',
+            position: 'C',
+            seasonLabel: '2025-2026',
+            teamDisplayName: 'Edmonton Oilers'
+          }
+        ],
+        expiresAt: '2026-03-15T18:01:00.000Z'
+      },
+      kind: 'ambiguous',
+      stateChanged: false,
+      submissionId: 'submission-ambiguous',
+      turnAdvanced: false,
+      validationStatus: 'ambiguous'
+    });
+    vi.spyOn(turnSubmissionService, 'resolveTurnSubmissionAmbiguity').mockResolvedValueOnce({
+      canonicalPlayerId: 'candidate-1',
+      kind: 'accepted',
+      nextParticipantId: 'participant-2',
+      stateChanged: true,
+      submissionId: 'submission-ambiguous',
+      turnAdvanced: true,
+      validationStatus: 'accepted'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        onResult={onResult}
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'John Smith'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-ambiguity')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /john smith/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/accepted/i);
+    });
+    expect(onResult).toHaveBeenCalledTimes(2);
+  });
+
+  it('resyncs turnId from stale-turn rejections before the next submit', async () => {
+    const submitSpy = vi.spyOn(turnSubmissionService, 'submitTurnSubmission')
+      .mockResolvedValueOnce({
+        errors: [
+          {
+            message: 'The submission turn is no longer current for this match.',
+            reasonCode: 'stale_match_turn'
+          }
+        ],
+        expectedTurnId: 'turn-2',
+        kind: 'rejected',
+        stateChanged: false,
+        submissionId: 'submission-stale-turn',
+        turnAdvanced: false,
+        validationStatus: 'rejected'
+      })
+      .mockResolvedValueOnce({
+        canonicalPlayerId: '8477934',
+        kind: 'accepted',
+        nextParticipantId: 'participant-2',
+        stateChanged: true,
+        submissionId: 'submission-stale-turn-retry',
+        turnAdvanced: true,
+        validationStatus: 'accepted'
+      });
+
+    render(
+      <TurnSubmissionPanel
+        initialTurnId="turn-1"
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Leon Draisaitl'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
+        /no longer current/i
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/accepted/i);
+    });
+    expect(submitSpy).toHaveBeenNthCalledWith(
+      2,
+      'match-1',
+      expect.objectContaining({
+        turnId: 'turn-2'
+      }),
+      registeredSession
+    );
+  });
+});

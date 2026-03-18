@@ -1,0 +1,11 @@
+{
+  auto_https off
+}
+
+:80 {
+  encode gzip zstd
+
+  reverse_proxy /api/* backend:3100
+  reverse_proxy /realtime/* backend:3100
+  reverse_proxy frontend:80
+}

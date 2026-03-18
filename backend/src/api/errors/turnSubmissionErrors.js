@@ -1,0 +1,113 @@
+/* Purpose: Define UC-06 turn-submission rejection categories and helper builders. */
+
+export const TURN_REASON_CATEGORY = Object.freeze({
+  DUPLICATE_SUBMISSION: 'duplicate_submission',
+  INVALID_CONNECTION: 'invalid_connection',
+  PLAYER_NOT_FOUND: 'player_not_found',
+  RULE_VIOLATION: 'rule_violation'
+});
+
+export const TURN_REASON_CODE = Object.freeze({
+  AMBIGUOUS_PLAYER_NAME: 'ambiguous_player_name',
+  DUPLICATE_PLAYER_IN_CHAIN: 'duplicate_player_in_chain',
+  INVALID_SUBMITTED_PLAYER_TEXT: 'invalid_submitted_player_text',
+  NO_QUALIFYING_TEAMMATE_OVERLAP: 'no_qualifying_teammate_overlap',
+  NHL_VALIDATION_TEMPORARILY_UNAVAILABLE: 'nhl_validation_temporarily_unavailable'
+});
+
+export const TURN_NEXT_STEP_CLASS = Object.freeze({
+  CHOOSE_DIFFERENT_PLAYER: 'choose_different_player',
+  CORRECT_INPUT: 'correct_input',
+  RETRY_NOW: 'retry_now',
+  WAIT_FOR_RECOVERY: 'wait_for_recovery'
+});
+
+/**
+ * Create one stable validation error payload entry.
+ * @param {{
+ *   reasonCategory: string,
+ *   reasonCode: string,
+ *   message: string,
+ *   nextStep: string,
+ *   nextStepClass: string,
+ *   blockedPlayerName?: string,
+ *   canonicalPlayerId?: string | null,
+ *   priorChainEntryId?: string,
+ *   priorOrderIndex?: number
+ * }} input
+ */
+export function createTurnValidationError(input) {
+  return {
+    ...(input.blockedPlayerName
+      ? {
+          blockedPlayerName: input.blockedPlayerName
+        }
+      : {}),
+    ...(typeof input.canonicalPlayerId === 'string' || input.canonicalPlayerId === null
+      ? {
+          canonicalPlayerId: input.canonicalPlayerId
+        }
+      : {}),
+    message: input.message,
+    nextStep: input.nextStep,
+    nextStepClass: input.nextStepClass,
+    ...(input.priorChainEntryId
+      ? {
+          priorChainEntryId: input.priorChainEntryId
+        }
+      : {}),
+    ...(Number.isInteger(input.priorOrderIndex)
+      ? {
+          priorOrderIndex: input.priorOrderIndex
+        }
+      : {}),
+    reasonCategory: input.reasonCategory,
+    reasonCode: input.reasonCode
+  };
+}
+
+/**
+ * Build the shared rejected response envelope.
+ * @param {{
+ *   errors: Array<Record<string, unknown>>,
+ *   submissionId: string,
+ *   status?: number,
+ *   validationStatus?: string
+ * }} input
+ */
+export function createRejectedTurnResponse({
+  errors,
+  status = 409,
+  submissionId,
+  validationStatus = 'rejected'
+}) {
+  return {
+    body: {
+      errors,
+      stateChanged: false,
+      submissionId,
+      timerBehavior: 'running_unchanged',
+      turnAdvanced: false,
+      validationStatus
+    },
+    status
+  };
+}
+
+/**
+ * Build the shared unavailable response envelope.
+ * @param {{ retryContext: Record<string, unknown>, submissionId: string }} input
+ */
+export function createUnavailableTurnResponse({ retryContext, submissionId }) {
+  return {
+    body: {
+      retryContext,
+      stateChanged: false,
+      submissionId,
+      timerBehavior: 'running_unchanged',
+      turnAdvanced: false,
+      validationStatus: 'validation_unavailable'
+    },
+    status: 503
+  };
+}

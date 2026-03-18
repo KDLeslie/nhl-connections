@@ -31,6 +31,7 @@ test('temporary validation outages return the documented unavailable contract pa
     assert.equal(response.body.stateChanged, false);
     assert.equal(response.body.reasonCode, 'nhl_validation_temporarily_unavailable');
     assert.deepEqual(response.body.retryContext, {
+      reasonCode: 'nhl_validation_temporarily_unavailable',
       retryMode: 'auto_retry_then_manual',
       stateExpectation: 'match_progress_unchanged'
     });

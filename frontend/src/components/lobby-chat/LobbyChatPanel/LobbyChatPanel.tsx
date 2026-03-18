@@ -25,6 +25,35 @@ function mergeMessage(messages: LobbyChatMessage[], nextMessage: LobbyChatMessag
   return sortMessages([...filteredMessages, nextMessage]);
 }
 
+function areMessagesEquivalent(left: LobbyChatMessage[], right: LobbyChatMessage[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    const leftMessage = left[index];
+    const rightMessage = right[index];
+
+    if (
+      leftMessage.messageId !== rightMessage.messageId ||
+      leftMessage.clientMessageId !== rightMessage.clientMessageId ||
+      leftMessage.deliverySequence !== rightMessage.deliverySequence ||
+      leftMessage.createdAt !== rightMessage.createdAt ||
+      leftMessage.senderId !== rightMessage.senderId ||
+      leftMessage.senderDisplayName !== rightMessage.senderDisplayName ||
+      leftMessage.content !== rightMessage.content
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function extractPermissionState(error: LobbyChatErrorResult): 'allowed' | 'banned' | 'muted' {
   const permissionState = error.details?.permissionState;
   if (permissionState === 'banned' || permissionState === 'muted') {
@@ -67,7 +96,7 @@ export function LobbyChatPanel({
 
   useEffect(() => {
     if (!lobbyId) {
-      setMessages([]);
+      setMessages((currentMessages) => (currentMessages.length === 0 ? currentMessages : []));
       setIsLocked(false);
       setCooldownEndsAt(null);
       setErrorMessage(null);
@@ -78,7 +107,7 @@ export function LobbyChatPanel({
     }
 
     if (!sessionContext) {
-      setMessages([]);
+      setMessages((currentMessages) => (currentMessages.length === 0 ? currentMessages : []));
       setIsLocked(false);
       setCooldownEndsAt(null);
       setErrorMessage('Sign in or start a guest session to use lobby chat.');
@@ -113,12 +142,15 @@ export function LobbyChatPanel({
             setErrorMessage(result.message);
             setPermissionState(extractPermissionState(result));
             setStatusMessage(null);
-            setMessages([]);
+            setMessages((currentMessages) => (currentMessages.length === 0 ? currentMessages : []));
             setIsLocked(result.errorCode === 'CHAT_LOCKED');
             return;
           }
 
-          setMessages(sortMessages(result.history.messages));
+          const nextMessages = sortMessages(result.history.messages);
+          setMessages((currentMessages) =>
+            areMessagesEquivalent(currentMessages, nextMessages) ? currentMessages : nextMessages
+          );
           setErrorMessage(null);
           setPermissionState('allowed');
           setStatusMessage(result.history.messages.length === 0 ? 'No messages yet.' : null);
@@ -131,7 +163,7 @@ export function LobbyChatPanel({
         startTransition(() => {
           setErrorMessage('Lobby chat is unavailable right now.');
           setStatusMessage(null);
-          setMessages([]);
+          setMessages((currentMessages) => (currentMessages.length === 0 ? currentMessages : []));
         });
       } finally {
         if (!cancelled) {
@@ -165,11 +197,21 @@ export function LobbyChatPanel({
       startTransition(() => {
         switch (event.type) {
           case 'lobby.chat.message':
-            setMessages((currentMessages) => mergeMessage(currentMessages, event.message));
+            setMessages((currentMessages) => {
+              const nextMessages = mergeMessage(currentMessages, event.message);
+              return areMessagesEquivalent(currentMessages, nextMessages)
+                ? currentMessages
+                : nextMessages;
+            });
             setStatusMessage(null);
             break;
           case 'lobby.chat.history':
-            setMessages(sortMessages(event.messages));
+            setMessages((currentMessages) => {
+              const nextMessages = sortMessages(event.messages);
+              return areMessagesEquivalent(currentMessages, nextMessages)
+                ? currentMessages
+                : nextMessages;
+            });
             setStatusMessage(event.messages.length === 0 ? 'No messages yet.' : null);
             break;
           case 'lobby.chat.locked':

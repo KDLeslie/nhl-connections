@@ -45,6 +45,32 @@ async function acceptLobbyInviteFallback() {
   };
 }
 
+function areLobbyInvitesEquivalent(left: ReceivedLobbyInvite[], right: ReceivedLobbyInvite[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    const leftInvite = left[index];
+    const rightInvite = right[index];
+    if (
+      leftInvite.inviteId !== rightInvite.inviteId ||
+      leftInvite.status !== rightInvite.status ||
+      leftInvite.sentAt !== rightInvite.sentAt ||
+      leftInvite.expiresAt !== rightInvite.expiresAt ||
+      leftInvite.reservationExpiresAt !== rightInvite.reservationExpiresAt
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function isRegisteredSession(
   sessionContext: ProfileSessionContext | null | undefined
 ): sessionContext is Extract<ProfileSessionContext, { playerType: 'registered_user' }> {
@@ -133,12 +159,16 @@ export function FriendsPanel({
       }
 
       if (result.kind === 'error') {
-        setLobbyInvites([]);
+        setLobbyInvites((currentInvites) => (currentInvites.length === 0 ? currentInvites : []));
         setLobbyInviteErrorMessage(result.message);
         return;
       }
 
-      setLobbyInvites(result.invites);
+      setLobbyInvites((currentInvites) =>
+        areLobbyInvitesEquivalent(currentInvites, result.invites)
+          ? currentInvites
+          : result.invites
+      );
       setLobbyInviteErrorMessage(null);
     });
   }
@@ -237,12 +267,18 @@ export function FriendsPanel({
 
         startTransition(() => {
           if (result.kind === 'error') {
-            setLobbyInvites([]);
+            setLobbyInvites((currentInvites) =>
+              currentInvites.length === 0 ? currentInvites : []
+            );
             setLobbyInviteErrorMessage(result.message);
             return;
           }
 
-          setLobbyInvites(result.invites);
+          setLobbyInvites((currentInvites) =>
+            areLobbyInvitesEquivalent(currentInvites, result.invites)
+              ? currentInvites
+              : result.invites
+          );
           setLobbyInviteErrorMessage(null);
         });
       } catch {
@@ -251,7 +287,9 @@ export function FriendsPanel({
         }
 
         startTransition(() => {
-          setLobbyInvites([]);
+          setLobbyInvites((currentInvites) =>
+            currentInvites.length === 0 ? currentInvites : []
+          );
           setLobbyInviteErrorMessage('Private lobby invites are temporarily unavailable.');
         });
       } finally {

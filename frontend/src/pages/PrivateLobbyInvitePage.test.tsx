@@ -51,6 +51,7 @@ describe('PrivateLobbyInvitePage', () => {
         connectedAt: '2026-03-15T18:00:05.000Z',
         hostParticipantId: 'participant-host',
         lobbyId: 'LOBBY123',
+        matchStartedAt: '2026-03-15T18:02:00.000Z',
         participantId: 'participant-guest',
         participants: [
           {
@@ -144,6 +145,65 @@ describe('PrivateLobbyInvitePage', () => {
     expect(screen.getByText(/captains_pick/i)).toBeInTheDocument();
     expect(screen.getByText('Guest-join')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /lobby chat/i })).toBeInTheDocument();
+  });
+
+  it('calls the join-match callback from the joined invite lobby view', async () => {
+    const user = userEvent.setup();
+    const onJoinMatch = vi.fn();
+    const joinLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: {
+        connectedAt: '2026-03-15T18:00:05.000Z',
+        hostParticipantId: 'participant-host',
+        lobbyId: 'LOBBY123',
+        matchStartedAt: '2026-03-15T18:02:00.000Z',
+        participantId: 'participant-guest',
+        participants: [
+          {
+            joinedAt: '2026-03-15T18:00:00.000Z',
+            participantId: 'participant-host',
+            playerLabel: 'Host',
+            removedAt: null,
+            role: 'host'
+          },
+          {
+            joinedAt: '2026-03-15T18:00:05.000Z',
+            participantId: 'participant-guest',
+            playerLabel: 'Guest-join',
+            removedAt: null,
+            role: 'invited'
+          }
+        ],
+        settings: {
+          matchTimerMinutes: 15,
+          maxPlayers: 4,
+          ruleVariants: ['captains_pick'],
+          turnTimerSeconds: 45
+        },
+        status: 'active',
+        visibility: 'private'
+      }
+    });
+
+    render(
+      <PrivateLobbyInvitePage
+        inviteCode="INVITE123"
+        joinLobby={joinLobby}
+        onJoinMatch={onJoinMatch}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/joined private lobby LOBBY123/i)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^join match$/i }));
+
+    expect(onJoinMatch).toHaveBeenCalledWith('INVITE123');
   });
 
   it('renders host controls for a host-owned invite session and closes the lobby', async () => {

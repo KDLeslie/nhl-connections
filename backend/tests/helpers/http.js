@@ -572,6 +572,30 @@ export async function postMatchSubmission(baseUrl, matchId, payload, headers = {
 }
 
 /**
+ * Resolve an ambiguous submission by selecting one candidate identity.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {{ candidateId: string }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchSubmissionResolveAmbiguity(
+  baseUrl,
+  matchId,
+  submissionId,
+  payload,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/resolve-ambiguity`
+  });
+}
+
+/**
  * Fetch an accepted submission's evidence reference.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId
@@ -857,6 +881,21 @@ export async function postPrivateLobbyConnect(baseUrl, lobbyId, headers = {}) {
     headers,
     method: 'POST',
     url: `/api/lobbies/private/${lobbyId}/connect`
+  });
+}
+
+/**
+ * Start a private lobby match as the host.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, string>} headers
+ */
+export async function postPrivateLobbyStartMatch(baseUrl, lobbyId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'POST',
+    url: `/api/lobbies/private/${lobbyId}/start-match`
   });
 }
 

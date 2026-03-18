@@ -5,12 +5,14 @@ import { postJson } from './apiClient';
 export type JoinMode = 'private' | 'random';
 
 export interface JoinMatchAccepted {
+  currentPlayerId?: string | null;
   matchId: string;
   matchStatus: 'forming' | 'active' | 'paused';
   playerSlotId: string;
   realtimeEndpoint: string;
   sessionType: 'guest' | 'registered';
   status: 'accepted';
+  turnId?: string;
 }
 
 export interface JoinMatchRejected {

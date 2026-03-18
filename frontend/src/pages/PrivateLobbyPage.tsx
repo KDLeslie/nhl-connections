@@ -13,7 +13,8 @@ import {
   createPrivateLobby as createPrivateLobbyRequest,
   getPrivateLobbyState as getPrivateLobbyStateRequest,
   regeneratePrivateLobbyInvite as regeneratePrivateLobbyInviteRequest,
-  removePrivateLobbyParticipant as removePrivateLobbyParticipantRequest
+  removePrivateLobbyParticipant as removePrivateLobbyParticipantRequest,
+  startPrivateLobbyMatch as startPrivateLobbyMatchRequest
 } from '../services/privateLobbyService';
 import type { LobbyInviteStatus, InviteableLobbyFriend } from '../types/lobby';
 import { createLobbyInvites, getLobbyInviteFriends } from '../services/lobbyInviteApi';
@@ -47,13 +48,17 @@ export interface PrivateLobbyPageProps {
   connectLobby?: typeof connectPrivateLobbyRequest;
   loadInviteFriends?: typeof getLobbyInviteFriends;
   loadLobbyState?: typeof getPrivateLobbyStateRequest;
+  isJoiningMatch?: boolean;
+  joinMatchMessage?: string | null;
   createIdempotencyKey?: () => string;
   createLobby?: typeof createPrivateLobbyRequest;
   eventClient?: ReturnType<typeof createLobbyEventsClient>;
+  onJoinMatch?: (inviteCode: string) => void | Promise<void>;
   regenerateInvite?: typeof regeneratePrivateLobbyInviteRequest;
   removeParticipant?: typeof removePrivateLobbyParticipantRequest;
   sendInvites?: typeof createLobbyInvites;
   sessionContext?: ProfileSessionContext | null;
+  startMatch?: typeof startPrivateLobbyMatchRequest;
   stateRefreshIntervalMilliseconds?: number;
 }
 
@@ -76,9 +81,110 @@ function mergeConnectedLobby(
   return {
     ...lobby,
     hostParticipantId: connection.hostParticipantId,
+    matchStartedAt: connection.matchStartedAt ?? lobby.matchStartedAt ?? null,
     participants: connection.participants,
     status: connection.status
   };
+}
+
+function areRuleVariantsEquivalent(left: string[], right: string[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function areSettingsEquivalent(
+  left: Required<PrivateLobbySettings>,
+  right: Required<PrivateLobbySettings>
+) {
+  return (
+    left.maxPlayers === right.maxPlayers &&
+    left.turnTimerSeconds === right.turnTimerSeconds &&
+    left.matchTimerMinutes === right.matchTimerMinutes &&
+    areRuleVariantsEquivalent(left.ruleVariants, right.ruleVariants)
+  );
+}
+
+function areParticipantsEquivalent(left: PrivateLobbyParticipant[], right: PrivateLobbyParticipant[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    const leftParticipant = left[index];
+    const rightParticipant = right[index];
+    if (
+      leftParticipant.participantId !== rightParticipant.participantId ||
+      leftParticipant.playerLabel !== rightParticipant.playerLabel ||
+      leftParticipant.role !== rightParticipant.role ||
+      leftParticipant.joinedAt !== rightParticipant.joinedAt ||
+      leftParticipant.removedAt !== rightParticipant.removedAt
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function areLobbiesEquivalent(left: PrivateLobbySummary, right: PrivateLobbySummary) {
+  return (
+    left.lobbyId === right.lobbyId &&
+    left.hostParticipantId === right.hostParticipantId &&
+    left.matchStartedAt === right.matchStartedAt &&
+    left.status === right.status &&
+    left.visibility === right.visibility &&
+    left.inviteCode === right.inviteCode &&
+    left.inviteExpiresAt === right.inviteExpiresAt &&
+    left.inviteLink === right.inviteLink &&
+    left.graceWindowSeconds === right.graceWindowSeconds &&
+    left.idempotencyWindowSeconds === right.idempotencyWindowSeconds &&
+    areSettingsEquivalent(left.settings, right.settings) &&
+    areParticipantsEquivalent(left.participants, right.participants)
+  );
+}
+
+function areInviteFriendsEquivalent(left: InviteableLobbyFriend[], right: InviteableLobbyFriend[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    const leftFriend = left[index];
+    const rightFriend = right[index];
+    if (
+      leftFriend.playerId !== rightFriend.playerId ||
+      leftFriend.displayName !== rightFriend.displayName ||
+      leftFriend.onlineStatus !== rightFriend.onlineStatus ||
+      leftFriend.lastSeenAt !== rightFriend.lastSeenAt ||
+      leftFriend.inviteState !== rightFriend.inviteState ||
+      leftFriend.activeInviteStatus !== rightFriend.activeInviteStatus
+    ) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 function countActiveParticipants(participants: PrivateLobbyParticipant[]) {
@@ -113,13 +219,17 @@ export function PrivateLobbyPage({
   connectLobby = connectPrivateLobbyRequest,
   loadInviteFriends = loadInviteFriendsFallback,
   loadLobbyState = getPrivateLobbyStateRequest,
+  isJoiningMatch = false,
+  joinMatchMessage = null,
   createIdempotencyKey = () => `private-lobby-${Date.now()}`,
   createLobby = createPrivateLobbyRequest,
   eventClient,
+  onJoinMatch,
   regenerateInvite = regeneratePrivateLobbyInviteRequest,
   removeParticipant = removePrivateLobbyParticipantRequest,
   sendInvites = sendInvitesFallback,
   sessionContext = null,
+  startMatch = startPrivateLobbyMatchRequest,
   stateRefreshIntervalMilliseconds = PRIVATE_LOBBY_FRONTEND_CONFIG.stateRefreshIntervalMilliseconds
 }: PrivateLobbyPageProps) {
   const [banner, setBanner] = useState<PrivateLobbyBannerState>({
@@ -136,6 +246,7 @@ export function PrivateLobbyPage({
   const [isLoadingInviteFriends, setIsLoadingInviteFriends] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isSendingInvites, setIsSendingInvites] = useState(false);
+  const [isStartingMatch, setIsStartingMatch] = useState(false);
   const [lobby, setLobby] = useState<PrivateLobbySummary | null>(null);
   const [removingParticipantId, setRemovingParticipantId] = useState<string | null>(null);
   const activeEventClient = useState(() => eventClient ?? createLobbyEventsClient())[0];
@@ -246,11 +357,14 @@ export function PrivateLobbyPage({
             return currentLobby;
           }
 
-          return {
+          const nextLobby = {
             ...currentLobby,
+            matchStartedAt: result.lobby.matchStartedAt,
             participants: result.lobby.participants,
             status: result.lobby.status
           };
+
+          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
         });
       });
     }
@@ -311,11 +425,15 @@ export function PrivateLobbyPage({
         startTransition(() => {
           if (result.kind === 'error') {
             setInviteFriendErrorMessage(result.message);
-            setInviteFriends([]);
+            setInviteFriends((currentFriends) => (currentFriends.length === 0 ? currentFriends : []));
             return;
           }
 
-          setInviteFriends(result.friends);
+          setInviteFriends((currentFriends) =>
+            areInviteFriendsEquivalent(currentFriends, result.friends)
+              ? currentFriends
+              : result.friends
+          );
         });
       })
       .finally(() => {
@@ -360,7 +478,8 @@ export function PrivateLobbyPage({
           }
           /* c8 ignore stop */
 
-          return mergeConnectedLobby(currentLobby, result.lobby);
+          const nextLobby = mergeConnectedLobby(currentLobby, result.lobby);
+          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
         });
       });
       return;
@@ -471,12 +590,14 @@ export function PrivateLobbyPage({
           }
           /* c8 ignore stop */
 
-          return {
+          const nextLobby = {
             ...currentLobby,
             inviteCode: result.invite.inviteCode,
             inviteExpiresAt: result.invite.inviteExpiresAt,
             inviteLink: result.invite.inviteLink
           };
+
+          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
         });
       });
       activeEventClient.publish({
@@ -530,7 +651,7 @@ export function PrivateLobbyPage({
           }
           /* c8 ignore stop */
 
-          return {
+          const nextLobby = {
             ...currentLobby,
             participants: currentLobby.participants.map((participant) =>
               participant.participantId === participantId
@@ -541,6 +662,8 @@ export function PrivateLobbyPage({
                 : participant
             )
           };
+
+          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
         });
       });
       activeEventClient.publish({
@@ -596,6 +719,51 @@ export function PrivateLobbyPage({
       });
     } finally {
       setIsClosing(false);
+    }
+  }
+
+  async function handleStartMatch() {
+    /* c8 ignore start */
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+    /* c8 ignore stop */
+    const requestedSessionId = sessionContext.sessionId;
+    setIsStartingMatch(true);
+
+    try {
+      const result = await startMatch({
+        lobbyId: lobby.lobbyId,
+        sessionId: requestedSessionId
+      });
+      if (!isLatestRegisteredSession(requestedSessionId)) {
+        return;
+      }
+
+      startTransition(() => {
+        if (result.kind === 'error') {
+          setBanner({
+            kind: 'recoverable_error',
+            message: result.message,
+            retryAfterSeconds: result.retryAfterSeconds
+          });
+          return;
+        }
+
+        setLobby((currentLobby) => {
+          if (!currentLobby) {
+            return result.lobby;
+          }
+
+          return areLobbiesEquivalent(currentLobby, result.lobby) ? currentLobby : result.lobby;
+        });
+        setBanner({
+          kind: 'connected',
+          message: 'Match started. Players can now join the active match.'
+        });
+      });
+    } finally {
+      setIsStartingMatch(false);
     }
   }
 
@@ -682,6 +850,32 @@ export function PrivateLobbyPage({
       ) : null}
       {lobby ? (
         <>
+          <button
+            disabled={isStartingMatch || Boolean(lobby.matchStartedAt)}
+            onClick={() => {
+              void handleStartMatch();
+            }}
+            type="button"
+          >
+            {isStartingMatch
+              ? 'Starting Match'
+              : lobby.matchStartedAt
+                ? 'Match Started'
+                : 'Start Match'}
+          </button>
+          <button
+            disabled={isJoiningMatch || !lobby.matchStartedAt}
+            onClick={() => {
+              void onJoinMatch?.(lobby.inviteCode);
+            }}
+            type="button"
+          >
+            {isJoiningMatch ? 'Joining Match' : 'Join Match'}
+          </button>
+          {joinMatchMessage ? <p role="status">{joinMatchMessage}</p> : null}
+          {!lobby.matchStartedAt ? (
+            <p role="status">Start the match first to enable active gameplay join.</p>
+          ) : null}
           <button
             disabled={isClosing}
             onClick={() => {

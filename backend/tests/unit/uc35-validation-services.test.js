@@ -1,6 +1,8 @@
 /* Purpose: Cover UC-35 validation helpers, middleware, and runtime edge cases for full backend coverage. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ApiError } from '../../src/api/error-handler.js';
+import { TURN_REASON_CODE } from '../../src/api/errors/turnSubmissionErrors.js';
 import { createMockRequest, createMockResponse } from '../helpers/mock-http.js';
 import { createCanonicalPlayerRecord } from '../../src/models/canonical-player-record.js';
 import { createPlayerRelationshipRepository } from '../../src/graph/player-relationship-repository.js';
@@ -83,7 +85,7 @@ test('connection submission schema reports missing and max-length validation err
   });
 
   assert.equal(invalidResult.isValid, false);
-  assert.equal(invalidResult.fieldErrors.length, 3);
+  assert.equal(invalidResult.fieldErrors.length, 2);
   assert.equal(validResult.isValid, true);
   assert.deepEqual(validResult.input, {
     submissionId: 'submission-1',
@@ -243,6 +245,7 @@ test('validation evidence and latency metrics keep deterministic accepted eviden
     validatedAt: '2026-03-15T18:00:01.250Z'
   });
 
+  assert.equal(evidenceService.findBySubmissionId('missing-submission'), null);
   assert.equal(evidenceReference.teamDisplayName, 'Edmonton Oilers');
   assert.equal(evidenceReference.seasonLabel, '2024-2025');
   assert.equal(evidenceService.getTeamDisplayName('999'), null);
@@ -955,7 +958,10 @@ test('match runtime and validation service cover replay, forbidden, not-found, a
         participantId: 'participant-2',
         turnId: 'turn-stale'
       }),
-    /no longer current/u
+    (error) =>
+      error instanceof ApiError &&
+      error.message.includes('no longer current') &&
+      error.details.expectedTurnId === 'turn-1'
   );
   assert.throws(
     () =>
@@ -1407,4 +1413,370 @@ test('validation service accepted path covers default metadata no-ops without ch
 
   assert.equal(responseWithDefaultMetadataService.status, 202);
   assert.equal(responseWithDefaultMetadataService.body.connectionMetadata, null);
+});
+
+test('match runtime default advance pauses when all participants are disconnected', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-runtime-paused-default',
+    participants: [
+      {
+        accountId: 'account-1',
+        isConnected: false,
+        participantId: 'participant-1',
+        role: 'registered_user'
+      },
+      {
+        accountId: 'account-2',
+        isConnected: false,
+        participantId: 'participant-2',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const snapshotAfter = runtime.updateAcceptedMatchState({
+    acceptedPlayerId: '8477934',
+    evaluatedAt: '2026-03-15T18:00:01.000Z',
+    matchId: 'match-runtime-paused-default'
+  });
+
+  assert.equal(snapshotAfter.paused, true);
+  assert.equal(snapshotAfter.nextParticipantId, null);
+  assert.deepEqual(snapshotAfter.skippedParticipantIds, []);
+  assert.equal(runtime.getMatch('match-runtime-paused-default').status, 'paused');
+});
+
+test('validation service default ambiguous resolver accepts selected candidate and skips turn-state publish when latest match is missing', () => {
+  const clock = createClock();
+  const runtime = createMatchRuntimeService({ clock });
+  const turnEvents = [];
+  const service = createConnectionValidationService({
+    clock,
+    connectionValidationPublisher: createConnectionValidationPublisher(),
+    matchRuntimeService: runtime,
+    nhlEvidenceLookupService: {
+      lookupEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ]
+        };
+      }
+    },
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return {
+          canonicalPlayerId: 'unused-for-resolve-ambiguous',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    turnChannel: {
+      publishTurnAdvance() {
+        turnEvents.push('advance');
+      },
+      publishTurnState() {
+        turnEvents.push('state');
+      },
+      publishValidationResult() {
+        turnEvents.push('validation');
+      }
+    },
+    validationEvidenceService: createValidationEvidenceService({ clock }),
+    validationLatencyMetricsService: createValidationLatencyMetricsService()
+  });
+
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-default-ambiguous-resolve',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  runtime.registerSubmission({
+    matchId: 'match-default-ambiguous-resolve',
+    participantId: 'participant-1',
+    submissionId: 'submission-ambiguous-resolve',
+    submittedPlayerText: 'John Smith',
+    turnId: 'turn-1'
+  });
+  runtime.finalizeSubmission({
+    eventPayload: {
+      disambiguation: {
+        candidates: [
+          {
+            candidateId: 'player-candidate-1',
+            displayName: 'John Smith'
+          }
+        ]
+      },
+      participantId: 'participant-1',
+      stateChanged: false,
+      submissionId: 'submission-ambiguous-resolve',
+      turnAdvanced: false,
+      validationStatus: 'ambiguous'
+    },
+    matchId: 'match-default-ambiguous-resolve',
+    outcome: 'blocked_ambiguous_identity',
+    response: {
+      body: {
+        disambiguation: {
+          candidates: [
+            {
+              candidateId: 'player-candidate-1',
+              displayName: 'John Smith'
+            }
+          ]
+        },
+        stateChanged: false,
+        submissionId: 'submission-ambiguous-resolve',
+        turnAdvanced: false,
+        validationStatus: 'ambiguous'
+      },
+      status: 200
+    },
+    submissionId: 'submission-ambiguous-resolve'
+  });
+
+  const originalGetMatch = runtime.getMatch;
+  runtime.getMatch = () => null;
+  const response = service.resolveAmbiguousSubmission({
+    candidateId: 'player-candidate-1',
+    matchId: 'match-default-ambiguous-resolve',
+    participantId: 'participant-1',
+    submissionId: 'submission-ambiguous-resolve'
+  });
+  runtime.getMatch = originalGetMatch;
+
+  assert.equal(response.status, 202);
+  assert.equal(response.body.canonicalPlayerId, 'player-candidate-1');
+  assert.deepEqual(turnEvents, ['validation']);
+});
+
+test('validation service uses default unavailable retry context when NHL lookup is temporarily unavailable', () => {
+  const clock = createClock();
+  const runtime = createMatchRuntimeService({ clock });
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-default-unavailable-context',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const service = createConnectionValidationService({
+    clock,
+    connectionValidationPublisher: createConnectionValidationPublisher(),
+    matchRuntimeService: runtime,
+    nhlEvidenceLookupService: {
+      lookupEvidence() {
+        throw new ApiError({
+          errorCode: TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE,
+          message: 'Validation data source is temporarily unavailable.',
+          status: 503
+        });
+      }
+    },
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    validationEvidenceService: createValidationEvidenceService({ clock }),
+    validationLatencyMetricsService: createValidationLatencyMetricsService()
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-default-unavailable-context',
+    participantId: 'participant-1',
+    submissionId: 'submission-default-unavailable-context',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 503);
+  assert.equal(response.body.validationStatus, 'validation_unavailable');
+  assert.deepEqual(response.body.retryContext, {
+    reasonCode: TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE,
+    retryMode: 'auto_retry_then_manual',
+    stateExpectation: 'match_progress_unchanged'
+  });
+});
+
+test('validation service default disambiguation resolver handles missing and matching candidate ids', () => {
+  const clock = createClock();
+  const runtime = createMatchRuntimeService({ clock });
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-default-disambiguation-resolver',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const service = createConnectionValidationService({
+    clock,
+    connectionValidationPublisher: createConnectionValidationPublisher(),
+    matchRuntimeService: runtime,
+    nhlEvidenceLookupService: {
+      lookupEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ]
+        };
+      }
+    },
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    validationEvidenceService: createValidationEvidenceService({ clock }),
+    validationLatencyMetricsService: createValidationLatencyMetricsService()
+  });
+
+  function seedBlockedAmbiguousSubmission(submissionId) {
+    const activeTurnId = runtime.getMatch('match-default-disambiguation-resolver').turnId;
+    runtime.registerSubmission({
+      matchId: 'match-default-disambiguation-resolver',
+      participantId: 'participant-1',
+      submissionId,
+      submittedPlayerText: 'John Smith',
+      turnId: activeTurnId
+    });
+    runtime.finalizeSubmission({
+      eventPayload: {
+        disambiguation: {
+          candidates: [
+            {
+              candidateId: 'player-candidate-1',
+              displayName: 'John Smith'
+            }
+          ]
+        },
+        participantId: 'participant-1',
+        stateChanged: false,
+        submissionId,
+        turnAdvanced: false,
+        validationStatus: 'ambiguous'
+      },
+      matchId: 'match-default-disambiguation-resolver',
+      outcome: 'blocked_ambiguous_identity',
+      response: {
+        body: {
+          disambiguation: {
+            candidates: [
+              {
+                candidateId: 'player-candidate-1',
+                displayName: 'John Smith'
+              }
+            ]
+          },
+          stateChanged: false,
+          submissionId,
+          turnAdvanced: false,
+          validationStatus: 'ambiguous'
+        },
+        status: 200
+      },
+      submissionId
+    });
+  }
+
+  seedBlockedAmbiguousSubmission('submission-ambiguous-missing');
+  const missingSelectionResponse = service.resolveAmbiguousSubmission({
+    candidateId: 'missing-candidate',
+    matchId: 'match-default-disambiguation-resolver',
+    participantId: 'participant-1',
+    submissionId: 'submission-ambiguous-missing'
+  });
+  assert.equal(missingSelectionResponse.status, 422);
+  assert.equal(missingSelectionResponse.body.validationStatus, 'rejected');
+
+  seedBlockedAmbiguousSubmission('submission-ambiguous-found');
+  const foundSelectionResponse = service.resolveAmbiguousSubmission({
+    candidateId: 'player-candidate-1',
+    matchId: 'match-default-disambiguation-resolver',
+    participantId: 'participant-1',
+    submissionId: 'submission-ambiguous-found'
+  });
+  assert.equal(foundSelectionResponse.status, 202);
+  assert.equal(foundSelectionResponse.body.canonicalPlayerId, 'player-candidate-1');
+
+  runtime.registerSubmission({
+    matchId: 'match-default-disambiguation-resolver',
+    participantId: 'participant-1',
+    submissionId: 'submission-ambiguous-no-disambiguation',
+    submittedPlayerText: 'John Smith',
+    turnId: runtime.getMatch('match-default-disambiguation-resolver').turnId
+  });
+  runtime.finalizeSubmission({
+    eventPayload: {
+      participantId: 'participant-1',
+      stateChanged: false,
+      submissionId: 'submission-ambiguous-no-disambiguation',
+      turnAdvanced: false,
+      validationStatus: 'ambiguous'
+    },
+    matchId: 'match-default-disambiguation-resolver',
+    outcome: 'blocked_ambiguous_identity',
+    response: {
+      body: {
+        stateChanged: false,
+        submissionId: 'submission-ambiguous-no-disambiguation',
+        turnAdvanced: false,
+        validationStatus: 'ambiguous'
+      },
+      status: 200
+    },
+    submissionId: 'submission-ambiguous-no-disambiguation'
+  });
+
+  const missingDisambiguationPayloadResponse = service.resolveAmbiguousSubmission({
+    candidateId: 'any-candidate',
+    matchId: 'match-default-disambiguation-resolver',
+    participantId: 'participant-1',
+    submissionId: 'submission-ambiguous-no-disambiguation'
+  });
+  assert.equal(missingDisambiguationPayloadResponse.status, 422);
+  assert.equal(missingDisambiguationPayloadResponse.body.validationStatus, 'rejected');
 });

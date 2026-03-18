@@ -44,6 +44,7 @@ export interface PrivateLobbySummary {
   inviteExpiresAt: string;
   inviteLink: string;
   lobbyId: string;
+  matchStartedAt?: string | null;
   participants: PrivateLobbyParticipant[];
   settings: Required<PrivateLobbySettings>;
   status: 'active' | 'expired' | 'pending';
@@ -54,6 +55,7 @@ export interface PrivateLobbyConnectPayload {
   connectedAt: string;
   hostParticipantId: string;
   lobbyId: string;
+  matchStartedAt?: string | null;
   participants: PrivateLobbyParticipant[];
   recoverable: boolean;
   status: 'active';
@@ -63,6 +65,7 @@ export interface PrivateLobbyJoinPayload {
   connectedAt: string | null;
   hostParticipantId: string;
   lobbyId: string;
+  matchStartedAt?: string | null;
   participantId: string;
   participants: PrivateLobbyParticipant[];
   settings: Required<PrivateLobbySettings>;

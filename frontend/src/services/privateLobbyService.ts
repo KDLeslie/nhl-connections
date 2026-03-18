@@ -49,6 +49,13 @@ function buildCloseEndpoint(lobbyId: string) {
   );
 }
 
+function buildStartMatchEndpoint(lobbyId: string) {
+  return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.startMatch.replace(
+    ':lobbyId',
+    encodeURIComponent(lobbyId)
+  );
+}
+
 function buildLeaveEndpoint(lobbyId: string, participantId: string) {
   return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.leaveParticipant
     .replace(':lobbyId', encodeURIComponent(lobbyId))
@@ -142,6 +149,39 @@ export async function connectPrivateLobby({
   }
 
   throw new Error('Unexpected private lobby connect response received from the server.');
+}
+
+/**
+ * Start an active private lobby match as the host.
+ */
+export async function startPrivateLobbyMatch({
+  lobbyId,
+  sessionId
+}: {
+  lobbyId: string;
+  sessionId: string;
+}): Promise<PrivateLobbyErrorResult | { kind: 'success'; lobby: PrivateLobbySummary }> {
+  const response = await postJson<PrivateLobbySummary | PrivateLobbyErrorPayload>(
+    buildStartMatchEndpoint(lobbyId),
+    {},
+    {
+      'x-session-id': sessionId
+    }
+  );
+
+  if (response.status === 200) {
+    return {
+      kind: 'success',
+      lobby: response.data as PrivateLobbySummary
+    };
+  }
+
+  const error = mapError(response.status, response.data as PrivateLobbyErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected private lobby start-match response received from the server.');
 }
 
 /**

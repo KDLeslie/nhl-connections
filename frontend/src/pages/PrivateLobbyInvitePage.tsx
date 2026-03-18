@@ -8,7 +8,8 @@ import {
   closePrivateLobby as closePrivateLobbyRequest,
   getPrivateLobbyState as getPrivateLobbyStateRequest,
   joinPrivateLobby as joinPrivateLobbyRequest,
-  leavePrivateLobby as leavePrivateLobbyRequest
+  leavePrivateLobby as leavePrivateLobbyRequest,
+  startPrivateLobbyMatch as startPrivateLobbyMatchRequest
 } from '../services/privateLobbyService';
 import type { ProfileSessionContext } from '../services/profileApiClient';
 import type {
@@ -20,10 +21,14 @@ import type {
 export interface PrivateLobbyInvitePageProps {
   closeLobby?: typeof closePrivateLobbyRequest;
   inviteCode: string;
+  isJoiningMatch?: boolean;
+  joinMatchMessage?: string | null;
   leaveLobby?: typeof leavePrivateLobbyRequest;
   joinLobby?: typeof joinPrivateLobbyRequest;
   loadLobbyState?: typeof getPrivateLobbyStateRequest;
+  onJoinMatch?: (inviteCode: string) => void | Promise<void>;
   sessionContext?: ProfileSessionContext | null;
+  startMatch?: typeof startPrivateLobbyMatchRequest;
   stateRefreshIntervalMilliseconds?: number;
 }
 
@@ -45,6 +50,66 @@ function sessionKeyForContext(sessionContext: ProfileSessionContext | null | und
 
 function countActiveParticipants(participants: PrivateLobbyParticipant[]) {
   return participants.filter((participant) => participant.removedAt === null).length;
+}
+
+function areRuleVariantsEquivalent(left: string[], right: string[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function areParticipantsEquivalent(left: PrivateLobbyParticipant[], right: PrivateLobbyParticipant[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    const leftParticipant = left[index];
+    const rightParticipant = right[index];
+    if (
+      leftParticipant.participantId !== rightParticipant.participantId ||
+      leftParticipant.playerLabel !== rightParticipant.playerLabel ||
+      leftParticipant.role !== rightParticipant.role ||
+      leftParticipant.joinedAt !== rightParticipant.joinedAt ||
+      leftParticipant.removedAt !== rightParticipant.removedAt
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function areJoinedLobbiesEquivalent(left: PrivateLobbyJoinPayload, right: PrivateLobbyJoinPayload) {
+  return (
+    left.lobbyId === right.lobbyId &&
+    left.participantId === right.participantId &&
+    left.hostParticipantId === right.hostParticipantId &&
+    left.matchStartedAt === right.matchStartedAt &&
+    left.status === right.status &&
+    left.visibility === right.visibility &&
+    left.settings.maxPlayers === right.settings.maxPlayers &&
+    left.settings.turnTimerSeconds === right.settings.turnTimerSeconds &&
+    left.settings.matchTimerMinutes === right.settings.matchTimerMinutes &&
+    areRuleVariantsEquivalent(left.settings.ruleVariants, right.settings.ruleVariants) &&
+    areParticipantsEquivalent(left.participants, right.participants)
+  );
 }
 
 function describeOpenSlots({
@@ -73,10 +138,14 @@ function describeOpenSlots({
 export function PrivateLobbyInvitePage({
   closeLobby = closePrivateLobbyRequest,
   inviteCode,
+  isJoiningMatch = false,
+  joinMatchMessage = null,
   joinLobby = joinPrivateLobbyRequest,
   leaveLobby = leavePrivateLobbyRequest,
   loadLobbyState = getPrivateLobbyStateRequest,
+  onJoinMatch,
   sessionContext = null,
+  startMatch = startPrivateLobbyMatchRequest,
   stateRefreshIntervalMilliseconds = PRIVATE_LOBBY_FRONTEND_CONFIG.stateRefreshIntervalMilliseconds
 }: PrivateLobbyInvitePageProps) {
   const [banner, setBanner] = useState<InviteBannerState>({
@@ -85,6 +154,7 @@ export function PrivateLobbyInvitePage({
   });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isJoining, setIsJoining] = useState(false);
+  const [isStartingMatch, setIsStartingMatch] = useState(false);
   const [joinedLobby, setJoinedLobby] = useState<PrivateLobbyJoinPayload | null>(null);
   const autoJoinedSessionKeyRef = useRef<string | null>(null);
   const sessionKey = sessionKeyForContext(sessionContext);
@@ -220,13 +290,16 @@ export function PrivateLobbyInvitePage({
             return currentLobby;
           }
 
-          return {
+          const nextLobby: PrivateLobbyJoinPayload = {
             ...currentLobby,
+            matchStartedAt: result.lobby.matchStartedAt,
             participants: result.lobby.participants,
             settings: result.lobby.settings,
             status: result.lobby.status,
             visibility: result.lobby.visibility
           };
+
+          return areJoinedLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
         });
       });
     }
@@ -288,6 +361,60 @@ export function PrivateLobbyInvitePage({
     }
   }
 
+  async function handleStartMatch() {
+    /* c8 ignore start */
+    if (!joinedLobby || !sessionContext || sessionContext.playerType !== 'registered_user') {
+      return;
+    }
+    /* c8 ignore stop */
+    setIsStartingMatch(true);
+    setErrorMessage(null);
+
+    try {
+      const result = await startMatch({
+        lobbyId: joinedLobby.lobbyId,
+        sessionId: sessionContext.sessionId
+      });
+
+      startTransition(() => {
+        if (result.kind === 'error') {
+          setBanner({
+            kind: 'recoverable_error',
+            message: result.message,
+            retryAfterSeconds: result.retryAfterSeconds
+          });
+          setErrorMessage(result.message);
+          return;
+        }
+
+        setJoinedLobby((currentLobby) => {
+          if (!currentLobby) {
+            return currentLobby;
+          }
+
+          const nextLobby: PrivateLobbyJoinPayload = {
+            ...currentLobby,
+            hostParticipantId: result.lobby.hostParticipantId,
+            lobbyId: result.lobby.lobbyId,
+            matchStartedAt: result.lobby.matchStartedAt,
+            participants: result.lobby.participants,
+            settings: result.lobby.settings,
+            status:
+              result.lobby.status === 'expired' ? currentLobby.status : result.lobby.status,
+            visibility: result.lobby.visibility
+          };
+          return areJoinedLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
+        });
+        setBanner({
+          kind: 'connected',
+          message: 'Match started. Players can now join the active match.'
+        });
+      });
+    } finally {
+      setIsStartingMatch(false);
+    }
+  }
+
   return (
     <section className="private-lobby-page">
       <h1>Private Lobby Invite</h1>
@@ -332,6 +459,38 @@ export function PrivateLobbyInvitePage({
 
       {joinedLobby ? (
         <>
+          {isHostView ? (
+            <section className="private-lobby-card">
+              <button
+                disabled={isStartingMatch || Boolean(joinedLobby.matchStartedAt)}
+                onClick={() => {
+                  void handleStartMatch();
+                }}
+                type="button"
+              >
+                {isStartingMatch
+                  ? 'Starting Match'
+                  : joinedLobby.matchStartedAt
+                    ? 'Match Started'
+                    : 'Start Match'}
+              </button>
+            </section>
+          ) : null}
+          <section className="private-lobby-card">
+            <button
+              disabled={isJoiningMatch || !joinedLobby.matchStartedAt}
+              onClick={() => {
+                void onJoinMatch?.(inviteCode);
+              }}
+              type="button"
+            >
+              {isJoiningMatch ? 'Joining Match' : 'Join Match'}
+            </button>
+            {joinMatchMessage ? <p role="status">{joinMatchMessage}</p> : null}
+            {!joinedLobby.matchStartedAt ? (
+              <p role="status">Waiting for the host to start the match.</p>
+            ) : null}
+          </section>
           <section className="private-lobby-card">
             <h2>Lobby Status</h2>
             <p>

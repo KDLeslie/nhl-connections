@@ -7,6 +7,7 @@ import { createPrivateLobbyCreateHandler } from './privateLobbyCreate.js';
 import { createPrivateLobbyInviteRegenerateHandler } from './privateLobbyInviteRegenerate.js';
 import { createPrivateLobbyJoinHandler } from './privateLobbyJoin.js';
 import { createPrivateLobbyRemoveParticipantHandler } from './privateLobbyRemoveParticipant.js';
+import { createPrivateLobbyStartMatchHandler } from './privateLobbyStartMatch.js';
 import { createPrivateLobbyStateHandler } from './privateLobbyState.js';
 
 /**
@@ -19,6 +20,7 @@ import { createPrivateLobbyStateHandler } from './privateLobbyState.js';
  *   privateLobbyLifecycleService: ReturnType<import('../../services/privateLobbyLifecycleService.js').createPrivateLobbyLifecycleService>,
  *   privateLobbyAccessGuard: ReturnType<import('../middleware/privateLobbyAccess.js').createPrivateLobbyAccessGuard>,
  *   privateLobbyJoinService: ReturnType<import('../../services/privateLobbyJoinService.js').createPrivateLobbyJoinService>,
+ *   privateLobbyStartService: ReturnType<import('../../services/privateLobbyStartService.js').createPrivateLobbyStartService>,
  *   privateLobbyStateService: ReturnType<import('../../services/privateLobbyStateService.js').createPrivateLobbyStateService>,
  *   lobbyRateLimitMiddleware: ReturnType<import('../middleware/lobbyRateLimit.js').createLobbyRateLimitMiddleware>,
  *   requireRole: ReturnType<import('../middleware/requireRole.js').createRequireRole>
@@ -32,6 +34,7 @@ export function createPrivateLobbyRouter({
   privateLobbyLifecycleService,
   privateLobbyAccessGuard,
   privateLobbyJoinService,
+  privateLobbyStartService,
   privateLobbyStateService,
   lobbyRateLimitMiddleware,
   requireRole
@@ -57,6 +60,9 @@ export function createPrivateLobbyRouter({
   });
   const stateHandler = createPrivateLobbyStateHandler({
     privateLobbyStateService
+  });
+  const startMatchHandler = createPrivateLobbyStartMatchHandler({
+    privateLobbyStartService
   });
   const connectHandler = createPrivateLobbyConnectHandler({
     lobbyConnectService
@@ -95,6 +101,12 @@ export function createPrivateLobbyRouter({
     '/lobbies/private/:lobbyId/participants/:participantId',
     requireJoinAccess,
     removeParticipantHandler
+  );
+  router.post(
+    '/lobbies/private/:lobbyId/start-match',
+    requireRegisteredHost,
+    mutationRateLimit,
+    startMatchHandler
   );
   router.post(
     '/lobbies/private/:lobbyId/connect',

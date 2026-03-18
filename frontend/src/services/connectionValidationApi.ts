@@ -262,7 +262,7 @@ export async function submitConnectionValidation(
     } as AcceptedValidationResult;
   }
 
-  if (response.status === 409) {
+  if (response.status === 409 || response.status === 422) {
     return {
       ...response.data,
       kind: 'rejected'

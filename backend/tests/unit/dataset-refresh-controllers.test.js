@@ -165,3 +165,46 @@ test('status controller validates missing refreshRunId values before reaching th
   assert.equal(nextErrors[0] instanceof ApiError, true);
   assert.equal(nextErrors[0].errorCode, 'missing_required_field');
 });
+
+test('start controller forwards overlap conflicts when another refresh run is still in progress', async () => {
+  const refreshErrorMapper = createRefreshErrorMapper();
+  const refreshResponseMapper = createRefreshResponseMapper();
+  const nextErrors = [];
+  const response = createResponseRecorder();
+  const startHandler = createStartDailyRefreshRunHandler({
+    refreshErrorMapper,
+    refreshResponseMapper,
+    refreshRunAuditService: {
+      createRun() {
+        throw new ApiError({
+          errorCode: 'dataset_refresh_run_in_progress',
+          message: 'Refresh run refresh-existing is still in progress.',
+          status: 409
+        });
+      }
+    },
+    scheduledDatasetRefreshJob: {
+      async run() {}
+    }
+  });
+
+  await startHandler(
+    {
+      body: {
+        scheduledStartAt: '2026-03-15T12:00:00.000Z',
+        sourceCutoffAt: '2026-03-15T12:00:00.000Z',
+        triggerType: 'scheduled'
+      },
+      headers: {
+        'x-player-role': 'admin'
+      }
+    },
+    response,
+    (error) => nextErrors.push(error)
+  );
+
+  assert.equal(nextErrors.length, 1);
+  assert.equal(nextErrors[0] instanceof ApiError, true);
+  assert.equal(nextErrors[0].status, 409);
+  assert.equal(nextErrors[0].errorCode, 'dataset_refresh_run_in_progress');
+});

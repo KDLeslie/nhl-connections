@@ -43,9 +43,11 @@ export function createJoinMatchController({
           playerIdentity: request.joinPlayer.playerIdentity
         });
         const acceptedPayload = {
+          currentPlayerId: placement.currentPlayerId ?? null,
           matchId: placement.matchSession.matchId,
           matchStatus: placement.matchStatus,
-          playerSlotId: placement.playerSlotId
+          playerSlotId: placement.playerSlotId,
+          turnId: placement.turnId ?? 'turn-1'
         };
 
         matchChannel.publish({
