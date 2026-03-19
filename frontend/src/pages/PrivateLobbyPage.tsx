@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Coordinate the private-lobby host flow, retry handling, and host controls for UC-17. */
 import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';

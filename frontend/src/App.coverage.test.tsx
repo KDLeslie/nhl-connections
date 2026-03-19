@@ -16,8 +16,10 @@ describe('App coverage guards', () => {
 
       return {
         ...ReactModule,
-        useEffect(effect: () => void) {
-          effect();
+        useEffect(effect: () => void | (() => void), dependencies?: React.DependencyList) {
+          if (Array.isArray(dependencies) && dependencies.length === 0) {
+            effect();
+          }
         }
       };
     });

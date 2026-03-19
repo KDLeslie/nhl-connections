@@ -286,6 +286,16 @@ describe('privateLobbyService', () => {
             status: 409
           }
         )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'unexpected start'
+          }),
+          {
+            status: 418
+          }
+        )
       );
 
     await expect(
@@ -327,6 +337,13 @@ describe('privateLobbyService', () => {
       message: 'Lobby is not ready.',
       retryable: false
     });
+
+    await expect(
+      startPrivateLobbyMatch({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).rejects.toThrow(/unexpected private lobby start-match response/i);
   });
 
   it('maps invite-link joins for registered and guest sessions', async () => {

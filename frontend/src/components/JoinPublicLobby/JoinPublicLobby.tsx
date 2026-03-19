@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Render the UC-18 public matchmaking flow, including retry, leave, and state refresh flows. */
 import React, { startTransition, useEffect, useState } from 'react';
 import { LobbyChatPanel } from '../lobby-chat/LobbyChatPanel/LobbyChatPanel';

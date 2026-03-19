@@ -1,7 +1,7 @@
 /* Purpose: Verify TurnSubmissionPanel idle, accepted, ambiguous, rejected, and unavailable rendering branches. */
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as turnSubmissionService from '../../services/turnSubmission';
 import { TurnSubmissionPanel } from './TurnSubmissionPanel';
 
@@ -12,6 +12,10 @@ const registeredSession = {
 };
 
 describe('TurnSubmissionPanel', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('renders idle guidance before a result exists', () => {
     render(
       <TurnSubmissionPanel
@@ -192,6 +196,67 @@ describe('TurnSubmissionPanel', () => {
         /chain-entry-2 \(position 3\)/i
       );
     });
+  });
+
+  it('renders prior occurrence details when only one prior-location field is provided', async () => {
+    const submitSpy = vi.spyOn(turnSubmissionService, 'submitTurnSubmission')
+      .mockResolvedValueOnce({
+        errors: [
+          {
+            message: 'Already used.',
+            priorChainEntryId: 'chain-entry-9',
+            reasonCode: 'duplicate_player_in_chain'
+          }
+        ],
+        kind: 'rejected',
+        stateChanged: false,
+        submissionId: 'submission-rejected-entry-only',
+        turnAdvanced: false,
+        validationStatus: 'rejected'
+      })
+      .mockResolvedValueOnce({
+        errors: [
+          {
+            message: 'Already used.',
+            priorOrderIndex: 1,
+            reasonCode: 'duplicate_player_in_chain'
+          }
+        ],
+        kind: 'rejected',
+        stateChanged: false,
+        submissionId: 'submission-rejected-order-only',
+        turnAdvanced: false,
+        validationStatus: 'rejected'
+      });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Wayne Gretzky'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-prior-occurrence')).toHaveTextContent(
+        /previously used at chain-entry-9\./i
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-prior-occurrence')).toHaveTextContent(
+        /previously used at position 2\./i
+      );
+    });
+    expect(submitSpy).toHaveBeenCalledTimes(2);
   });
 
   it('does not crash when a rejected result omits the errors array entirely', async () => {
@@ -410,5 +475,90 @@ describe('TurnSubmissionPanel', () => {
       }),
       registeredSession
     );
+  });
+
+  it('surfaces submit request errors for both Error and non-Error failures', async () => {
+    const submitSpy = vi.spyOn(turnSubmissionService, 'submitTurnSubmission')
+      .mockRejectedValueOnce(new Error('Network failure while submitting.'))
+      .mockRejectedValueOnce('non-error failure');
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Leon Draisaitl'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
+        /network failure while submitting/i
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
+        /turn submission failed unexpectedly\. please retry\./i
+      );
+    });
+    expect(submitSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('surfaces ambiguity-resolution request errors with fallback messaging', async () => {
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      disambiguation: {
+        candidates: [
+          {
+            birthYear: 1991,
+            candidateId: 'candidate-1',
+            displayName: 'John Smith',
+            position: 'C',
+            seasonLabel: '2025-2026',
+            teamDisplayName: 'Edmonton Oilers'
+          }
+        ],
+        expiresAt: '2026-03-15T18:01:00.000Z'
+      },
+      kind: 'ambiguous',
+      stateChanged: false,
+      submissionId: 'submission-ambiguous',
+      turnAdvanced: false,
+      validationStatus: 'ambiguous'
+    });
+    vi.spyOn(turnSubmissionService, 'resolveTurnSubmissionAmbiguity').mockRejectedValueOnce(
+      'resolve failed'
+    );
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'John Smith'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-ambiguity')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /john smith/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
+        /ambiguity resolution failed unexpectedly\. please retry\./i
+      );
+    });
   });
 });

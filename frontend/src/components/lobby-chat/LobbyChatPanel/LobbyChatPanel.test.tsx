@@ -692,4 +692,83 @@ describe('LobbyChatPanel', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(/unavailable right now/i);
     });
   });
+
+  it('treats equivalent realtime payloads as no-ops and updates when message fields change', async () => {
+    const eventClient = createLobbyChatEventsClient();
+    const initialMessage = {
+      clientMessageId: 'chat-1',
+      content: 'baseline content',
+      createdAt: '2026-03-16T18:00:00.000Z',
+      deliverySequence: 1,
+      lobbyId: 'LOBBY123',
+      messageId: 'message-1',
+      senderDisplayName: 'Host',
+      senderId: 'account:host'
+    };
+    const loadHistory = vi.fn().mockResolvedValue({
+      history: {
+        historyLimit: 50,
+        lobbyId: 'LOBBY123',
+        messages: [initialMessage]
+      },
+      kind: 'success'
+    });
+
+    render(
+      <LobbyChatPanel
+        eventClient={eventClient}
+        loadHistory={loadHistory}
+        lobbyId="LOBBY123"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('baseline content')).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      eventClient.publish({
+        lobbyId: 'LOBBY123',
+        message: initialMessage,
+        type: 'lobby.chat.message'
+      });
+    });
+    expect(screen.getAllByText('baseline content')).toHaveLength(1);
+
+    await act(async () => {
+      eventClient.publish({
+        lobbyId: 'LOBBY123',
+        message: {
+          ...initialMessage,
+          content: 'edited content'
+        },
+        type: 'lobby.chat.message'
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByText('edited content')).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      eventClient.publish({
+        historyLimit: 50,
+        lobbyId: 'LOBBY123',
+        messages: [
+          {
+            ...initialMessage,
+            content: 'edited content'
+          }
+        ],
+        type: 'lobby.chat.history'
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('edited content')).toBeInTheDocument();
+    });
+  });
 });

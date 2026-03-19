@@ -183,6 +183,27 @@ describe('JoinPublicLobby', () => {
         }
       }
     }));
+
+    await user.click(screen.getByRole('button', { name: /leave public lobby/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('public-lobby-assignment')).not.toBeInTheDocument();
+    });
+
+    await user.selectOptions(screen.getByLabelText(/preferred lobby size/i), 'default');
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+    await waitFor(() => {
+      expect(joinLobby).toHaveBeenCalledTimes(3);
+    });
+    expect(joinLobby).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      preferences: {
+        region: 'ca-central',
+        settings: {
+          maxPlayers: 2,
+          ruleVariants: ['captains_pick'],
+          timerRules: 'standard'
+        }
+      }
+    }));
   });
 
   it('refreshes the lobby snapshot while assigned so existing players see new arrivals', async () => {

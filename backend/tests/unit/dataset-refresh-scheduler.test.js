@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   computeMostRecentSlotAtOrBefore,
-  createExternalDatasetRefreshScheduler
+  createExternalDatasetRefreshScheduler,
+  formatSchedulerLogMessage
 } from '../../src/jobs/datasetRefresh/externalDatasetRefreshScheduler.js';
 
 function createJsonResponse(status, payload) {
@@ -38,6 +39,37 @@ test('scheduler computes daily slots at fixed UTC hour boundaries', () => {
       triggerHourUtc: 9
     }).toISOString(),
     '2026-03-15T09:00:00.000Z'
+  );
+});
+
+test('scheduler uses the default clock fallback when no clock is provided', () => {
+  const scheduler = createExternalDatasetRefreshScheduler({
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 1000,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    logger: createNoopLogger()
+  });
+
+  const nextSlotIso = scheduler.getNextScheduledSlotIso();
+  assert.equal(Number.isNaN(Date.parse(nextSlotIso)), false);
+});
+
+test('scheduler log formatter supports plain and detailed messages', () => {
+  assert.equal(
+    formatSchedulerLogMessage('plain message'),
+    'plain message'
+  );
+  assert.equal(
+    formatSchedulerLogMessage('detailed message', {
+      attempt: 2
+    }),
+    'detailed message {"attempt":2}'
   );
 });
 
@@ -162,6 +194,102 @@ test('scheduler retries trigger failures with backoff and alerts after retry exh
   assert.deepEqual(delays, [1000, 2000]);
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].eventType, 'refresh_trigger_failed_after_retries');
+});
+
+test('scheduler default waiter executes during retry backoff', async () => {
+  let fetchCount = 0;
+  const scheduler = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-16T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 2,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 0,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () => {
+      fetchCount += 1;
+      if (fetchCount === 1) {
+        throw new Error('transient network error');
+      }
+      return createJsonResponse(409, {
+        errorCode: 'dataset_refresh_slot_already_started'
+      });
+    },
+    logger: createNoopLogger()
+  });
+
+  await scheduler.runTickNow();
+
+  assert.equal(fetchCount, 2);
+});
+
+test('scheduler covers non-retryable message mapping and missing logger.error branch', async () => {
+  const jsonMessageAlerts = [];
+  const schedulerWithJsonMessage = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-16T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 1000,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () =>
+      createJsonResponse(400, {
+        message: 'json error message'
+      }),
+    logger: createNoopLogger(),
+    notifyAlert: (alert) => {
+      jsonMessageAlerts.push(alert);
+    }
+  });
+
+  await schedulerWithJsonMessage.runTickNow();
+  assert.equal(jsonMessageAlerts.length, 1);
+  assert.equal(jsonMessageAlerts[0].message.includes('json error message'), true);
+
+  const httpFallbackAlerts = [];
+  const schedulerWithHttpFallback = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-17T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 1000,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () => ({
+      ok: false,
+      status: 400,
+      async text() {
+        return undefined;
+      }
+    }),
+    logger: {
+      info() {},
+      warn() {}
+    },
+    notifyAlert: (alert) => {
+      httpFallbackAlerts.push(alert);
+    }
+  });
+
+  await schedulerWithHttpFallback.runTickNow();
+  assert.equal(httpFallbackAlerts.length, 1);
+  assert.equal(httpFallbackAlerts[0].message.includes('HTTP 400'), true);
 });
 
 test('scheduler alerts when a triggered run finishes with a terminal failed status', async () => {

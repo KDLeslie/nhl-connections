@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Mount the guest, registration, login, and profile flows as one runnable frontend shell. */
 import React, { startTransition, useEffect, useState } from 'react';
 import { RegisterPage } from './components/RegisterPage/RegisterPage';

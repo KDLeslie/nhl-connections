@@ -57,6 +57,13 @@ function createDefaultWaiter() {
     });
 }
 
+export function formatSchedulerLogMessage(message, details = undefined) {
+  if (details === undefined) {
+    return message;
+  }
+  return `${message} ${JSON.stringify(details)}`;
+}
+
 /**
  * Return the most recent 09:00 UTC-style slot at or before the current time.
  * @param {{ now: Date, triggerHourUtc: number }} options
@@ -101,15 +108,15 @@ export function createExternalDatasetRefreshScheduler({
   let lastHandledSlotIso = null;
 
   function logInfo(message, details = undefined) {
-    logger.info?.(details ? `${message} ${JSON.stringify(details)}` : message);
+    logger.info?.(formatSchedulerLogMessage(message, details));
   }
 
   function logWarn(message, details = undefined) {
-    logger.warn?.(details ? `${message} ${JSON.stringify(details)}` : message);
+    logger.warn?.(formatSchedulerLogMessage(message, details));
   }
 
   function logError(message, details = undefined) {
-    logger.error?.(details ? `${message} ${JSON.stringify(details)}` : message);
+    logger.error?.(formatSchedulerLogMessage(message, details));
   }
 
   async function emitAlert({ eventType, message, slotIso }) {

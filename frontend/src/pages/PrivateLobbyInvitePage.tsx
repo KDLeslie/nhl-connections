@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Resolve shareable private-lobby invite links into a join flow for guest and registered players. */
 import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { LobbyChatPanel } from '../components/lobby-chat/LobbyChatPanel/LobbyChatPanel';

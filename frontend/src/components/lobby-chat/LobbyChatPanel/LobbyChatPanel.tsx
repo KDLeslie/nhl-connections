@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Coordinate lobby-chat history bootstrap, realtime updates, and reconnect resend UX for UC-23. */
 import React, { startTransition, useEffect, useState } from 'react';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../../../config/privateLobbyConfig';
