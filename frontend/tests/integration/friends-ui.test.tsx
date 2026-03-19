@@ -1,6 +1,6 @@
 /* Purpose: Verify the UC-21 friends panel coordinates summary loading, search, request, response, removal, and recovery flows. */
 import React from 'react';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FriendsPanel } from '../../src/components/friends/FriendsPanel';
