@@ -525,6 +525,77 @@ test('live NHL source ingestion supports direct game arrays, gameId fallback, an
   assert.equal(fetched.length, 1);
 });
 
+test('live NHL source ingestion reads skaters from playerByGameStats while preserving team metadata', async () => {
+  const client = createSourceIngestionClient({
+    config: {
+      webApiBaseUrl: 'https://api-web.nhle.com'
+    },
+    fetchImplementation: async (url) => {
+      if (url.endsWith('/v1/schedule/2026-03-15')) {
+        return {
+          ok: true,
+          json: async () => ({
+            games: [
+              {
+                gameState: 'OFF',
+                gameType: 2,
+                id: 2025027770,
+                season: 20252026,
+                startTimeUTC: '2026-03-15T03:00:00.000Z'
+              }
+            ]
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/gamecenter/2025027770/boxscore')) {
+        return {
+          ok: true,
+          json: async () => ({
+            awayTeam: {
+              id: 16
+            },
+            homeTeam: {
+              id: 22
+            },
+            playerByGameStats: {
+              awayTeam: {
+                forwards: [
+                  {
+                    playerId: 9200001
+                  }
+                ]
+              },
+              homeTeam: {
+                defense: [
+                  {
+                    playerId: 9200002
+                  },
+                  {
+                    playerId: 9200003
+                  }
+                ]
+              }
+            }
+          })
+        };
+      }
+
+      throw new Error(`Unexpected URL: ${url}`);
+    }
+  });
+
+  const fetched = await client.fetchEligibleChanges({
+    sinceCutoffAt: '2026-03-15T00:00:00.000Z',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+
+  assert.equal(fetched.length, 1);
+  assert.equal(fetched[0].playerAId, '9200002');
+  assert.equal(fetched[0].playerBId, '9200003');
+  assert.equal(fetched[0].supportingTeamId, '22');
+});
+
 test('refresh retry policy retries operations and failure classifier maps all supported outcomes', async () => {
   const refreshRetryPolicy = createRefreshRetryPolicy({
     maxFetchRetries: 3

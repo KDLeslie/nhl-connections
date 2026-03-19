@@ -13,7 +13,7 @@ For a full beginner walkthrough, use:
 - Caddy reverse proxy in front of frontend/backend
 - Public internet + local access
 - Auto deploy from GitHub is supported through a self-hosted GitHub Actions runner
-- Deploy only after `CI Checks` succeeds on `production`
+- Auto deploy on push to `production` (manual dispatch also supported)
 - Short deployment downtime is acceptable
 - Scheduler alert recipients remain editable by env var
 - Rollback is manual
@@ -60,19 +60,25 @@ docker compose -f docker-compose.production.yml up -d --build
 docker compose -f docker-compose.production.yml ps
 ```
 
+Neo4j Browser is exposed for local-host access only:
+
+- `http://localhost:7474`
+
 ## Auto Deploy (GitHub -> Local Machine)
 
 Auto deploy is implemented using a self-hosted runner on your local machine.
 
 Workflow:
 
-1. `CI Checks` passes on `production`
+1. Push to `production` (or run `Deploy Production` manually)
 2. `Deploy Production` runs on self-hosted runner
 3. Runner executes:
    - `git fetch --all --prune`
    - `git checkout production`
    - `git pull --ff-only origin production`
    - `docker compose -f docker-compose.production.yml up -d --build`
+
+Recommended safeguard: keep branch protection on `production` and require `CI Checks` before merge/push.
 
 Optional repo variable:
 
