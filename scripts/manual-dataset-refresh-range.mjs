@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createApp } from '../backend/src/api/server.js';
 
 const TERMINAL_FAILURE_STATUSES = new Set(['failed_fetch', 'failed_integrity']);
@@ -19,6 +20,7 @@ function printUsage() {
     'Optional:',
     '  --env-file <path>   Env file to load first (default: deploy/production/backend.env)',
     '  --sqlite-path <p>   Override SQLite database path used by this host-run script',
+    '  --neo4j-uri <uri>   Override Neo4j URI used by this host-run script',
     '  --wait-ms <ms>      Wait time when another refresh is in progress (default: 1000)',
     '  --max-wait <count>  Max retries while waiting for active refresh to finish (default: 60)',
     '  --help              Show help'
@@ -126,6 +128,61 @@ function resolveHostSqlitePath(sqlitePath) {
   const basename = path.basename(trimmed);
   const fileName = basename.includes('.') ? basename : 'registration.sqlite';
   return path.resolve(process.cwd(), `ops-data/sqlite/${fileName}`);
+}
+
+function resolveNeo4jContainerIp() {
+  try {
+    const containerId = execFileSync(
+      'docker',
+      ['compose', '-f', 'docker-compose.production.yml', 'ps', '-q', 'neo4j'],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore']
+      }
+    ).trim();
+    if (containerId.length === 0) {
+      return null;
+    }
+
+    const ipAddress = execFileSync(
+      'docker',
+      ['inspect', '-f', '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}', containerId],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore']
+      }
+    ).trim();
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/u.test(ipAddress)) {
+      return null;
+    }
+    return ipAddress;
+  } catch {
+    return null;
+  }
+}
+
+function resolveHostNeo4jUri(neo4jUri) {
+  const fallback = 'bolt://127.0.0.1:7687';
+  if (typeof neo4jUri !== 'string' || neo4jUri.trim().length === 0) {
+    return fallback;
+  }
+
+  try {
+    const parsed = new URL(neo4jUri.trim());
+    const protocol = parsed.protocol.toLowerCase();
+    if (protocol === 'neo4j:') {
+      parsed.protocol = 'bolt:';
+    }
+    if (parsed.hostname === 'neo4j') {
+      parsed.hostname = resolveNeo4jContainerIp() ?? '127.0.0.1';
+    }
+    const port = parsed.port.length > 0 ? parsed.port : '7687';
+    return `${parsed.protocol}//${parsed.hostname}:${port}`;
+  } catch {
+    return neo4jUri.trim();
+  }
 }
 
 function sleep(milliseconds) {
@@ -301,7 +358,14 @@ async function run() {
   const resolvedSqlitePath = resolveHostSqlitePath(
     sqlitePathFromArgs ?? process.env.SQLITE_DB_PATH
   );
+  const neo4jUriFromArgs = args.get('neo4j-uri')
+    ? String(args.get('neo4j-uri')).trim()
+    : null;
+  const resolvedNeo4jUri = resolveHostNeo4jUri(
+    neo4jUriFromArgs ?? process.env.GRAPH_NEO4J_URI
+  );
   process.env.SQLITE_DB_PATH = resolvedSqlitePath;
+  process.env.GRAPH_NEO4J_URI = resolvedNeo4jUri;
 
   const waitMs = parsePositiveInteger(args.get('wait-ms'), 1000);
   const maxWaitAttempts = parsePositiveInteger(args.get('max-wait'), 60);
@@ -310,6 +374,7 @@ async function run() {
   console.log(`Starting manual ingestion for ${allDays.length} day(s): ${startRaw} -> ${endRaw}`);
   console.log(`Env file: ${envFilePath}`);
   console.log(`SQLite path: ${resolvedSqlitePath}`);
+  console.log(`Neo4j URI: ${resolvedNeo4jUri}`);
   console.log('Mode: historical backfill (date-window ingestion independent of active cutoff)');
 
   const app = createApp();
