@@ -92,7 +92,7 @@ nano deploy/production/neo4j.env
 Set minimum required values:
 
 1. `GRAPH_NEO4J_PASSWORD` in backend env
-2. Matching `NEO4J_PASSWORD` and `NEO4J_AUTH` in neo4j env
+2. Matching password inside `NEO4J_AUTH` in neo4j env (`NEO4J_AUTH=neo4j/<same-password>`)
 3. `DATASET_REFRESH_INTERNAL_CALLER_SECRET` strong random value
 4. `PRIVATE_LOBBY_INVITE_BASE_URL`
    - if HTTP first: `http://<your-public-ip-or-domain>/lobbies`
