@@ -18,6 +18,7 @@ function printUsage() {
     '',
     'Optional:',
     '  --env-file <path>   Env file to load first (default: deploy/production/backend.env)',
+    '  --sqlite-path <p>   Override SQLite database path used by this host-run script',
     '  --wait-ms <ms>      Wait time when another refresh is in progress (default: 1000)',
     '  --max-wait <count>  Max retries while waiting for active refresh to finish (default: 60)',
     '  --help              Show help'
@@ -109,6 +110,22 @@ function loadEnvFileIntoProcess(filePath) {
       process.env[key] = value;
     }
   });
+}
+
+function resolveHostSqlitePath(sqlitePath) {
+  if (typeof sqlitePath !== 'string' || sqlitePath.trim().length === 0) {
+    return path.resolve(process.cwd(), 'ops-data/sqlite/registration.sqlite');
+  }
+
+  const trimmed = sqlitePath.trim();
+  const isContainerPath = trimmed === '/data/sqlite' || trimmed.startsWith('/data/sqlite/');
+  if (!isContainerPath) {
+    return trimmed;
+  }
+
+  const basename = path.basename(trimmed);
+  const fileName = basename.includes('.') ? basename : 'registration.sqlite';
+  return path.resolve(process.cwd(), `ops-data/sqlite/${fileName}`);
 }
 
 function sleep(milliseconds) {
@@ -278,6 +295,13 @@ async function run() {
     ? path.resolve(String(args.get('env-file')))
     : path.resolve(process.cwd(), 'deploy/production/backend.env');
   loadEnvFileIntoProcess(envFilePath);
+  const sqlitePathFromArgs = args.get('sqlite-path')
+    ? path.resolve(String(args.get('sqlite-path')))
+    : null;
+  const resolvedSqlitePath = resolveHostSqlitePath(
+    sqlitePathFromArgs ?? process.env.SQLITE_DB_PATH
+  );
+  process.env.SQLITE_DB_PATH = resolvedSqlitePath;
 
   const waitMs = parsePositiveInteger(args.get('wait-ms'), 1000);
   const maxWaitAttempts = parsePositiveInteger(args.get('max-wait'), 60);
@@ -285,6 +309,7 @@ async function run() {
 
   console.log(`Starting manual ingestion for ${allDays.length} day(s): ${startRaw} -> ${endRaw}`);
   console.log(`Env file: ${envFilePath}`);
+  console.log(`SQLite path: ${resolvedSqlitePath}`);
   console.log('Mode: historical backfill (date-window ingestion independent of active cutoff)');
 
   const app = createApp();
