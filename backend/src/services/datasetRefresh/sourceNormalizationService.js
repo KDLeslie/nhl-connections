@@ -15,9 +15,18 @@ function normalizeRelationshipId(record) {
     playerIds[1],
     record.supportingTeamId.trim(),
     record.supportingSeasonLabel.trim(),
-    record.supportingGameId.trim(),
     record.supportingGameType.trim()
   ].join('::');
+}
+
+function normalizeOptionalName(record, ...fieldNames) {
+  for (const fieldName of fieldNames) {
+    if (typeof record?.[fieldName] === 'string' && record[fieldName].trim().length > 0) {
+      return record[fieldName].trim();
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -47,10 +56,15 @@ export function createSourceNormalizationService() {
           throw error;
         }
 
+        const playerADisplayName = normalizeOptionalName(record, 'playerADisplayName', 'playerAName');
+        const playerBDisplayName = normalizeOptionalName(record, 'playerBDisplayName', 'playerBName');
+
         return {
           changedAt: record.changedAt.trim(),
           playerAId: record.playerAId.trim(),
+          ...(playerADisplayName ? { playerADisplayName } : {}),
           playerBId: record.playerBId.trim(),
+          ...(playerBDisplayName ? { playerBDisplayName } : {}),
           relationshipId: normalizeRelationshipId(record),
           removed: record.removed === true,
           supportingGameId: record.supportingGameId.trim(),
@@ -62,4 +76,3 @@ export function createSourceNormalizationService() {
     }
   };
 }
-

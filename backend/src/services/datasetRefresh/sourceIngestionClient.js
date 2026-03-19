@@ -44,6 +44,64 @@ function dedupeById(records, keyName) {
   return [...deduped.values()];
 }
 
+function resolvePlayerId(player) {
+  const candidate = [
+    player?.playerId,
+    player?.id,
+    player?.personId
+  ].find((value) => value !== null && typeof value !== 'undefined');
+  return String(candidate ?? '').trim();
+}
+
+function resolveLocalizedText(value) {
+  if (typeof value === 'string' && value.trim().length > 0) {
+    return value.trim();
+  }
+
+  if (value && typeof value === 'object') {
+    const keyedValue = ['default', 'en', 'fr']
+      .map((key) => value?.[key])
+      .find((candidate) => typeof candidate === 'string' && candidate.trim().length > 0);
+    if (keyedValue) {
+      return keyedValue.trim();
+    }
+  }
+
+  return '';
+}
+
+function resolvePlayerDisplayName(player) {
+  const directName = resolveLocalizedText(player?.name);
+  if (directName.length > 0) {
+    return directName;
+  }
+
+  const firstName = resolveLocalizedText(player?.firstName);
+  const lastName = resolveLocalizedText(player?.lastName);
+  if (firstName.length > 0 || lastName.length > 0) {
+    return `${firstName} ${lastName}`.trim();
+  }
+
+  return '';
+}
+
+function normalizeTeamPlayer(player) {
+  if (!player || typeof player !== 'object') {
+    return null;
+  }
+
+  const playerId = resolvePlayerId(player);
+  if (playerId.length === 0) {
+    return null;
+  }
+
+  const displayName = resolvePlayerDisplayName(player);
+  return {
+    playerId,
+    ...(displayName.length > 0 ? { displayName } : {})
+  };
+}
+
 /* c8 ignore next */
 function extractGamesFromSchedule(payload) {
   const weekGames = Array.isArray(payload?.gameWeek)
@@ -94,6 +152,7 @@ function extractPlayerCollections(team) {
 function extractTeamPlayers(team) {
   return dedupeById(
     extractPlayerCollections(team)
+      .map(normalizeTeamPlayer)
       .filter((player) => player && typeof player === 'object'),
     'playerId'
   );
@@ -151,11 +210,18 @@ function isCompletedEligibleGame(game, sourceCutoffAt) {
 
 /* c8 ignore next */
 function buildLiveSourceRecord({ changedAt, game, playerAId, playerBId, team }) {
+  const playerAIdText = String(playerAId?.playerId ?? '').trim();
+  const playerBIdText = String(playerBId?.playerId ?? '').trim();
+  const playerADisplayName = String(playerAId?.displayName ?? '').trim();
+  const playerBDisplayName = String(playerBId?.displayName ?? '').trim();
+
   return {
     availableAt: changedAt,
     changedAt,
-    playerAId: String(playerAId).trim(),
-    playerBId: String(playerBId).trim(),
+    playerAId: playerAIdText,
+    ...(playerADisplayName.length > 0 ? { playerADisplayName } : {}),
+    playerBId: playerBIdText,
+    ...(playerBDisplayName.length > 0 ? { playerBDisplayName } : {}),
     removed: false,
     supportingGameId: String(game?.id ?? game?.gameId ?? '').trim(),
     supportingGameType:
@@ -329,8 +395,8 @@ export function createSourceIngestionClient({
                 buildLiveSourceRecord({
                   changedAt,
                   game,
-                  playerAId: players[leftIndex]?.playerId,
-                  playerBId: players[rightIndex]?.playerId,
+                  playerAId: players[leftIndex],
+                  playerBId: players[rightIndex],
                   team: teamForMetadata
                 })
               );

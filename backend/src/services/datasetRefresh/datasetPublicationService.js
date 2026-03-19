@@ -1,5 +1,7 @@
 /* Purpose: Publish validated UC-38 datasets safely or preserve the last known good fallback when blocked. */
 
+import { createCanonicalPlayerRecord } from '../../models/canonical-player-record.js';
+import { normalizePlayerName } from '../../models/normalized-player-record.js';
 import { createTeammateRelationshipRecord } from '../../models/teammate-relationship-record.js';
 
 function mapSnapshotRecordToRelationship({ datasetVersionId, occurredAt, snapshotRecord }) {
@@ -16,6 +18,36 @@ function mapSnapshotRecordToRelationship({ datasetVersionId, occurredAt, snapsho
     supportingSeasonLabel: snapshotRecord.supportingSeasonLabel,
     supportingTeamId: snapshotRecord.supportingTeamId
   });
+}
+
+function normalizeOptionalDisplayName(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const normalized = value.trim();
+  return normalized.length > 0 ? normalized : null;
+}
+
+function scoreDisplayName(displayName, playerId) {
+  if (!displayName) {
+    return 0;
+  }
+
+  return displayName === String(playerId).trim() ? 1 : 2;
+}
+
+function chooseDisplayName(existingName, incomingName, playerId) {
+  const normalizedExisting = normalizeOptionalDisplayName(existingName);
+  const normalizedIncoming = normalizeOptionalDisplayName(incomingName);
+  const existingScore = scoreDisplayName(normalizedExisting, playerId);
+  const incomingScore = scoreDisplayName(normalizedIncoming, playerId);
+
+  if (incomingScore > existingScore) {
+    return normalizedIncoming;
+  }
+
+  return normalizedExisting;
 }
 
 /**
@@ -56,12 +88,73 @@ export function createDatasetPublicationService({
       });
 
       if (playerRelationshipRepository) {
+        const occurredAt = publishedDataset.publishedAt;
+        const playersById = new Map();
+        publishedDataset.relationshipSnapshot.forEach((snapshotRecord) => {
+          const pairs = [
+            {
+              canonicalPlayerId: snapshotRecord.playerAId,
+              displayName: snapshotRecord.playerADisplayName
+            },
+            {
+              canonicalPlayerId: snapshotRecord.playerBId,
+              displayName: snapshotRecord.playerBDisplayName
+            }
+          ];
+
+          pairs.forEach(({ canonicalPlayerId, displayName }) => {
+            const playerId = String(canonicalPlayerId ?? '').trim();
+            if (playerId.length === 0) {
+              return;
+            }
+
+            const current = playersById.get(playerId) ?? {
+              canonicalPlayerId: playerId,
+              displayName: null
+            };
+            playersById.set(playerId, {
+              ...current,
+              displayName: chooseDisplayName(current.displayName, displayName, playerId)
+            });
+          });
+        });
+
+        playersById.forEach((snapshotPlayer) => {
+          if (!snapshotPlayer.displayName) {
+            return;
+          }
+
+          const existingPlayer = playerRelationshipRepository.findCanonicalPlayer(
+            snapshotPlayer.canonicalPlayerId
+          );
+          const displayName = chooseDisplayName(
+            existingPlayer?.displayName,
+            snapshotPlayer.displayName,
+            snapshotPlayer.canonicalPlayerId
+          );
+          if (!displayName) {
+            return;
+          }
+
+          playerRelationshipRepository.upsertCanonicalPlayer(
+            createCanonicalPlayerRecord({
+              canonicalPlayerId: snapshotPlayer.canonicalPlayerId,
+              displayName,
+              lastGraphWriteAt: occurredAt,
+              lastSourceUpdateAt: occurredAt,
+              normalizedName: normalizePlayerName(displayName),
+              sourceAttributes: existingPlayer?.sourceAttributes ?? {},
+              status: existingPlayer?.status ?? 'active'
+            })
+          );
+        });
+
         playerRelationshipRepository.replaceActiveRelationships({
-          occurredAt: publishedDataset.publishedAt,
+          occurredAt,
           relationshipRecords: publishedDataset.relationshipSnapshot.map((snapshotRecord) =>
             mapSnapshotRecordToRelationship({
               datasetVersionId: publishedDataset.datasetVersionId,
-              occurredAt: publishedDataset.publishedAt,
+              occurredAt,
               snapshotRecord
             })
           )

@@ -203,6 +203,8 @@ test('source ingestion filters by cutoff, supports live NHL payloads, and source
   assert.equal(liveFetched.length, 1);
   assert.equal(liveFetched[0].supportingGameId, '2025021042');
   assert.equal(liveFetched[0].supportingTeamId, '22');
+  assert.equal(liveFetched[0].playerADisplayName, 'Connor McDavid');
+  assert.equal(liveFetched[0].playerBDisplayName, 'Leon Draisaitl');
 
   assert.throws(
     () => sourceNormalizationService.normalizeRecords({}),
@@ -234,6 +236,19 @@ test('source ingestion filters by cutoff, supports live NHL payloads, and source
     })
   ]);
   assert.equal(normalized[0].removed, true);
+  assert.equal(normalized[0].relationshipId, '8477934::8478402::22::2025-2026::regular_season');
+  const normalizedDuplicateContextRecords = sourceNormalizationService.normalizeRecords([
+    createSourceRecord({
+      supportingGameId: '2025021111'
+    }),
+    createSourceRecord({
+      supportingGameId: '2025022222'
+    })
+  ]);
+  assert.equal(
+    normalizedDuplicateContextRecords[0].relationshipId,
+    normalizedDuplicateContextRecords[1].relationshipId
+  );
 });
 
 test('live NHL source ingestion covers bootstrap lookbacks, nested roster payloads, and error branches', async () => {
@@ -867,6 +882,47 @@ test('candidate dataset service removes records from the inherited snapshot and 
 
   assert.equal(candidate.integrityStatus, 'failed');
   assert.deepEqual(candidate.relationshipSnapshot, []);
+});
+
+test('candidate dataset service consolidates per-game duplicates into one context-level relationship', () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+  datasetVersionRepository.seedPublishedDataset({
+    datasetVersionId: 'dataset-candidate-dedupe-base',
+    publishedAt: '2026-03-15T00:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-base',
+    relationshipSnapshot: [
+      createSourceRecord({
+        supportingGameId: '2025021001'
+      }),
+      createSourceRecord({
+        supportingGameId: '2025021002'
+      })
+    ],
+    sourceCutoffAt: '2026-03-15T00:00:00.000Z',
+    stalenessDeadlineAt: '2026-03-16T00:00:00.000Z'
+  });
+
+  const candidateDatasetService = createCandidateDatasetService({
+    clock,
+    datasetVersionRepository
+  });
+
+  const candidate = candidateDatasetService.createCandidateDataset({
+    normalizedRecords: [],
+    refreshRunId: 'refresh-candidate-dedupe',
+    sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+    sourceWindowStartAt: '2026-03-15T00:00:00.000Z'
+  });
+
+  assert.equal(candidate.relationshipSnapshot.length, 1);
+  assert.equal(
+    candidate.relationshipSnapshot[0].relationshipId,
+    '8477934::8478402::22::2025-2026::regular_season'
+  );
 });
 
 test('player relationship repository can replace the active snapshot with defaulted relationship metadata', () => {
