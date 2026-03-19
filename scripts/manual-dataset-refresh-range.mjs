@@ -1,15 +1,11 @@
 #!/usr/bin/env node
-/* Purpose: Trigger spec-compliant UC-38 manual dataset refresh runs for an inclusive UTC date range. */
+/* Purpose: Backfill UC-38 dataset refresh data for any inclusive UTC date range without waiting for scheduler ticks. */
 
-import fs from 'node:fs'
-import path from 'node:path'
+import fs from 'node:fs';
+import path from 'node:path';
+import { createApp } from '../backend/src/api/server.js';
 
-const TERMINAL_RUN_STATUSES = new Set([
-  'published',
-  'completed_no_change',
-  'failed_fetch',
-  'failed_integrity'
-])
+const TERMINAL_FAILURE_STATUSES = new Set(['failed_fetch', 'failed_integrity']);
 
 function printUsage() {
   console.log([
@@ -21,339 +17,331 @@ function printUsage() {
     '  --end <date>        Inclusive UTC end date (YYYY-MM-DD)',
     '',
     'Optional:',
-    '  --base-url <url>    Base URL for API calls (default: http://127.0.0.1)',
-    '  --env-file <path>   Env file containing DATASET_REFRESH_INTERNAL_CALLER_SECRET',
-    '  --poll-ms <ms>      Status poll interval in ms (default: 1000)',
-    '  --timeout-ms <ms>   Per-day status wait timeout in ms (default: 120000)',
+    '  --env-file <path>   Env file to load first (default: deploy/production/backend.env)',
+    '  --wait-ms <ms>      Wait time when another refresh is in progress (default: 1000)',
+    '  --max-wait <count>  Max retries while waiting for active refresh to finish (default: 60)',
     '  --help              Show help'
-  ].join('\n'))
-}
-
-function normalizeBaseUrl(value) {
-  return String(value ?? '').trim().replace(/\/+$/u, '')
+  ].join('\n'));
 }
 
 function parsePositiveInteger(value, fallback) {
-  const parsed = Number.parseInt(String(value ?? ''), 10)
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
+  const parsed = Number.parseInt(String(value ?? ''), 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function parseCliArgs(argv) {
-  const options = new Map()
+  const options = new Map();
   for (let index = 0; index < argv.length; index += 1) {
-    const token = argv[index]
+    const token = argv[index];
     if (!token.startsWith('--')) {
-      continue
+      continue;
     }
-    const key = token.slice(2)
-    const value = argv[index + 1]?.startsWith('--') ? undefined : argv[index + 1]
-    if (value !== undefined) {
-      options.set(key, value)
-      index += 1
-      continue
+    const key = token.slice(2);
+    const nextToken = argv[index + 1];
+    const hasValue = typeof nextToken === 'string' && !nextToken.startsWith('--');
+    options.set(key, hasValue ? nextToken : true);
+    if (hasValue) {
+      index += 1;
     }
-    options.set(key, true)
   }
-  return options
+  return options;
 }
 
 function parseUtcDate(dateString, fieldName) {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(dateString)) {
-    throw new Error(`${fieldName} must use YYYY-MM-DD format.`)
+    throw new Error(`${fieldName} must use YYYY-MM-DD format.`);
   }
-  const parsed = new Date(`${dateString}T00:00:00.000Z`)
+  const parsed = new Date(`${dateString}T00:00:00.000Z`);
   if (Number.isNaN(parsed.getTime())) {
-    throw new Error(`${fieldName} must be a valid calendar date.`)
+    throw new Error(`${fieldName} must be a valid calendar date.`);
   }
-  return parsed
+  return parsed;
 }
 
-function formatDayEndIso(datePart) {
-  return `${datePart}T23:59:59.999Z`
+function formatStartOfDayIso(datePart) {
+  return `${datePart}T00:00:00.000Z`;
+}
+
+function formatEndOfDayIso(datePart) {
+  return `${datePart}T23:59:59.999Z`;
+}
+
+function toIsoOneMillisecondBefore(isoTimestamp) {
+  return new Date(Date.parse(isoTimestamp) - 1).toISOString();
 }
 
 function* iterateUtcDatePartsInclusive(startDate, endDate) {
-  const cursor = new Date(startDate)
-  const finish = endDate.getTime()
+  const cursor = new Date(startDate);
+  const finish = endDate.getTime();
   while (cursor.getTime() <= finish) {
-    yield cursor.toISOString().slice(0, 10)
-    cursor.setUTCDate(cursor.getUTCDate() + 1)
+    yield cursor.toISOString().slice(0, 10);
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
 }
 
 function parseEnvFile(filePath) {
   if (!filePath || !fs.existsSync(filePath)) {
-    return {}
+    return {};
   }
 
-  const parsed = {}
-  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/u)
+  const parsed = {};
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/u);
   lines.forEach((line) => {
-    const trimmed = line.trim()
+    const trimmed = line.trim();
     if (trimmed.length === 0 || trimmed.startsWith('#')) {
-      return
+      return;
     }
-    const separatorIndex = trimmed.indexOf('=')
+    const separatorIndex = trimmed.indexOf('=');
     if (separatorIndex < 0) {
-      return
+      return;
     }
-    const key = trimmed.slice(0, separatorIndex).trim()
-    const value = trimmed.slice(separatorIndex + 1).trim()
-    parsed[key] = value
-  })
-  return parsed
+    const key = trimmed.slice(0, separatorIndex).trim();
+    const value = trimmed.slice(separatorIndex + 1).trim();
+    parsed[key] = value;
+  });
+  return parsed;
 }
 
-function resolveSecret({ envFilePath }) {
-  const envFromFile = parseEnvFile(envFilePath)
-  const secret =
-    process.env.DATASET_REFRESH_INTERNAL_CALLER_SECRET ??
-    envFromFile.DATASET_REFRESH_INTERNAL_CALLER_SECRET
-
-  if (typeof secret !== 'string' || secret.trim().length === 0) {
-    throw new Error(
-      'DATASET_REFRESH_INTERNAL_CALLER_SECRET is required. Provide it via environment variable or --env-file.'
-    )
-  }
-  return secret.trim()
+function loadEnvFileIntoProcess(filePath) {
+  const parsed = parseEnvFile(filePath);
+  Object.entries(parsed).forEach(([key, value]) => {
+    if (typeof process.env[key] === 'undefined') {
+      process.env[key] = value;
+    }
+  });
 }
 
 function sleep(milliseconds) {
   return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds)
-  })
+    setTimeout(resolve, milliseconds);
+  });
 }
 
-async function parseJsonResponse(response) {
-  const text = await response.text()
+async function createRunWithRetry({
+  refreshRunAuditService,
+  scheduledStartAt,
+  sourceCutoffAt,
+  maxWaitAttempts,
+  waitMs
+}) {
+  for (let attempt = 1; attempt <= maxWaitAttempts; attempt += 1) {
+    try {
+      return refreshRunAuditService.createRun({
+        scheduledStartAt,
+        sourceCutoffAt,
+        triggerType: 'manual_recovery'
+      });
+    } catch (error) {
+      const isInProgress = error?.errorCode === 'dataset_refresh_run_in_progress';
+      if (!isInProgress || attempt >= maxWaitAttempts) {
+        throw error;
+      }
+      await sleep(waitMs);
+    }
+  }
+
+  throw new Error('Unable to create a refresh run.');
+}
+
+async function runOneDate({
+  datePart,
+  services,
+  refreshRunAuditService,
+  maxWaitAttempts,
+  waitMs
+}) {
+  const sourceWindowStartAt = formatStartOfDayIso(datePart);
+  const sourceCutoffAt = formatEndOfDayIso(datePart);
+  const sinceCutoffAt = toIsoOneMillisecondBefore(sourceWindowStartAt);
+  const scheduledStartAt = new Date().toISOString();
+
+  const refreshRun = await createRunWithRetry({
+    maxWaitAttempts,
+    refreshRunAuditService,
+    scheduledStartAt,
+    sourceCutoffAt,
+    waitMs
+  });
+
+  const refreshRunId = refreshRun.refreshRunId;
+
   try {
-    return {
-      body: JSON.parse(text),
-      text
-    }
-  } catch {
-    return {
-      body: null,
-      text
-    }
-  }
-}
+    refreshRunAuditService.markRunStatus(refreshRunId, 'fetching');
+    const sourceChanges = await services.refreshRetryPolicy.run(() =>
+      services.sourceIngestionClient.fetchEligibleChanges({
+        sinceCutoffAt,
+        sourceCutoffAt
+      })
+    );
 
-function buildHeaders(secret) {
-  return {
-    'content-type': 'application/json',
-    'x-internal-caller-secret': secret,
-    'x-player-role': 'backend_service'
-  }
-}
-
-async function triggerManualRun({ baseUrl, dayEndIso, secret }) {
-  const response = await fetch(`${baseUrl}/api/admin/dataset-refresh/runs`, {
-    body: JSON.stringify({
-      scheduledStartAt: dayEndIso,
-      sourceCutoffAt: dayEndIso,
-      triggerType: 'manual_recovery'
-    }),
-    headers: buildHeaders(secret),
-    method: 'POST'
-  })
-
-  const parsed = await parseJsonResponse(response)
-  return {
-    parsed,
-    response
-  }
-}
-
-async function triggerManualRunWithRetry({
-  baseUrl,
-  dayEndIso,
-  maxAttempts = 30,
-  pollIntervalMs,
-  secret
-}) {
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const result = await triggerManualRun({
-      baseUrl,
-      dayEndIso,
-      secret
-    })
-
-    const errorCode = result.parsed.body?.errorCode
-    if (!(result.response.status === 409 && errorCode === 'dataset_refresh_run_in_progress')) {
-      return result
+    if (sourceChanges.length === 0) {
+      const completed = refreshRunAuditService.completeNoChangeRun(refreshRunId);
+      return {
+        publicationOutcomeReason: completed.publicationOutcomeReason,
+        refreshRunId,
+        runStatus: completed.runStatus,
+        sourceChangeCount: 0
+      };
     }
 
-    if (attempt >= maxAttempts) {
-      throw new Error(
-        `A refresh run stayed in progress after ${maxAttempts} attempts while waiting to start slot ${dayEndIso}.`
-      )
-    }
+    refreshRunAuditService.markRunStatus(refreshRunId, 'validating');
+    const normalizedRecords = services.sourceNormalizationService.normalizeRecords(sourceChanges);
 
-    await sleep(pollIntervalMs)
-  }
-
-  throw new Error(`Failed to start slot ${dayEndIso}.`)
-}
-
-async function readRunStatus({ baseUrl, refreshRunId, secret }) {
-  const response = await fetch(`${baseUrl}/api/admin/dataset-refresh/runs/${refreshRunId}`, {
-    headers: {
-      'x-internal-caller-secret': secret,
-      'x-player-role': 'backend_service'
-    },
-    method: 'GET'
-  })
-  const parsed = await parseJsonResponse(response)
-  if (!response.ok) {
-    throw new Error(
-      `Failed to read run status for ${refreshRunId} (HTTP ${response.status}): ${parsed.text}`
-    )
-  }
-  return parsed.body
-}
-
-async function waitForTerminalStatus({
-  baseUrl,
-  refreshRunId,
-  secret,
-  pollIntervalMs,
-  timeoutMs
-}) {
-  const startedAt = Date.now()
-  while (Date.now() - startedAt <= timeoutMs) {
-    const statusPayload = await readRunStatus({
-      baseUrl,
+    refreshRunAuditService.markRunStatus(refreshRunId, 'applying_updates');
+    const candidateDataset = services.candidateDatasetService.createCandidateDataset({
+      normalizedRecords,
       refreshRunId,
-      secret
-    })
-    const runStatus = statusPayload?.runStatus
-    if (TERMINAL_RUN_STATUSES.has(runStatus)) {
-      return statusPayload
-    }
-    await sleep(pollIntervalMs)
+      sourceWindowEndAt: sourceCutoffAt,
+      sourceWindowStartAt
+    });
+
+    refreshRunAuditService.markRunStatus(refreshRunId, 'quality_checking');
+    const publishedDataset = await services.datasetPublicationService.publishCandidate({
+      candidateVersion: candidateDataset,
+      refreshRunId,
+      sourceCutoffAt
+    });
+
+    const completed = refreshRunAuditService.completePublishedRun({
+      publishedDataset,
+      refreshRunId
+    });
+
+    return {
+      activeDatasetVersionAfterRun: completed.activeDatasetVersionAfterRun,
+      publicationOutcomeReason: completed.publicationOutcomeReason,
+      refreshRunId,
+      runStatus: completed.runStatus,
+      sourceChangeCount: sourceChanges.length
+    };
+  } catch (error) {
+    const classification = services.sourceFailureClassifier.classify(error);
+    const fallbackDataset = services.datasetPublicationService.markFallbackDatasetActive();
+
+    services.refreshFailureAlertService.raiseAlert({
+      activeDatasetVersionAtAlert: fallbackDataset.datasetVersionId,
+      alertType: classification.alertType,
+      refreshRunId,
+      summary: classification.summary
+    });
+
+    const failedRun = refreshRunAuditService.completeFailedRun({
+      classification,
+      refreshRunId
+    });
+
+    return {
+      errorMessage: error instanceof Error ? error.message : String(error),
+      publicationOutcomeReason: failedRun.publicationOutcomeReason,
+      refreshRunId,
+      runStatus: failedRun.runStatus,
+      sourceChangeCount: null
+    };
   }
-  throw new Error(`Timed out waiting for terminal status for run ${refreshRunId}.`)
 }
 
-function describeDuplicateResponse({ dayEndIso, parsed }) {
-  const errorCode = parsed.body?.errorCode
-  if (errorCode === 'dataset_refresh_slot_already_started') {
-    return `Duplicate manual slot ${dayEndIso}; skipped.`
+async function closeAppResources(app) {
+  try {
+    await app.locals.graphContext.repository.close();
+  } catch {
+    // Ignore close errors so script shutdown remains graceful.
   }
-  return `Request for slot ${dayEndIso} was rejected with conflict (${errorCode ?? 'unknown_conflict'}).`
+
+  try {
+    app.locals.registrationContext.db.close();
+  } catch {
+    // Ignore close errors so script shutdown remains graceful.
+  }
 }
 
 async function run() {
-  const args = parseCliArgs(process.argv.slice(2))
+  const args = parseCliArgs(process.argv.slice(2));
   if (args.has('help')) {
-    printUsage()
-    return
+    printUsage();
+    return;
   }
 
-  const startRaw = String(args.get('start') ?? '').trim()
-  const endRaw = String(args.get('end') ?? '').trim()
+  const startRaw = String(args.get('start') ?? '').trim();
+  const endRaw = String(args.get('end') ?? '').trim();
   if (startRaw.length === 0 || endRaw.length === 0) {
-    printUsage()
-    throw new Error('--start and --end are required.')
+    printUsage();
+    throw new Error('--start and --end are required.');
   }
 
-  const startDate = parseUtcDate(startRaw, '--start')
-  const endDate = parseUtcDate(endRaw, '--end')
+  const startDate = parseUtcDate(startRaw, '--start');
+  const endDate = parseUtcDate(endRaw, '--end');
   if (endDate.getTime() < startDate.getTime()) {
-    throw new Error('--end must be on or after --start.')
+    throw new Error('--end must be on or after --start.');
   }
 
   const envFilePath = args.get('env-file')
     ? path.resolve(String(args.get('env-file')))
-    : path.resolve(process.cwd(), 'deploy/production/backend.env')
-  const secret = resolveSecret({ envFilePath })
-  const baseUrl = normalizeBaseUrl(args.get('base-url') ?? process.env.DATASET_REFRESH_MANUAL_BASE_URL ?? 'http://127.0.0.1')
-  const pollIntervalMs = parsePositiveInteger(args.get('poll-ms'), 1000)
-  const timeoutMs = parsePositiveInteger(args.get('timeout-ms'), 120000)
+    : path.resolve(process.cwd(), 'deploy/production/backend.env');
+  loadEnvFileIntoProcess(envFilePath);
 
-  const allDays = [...iterateUtcDatePartsInclusive(startDate, endDate)]
-  console.log(`Starting manual ingestion for ${allDays.length} day(s): ${startRaw} -> ${endRaw}`)
-  console.log(`Base URL: ${baseUrl}`)
-  console.log(`Env file: ${envFilePath}`)
+  const waitMs = parsePositiveInteger(args.get('wait-ms'), 1000);
+  const maxWaitAttempts = parsePositiveInteger(args.get('max-wait'), 60);
+  const allDays = [...iterateUtcDatePartsInclusive(startDate, endDate)];
 
-  let successCount = 0
-  let duplicateCount = 0
-  const failures = []
+  console.log(`Starting manual ingestion for ${allDays.length} day(s): ${startRaw} -> ${endRaw}`);
+  console.log(`Env file: ${envFilePath}`);
+  console.log('Mode: historical backfill (date-window ingestion independent of active cutoff)');
 
-  for (const datePart of allDays) {
-    const dayEndIso = formatDayEndIso(datePart)
-    process.stdout.write(`\n[${datePart}] triggering manual refresh slot ${dayEndIso} ... `)
+  const app = createApp();
+  const services = app.locals.datasetRefreshContext.services;
+  const refreshRunAuditService = services.refreshRunAuditService;
 
-    try {
-      const { response, parsed } = await triggerManualRunWithRetry({
-        baseUrl,
-        dayEndIso,
-        pollIntervalMs,
-        secret
-      })
+  let publishedCount = 0;
+  let noChangeCount = 0;
+  const failed = [];
 
-      if (response.status === 409) {
-        duplicateCount += 1
-        console.log(describeDuplicateResponse({
-          dayEndIso,
-          parsed
-        }))
-        continue
-      }
-
-      if (!response.ok || typeof parsed.body?.refreshRunId !== 'string') {
-        throw new Error(`Start request failed (HTTP ${response.status}): ${parsed.text}`)
-      }
-
-      const refreshRunId = parsed.body.refreshRunId
-      console.log(`started ${refreshRunId}`)
-      const terminalStatus = await waitForTerminalStatus({
-        baseUrl,
-        pollIntervalMs,
-        refreshRunId,
-        secret,
-        timeoutMs
-      })
-      const runStatus = terminalStatus?.runStatus ?? 'unknown'
-      const publication = terminalStatus?.publicationSummary?.publicationOutcomeReason ?? 'unknown'
-      console.log(`[${datePart}] completed with status=${runStatus}, outcome=${publication}`)
-
-      if (runStatus === 'failed_fetch' || runStatus === 'failed_integrity') {
-        failures.push({
-          datePart,
-          detail: `${runStatus} (${publication})`,
-          refreshRunId
-        })
-        continue
-      }
-
-      successCount += 1
-    } catch (error) {
-      failures.push({
+  try {
+    for (const datePart of allDays) {
+      process.stdout.write(`\n[${datePart}] processing ... `);
+      const result = await runOneDate({
         datePart,
-        detail: error instanceof Error ? error.message : String(error),
-        refreshRunId: null
-      })
-      console.log('failed')
-      console.error(`  ${error instanceof Error ? error.message : String(error)}`)
+        maxWaitAttempts,
+        refreshRunAuditService,
+        services,
+        waitMs
+      });
+
+      if (TERMINAL_FAILURE_STATUSES.has(result.runStatus)) {
+        failed.push(result);
+        console.log(`${result.runStatus} (${result.publicationOutcomeReason})`);
+        if (result.errorMessage) {
+          console.log(`  detail: ${result.errorMessage}`);
+        }
+        continue;
+      }
+
+      if (result.runStatus === 'completed_no_change') {
+        noChangeCount += 1;
+      }
+      if (result.runStatus === 'published') {
+        publishedCount += 1;
+      }
+
+      console.log(`${result.runStatus}, outcome=${result.publicationOutcomeReason}, sourceChanges=${result.sourceChangeCount}`);
     }
+  } finally {
+    await closeAppResources(app);
   }
 
-  console.log('\nSummary:')
-  console.log(`  Successful days: ${successCount}`)
-  console.log(`  Duplicate days skipped: ${duplicateCount}`)
-  console.log(`  Failed days: ${failures.length}`)
+  console.log('\nSummary:');
+  console.log(`  Published days: ${publishedCount}`);
+  console.log(`  No-change days: ${noChangeCount}`);
+  console.log(`  Failed days: ${failed.length}`);
 
-  if (failures.length > 0) {
-    failures.forEach((failure) => {
-      console.log(`  - ${failure.datePart}: ${failure.detail}`)
-    })
-    process.exitCode = 1
+  if (failed.length > 0) {
+    failed.forEach((entry) => {
+      console.log(`  - ${entry.refreshRunId}: ${entry.runStatus} (${entry.publicationOutcomeReason})`);
+    });
+    process.exitCode = 1;
   }
 }
 
 run().catch((error) => {
-  console.error(error instanceof Error ? error.message : String(error))
-  process.exitCode = 1
-})
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});
