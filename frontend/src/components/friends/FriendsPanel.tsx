@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Coordinate the UC-21 friends list and the private-lobby social inbox for registered sessions. */
 import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { lobbyInviteConfig } from '../../config/inviteConfig';

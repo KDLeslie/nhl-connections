@@ -1,6 +1,6 @@
 /* Purpose: Verify the UC-21 friends panel coordinates summary loading, search, request, response, removal, and recovery flows. */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FriendsPanel } from '../../src/components/friends/FriendsPanel';
@@ -1046,5 +1046,96 @@ describe('FriendsPanel', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/invite expired/i);
     expect(screen.queryByText(/stale invite refresh should be ignored\./i)).not.toBeInTheDocument();
+  });
+
+  it('replaces changed invite payloads and clears non-empty invite state on refresh errors', async () => {
+    const user = userEvent.setup();
+    const loadSummary = vi.fn().mockResolvedValue(createSummary());
+    const baseInvite = {
+      expiresAt: '2026-03-16T18:00:00.000Z',
+      inviteCode: 'INVITE123',
+      inviteId: 'invite-1',
+      inviteLink: 'https://example.test/lobbies/join/INVITE123',
+      inviterDisplayName: 'friend_alpha',
+      lobbyId: 'LOBBY123',
+      message: null,
+      sentAt: '2026-03-15T18:00:00.000Z'
+    } as const;
+    const loadLobbyInvites = vi
+      .fn()
+      .mockResolvedValueOnce({
+        invites: [
+          {
+            ...baseInvite,
+            reservationExpiresAt: null,
+            status: 'delivered' as const
+          }
+        ],
+        kind: 'success' as const
+      })
+      .mockResolvedValueOnce({
+        invites: [
+          {
+            ...baseInvite,
+            reservationExpiresAt: '2099-01-01T00:00:00.000Z',
+            status: 'accepted' as const
+          }
+        ],
+        kind: 'success' as const
+      })
+      .mockResolvedValueOnce({
+        errorCode: 'INVITES_UNAVAILABLE',
+        kind: 'error' as const,
+        message: 'Invite refresh unavailable.'
+      })
+      .mockResolvedValueOnce({
+        errorCode: 'INVITES_UNAVAILABLE',
+        kind: 'error' as const,
+        message: 'Invite refresh unavailable.'
+      });
+    const acceptLobbyInvite = vi
+      .fn()
+      .mockResolvedValueOnce({
+        errorCode: 'INVITE_EXPIRED',
+        kind: 'error' as const,
+        message: 'Invite expired.'
+      })
+      .mockResolvedValueOnce({
+        errorCode: 'INVITE_EXPIRED',
+        kind: 'error' as const,
+        message: 'Invite expired.'
+      });
+
+    render(
+      <FriendsPanel
+        acceptLobbyInvite={acceptLobbyInvite}
+        loadLobbyInvites={loadLobbyInvites}
+        loadSummary={loadSummary}
+        lobbyInviteRefreshIntervalMilliseconds={60_000}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByText('friend_alpha')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /accept & join/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /accept & join/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /retry join/i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(/invite expired\./i);
+
+    await user.click(screen.getByRole('button', { name: /retry join/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('private-lobby-invites-empty')).toBeInTheDocument();
+    });
+    expect(
+      within(screen.getByTestId('private-lobby-invites-empty')).getByRole('alert')
+    ).toHaveTextContent(/invite refresh unavailable\./i);
+    expect(loadLobbyInvites).toHaveBeenCalledTimes(3);
+    expect(acceptLobbyInvite).toHaveBeenCalledTimes(2);
   });
 });

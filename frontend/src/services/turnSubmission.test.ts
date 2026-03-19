@@ -273,4 +273,81 @@ describe('turnSubmission service', () => {
       validationStatus: 'rejected'
     });
   });
+
+  it('normalizes malformed rejected errors and keeps optional metadata when provided', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          errorCode: 'fallback_reason',
+          errors: [
+            null,
+            42,
+            {
+              message: '',
+              reasonCode: ''
+            },
+            {
+              message: 'Explicit reason details',
+              nextStep: 'Retry on the current turn.',
+              priorChainEntryId: 'chain-entry-3',
+              priorOrderIndex: 3,
+              reasonCode: 'duplicate_player_in_chain'
+            }
+          ],
+          message: 'Fallback rejection message.',
+          validationStatus: 'rejected'
+        }),
+        { status: 422 }
+      )
+    );
+
+    await expect(
+      submitTurnSubmission(
+        'match-1',
+        {
+          submissionId: 'submission-malformed-errors',
+          submittedPlayerText: 'Wayne Gretzky',
+          turnId: 'turn-1'
+        },
+        registeredSession
+      )
+    ).resolves.toEqual({
+      errors: [
+        {
+          message: 'Fallback rejection message.',
+          reasonCode: 'fallback_reason'
+        },
+        {
+          message: 'Explicit reason details',
+          nextStep: 'Retry on the current turn.',
+          priorChainEntryId: 'chain-entry-3',
+          priorOrderIndex: 3,
+          reasonCode: 'duplicate_player_in_chain'
+        }
+      ],
+      kind: 'rejected',
+      stateChanged: false,
+      submissionId: 'submission-unavailable',
+      turnAdvanced: false,
+      validationStatus: 'rejected'
+    });
+  });
+
+  it('throws on unexpected non-error statuses', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(null, { status: 204 })
+    );
+
+    await expect(
+      submitTurnSubmission(
+        'match-1',
+        {
+          submissionId: 'submission-informational',
+          submittedPlayerText: 'Leon Draisaitl',
+          turnId: 'turn-1'
+        },
+        registeredSession
+      )
+    ).rejects.toThrow(/unexpected turn submission response/i);
+  });
 });

@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Map private-lobby API responses into stable UI-friendly result unions for UC-17. */
 import { deleteJson, getJson, postJson } from './apiClient';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';

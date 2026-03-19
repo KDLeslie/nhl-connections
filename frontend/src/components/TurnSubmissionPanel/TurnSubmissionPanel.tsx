@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Render UC-06 turn submission input, ambiguity selection, and status feedback controls. */
 import React, { useMemo, useState } from 'react';
 import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';

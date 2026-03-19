@@ -63,6 +63,42 @@ function createPreferences(maxPlayers = 4) {
   };
 }
 
+function wrapDbWithMissingCandidateSnapshot({ candidateVersionId, db }) {
+  return {
+    prepare(sql) {
+      const statement = db.prepare(sql);
+      return {
+        all(...args) {
+          return statement.all(...args);
+        },
+        get(...args) {
+          const row = statement.get(...args);
+          if (
+            row &&
+            typeof sql === 'string' &&
+            sql.includes('FROM dataset_refresh_candidate_versions') &&
+            sql.includes('WHERE candidate_version_id = ?') &&
+            args[0] === candidateVersionId
+          ) {
+            const withoutSnapshot = {
+              ...row
+            };
+            delete withoutSnapshot.relationship_snapshot;
+            return withoutSnapshot;
+          }
+          return row;
+        },
+        run(...args) {
+          return statement.run(...args);
+        }
+      };
+    },
+    transaction(handler) {
+      return db.transaction(handler);
+    }
+  };
+}
+
 test('refresh authorization accepts array-form role and secret headers', () => {
   const originalSecret = process.env.DATASET_REFRESH_INTERNAL_CALLER_SECRET;
   process.env.DATASET_REFRESH_INTERNAL_CALLER_SECRET = 'array-secret';
@@ -327,6 +363,162 @@ test('external scheduler start and stop manage interval lifecycle and alert-deli
   assert.deepEqual(clearedHandles, ['interval-handle']);
 });
 
+test('external scheduler covers defensive parsing, retry edge cases, and non-Error failures', async () => {
+  const schedulerWithoutNotifier = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-16T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 100,
+      startupCatchupEnabled: false,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () => ({
+      ok: false,
+      status: 418,
+      async text() {
+        return undefined;
+      }
+    }),
+    logger: {}
+  });
+
+  await schedulerWithoutNotifier.runTickNow();
+  assert.equal(schedulerWithoutNotifier.getLastHandledSlotIso(), '2026-03-16T09:00:00.000Z');
+
+  const retryableStatusAlerts = [];
+  const schedulerRetryableStatus = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-16T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 100,
+      startupCatchupEnabled: false,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () => createTextResponse(503, ''),
+    logger: {
+      error() {},
+      info() {},
+      warn() {}
+    },
+    notifyAlert: (alert) => {
+      retryableStatusAlerts.push(alert);
+    }
+  });
+
+  await schedulerRetryableStatus.runTickNow();
+  assert.equal(retryableStatusAlerts.length, 1);
+  assert.equal(retryableStatusAlerts[0].eventType, 'refresh_trigger_failed_after_retries');
+
+  let zeroRetryFetchCount = 0;
+  const zeroRetryAlerts = [];
+  const schedulerWithZeroRetries = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-16T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 0,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 100,
+      startupCatchupEnabled: false,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () => {
+      zeroRetryFetchCount += 1;
+      return createTextResponse(503, 'should-not-run');
+    },
+    logger: {
+      error() {},
+      info() {},
+      warn() {}
+    },
+    notifyAlert: (alert) => {
+      zeroRetryAlerts.push(alert);
+    }
+  });
+
+  await schedulerWithZeroRetries.runTickNow();
+  assert.equal(zeroRetryFetchCount, 0);
+  assert.equal(zeroRetryAlerts.length, 1);
+  assert.equal(zeroRetryAlerts[0].message.includes('Unknown retry failure.'), true);
+
+  const thrownStringAlerts = [];
+  const schedulerWithThrownString = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-16T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 100,
+      startupCatchupEnabled: false,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () => {
+      return Promise.reject('string-network-failure');
+    },
+    logger: {
+      error() {},
+      info() {},
+      warn() {}
+    },
+    notifyAlert: (alert) => {
+      thrownStringAlerts.push(alert);
+    }
+  });
+
+  await schedulerWithThrownString.runTickNow();
+  assert.equal(thrownStringAlerts.length, 1);
+  assert.equal(thrownStringAlerts[0].message.includes('string-network-failure'), true);
+
+  const errorLogs = [];
+  const schedulerWithMissingRunId = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-16T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 100,
+      startupCatchupEnabled: false,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () =>
+      createJsonResponse(202, {
+        message: 'missing id'
+      }),
+    logger: {
+      error(message) {
+        errorLogs.push(message);
+      },
+      info() {},
+      warn() {}
+    },
+    notifyAlert: () => Promise.reject('mailer-string-failure')
+  });
+
+  await schedulerWithMissingRunId.runTickNow();
+  assert.equal(
+    errorLogs.some((entry) => entry.includes('Failed to deliver scheduler alert email.')),
+    true
+  );
+});
+
 test('join-attempt service initializes public match runtime with account, guest, and fallback participant mappings', () => {
   const clock = createFakeClock('2026-03-15T18:00:00.000Z');
   const lobbyRepository = createLobbyRepository();
@@ -495,6 +687,19 @@ test('join-attempt service uses default starting player for missing, empty, and 
     runScenario('empty', {
       listRelationships() {
         return [];
+      }
+    }),
+    '8478402'
+  );
+  assert.equal(
+    runScenario('invalid-fallback', {
+      listRelationships() {
+        return [
+          {
+            playerAId: '   ',
+            playerBId: '8477934'
+          }
+        ];
       }
     }),
     '8478402'
@@ -939,6 +1144,15 @@ test('sqlite-backed dataset-version repository covers missing rows, candidate up
       db,
       maxDatasetStalenessHours: 24
     });
+
+    const repositoryWithMissingSnapshot = createDatasetVersionRepository({
+      clock,
+      db: wrapDbWithMissingCandidateSnapshot({
+        candidateVersionId: 'candidate-missing-snapshot',
+        db
+      }),
+      maxDatasetStalenessHours: 24
+    });
     const refreshRunRepository = createRefreshRunRepository({ db });
 
     refreshRunRepository.createRun({
@@ -1020,6 +1234,38 @@ test('sqlite-backed dataset-version repository covers missing rows, candidate up
       sourceWindowStartAt: '2026-03-15T00:00:00.000Z',
       validationStatus: 'validated'
     });
+    repository.createCandidateVersion({
+      appliedAt: '2026-03-15T12:00:00.000Z',
+      candidateVersionId: 'candidate-non-array-json',
+      changeRecordCount: 1,
+      integrityStatus: 'passed',
+      refreshRunId: 'refresh-1',
+      sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+      sourceWindowStartAt: '2026-03-15T00:00:00.000Z',
+      validationStatus: 'validated'
+    });
+    db.prepare(`
+      UPDATE dataset_refresh_candidate_versions
+      SET relationship_snapshot = ?
+      WHERE candidate_version_id = ?
+    `).run('{"snapshot":"not-array"}', 'candidate-non-array-json');
+    assert.deepEqual(repository.getCandidateVersion('candidate-non-array-json').relationshipSnapshot, []);
+
+    repositoryWithMissingSnapshot.createCandidateVersion({
+      appliedAt: '2026-03-15T12:00:00.000Z',
+      candidateVersionId: 'candidate-missing-snapshot',
+      changeRecordCount: 1,
+      integrityStatus: 'passed',
+      refreshRunId: 'refresh-1',
+      relationshipSnapshot: [],
+      sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+      sourceWindowStartAt: '2026-03-15T00:00:00.000Z',
+      validationStatus: 'validated'
+    });
+    assert.deepEqual(
+      repositoryWithMissingSnapshot.getCandidateVersion('candidate-missing-snapshot').relationshipSnapshot,
+      []
+    );
 
     const updatedCandidate = repository.updateCandidateVersion('candidate-1', {
       changeRecordCount: 2,
@@ -1027,6 +1273,11 @@ test('sqlite-backed dataset-version repository covers missing rows, candidate up
     });
     assert.equal(updatedCandidate.changeRecordCount, 2);
     assert.deepEqual(updatedCandidate.relationshipSnapshot, []);
+    const updatedCandidateWithoutSnapshot = repository.updateCandidateVersion('candidate-1', {
+      changeRecordCount: 3
+    });
+    assert.equal(updatedCandidateWithoutSnapshot.changeRecordCount, 3);
+    assert.deepEqual(updatedCandidateWithoutSnapshot.relationshipSnapshot, []);
 
     assert.throws(
       () => repository.updateCandidateVersion('missing-candidate', {}),
@@ -1047,6 +1298,35 @@ test('sqlite-backed dataset-version repository covers missing rows, candidate up
     repository.updatePublishedDataset('dataset-1', {
       publicationStatus: 'last_known_good'
     });
+    const supersededSeed = repository.seedPublishedDataset({
+      datasetVersionId: 'dataset-superseded-object-snapshot',
+      publicationStatus: 'superseded',
+      publishedAt: '2026-03-15T11:30:00.000Z',
+      publishedFromRefreshRunId: 'refresh-1',
+      relationshipSnapshot: {
+        unsupported: true
+      },
+      sourceCutoffAt: '2026-03-15T11:25:00.000Z',
+      stalenessDeadlineAt: '2026-03-16T11:30:00.000Z'
+    });
+    assert.deepEqual(supersededSeed.relationshipSnapshot, []);
+
+    const defaultSeed = repository.seedPublishedDataset({
+      datasetVersionId: 'dataset-seed-defaults',
+      publishedAt: '2026-03-15T11:45:00.000Z',
+      publishedFromRefreshRunId: 'refresh-1',
+      sourceCutoffAt: '2026-03-15T11:40:00.000Z',
+      stalenessDeadlineAt: '2026-03-16T11:45:00.000Z'
+    });
+    assert.equal(defaultSeed.publicationStatus, 'active');
+    assert.deepEqual(defaultSeed.relationshipSnapshot, []);
+
+    db.prepare(`
+      UPDATE dataset_refresh_published_versions
+      SET relationship_snapshot = ?
+      WHERE dataset_version_id = ?
+    `).run('{"snapshot":"not-array"}', 'dataset-superseded-object-snapshot');
+    assert.deepEqual(repository.getDatasetById('dataset-superseded-object-snapshot').relationshipSnapshot, []);
 
     assert.throws(
       () => repository.updatePublishedDataset('missing-dataset', {}),
@@ -1082,6 +1362,8 @@ test('sqlite and in-memory refresh-run repositories cover uniqueness, listing, a
       activeDatasetStateAfterRun: 'last_known_good',
       activeDatasetVersionAfterRun: 'dataset-1',
       actualStartAt: '2026-03-15T12:00:00.000Z',
+      publicationChanged: true,
+      publicationOutcomeReason: 'published',
       refreshRunId: 'refresh-1',
       runStatus: DAILY_REFRESH_RUN_STATUSES.SCHEDULED,
       scheduledStartAt: '2026-03-15T12:00:00.000Z',

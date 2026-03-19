@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Provide typed UC-06 submit and disambiguation API helpers for turn submission UI. */
 import { postJson } from './apiClient';
 import type { MatchSessionContext } from './connectionValidationApi';

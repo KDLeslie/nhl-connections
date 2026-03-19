@@ -4,9 +4,37 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const { joinMatchMock } = vi.hoisted(() => ({
+  joinMatchMock: vi.fn()
+}));
+
 vi.mock('./components/RegisterPage/RegisterPage', () => ({
   RegisterPage() {
     return <h1>Create Optional Account</h1>;
+  }
+}));
+
+vi.mock('./components/TurnSubmissionPanel/TurnSubmissionPanel', () => ({
+  TurnSubmissionPanel({
+    initialCurrentPlayerId,
+    initialTurnId,
+    matchId,
+    sessionContext
+  }: {
+    initialCurrentPlayerId?: string;
+    initialTurnId?: string;
+    matchId: string;
+    sessionContext: unknown;
+  }) {
+    return (
+      <section>
+        <h2>Turn Submission Panel</h2>
+        <p data-testid="turn-submission-match-id">{matchId}</p>
+        <p data-testid="turn-submission-initial-player">{initialCurrentPlayerId ?? 'none'}</p>
+        <p data-testid="turn-submission-initial-turn">{initialTurnId ?? 'turn-1'}</p>
+        <p data-testid="turn-submission-session-context">{JSON.stringify(sessionContext)}</p>
+      </section>
+    );
   }
 }));
 
@@ -51,9 +79,15 @@ vi.mock('./pages/guest/GuestEntryPage', () => ({
 vi.mock('./pages/PrivateLobbyInvitePage', () => ({
   PrivateLobbyInvitePage({
     inviteCode,
+    isJoiningMatch,
+    joinMatchMessage,
+    onJoinMatch,
     sessionContext
   }: {
     inviteCode: string;
+    isJoiningMatch?: boolean;
+    joinMatchMessage?: string | null;
+    onJoinMatch?: (inviteCode: string) => void | Promise<void>;
     sessionContext?:
       | {
           guestSessionId: string;
@@ -72,6 +106,16 @@ vi.mock('./pages/PrivateLobbyInvitePage', () => ({
         <p data-testid="private-lobby-invite-context">
           {sessionContext ? JSON.stringify(sessionContext) : 'none'}
         </p>
+        <p data-testid="private-lobby-join-message">{joinMatchMessage ?? 'none'}</p>
+        <button
+          disabled={Boolean(isJoiningMatch)}
+          onClick={() => {
+            void onJoinMatch?.(inviteCode);
+          }}
+          type="button"
+        >
+          Join Match From Invite
+        </button>
       </section>
     );
   }
@@ -283,10 +327,15 @@ vi.mock('./pages/CompetitiveLeaderboardPage', () => ({
   }
 }));
 
+vi.mock('./services/matchJoin', () => ({
+  joinMatch: (...args: unknown[]) => joinMatchMock(...args)
+}));
+
 import { App } from './App';
 
 describe('App', () => {
   afterEach(() => {
+    joinMatchMock.mockReset();
     vi.unstubAllGlobals();
     window.history.pushState({}, '', '/');
   });
@@ -414,6 +463,83 @@ describe('App', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: /^private lobby invite$/i })).toBeInTheDocument();
     expect(screen.getByTestId('private-lobby-invite-code')).toHaveTextContent('INVITE999');
+    expect(screen.getByTestId('private-lobby-invite-context')).toHaveTextContent(
+      '"playerType":"registered_user"'
+    );
+  });
+
+  it('shows a rejected private-match message when joining from an invite route without an active session', async () => {
+    window.history.pushState({}, '', '/lobbies/join/INVITE123');
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /join match from invite/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('private-lobby-join-message')).toHaveTextContent(
+        /start a guest session or sign in before joining a private match\./i
+      );
+    });
+    expect(joinMatchMock).not.toHaveBeenCalled();
+  });
+
+  it('joins an active private match from an invite route and renders the turn panel for guest sessions', async () => {
+    joinMatchMock.mockResolvedValueOnce({
+      currentPlayerId: null,
+      matchId: 'match-42',
+      matchStatus: 'active',
+      playerSlotId: 'slot-guest-1',
+      realtimeEndpoint: '/realtime/match-42',
+      sessionType: 'guest',
+      status: 'accepted',
+      turnId: 'turn-9'
+    });
+    window.history.pushState({}, '', '/lobbies/join/INVITE123');
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /activate guest/i }));
+    fireEvent.click(screen.getByRole('button', { name: /join match from invite/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: /active private match/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/match id:/i)).toHaveTextContent(/match-42/i);
+    expect(screen.getByText(/current player seed:/i)).toHaveTextContent(/awaiting sync/i);
+    expect(screen.getByRole('heading', { level: 2, name: /turn submission panel/i })).toBeInTheDocument();
+    expect(screen.getByTestId('turn-submission-match-id')).toHaveTextContent('match-42');
+    expect(screen.getByTestId('turn-submission-session-context')).toHaveTextContent(
+      '"playerType":"guest_user"'
+    );
+    expect(screen.getByTestId('private-lobby-join-message')).toHaveTextContent(/turn turn-9 is active/i);
+  });
+
+  it('joins a non-active private match from an invite route and keeps turn submissions disabled', async () => {
+    joinMatchMock.mockResolvedValueOnce({
+      currentPlayerId: '8478402',
+      matchId: 'match-55',
+      matchStatus: 'forming',
+      playerSlotId: 'slot-registered-1',
+      realtimeEndpoint: '/realtime/match-55',
+      sessionType: 'registered',
+      status: 'accepted'
+    });
+    window.history.pushState({}, '', '/lobbies/join/INVITE123');
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+    fireEvent.click(screen.getByRole('button', { name: /join match from invite/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: /active private match/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/current turn:/i)).toHaveTextContent(/turn-1/i);
+    expect(screen.getByText(/current player seed:/i)).toHaveTextContent(/8478402/i);
+    expect(
+      screen.getByText(/turn submissions will unlock once the match becomes active\./i)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /turn submission panel/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('private-lobby-join-message')).toHaveTextContent(
+      /turn submissions are disabled until the match is active\./i
+    );
     expect(screen.getByTestId('private-lobby-invite-context')).toHaveTextContent(
       '"playerType":"registered_user"'
     );
