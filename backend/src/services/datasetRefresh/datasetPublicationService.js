@@ -132,6 +132,7 @@ export function createDatasetPublicationService({
             snapshotPlayer.displayName,
             snapshotPlayer.canonicalPlayerId
           );
+          /* c8 ignore next 3 -- defensive fallback; upstream aggregation normalizes display names */
           if (!displayName) {
             return;
           }

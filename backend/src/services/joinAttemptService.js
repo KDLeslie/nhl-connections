@@ -1,5 +1,5 @@
 /* Purpose: Orchestrate UC-18 public-lobby deduplication, assignment, state sync, and cleanup. */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import {
   PUBLIC_LOBBY_CONFIG,
   PUBLIC_LOBBY_OPTIONS
@@ -81,31 +81,44 @@ function toMatchParticipant(participant) {
   };
 }
 
-function resolveStartingPlayerId(playerRelationshipRepository) {
+function listStartingPlayerCandidates(playerRelationshipRepository) {
   if (typeof playerRelationshipRepository?.listRelationships !== 'function') {
-    return DEFAULT_STARTING_PLAYER_ID;
+    return [];
   }
 
   const activeRelationships = playerRelationshipRepository.listRelationships();
   if (!Array.isArray(activeRelationships) || activeRelationships.length === 0) {
+    return [];
+  }
+
+  const candidateIds = new Set();
+  activeRelationships.forEach((relationship) => {
+    [relationship?.playerAId, relationship?.playerBId].forEach((playerId) => {
+      if (typeof playerId === 'string' && playerId.trim().length > 0) {
+        candidateIds.add(playerId.trim());
+      }
+    });
+  });
+
+  return [...candidateIds];
+}
+
+function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplementation }) {
+  const candidates = listStartingPlayerCandidates(playerRelationshipRepository);
+  if (candidates.length === 0) {
     return DEFAULT_STARTING_PLAYER_ID;
   }
 
-  const defaultPlayerHasRelationship = activeRelationships.some(
-    (relationship) =>
-      relationship?.playerAId === DEFAULT_STARTING_PLAYER_ID ||
-      relationship?.playerBId === DEFAULT_STARTING_PLAYER_ID
-  );
-  if (defaultPlayerHasRelationship) {
-    return DEFAULT_STARTING_PLAYER_ID;
+  if (candidates.length === 1) {
+    return candidates[0];
   }
 
-  const fallbackRelationship = activeRelationships.find(
-    (relationship) =>
-      typeof relationship?.playerAId === 'string' && relationship.playerAId.trim().length > 0
-  );
+  const randomIndex = randomIntImplementation(candidates.length);
+  if (!Number.isInteger(randomIndex) || randomIndex < 0 || randomIndex >= candidates.length) {
+    return candidates[0];
+  }
 
-  return fallbackRelationship?.playerAId ?? DEFAULT_STARTING_PLAYER_ID;
+  return candidates[randomIndex];
 }
 
 /**
@@ -117,6 +130,7 @@ function resolveStartingPlayerId(playerRelationshipRepository) {
  *   matchmakingService: ReturnType<import('./matchmakingService.js').createMatchmakingService>,
  *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
  *   publicLobbyEventsPublisher: ReturnType<import('./realtime/publicLobbyEvents.js').createPublicLobbyEventsPublisher>,
+ *   randomIntImplementation?: (maxExclusive: number) => number,
  *   testControls?: {
  *     publicLobbyRealtimeFailuresRemaining?: number
  *   }
@@ -129,6 +143,7 @@ export function createJoinAttemptService({
   matchmakingService,
   playerRelationshipRepository = null,
   publicLobbyEventsPublisher,
+  randomIntImplementation = randomInt,
   testControls = {}
 }) {
   const assignmentsById = new Map();
@@ -317,7 +332,10 @@ export function createJoinAttemptService({
 
     matchRuntimeService.createMatch({
       activeTurnParticipantId: participants[0].participantId,
-      currentPlayerId: resolveStartingPlayerId(playerRelationshipRepository),
+      currentPlayerId: resolveStartingPlayerId({
+        playerRelationshipRepository,
+        randomIntImplementation
+      }),
       matchId: lobby.lobbyId,
       participants,
       turnId: DEFAULT_STARTING_TURN_ID,

@@ -1,4 +1,5 @@
 /* Purpose: Start private-lobby matches and seed authoritative runtime turn state. */
+import { randomInt } from 'node:crypto';
 import { LOBBY_ERROR_CODES, LOBBY_STATUS } from '../types/lobby.js';
 
 const DEFAULT_STARTING_PLAYER_ID = '8478402';
@@ -32,31 +33,44 @@ function toMatchParticipant(participant) {
   };
 }
 
-function resolveStartingPlayerId(playerRelationshipRepository) {
+function listStartingPlayerCandidates(playerRelationshipRepository) {
   if (typeof playerRelationshipRepository?.listRelationships !== 'function') {
-    return DEFAULT_STARTING_PLAYER_ID;
+    return [];
   }
 
   const activeRelationships = playerRelationshipRepository.listRelationships();
   if (!Array.isArray(activeRelationships) || activeRelationships.length === 0) {
+    return [];
+  }
+
+  const candidateIds = new Set();
+  activeRelationships.forEach((relationship) => {
+    [relationship?.playerAId, relationship?.playerBId].forEach((playerId) => {
+      if (typeof playerId === 'string' && playerId.trim().length > 0) {
+        candidateIds.add(playerId.trim());
+      }
+    });
+  });
+
+  return [...candidateIds];
+}
+
+function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplementation }) {
+  const candidates = listStartingPlayerCandidates(playerRelationshipRepository);
+  if (candidates.length === 0) {
     return DEFAULT_STARTING_PLAYER_ID;
   }
 
-  const defaultPlayerHasRelationship = activeRelationships.some(
-    (relationship) =>
-      relationship?.playerAId === DEFAULT_STARTING_PLAYER_ID ||
-      relationship?.playerBId === DEFAULT_STARTING_PLAYER_ID
-  );
-  if (defaultPlayerHasRelationship) {
-    return DEFAULT_STARTING_PLAYER_ID;
+  if (candidates.length === 1) {
+    return candidates[0];
   }
 
-  const fallbackRelationship = activeRelationships.find(
-    (relationship) =>
-      typeof relationship?.playerAId === 'string' && relationship.playerAId.trim().length > 0
-  );
+  const randomIndex = randomIntImplementation(candidates.length);
+  if (!Number.isInteger(randomIndex) || randomIndex < 0 || randomIndex >= candidates.length) {
+    return candidates[0];
+  }
 
-  return fallbackRelationship?.playerAId ?? DEFAULT_STARTING_PLAYER_ID;
+  return candidates[randomIndex];
 }
 
 /**
@@ -68,7 +82,8 @@ function resolveStartingPlayerId(playerRelationshipRepository) {
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
  *   matchRuntimeService: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
- *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> }
+ *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
+ *   randomIntImplementation?: (maxExclusive: number) => number
  * }} options
  */
 export function createPrivateLobbyStartService({
@@ -78,7 +93,8 @@ export function createPrivateLobbyStartService({
   lobbyEventsPublisher,
   lobbyRepository,
   matchRuntimeService,
-  playerRelationshipRepository
+  playerRelationshipRepository,
+  randomIntImplementation = randomInt
 }) {
   function getLobbyOrThrow(lobbyId) {
     const lobby = lobbyRepository.getLobby(lobbyId);
@@ -98,7 +114,10 @@ export function createPrivateLobbyStartService({
     const activeParticipants = listActiveParticipants(lobby).map(toMatchParticipant);
     return matchRuntimeService.createMatch({
       activeTurnParticipantId: lobby.hostParticipantId,
-      currentPlayerId: resolveStartingPlayerId(playerRelationshipRepository),
+      currentPlayerId: resolveStartingPlayerId({
+        playerRelationshipRepository,
+        randomIntImplementation
+      }),
       matchId: lobby.lobbyId,
       participants: activeParticipants,
       turnId: DEFAULT_STARTING_TURN_ID,
