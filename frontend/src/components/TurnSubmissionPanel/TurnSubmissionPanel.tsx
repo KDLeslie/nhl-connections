@@ -35,23 +35,28 @@ function buildPriorOccurrenceMessage(result: Extract<TurnSubmissionResult, { kin
     return null;
   }
 
-  const hasEntryId =
-    typeof firstError.priorChainEntryId === 'string' && firstError.priorChainEntryId.length > 0;
-  const hasOrderIndex = typeof firstError.priorOrderIndex === 'number';
+  const priorChainEntryId = firstError.priorChainEntryId;
+  const priorOrderIndex = firstError.priorOrderIndex;
+  const hasEntryId = typeof priorChainEntryId === 'string' && priorChainEntryId.length > 0;
+  const hasOrderIndex = typeof priorOrderIndex === 'number';
 
   if (!hasEntryId && !hasOrderIndex) {
     return null;
   }
 
   if (hasEntryId && hasOrderIndex) {
-    return `Previously used at ${firstError.priorChainEntryId} (position ${firstError.priorOrderIndex + 1}).`;
+    return `Previously used at ${priorChainEntryId} (position ${priorOrderIndex + 1}).`;
   }
 
   if (hasEntryId) {
-    return `Previously used at ${firstError.priorChainEntryId}.`;
+    return `Previously used at ${priorChainEntryId}.`;
   }
 
-  return `Previously used at position ${(firstError.priorOrderIndex ?? 0) + 1}.`;
+  if (hasOrderIndex) {
+    return `Previously used at position ${priorOrderIndex + 1}.`;
+  }
+
+  return null;
 }
 
 /**

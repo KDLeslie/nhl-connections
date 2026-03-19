@@ -58,7 +58,16 @@ mkdir -p "${APP_DIR}"
 chown -R "${APP_USER}:${APP_USER}" "${APP_DIR}"
 
 echo "==> Configuring firewall (UFW)"
-ufw allow OpenSSH
+if ufw app info OpenSSH >/dev/null 2>&1; then
+  ufw allow OpenSSH
+elif ufw app info "OpenSSH Server" >/dev/null 2>&1; then
+  ufw allow "OpenSSH Server"
+elif ss -ltn "( sport = :22 )" 2>/dev/null | grep -q LISTEN; then
+  # Some distros do not ship an OpenSSH UFW profile even when sshd is active.
+  ufw allow 22/tcp
+else
+  echo "WARN: No OpenSSH UFW profile found and sshd does not appear active; skipping SSH firewall rule."
+fi
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw --force enable
