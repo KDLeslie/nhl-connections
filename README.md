@@ -31,7 +31,7 @@ On bash, run `export CODEX_HOME="$PWD/.codex"` before development.
 - Deployment artifacts and local-host runbook: `docs/production-deployment.md`
 - Beginner end-to-end local hosting guide: `docs/deploy-free-local-beginner.md`
 - Compose stack file: `docker-compose.production.yml`
-- Production env templates:
+- Production env templates: 
   - `deploy/production/backend.env.example`
   - `deploy/production/neo4j.env.example`
 
