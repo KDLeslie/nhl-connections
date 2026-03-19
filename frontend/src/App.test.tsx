@@ -171,8 +171,10 @@ vi.mock('./pages/LobbyPage', () => ({
 
 vi.mock('./pages/MatchmakingPage', () => ({
   MatchmakingPage({
+    onOpenRankedQueue,
     sessionContext
   }: {
+    onOpenRankedQueue?: () => void;
     sessionContext?:
       | {
           guestSessionId: string;
@@ -190,6 +192,14 @@ vi.mock('./pages/MatchmakingPage', () => ({
         <p data-testid="matchmaking-context">
           {sessionContext ? JSON.stringify(sessionContext) : 'none'}
         </p>
+        <button
+          onClick={() => {
+            onOpenRankedQueue?.();
+          }}
+          type="button"
+        >
+          Open Ranked Queue from Public Matchmaking
+        </button>
       </section>
     );
   }
@@ -283,6 +293,32 @@ vi.mock('./pages/CompetitiveLeaderboardPage', () => ({
   }
 }));
 
+vi.mock('./pages/RankedQueuePage', () => ({
+  RankedQueuePage({
+    sessionContext
+  }: {
+    sessionContext?:
+      | {
+          guestSessionId: string;
+          playerType: 'guest_user';
+        }
+      | {
+          playerType: 'registered_user';
+          sessionId: string;
+        }
+      | null;
+  }) {
+    return (
+      <section>
+        <h1>Ranked Queue Page</h1>
+        <p data-testid="ranked-queue-page-context">
+          {sessionContext ? JSON.stringify(sessionContext) : 'none'}
+        </p>
+      </section>
+    );
+  }
+}));
+
 import { App } from './App';
 
 describe('App', () => {
@@ -314,6 +350,7 @@ describe('App', () => {
     expect(
       screen.getByRole('button', { name: /^open competitive leaderboard$/i })
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^open ranked queue$/i })).not.toBeInTheDocument();
     expect(screen.getByTestId('guest-initial-mode')).toHaveTextContent('ranked');
   });
 
@@ -369,6 +406,7 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { level: 1, name: /^friends panel$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: /^player profile$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /competitive leaderboard/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ranked queue/i })).not.toBeInTheDocument();
   });
 
   it('renders the competitive leaderboard route from the browser location', () => {
@@ -388,6 +426,21 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { level: 1, name: /^player profile$/i })).not.toBeInTheDocument();
   });
 
+  it('renders the ranked queue route from the browser location', () => {
+    window.history.pushState({}, '', '/matchmaking/ranked');
+
+    render(<App />);
+
+    expect(screen.getByRole('heading', { level: 1, name: /^ranked queue page$/i })).toBeInTheDocument();
+    expect(screen.getByTestId('ranked-queue-page-context')).toHaveTextContent('none');
+    expect(screen.getByRole('button', { name: /^back to main menu$/i })).toBeInTheDocument();
+
+    expect(screen.queryByRole('heading', { level: 1, name: /^public matchmaking$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: /^private lobby$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: /^friends panel$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: /^player profile$/i })).not.toBeInTheDocument();
+  });
+
   it('opens leaderboard route from the main shell and preserves session context', () => {
     render(<App />);
 
@@ -398,6 +451,24 @@ describe('App', () => {
       screen.getByRole('heading', { level: 1, name: /^competitive leaderboard page$/i })
     ).toBeInTheDocument();
     expect(screen.getByTestId('leaderboard-page-context')).toHaveTextContent(
+      '"playerType":"registered_user"'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^back to main menu$/i }));
+    expect(screen.getByRole('heading', { level: 1, name: /^public matchmaking$/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /^player profile$/i })).toBeInTheDocument();
+  });
+
+  it('opens ranked queue route from the public matchmaking handoff and preserves session context', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /^open ranked queue from public matchmaking$/i })
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: /^ranked queue page$/i })).toBeInTheDocument();
+    expect(screen.getByTestId('ranked-queue-page-context')).toHaveTextContent(
       '"playerType":"registered_user"'
     );
 

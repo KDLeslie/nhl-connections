@@ -7,6 +7,7 @@ import { createDirectMessagesRouter } from './directMessages/index.js';
 import { createFriendsRouter } from './friends/friendsRoutes.js';
 import { createLobbyChatRouter } from './lobby/index.js';
 import { createLobbyInviteRouter } from './lobbyInviteRoutes.js';
+import { createRankedMatchmakingRouter } from './matchmaking/rankedMatchmakingRoutes.js';
 import { createPublicLobbyRouter } from './publicLobbyRoutes.js';
 import { createAuthRouter } from './auth/routes.js';
 import { createDatasetRefreshAdminRouter } from './admin/datasetRefresh/index.js';
@@ -115,6 +116,11 @@ import { createLobbyParticipantService } from '../services/lobbyParticipantServi
 import { createLobbyRepository } from '../services/lobbyRepository.js';
 import { createPrivateLobbyJoinService } from '../services/privateLobbyJoinService.js';
 import { createMatchmakingService } from '../services/matchmakingService.js';
+import { createRankedMatchmakingRecoveryService } from '../services/matchmaking/rankedMatchmakingRecoveryService.js';
+import { createRankedMatchmakingRequestPolicy } from '../services/matchmaking/rankedMatchmakingRequestPolicy.js';
+import { createRankedMatchmakingSelectionService } from '../services/matchmaking/rankedMatchmakingSelectionService.js';
+import { createRankedMatchmakingStatusMapper } from '../services/matchmaking/rankedMatchmakingStatusMapper.js';
+import { createRankedMatchmakingTelemetryService } from '../services/matchmaking/rankedMatchmakingTelemetryService.js';
 import { createPublicLobbyCreateService } from '../services/publicLobbyCreateService.js';
 import { createPublicLobbyLeaveService } from '../services/publicLobbyLeaveService.js';
 import { createPublicLobbyStateService } from '../services/publicLobbyStateService.js';
@@ -122,8 +128,11 @@ import { createJoinDeduplicationService } from '../services/joinDeduplicationSer
 import { createJoinPlacementService } from '../services/joinPlacementService.js';
 import { createJoinValidationService } from '../services/joinValidationService.js';
 import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js';
+import { createRankedMatchmakingEventPublisher } from '../realtime/matchmaking/rankedMatchmakingEventPublisher.js';
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
+import { createRankedMatchmakingQueueService } from '../services/matchmaking/rankedMatchmakingQueueService.js';
+import { createRankedMatchmakingController } from './matchmaking/rankedMatchmakingController.js';
 import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
 import { createMatchChannel } from '../realtime/matchChannel.js';
 import {
@@ -186,6 +195,7 @@ import { createSessionValidityGuard } from '../services/auth/SessionValidityGuar
 import { createCompetitiveLeaderboardPolicy } from '../policies/leaderboards/competitiveLeaderboardPolicy.js';
 import { createCompetitiveLeaderboardRepository } from '../repositories/leaderboards/competitiveLeaderboardRepository.js';
 import { createCompetitiveRatingRepository } from '../repositories/competitiveRating/competitiveRatingRepository.js';
+import { createRankedMatchmakingRepository } from '../repositories/matchmaking/rankedMatchmakingRepository.js';
 import { createCompetitiveLeaderboardService } from '../services/leaderboards/competitiveLeaderboardService.js';
 import { createCompetitiveRatingAccessService } from '../services/competitiveRating/competitiveRatingAccessService.js';
 import { createCompetitiveRatingEnsureService } from '../services/competitiveRating/competitiveRatingEnsureService.js';
@@ -467,6 +477,20 @@ export function createApp(options = {}) {
     operationalEventService: competitiveRatingOperationalEventService,
     repository: competitiveRatingRepository
   });
+  const rankedMatchmakingRepository = createRankedMatchmakingRepository({
+    connectionQualityByPair: options.testControls?.rankedMatchmakingConnectionQualityByPair
+  });
+  const rankedMatchmakingRequestPolicy = createRankedMatchmakingRequestPolicy({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
+  const rankedMatchmakingStatusMapper = createRankedMatchmakingStatusMapper();
+  const rankedMatchmakingTelemetryService = createRankedMatchmakingTelemetryService({
+    clock
+  });
+  const rankedMatchmakingSelectionService = createRankedMatchmakingSelectionService({
+    rankedMatchmakingRepository
+  });
   const idempotencyKeyMiddleware = createIdempotencyKeyMiddleware();
   const requireRole = createRequireRole({
     authenticatedSessionModel
@@ -572,6 +596,28 @@ export function createApp(options = {}) {
   const lobbyEventsPublisher = createLobbyEventsPublisher();
   const lobbyInviteEventsPublisher = createLobbyInviteEventsPublisher();
   const publicLobbyEventsPublisher = createPublicLobbyEventsPublisher();
+  const rankedMatchmakingEventPublisher = createRankedMatchmakingEventPublisher();
+  const rankedMatchmakingRecoveryService = createRankedMatchmakingRecoveryService({
+    rankedMatchmakingEventPublisher,
+    rankedMatchmakingRepository,
+    rankedMatchmakingTelemetryService
+  });
+  const rankedMatchmakingQueueService = createRankedMatchmakingQueueService({
+    clock,
+    playerCompetitiveProfileModel,
+    rankedMatchmakingEventPublisher,
+    rankedMatchmakingRecoveryService,
+    rankedMatchmakingRepository,
+    rankedMatchmakingSelectionService,
+    rankedMatchmakingTelemetryService,
+    searchConfig: options.testControls?.rankedMatchmakingSearchConfig,
+    testControls: options.testControls
+  });
+  const rankedMatchmakingController = createRankedMatchmakingController({
+    rankedMatchmakingQueueService,
+    rankedMatchmakingRequestPolicy,
+    rankedMatchmakingStatusMapper
+  });
   const matchChannel = createMatchChannel();
   const joinFlowLogger = createJoinFlowLogger();
   const chatPolicyService = createChatPolicyService({
@@ -1020,6 +1066,9 @@ export function createApp(options = {}) {
     friendsListService,
     requireRole
   }));
+  app.use('/api', createRankedMatchmakingRouter({
+    rankedMatchmakingController
+  }));
   app.use('/api', createPublicLobbyRouter({
     idempotencyKeyMiddleware,
     publicLobbyCreateService,
@@ -1118,6 +1167,23 @@ export function createApp(options = {}) {
       competitiveRatingOperationalEventService,
       competitiveRatingReadService,
       competitiveRatingRequestPolicy
+    }
+  };
+  app.locals.rankedMatchmakingContext = {
+    clock,
+    realtime: {
+      rankedMatchmakingEventPublisher
+    },
+    repositories: {
+      rankedMatchmakingRepository
+    },
+    services: {
+      rankedMatchmakingQueueService,
+      rankedMatchmakingRecoveryService,
+      rankedMatchmakingRequestPolicy,
+      rankedMatchmakingSelectionService,
+      rankedMatchmakingStatusMapper,
+      rankedMatchmakingTelemetryService
     }
   };
   app.locals.competitiveLeaderboardContext = {

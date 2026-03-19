@@ -5,6 +5,7 @@ import { FriendsPanel } from './components/friends/FriendsPanel';
 import { FriendsDirectMessagesPage } from './pages/FriendsDirectMessagesPage';
 import { LobbyPage } from './pages/LobbyPage';
 import { MatchmakingPage } from './pages/MatchmakingPage';
+import { RankedQueuePage } from './pages/RankedQueuePage';
 import { CompetitiveLeaderboardPage } from './pages/CompetitiveLeaderboardPage';
 import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -36,11 +37,22 @@ function readCompetitiveLeaderboardRouteState() {
   return /^\/leaderboards\/competitive\/?$/i.test(window.location.pathname);
 }
 
+function readRankedQueueRouteState() {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
+  return /^\/matchmaking\/ranked\/?$/i.test(window.location.pathname);
+}
+
 export function App() {
   const [profileSessionContext, setProfileSessionContext] = useState<ProfileSessionContext | null>(null);
   const [inviteCode, setInviteCode] = useState<string | null>(() => readPrivateLobbyInviteCode());
   const [isCompetitiveLeaderboardRoute, setIsCompetitiveLeaderboardRoute] = useState<boolean>(() =>
     readCompetitiveLeaderboardRouteState()
+  );
+  const [isRankedQueueRoute, setIsRankedQueueRoute] = useState<boolean>(() =>
+    readRankedQueueRouteState()
   );
 
   useEffect(() => {
@@ -51,6 +63,7 @@ export function App() {
     function handleRouteChange() {
       setInviteCode(readPrivateLobbyInviteCode());
       setIsCompetitiveLeaderboardRoute(readCompetitiveLeaderboardRouteState());
+      setIsRankedQueueRoute(readRankedQueueRouteState());
     }
 
     window.addEventListener('popstate', handleRouteChange);
@@ -72,6 +85,7 @@ export function App() {
 
     setInviteCode(inviteCodeToOpen);
     setIsCompetitiveLeaderboardRoute(false);
+    setIsRankedQueueRoute(false);
   }
 
   function openCompetitiveLeaderboardRoute() {
@@ -82,6 +96,18 @@ export function App() {
 
     setInviteCode(null);
     setIsCompetitiveLeaderboardRoute(true);
+    setIsRankedQueueRoute(false);
+  }
+
+  function openRankedQueueRoute() {
+    const nextPath = '/matchmaking/ranked';
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+
+    setInviteCode(null);
+    setIsCompetitiveLeaderboardRoute(false);
+    setIsRankedQueueRoute(true);
   }
 
   function openMainMenuRoute() {
@@ -92,6 +118,7 @@ export function App() {
 
     setInviteCode(null);
     setIsCompetitiveLeaderboardRoute(false);
+    setIsRankedQueueRoute(false);
   }
 
   return (
@@ -113,20 +140,23 @@ export function App() {
         </div>
         {!inviteCode ? (
           <div className="status-row">
-            <button
-              className="hero-route-button"
-              onClick={() => {
-                if (isCompetitiveLeaderboardRoute) {
-                  openMainMenuRoute();
-                  return;
-                }
-
-                openCompetitiveLeaderboardRoute();
-              }}
-              type="button"
-            >
-              {isCompetitiveLeaderboardRoute ? 'Back to Main Menu' : 'Open Competitive Leaderboard'}
-            </button>
+            {isCompetitiveLeaderboardRoute || isRankedQueueRoute ? (
+              <button
+                className="hero-route-button"
+                onClick={openMainMenuRoute}
+                type="button"
+              >
+                Back to Main Menu
+              </button>
+            ) : (
+              <button
+                className="hero-route-button"
+                onClick={openCompetitiveLeaderboardRoute}
+                type="button"
+              >
+                Open Competitive Leaderboard
+              </button>
+            )}
           </div>
         ) : null}
       </section>
@@ -160,10 +190,17 @@ export function App() {
         <section className="panel-card">
           <CompetitiveLeaderboardPage sessionContext={profileSessionContext} />
         </section>
+      ) : isRankedQueueRoute ? (
+        <section className="panel-card">
+          <RankedQueuePage sessionContext={profileSessionContext} />
+        </section>
       ) : (
         <>
           <section className="panel-card">
-            <MatchmakingPage sessionContext={profileSessionContext} />
+            <MatchmakingPage
+              onOpenRankedQueue={openRankedQueueRoute}
+              sessionContext={profileSessionContext}
+            />
           </section>
 
           <section className="panel-card">
@@ -197,7 +234,7 @@ export function App() {
         />
       </section>
 
-      {!inviteCode && !isCompetitiveLeaderboardRoute ? (
+      {!inviteCode && !isCompetitiveLeaderboardRoute && !isRankedQueueRoute ? (
         <>
           <section className="panel-card">
             <FriendsPanel
