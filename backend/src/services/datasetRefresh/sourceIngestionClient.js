@@ -99,6 +99,19 @@ function extractTeamPlayers(team) {
   );
 }
 
+function extractBoxscoreTeamEntries(boxscore) {
+  return [
+    {
+      identity: boxscore?.homeTeam,
+      roster: boxscore?.playerByGameStats?.homeTeam ?? boxscore?.homeTeam
+    },
+    {
+      identity: boxscore?.awayTeam,
+      roster: boxscore?.playerByGameStats?.awayTeam ?? boxscore?.awayTeam
+    }
+  ];
+}
+
 /* c8 ignore next */
 function formatGameTimestamp(game) {
   const candidate = [
@@ -304,8 +317,12 @@ export function createSourceIngestionClient({
       boxscores.forEach(({ boxscore, game }) => {
         const changedAt = formatGameTimestamp(boxscore) ?? formatGameTimestamp(game);
 
-        [boxscore?.homeTeam, boxscore?.awayTeam].forEach((team) => {
-          const players = extractTeamPlayers(team);
+        extractBoxscoreTeamEntries(boxscore).forEach(({ identity, roster }) => {
+          const players = extractTeamPlayers(roster);
+          const teamForMetadata = identity && typeof identity === 'object'
+            ? identity
+            : roster;
+
           for (let leftIndex = 0; leftIndex < players.length; leftIndex += 1) {
             for (let rightIndex = leftIndex + 1; rightIndex < players.length; rightIndex += 1) {
               liveRecords.push(
@@ -314,7 +331,7 @@ export function createSourceIngestionClient({
                   game,
                   playerAId: players[leftIndex]?.playerId,
                   playerBId: players[rightIndex]?.playerId,
-                  team
+                  team: teamForMetadata
                 })
               );
             }

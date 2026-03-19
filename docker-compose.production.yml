@@ -66,6 +66,9 @@ services:
       retries: 8
       start_period: 30s
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
     volumes:
       - ./ops-data/neo4j/data:/data
       - ./ops-data/neo4j/logs:/logs

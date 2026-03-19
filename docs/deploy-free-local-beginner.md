@@ -145,6 +145,10 @@ docker compose -f docker-compose.production.yml logs --tail=100 scheduler
 docker compose -f docker-compose.production.yml logs --tail=100 caddy
 ```
 
+Neo4j Browser (local machine only):
+
+- `http://localhost:7474`
+
 ## 10. Public Access Test
 
 From another device not on your local machine:
@@ -264,8 +268,8 @@ git push origin production
 
 In GitHub Actions:
 
-1. `CI Checks` should pass.
-2. `Deploy Production` should run on your self-hosted runner.
+1. `Deploy Production` should run on your self-hosted runner after push to `production`.
+2. Keep branch protection on `production` if you want `CI Checks` enforced before deploy.
 
 ## 15. Daily Scheduler Verification
 
