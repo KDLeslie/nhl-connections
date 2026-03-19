@@ -603,7 +603,10 @@ test('join-attempt service initializes public match runtime with account, guest,
 
   assert.equal(response.result, 'assigned');
   assert.equal(createdMatchPayload.matchId, 'PUBLIC-RUNTIME-MAP');
-  assert.equal(createdMatchPayload.currentPlayerId, 'player-fallback-seed');
+  assert.equal(
+    ['player-fallback-seed', 'player-other'].includes(createdMatchPayload.currentPlayerId),
+    true
+  );
   assert.equal(createdMatchPayload.participants.length, 3);
   assert.equal(createdMatchPayload.participants[0].accountId, 'account-existing');
   assert.equal(createdMatchPayload.participants[0].role, 'registered_user');
@@ -613,7 +616,7 @@ test('join-attempt service initializes public match runtime with account, guest,
   assert.equal(createdMatchPayload.participants[2].role, 'guest_user');
 });
 
-test('join-attempt service uses default starting player for missing, empty, and default-seeded relationship repositories', () => {
+test('join-attempt service uses relationship-backed random starters with fallback defaults when relationships are unavailable', () => {
   const runScenario = (serviceId, playerRelationshipRepository) => {
     const clock = createFakeClock('2026-03-15T19:00:00.000Z');
     const lobbyRepository = createLobbyRepository();
@@ -702,20 +705,50 @@ test('join-attempt service uses default starting player for missing, empty, and 
         ];
       }
     }),
-    '8478402'
+    '8477934'
   );
   assert.equal(
-    runScenario('default-present', {
+    ['8477934', '8478402'].includes(
+      runScenario('default-present', {
+        listRelationships() {
+          return [
+            {
+              playerAId: '8478402',
+              playerBId: '8477934'
+            }
+          ];
+        }
+      })
+    ),
+    true
+  );
+  assert.equal(
+    ['8477934', '8478402'].includes(
+      runScenario('default-present-repeat', {
+        listRelationships() {
+          return [
+            {
+              playerAId: '8478402',
+              playerBId: '8477934'
+            }
+          ];
+        }
+      })
+    ),
+    true
+  );
+  assert.equal(
+    runScenario('single-candidate', {
       listRelationships() {
         return [
           {
-            playerAId: '8478402',
-            playerBId: '8477934'
+            playerAId: 'single-candidate-id',
+            playerBId: '   '
           }
         ];
       }
     }),
-    '8478402'
+    'single-candidate-id'
   );
 });
 
@@ -1034,7 +1067,10 @@ test('private-lobby start service maps fallback guest participants and resolves 
     sessionAccountId: 'host-account'
   });
 
-  assert.equal(createdPayloadWithDefault.currentPlayerId, '8478402');
+  assert.equal(
+    ['8477934', '8478402'].includes(createdPayloadWithDefault.currentPlayerId),
+    true
+  );
 
   let createdPayloadWithInvalidFallback = null;
   const serviceWithInvalidFallbackRelationship = createPrivateLobbyStartService(
@@ -1073,7 +1109,7 @@ test('private-lobby start service maps fallback guest participants and resolves 
     sessionAccountId: 'host-account'
   });
 
-  assert.equal(createdPayloadWithInvalidFallback.currentPlayerId, '8478402');
+  assert.equal(createdPayloadWithInvalidFallback.currentPlayerId, 'player-other');
 });
 
 test('refresh-run audit service blocks overlapping run creation and delegates in-progress lookup', () => {

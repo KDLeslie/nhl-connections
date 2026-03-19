@@ -7,6 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { createApp } from '../backend/src/api/server.js';
 
 const TERMINAL_FAILURE_STATUSES = new Set(['failed_fetch', 'failed_integrity']);
+const DEFAULT_BACKEND_SERVICE_NAME = 'backend';
+const DEFAULT_COMPOSE_FILE_NAME = 'docker-compose.production.yml';
 
 function printUsage() {
   console.log([
@@ -23,6 +25,10 @@ function printUsage() {
     '  --neo4j-uri <uri>   Override Neo4j URI used by this host-run script',
     '  --wait-ms <ms>      Wait time when another refresh is in progress (default: 1000)',
     '  --max-wait <count>  Max retries while waiting for active refresh to finish (default: 60)',
+    `  --compose-file <p>  Docker compose file path (default: ${DEFAULT_COMPOSE_FILE_NAME})`,
+    `  --backend-service <name> Docker compose backend service name (default: ${DEFAULT_BACKEND_SERVICE_NAME})`,
+    '  --restart-backend <true|false> Restart backend after published changes (default: true)',
+    '  --no-backend-restart Disable backend restart even if publications occurred',
     '  --help              Show help'
   ].join('\n'));
 }
@@ -30,6 +36,24 @@ function printUsage() {
 function parsePositiveInteger(value, fallback) {
   const parsed = Number.parseInt(String(value ?? ''), 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parseBooleanOption(value, fallback) {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+
+  const normalized = String(value ?? '').trim().toLowerCase();
+  if (normalized.length === 0) {
+    return fallback;
+  }
+  if (normalized === 'true' || normalized === '1' || normalized === 'yes') {
+    return true;
+  }
+  if (normalized === 'false' || normalized === '0' || normalized === 'no') {
+    return false;
+  }
+  return fallback;
 }
 
 function parseCliArgs(argv) {
@@ -130,11 +154,11 @@ function resolveHostSqlitePath(sqlitePath) {
   return path.resolve(process.cwd(), `ops-data/sqlite/${fileName}`);
 }
 
-function resolveNeo4jContainerIp() {
+function resolveNeo4jContainerIp(composeFilePath) {
   try {
     const containerId = execFileSync(
       'docker',
-      ['compose', '-f', 'docker-compose.production.yml', 'ps', '-q', 'neo4j'],
+      ['compose', '-f', composeFilePath, 'ps', '-q', 'neo4j'],
       {
         cwd: process.cwd(),
         encoding: 'utf8',
@@ -163,7 +187,7 @@ function resolveNeo4jContainerIp() {
   }
 }
 
-function resolveHostNeo4jUri(neo4jUri) {
+function resolveHostNeo4jUri(neo4jUri, composeFilePath) {
   const fallback = 'bolt://127.0.0.1:7687';
   if (typeof neo4jUri !== 'string' || neo4jUri.trim().length === 0) {
     return fallback;
@@ -176,12 +200,45 @@ function resolveHostNeo4jUri(neo4jUri) {
       parsed.protocol = 'bolt:';
     }
     if (parsed.hostname === 'neo4j') {
-      parsed.hostname = resolveNeo4jContainerIp() ?? '127.0.0.1';
+      parsed.hostname = resolveNeo4jContainerIp(composeFilePath) ?? '127.0.0.1';
     }
     const port = parsed.port.length > 0 ? parsed.port : '7687';
     return `${parsed.protocol}//${parsed.hostname}:${port}`;
   } catch {
     return neo4jUri.trim();
+  }
+}
+
+function restartBackendRuntime({ backendServiceName, composeFilePath }) {
+  try {
+    execFileSync(
+      'docker',
+      ['compose', '-f', composeFilePath, 'restart', backendServiceName],
+      {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe']
+      }
+    );
+    return {
+      restarted: true
+    };
+  } catch (error) {
+    const stderrText =
+      typeof error?.stderr === 'string'
+        ? error.stderr.trim()
+        : Buffer.isBuffer(error?.stderr)
+          ? String(error.stderr).trim()
+          : '';
+    const message = stderrText.length > 0
+      ? stderrText
+      : error instanceof Error
+        ? error.message
+        : String(error);
+    return {
+      message,
+      restarted: false
+    };
   }
 }
 
@@ -351,6 +408,15 @@ async function run() {
   const envFilePath = args.get('env-file')
     ? path.resolve(String(args.get('env-file')))
     : path.resolve(process.cwd(), 'deploy/production/backend.env');
+  const composeFilePath = args.get('compose-file')
+    ? path.resolve(String(args.get('compose-file')))
+    : path.resolve(process.cwd(), DEFAULT_COMPOSE_FILE_NAME);
+  const backendServiceName = String(
+    args.get('backend-service') ?? DEFAULT_BACKEND_SERVICE_NAME
+  ).trim() || DEFAULT_BACKEND_SERVICE_NAME;
+  const restartBackendEnabled = args.has('no-backend-restart')
+    ? false
+    : parseBooleanOption(args.get('restart-backend'), true);
   loadEnvFileIntoProcess(envFilePath);
   const sqlitePathFromArgs = args.get('sqlite-path')
     ? path.resolve(String(args.get('sqlite-path')))
@@ -362,7 +428,8 @@ async function run() {
     ? String(args.get('neo4j-uri')).trim()
     : null;
   const resolvedNeo4jUri = resolveHostNeo4jUri(
-    neo4jUriFromArgs ?? process.env.GRAPH_NEO4J_URI
+    neo4jUriFromArgs ?? process.env.GRAPH_NEO4J_URI,
+    composeFilePath
   );
   process.env.SQLITE_DB_PATH = resolvedSqlitePath;
   process.env.GRAPH_NEO4J_URI = resolvedNeo4jUri;
@@ -375,6 +442,9 @@ async function run() {
   console.log(`Env file: ${envFilePath}`);
   console.log(`SQLite path: ${resolvedSqlitePath}`);
   console.log(`Neo4j URI: ${resolvedNeo4jUri}`);
+  console.log(
+    `Backend refresh after publish: ${restartBackendEnabled ? `enabled (${backendServiceName})` : 'disabled'}`
+  );
   console.log('Mode: historical backfill (date-window ingestion independent of active cutoff)');
 
   const app = createApp();
@@ -422,6 +492,27 @@ async function run() {
   console.log(`  Published days: ${publishedCount}`);
   console.log(`  No-change days: ${noChangeCount}`);
   console.log(`  Failed days: ${failed.length}`);
+
+  if (restartBackendEnabled && publishedCount > 0) {
+    console.log('\nRefreshing backend runtime graph cache...');
+    const restartResult = restartBackendRuntime({
+      backendServiceName,
+      composeFilePath
+    });
+    if (restartResult.restarted) {
+      console.log(
+        `  Backend service '${backendServiceName}' restarted via ${composeFilePath}.`
+      );
+    } else {
+      console.log('  Warning: backend auto-restart failed.');
+      console.log(`  Detail: ${restartResult.message}`);
+      console.log(
+        `  Run manually: docker compose -f ${composeFilePath} restart ${backendServiceName}`
+      );
+    }
+  } else if (restartBackendEnabled && publishedCount === 0) {
+    console.log('\nNo published dataset changes detected; backend restart skipped.');
+  }
 
   if (failed.length > 0) {
     failed.forEach((entry) => {
