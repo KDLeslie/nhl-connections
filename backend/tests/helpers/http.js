@@ -596,6 +596,38 @@ export async function postMatchSubmissionResolveAmbiguity(
 }
 
 /**
+ * Fetch the presentation-ready turn state for an authorized match participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ recentLimit?: number }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchTurnState(baseUrl, matchId, query = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/turn-state${createQueryString(query)}`
+  });
+}
+
+/**
+ * Search match-eligible player suggestions for the turn-submission UI.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ limit?: number, q: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchPlayerSearch(baseUrl, matchId, query, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/player-search${createQueryString(query)}`
+  });
+}
+
+/**
  * Fetch an accepted submission's evidence reference.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

@@ -733,6 +733,109 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.turn-submission-panel {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.turn-submission-turn-banner {
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.2rem;
+  padding: 1rem 1.1rem;
+}
+
+.turn-submission-turn-banner--active {
+  background: rgba(100, 231, 198, 0.14);
+  border: 1px solid rgba(100, 231, 198, 0.35);
+}
+
+.turn-submission-turn-banner--waiting {
+  background: rgba(243, 200, 106, 0.12);
+  border: 1px solid rgba(243, 200, 106, 0.3);
+}
+
+.turn-submission-turn-banner strong {
+  font-size: 1.2rem;
+}
+
+.turn-submission-turn-banner span,
+.turn-submission-turn-eyebrow {
+  color: rgba(245, 242, 232, 0.72);
+}
+
+.turn-submission-turn-eyebrow,
+.turn-submission-section-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.turn-submission-summary-grid {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.turn-submission-summary-grid p,
+.turn-submission-recent-list p {
+  margin: 0;
+}
+
+.turn-submission-recent-list {
+  background: rgba(9, 19, 29, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+}
+
+.turn-submission-recent-list ul {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.turn-submission-suggestions {
+  background: rgba(10, 18, 30, 0.96);
+  border: 1px solid rgba(243, 200, 106, 0.24);
+  border-radius: 0.95rem;
+  display: grid;
+  gap: 0.4rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: 0.45rem;
+}
+
+.turn-submission-suggestion {
+  align-items: flex-start;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  display: grid;
+  gap: 0.15rem;
+  justify-items: start;
+  padding: 0.7rem 0.8rem;
+  text-align: left;
+}
+
+.turn-submission-suggestion:hover,
+.turn-submission-suggestion:focus {
+  border-color: rgba(243, 200, 106, 0.35);
+}
+
+.turn-submission-suggestion small {
+  color: rgba(245, 242, 232, 0.64);
+}
+
+.turn-submission-ambiguity {
+  display: grid;
+  gap: 0.55rem;
+}
+
 .invite-friends-card {
   display: grid;
   gap: 0.9rem;

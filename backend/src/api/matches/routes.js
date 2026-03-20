@@ -10,7 +10,9 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   connectionMetadataContextsApi: ReturnType<import('../connectionMetadataContextsApi.js').createConnectionMetadataContextsApi>,
  *   connectionMetadataHistoryApi: ReturnType<import('../connectionMetadataHistoryApi.js').createConnectionMetadataHistoryApi>,
  *   evidenceReferenceController: ReturnType<import('./evidenceReferenceController.js').createEvidenceReferenceController>,
+ *   matchPlayerSearchController: ReturnType<import('../controllers/matchPlayerSearchController.js').createMatchPlayerSearchController>,
  *   matchSubmissionAuthGuard: ReturnType<import('../middleware/matchSubmissionAuthGuard.js').createMatchSubmissionAuthGuard>,
+ *   matchTurnStateController: ReturnType<import('../controllers/matchTurnStateController.js').createMatchTurnStateController>,
  *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
  *   turnSubmissionController: ReturnType<import('../controllers/turnSubmissionController.js').createTurnSubmissionController>
  * }} options
@@ -21,7 +23,9 @@ export function createMatchRouter({
   connectionMetadataContextsApi,
   connectionMetadataHistoryApi,
   evidenceReferenceController,
+  matchPlayerSearchController,
   matchSubmissionAuthGuard,
+  matchTurnStateController,
   turnDisambiguateController,
   turnSubmissionController
 }) {
@@ -56,6 +60,16 @@ export function createMatchRouter({
     '/:matchId/history/:submissionId/connection-explanation',
     matchSubmissionAuthGuard.requireEvidenceViewer(),
     connectionExplanationHistoryApi.get
+  );
+  router.get(
+    '/:matchId/turn-state',
+    matchSubmissionAuthGuard.requireActiveParticipant(),
+    matchTurnStateController.get
+  );
+  router.get(
+    '/:matchId/player-search',
+    matchSubmissionAuthGuard.requireActiveParticipant(),
+    matchPlayerSearchController.get
   );
 
   return router;

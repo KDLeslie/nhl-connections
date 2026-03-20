@@ -22,6 +22,8 @@ import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
 import { createJoinMatchController } from './controllers/joinMatchController.js';
+import { createMatchPlayerSearchController } from './controllers/matchPlayerSearchController.js';
+import { createMatchTurnStateController } from './controllers/matchTurnStateController.js';
 import { createTurnDisambiguateController } from './controllers/turnDisambiguateController.js';
 import { createTurnSubmissionController } from './controllers/turnSubmissionController.js';
 import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
@@ -145,6 +147,7 @@ import {
 } from '../realtime/lobby/index.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
 import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
+import { createMatchTurnStateService } from '../services/validation/matchTurnStateService.js';
 import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
 import { createPlayerIdentityResolutionService } from '../services/validation/playerIdentityResolutionService.js';
 import { createValidationEvidenceService } from '../services/validation/validationEvidenceService.js';
@@ -941,6 +944,11 @@ export function createApp(options = {}) {
     logger: turnSubmissionLogger
   });
   const validationLatencyMetricsService = createValidationLatencyMetricsService();
+  const matchTurnStateService = createMatchTurnStateService({
+    lobbyRepository,
+    matchRuntimeService,
+    playerRelationshipRepository
+  });
   const connectionValidationService = createConnectionValidationService({
     chainService,
     clock,
@@ -982,6 +990,12 @@ export function createApp(options = {}) {
   });
   const evidenceReferenceController = createEvidenceReferenceController({
     connectionValidationService
+  });
+  const matchTurnStateController = createMatchTurnStateController({
+    matchTurnStateService
+  });
+  const matchPlayerSearchController = createMatchPlayerSearchController({
+    matchTurnStateService
   });
   const connectionMetadataHistoryApi = createConnectionMetadataHistoryApi({
     connectionMetadataService
@@ -1111,7 +1125,9 @@ export function createApp(options = {}) {
     connectionMetadataContextsApi,
     connectionMetadataHistoryApi,
     evidenceReferenceController,
+    matchPlayerSearchController,
     matchSubmissionAuthGuard,
+    matchTurnStateController,
     turnDisambiguateController,
     turnSubmissionController
   }));
@@ -1391,6 +1407,7 @@ export function createApp(options = {}) {
       connectionMetadataRepository,
       connectionMetadataService,
       connectionValidationService,
+      matchTurnStateService,
       matchRuntimeService,
       matchSubmissionAuthGuard,
       nhlEvidenceLookupService,
