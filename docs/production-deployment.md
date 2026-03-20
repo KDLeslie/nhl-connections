@@ -78,7 +78,7 @@ Workflow:
    - `git checkout production`
    - `git pull --ff-only origin production`
    - `docker compose -f docker-compose.production.yml down --remove-orphans`
-   - abort with port diagnostics if host ports `80/443` are still occupied
+   - if ports `80/443` are still occupied, collect diagnostics and attempt to stop common host web services with `sudo -n`
    - `docker compose -f docker-compose.production.yml up -d --build`
 
 Recommended safeguard: keep branch protection on `production` and require `CI Checks` before merge/push.
