@@ -18,6 +18,7 @@ jobs:
     runs-on: [self-hosted, linux]
     env:
       LOCAL_DEPLOY_PATH: ${{ vars.LOCAL_DEPLOY_PATH }}
+      DEPLOY_DOCKER_CONTEXT: ${{ vars.DEPLOY_DOCKER_CONTEXT }}
 
     steps:
       - name: Validate deploy path
@@ -58,22 +59,36 @@ jobs:
           trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
           printf '{ "auths": {} }\n' > "${DOCKER_CONFIG}/config.json"
 
-          docker compose -f docker-compose.production.yml down --remove-orphans
+          DOCKER_CONTEXT_NAME="${DEPLOY_DOCKER_CONTEXT:-desktop-linux}"
+          if ! docker context inspect "${DOCKER_CONTEXT_NAME}" >/dev/null 2>&1; then
+            echo "Configured Docker context '${DOCKER_CONTEXT_NAME}' was not found."
+            echo "Available Docker contexts:"
+            docker context ls || true
+            exit 1
+          fi
+          echo "Using Docker context: ${DOCKER_CONTEXT_NAME}"
+          docker --context "${DOCKER_CONTEXT_NAME}" context show || true
+
+          docker_compose() {
+            docker --context "${DOCKER_CONTEXT_NAME}" compose -f docker-compose.production.yml "$@"
+          }
+
+          docker_compose down --remove-orphans
 
           DOCKER_PORT_CONFLICT_IDS="$(
-            docker ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
+            docker --context "${DOCKER_CONTEXT_NAME}" ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
               | awk '/0\.0\.0\.0:80->|0\.0\.0\.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->/ { print $1 }'
           )"
 
           if [ -n "${DOCKER_PORT_CONFLICT_IDS}" ]; then
             echo "Docker containers outside this compose project are still publishing ports 80/443."
             echo
-            docker ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
+            docker --context "${DOCKER_CONTEXT_NAME}" ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
               | grep -E '0.0.0.0:80->|0.0.0.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->' || true
             echo
             echo "Stopping and removing conflicting Docker containers..."
-            docker stop ${DOCKER_PORT_CONFLICT_IDS} || true
-            docker rm -f ${DOCKER_PORT_CONFLICT_IDS} || true
+            docker --context "${DOCKER_CONTEXT_NAME}" stop ${DOCKER_PORT_CONFLICT_IDS} || true
+            docker --context "${DOCKER_CONTEXT_NAME}" rm -f ${DOCKER_PORT_CONFLICT_IDS} || true
             echo
           fi
 
@@ -105,7 +120,7 @@ jobs:
 
             echo
             echo "Docker containers publishing ports 80/443:"
-            docker ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
+            docker --context "${DOCKER_CONTEXT_NAME}" ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
             echo
             echo "HTTP response headers from localhost:"
             curl -I --max-time 5 http://127.0.0.1/ || true
@@ -120,5 +135,5 @@ jobs:
             fi
           fi
 
-          docker compose -f docker-compose.production.yml up -d --build
-          docker compose -f docker-compose.production.yml ps
+          docker_compose up -d --build
+          docker_compose ps
