@@ -107,6 +107,12 @@ jobs:
             echo "Docker containers publishing ports 80/443:"
             docker ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
             echo
+            echo "HTTP response headers from localhost:"
+            curl -I --max-time 5 http://127.0.0.1/ || true
+            echo
+            echo "HTTPS response headers from localhost:"
+            curl -k -I --max-time 5 https://127.0.0.1/ || true
+            echo
 
             if ss -ltn '( sport = :80 or sport = :443 )' | grep -q LISTEN; then
               echo "Deployment aborted because another service outside this compose stack is still bound to port 80 or 443."
