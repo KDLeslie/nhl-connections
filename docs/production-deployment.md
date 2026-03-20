@@ -51,7 +51,6 @@ mkdir -p ops-data/sqlite \
          ops-data/neo4j/data \
          ops-data/neo4j/logs \
          ops-data/neo4j/import \
-         ops-data/neo4j/plugins \
          ops-data/caddy/data \
          ops-data/caddy/config \
          ops-data/backups
