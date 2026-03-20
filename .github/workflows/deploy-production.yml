@@ -59,5 +59,22 @@ jobs:
           printf '{ "auths": {} }\n' > "${DOCKER_CONFIG}/config.json"
 
           docker compose -f docker-compose.production.yml down --remove-orphans
+
+          if ss -ltn '( sport = :80 or sport = :443 )' | grep -q LISTEN; then
+            echo "Host ports 80/443 are still in use after docker compose down --remove-orphans."
+            echo
+            echo "Listeners on ports 80/443:"
+            ss -ltnp '( sport = :80 or sport = :443 )' || true
+            echo
+            echo "Docker containers publishing ports 80/443:"
+            docker ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
+            echo
+            echo "Common reverse-proxy processes:"
+            ps -eo pid,comm,args | grep -E 'nginx|apache2|httpd|caddy|traefik' | grep -v grep || true
+            echo
+            echo "Deployment aborted because another service outside this compose stack is already bound to port 80 or 443."
+            exit 1
+          fi
+
           docker compose -f docker-compose.production.yml up -d --build
           docker compose -f docker-compose.production.yml ps
