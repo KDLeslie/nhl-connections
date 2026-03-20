@@ -70,4 +70,3 @@ services:
       - ./ops-data/neo4j/data:/data
       - ./ops-data/neo4j/logs:/logs
       - ./ops-data/neo4j/import:/import
-      - ./ops-data/neo4j/plugins:/plugins
