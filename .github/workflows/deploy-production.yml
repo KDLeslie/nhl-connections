@@ -54,5 +54,9 @@ jobs:
             echo "Created deploy/production/neo4j.env from example. Update credentials on server before first prod run."
           fi
 
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
+          printf '{ "auths": {} }\n' > "${DOCKER_CONFIG}/config.json"
+
           docker compose -f docker-compose.production.yml up -d --build
           docker compose -f docker-compose.production.yml ps
