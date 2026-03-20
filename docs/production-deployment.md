@@ -77,18 +77,18 @@ Workflow:
    - `git fetch --all --prune`
    - `git checkout production`
    - `git pull --ff-only origin production`
-   - select Docker context from `DEPLOY_DOCKER_CONTEXT` (default `desktop-linux`)
-   - `docker --context "$DEPLOY_DOCKER_CONTEXT" compose -f docker-compose.production.yml down --remove-orphans`
+   - select Docker context from `DEPLOY_DOCKER_CONTEXT` (if unset, use runner current context from `docker context show`, fallback `default`)
+   - `docker --context "<resolved-context>" compose -f docker-compose.production.yml down --remove-orphans`
    - stop/remove any other Docker containers still publishing `80/443`
    - if ports `80/443` are still occupied, collect diagnostics, probe localhost headers, and attempt to stop common host web services with `sudo -n`
-   - `docker --context "$DEPLOY_DOCKER_CONTEXT" compose -f docker-compose.production.yml up -d --build`
+   - `docker --context "<resolved-context>" compose -f docker-compose.production.yml up -d --build`
 
 Recommended safeguard: keep branch protection on `production` and require `CI Checks` before merge/push.
 
 Optional repo variable:
 
 - `LOCAL_DEPLOY_PATH` (if omitted, defaults to `~/server/ece493_2026w_group09`)
-- `DEPLOY_DOCKER_CONTEXT` (if omitted, defaults to `desktop-linux`)
+- `DEPLOY_DOCKER_CONTEXT` (if omitted, uses runner current context from `docker context show`, fallback `default`)
 
 ## Scheduler Alerts
 
