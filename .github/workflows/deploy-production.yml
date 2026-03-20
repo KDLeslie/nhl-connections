@@ -60,6 +60,23 @@ jobs:
 
           docker compose -f docker-compose.production.yml down --remove-orphans
 
+          DOCKER_PORT_CONFLICT_IDS="$(
+            docker ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
+              | awk '/0\.0\.0\.0:80->|0\.0\.0\.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->/ { print $1 }'
+          )"
+
+          if [ -n "${DOCKER_PORT_CONFLICT_IDS}" ]; then
+            echo "Docker containers outside this compose project are still publishing ports 80/443."
+            echo
+            docker ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
+              | grep -E '0.0.0.0:80->|0.0.0.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->' || true
+            echo
+            echo "Stopping and removing conflicting Docker containers..."
+            docker stop ${DOCKER_PORT_CONFLICT_IDS} || true
+            docker rm -f ${DOCKER_PORT_CONFLICT_IDS} || true
+            echo
+          fi
+
           if ss -ltn '( sport = :80 or sport = :443 )' | grep -q LISTEN; then
             echo "Host ports 80/443 are still in use after docker compose down --remove-orphans."
             echo
