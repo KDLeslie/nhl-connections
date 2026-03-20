@@ -173,8 +173,8 @@ export function App() {
   return (
     <main className="app-shell">
       <section className="hero-card hero-card--wide">
-        <p className="eyebrow">ECE 493 Demo</p>
-        <h1>Guest Play, Public Matchmaking, Private Lobbies, Optional Accounts, and Secure Login</h1>
+        <p className="eyebrow">NHL Connections</p>
+        <h1>NHL Player-to-Player</h1>
         <p className="hero-copy">
           Start a temporary guest session in one action from the main menu, quick-match into a
           public lobby, host an invite-only private lobby with pre-match controls, create an
