@@ -1,9 +1,15 @@
 /* v8 ignore file */
 /* c8 ignore file */
-/* Purpose: Render UC-06 turn submission input, ambiguity selection, and status feedback controls. */
-import React, { useMemo, useState } from 'react';
+/* Purpose: Render UC-06 turn submission input, shared turn-state sync, and ambiguity selection controls. */
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';
 import type { MatchSessionContext } from '../../services/connectionValidationApi';
+import {
+  getMatchTurnState,
+  searchMatchPlayers,
+  type MatchPlayerSearchCandidate,
+  type MatchTurnState
+} from '../../services/matchTurnState';
 import {
   resolveTurnSubmissionAmbiguity,
   submitTurnSubmission,
@@ -61,23 +67,89 @@ function buildPriorOccurrenceMessage(result: Extract<TurnSubmissionResult, { kin
   return null;
 }
 
+function buildSuggestionMeta(candidate: MatchPlayerSearchCandidate) {
+  return [candidate.teamDisplayName, candidate.seasonLabel, candidate.position]
+    .filter((value) => typeof value === 'string' && value.trim().length > 0)
+    .join(' · ');
+}
+
 /**
  * Render the turn-submission panel.
  */
-export function TurnSubmissionPanel({
-  initialCurrentPlayerId,
-  initialTurnId = 'turn-1',
-  matchId,
-  onResult,
-  sessionContext
-}: TurnSubmissionPanelProps) {
+export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
+  const { initialTurnId = 'turn-1', matchId, onResult, sessionContext } = props;
   const [submissionText, setSubmissionText] = useState('');
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [turnId, setTurnId] = useState(initialTurnId);
-  const [currentPlayerId, setCurrentPlayerId] = useState(initialCurrentPlayerId ?? null);
+  const [turnState, setTurnState] = useState<MatchTurnState | null>(null);
   const [result, setResult] = useState<TurnSubmissionResult | null>(null);
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [searchResults, setSearchResults] = useState<MatchPlayerSearchCandidate[]>([]);
+  const deferredSubmissionText = useDeferredValue(submissionText);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function refreshTurnState() {
+      try {
+        const nextTurnState = await getMatchTurnState(matchId, sessionContext);
+        if (cancelled) {
+          return;
+        }
+
+        setTurnState(nextTurnState);
+        setTurnId(nextTurnState.turnId);
+      } catch {
+        if (!cancelled) {
+          setTurnState((current) => current);
+        }
+      }
+    }
+
+    void refreshTurnState();
+    const intervalId = window.setInterval(() => {
+      void refreshTurnState();
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [matchId, sessionContext]);
+
+  useEffect(() => {
+    const trimmedQuery = deferredSubmissionText.trim();
+    if (trimmedQuery.length === 0) {
+      setSearchResults([]);
+      return;
+    }
+
+    if (result?.kind === 'ambiguous') {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadSuggestions() {
+      try {
+        const candidates = await searchMatchPlayers(matchId, trimmedQuery, sessionContext);
+        if (!cancelled) {
+          setSearchResults(candidates);
+        }
+      } catch {
+        if (!cancelled) {
+          setSearchResults([]);
+        }
+      }
+    }
+
+    void loadSuggestions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [deferredSubmissionText, matchId, result?.kind, sessionContext]);
 
   const statusMessage = useMemo(() => {
     if (requestErrorMessage) {
@@ -85,7 +157,7 @@ export function TurnSubmissionPanel({
     }
 
     if (!result) {
-      return 'Submit a teammate name to validate and advance the turn.';
+      return 'Submit a teammate full name to validate and advance the turn.';
     }
 
     if (result.kind === 'rejected') {
@@ -102,6 +174,23 @@ export function TurnSubmissionPanel({
 
     return buildPriorOccurrenceMessage(result);
   }, [result]);
+
+  const turnBannerLabel = turnState?.isCurrentUsersTurn
+    ? 'Your turn'
+    : `Waiting for ${turnState?.currentParticipantLabel ?? 'the active player'}`;
+
+  const currentPlayerName = turnState?.currentPlayer?.displayName ?? 'Loading player name...';
+  const startingPlayerName = turnState?.startingPlayer?.displayName ?? 'Loading player name...';
+
+  async function refreshAfterSuccessfulStateChange() {
+    try {
+      const nextTurnState = await getMatchTurnState(matchId, sessionContext);
+      setTurnState(nextTurnState);
+      setTurnId(nextTurnState.turnId);
+    } catch {
+      // Keep the current UI state; polling will retry shortly.
+    }
+  }
 
   async function handleSubmit() {
     setIsSubmitting(true);
@@ -123,7 +212,9 @@ export function TurnSubmissionPanel({
       setResult(nextResult);
 
       if (nextResult.kind === 'accepted') {
-        setCurrentPlayerId(nextResult.canonicalPlayerId);
+        setSubmissionText('');
+        setSearchResults([]);
+        await refreshAfterSuccessfulStateChange();
       }
 
       if (
@@ -149,6 +240,7 @@ export function TurnSubmissionPanel({
   async function handleResolveAmbiguity(activeSubmissionId: string, candidateId: string) {
     setIsSubmitting(true);
     setRequestErrorMessage(null);
+
     try {
       const nextResult = await resolveTurnSubmissionAmbiguity(
         matchId,
@@ -161,6 +253,13 @@ export function TurnSubmissionPanel({
 
       setSubmissionId(null);
       setResult(nextResult);
+
+      if (nextResult.kind === 'accepted') {
+        setSubmissionText('');
+        setSearchResults([]);
+        await refreshAfterSuccessfulStateChange();
+      }
+
       onResult?.(nextResult);
     } catch (error) {
       setRequestErrorMessage(
@@ -174,19 +273,86 @@ export function TurnSubmissionPanel({
   }
 
   return (
-    <section aria-live="polite" data-testid="turn-submission-panel">
+    <section aria-live="polite" className="turn-submission-panel" data-testid="turn-submission-panel">
+      <div
+        className={`turn-submission-turn-banner ${turnState?.isCurrentUsersTurn ? 'turn-submission-turn-banner--active' : 'turn-submission-turn-banner--waiting'}`}
+        data-testid="turn-submission-turn-banner"
+      >
+        <p className="turn-submission-turn-eyebrow">Current turn</p>
+        <strong data-testid="turn-submission-current-turn">{turnBannerLabel}</strong>
+        <span data-testid="turn-submission-turn-id">{turnId}</span>
+      </div>
+
+      <div className="turn-submission-summary-grid">
+        <p data-testid="turn-submission-starting-player">Starting player: {startingPlayerName}</p>
+        <p data-testid="turn-submission-current-player">Current player: {currentPlayerName}</p>
+      </div>
+
+      <div className="turn-submission-recent-list" data-testid="turn-submission-recent-players">
+        <p className="turn-submission-section-label">Recently guessed players</p>
+        {turnState?.recentPlayers.length ? (
+          <ul>
+            {turnState.recentPlayers.map((player) => (
+              <li key={`${player.canonicalPlayerId}-${player.relativeOrder}`}>{player.displayName}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>No teammates have been accepted yet.</p>
+        )}
+      </div>
+
       <h3>Submit Teammate</h3>
       <label htmlFor="turn-submission-input">Player name</label>
       <input
+        aria-controls="turn-submission-suggestions"
+        aria-expanded={searchResults.length > 0}
+        autoComplete="off"
         id="turn-submission-input"
         maxLength={60}
-        onChange={(event) => setSubmissionText(event.target.value)}
-        placeholder="Enter NHL player name"
+        onChange={(event) => {
+          setSubmissionText(event.target.value);
+          setRequestErrorMessage(null);
+        }}
+        placeholder="Type a full NHL player name"
         type="text"
         value={submissionText}
       />
+
+      {searchResults.length > 0 ? (
+        <div
+          className="turn-submission-suggestions"
+          data-testid="turn-submission-suggestions"
+          id="turn-submission-suggestions"
+          role="listbox"
+        >
+          {searchResults.map((candidate) => {
+            const meta = buildSuggestionMeta(candidate);
+
+            return (
+              <button
+                className="turn-submission-suggestion"
+                key={candidate.canonicalPlayerId}
+                onClick={() => {
+                  setSubmissionText(candidate.displayName);
+                  setSearchResults([]);
+                }}
+                role="option"
+                type="button"
+              >
+                <span>{candidate.displayName}</span>
+                {meta ? <small>{meta}</small> : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
       <button
-        disabled={isSubmitting || submissionText.trim().length === 0}
+        disabled={
+          isSubmitting ||
+          submissionText.trim().length === 0 ||
+          turnState?.isCurrentUsersTurn === false
+        }
         onClick={() => {
           void handleSubmit();
         }}
@@ -195,16 +361,13 @@ export function TurnSubmissionPanel({
         Submit
       </button>
 
-      <p data-testid="turn-submission-current-player">
-        Current player seed: {currentPlayerId ?? 'awaiting sync'}
-      </p>
       <p data-testid="turn-submission-status">{statusMessage}</p>
       {priorOccurrenceMessage ? (
         <p data-testid="turn-submission-prior-occurrence">{priorOccurrenceMessage}</p>
       ) : null}
 
       {result?.kind === 'ambiguous' && submissionId ? (
-        <div data-testid="turn-submission-ambiguity">
+        <div className="turn-submission-ambiguity" data-testid="turn-submission-ambiguity">
           <p>Select the correct player identity:</p>
           {result.disambiguation.candidates.map((candidate) => (
             <button

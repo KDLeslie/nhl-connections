@@ -1,7 +1,8 @@
 /* Purpose: Verify TurnSubmissionPanel idle, accepted, ambiguous, rejected, and unavailable rendering branches. */
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as matchTurnStateService from '../../services/matchTurnState';
 import * as turnSubmissionService from '../../services/turnSubmission';
 import { TurnSubmissionPanel } from './TurnSubmissionPanel';
 
@@ -11,12 +12,45 @@ const registeredSession = {
   sessionId: 'session-1'
 };
 
+const defaultTurnState = {
+  currentParticipantId: 'participant-1',
+  currentParticipantLabel: 'Home Submitter',
+  currentPlayer: {
+    canonicalPlayerId: '8478402',
+    displayName: 'Connor McDavid'
+  },
+  isCurrentUsersTurn: true,
+  participants: [
+    {
+      isCurrentTurn: true,
+      participantId: 'participant-1',
+      playerLabel: 'Home Submitter'
+    },
+    {
+      isCurrentTurn: false,
+      participantId: 'participant-2',
+      playerLabel: 'Away Opponent'
+    }
+  ],
+  recentPlayers: [],
+  startingPlayer: {
+    canonicalPlayerId: '8478402',
+    displayName: 'Connor McDavid'
+  },
+  turnId: 'turn-1'
+};
+
 describe('TurnSubmissionPanel', () => {
+  beforeEach(() => {
+    vi.spyOn(matchTurnStateService, 'getMatchTurnState').mockResolvedValue(defaultTurnState);
+    vi.spyOn(matchTurnStateService, 'searchMatchPlayers').mockResolvedValue([]);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('renders idle guidance before a result exists', () => {
+  it('renders idle guidance and the synced turn summary before a result exists', async () => {
     render(
       <TurnSubmissionPanel
         matchId="match-1"
@@ -24,9 +58,50 @@ describe('TurnSubmissionPanel', () => {
       />
     );
 
-    expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
-      /submit a teammate name/i
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
+        /submit a teammate full name/i
+      );
+    });
+    expect(screen.getByTestId('turn-submission-current-turn')).toHaveTextContent(/your turn/i);
+    expect(screen.getByTestId('turn-submission-starting-player')).toHaveTextContent(
+      /connor mcdavid/i
     );
+    expect(screen.getByTestId('turn-submission-current-player')).toHaveTextContent(
+      /connor mcdavid/i
+    );
+  });
+
+  it('shows a scrollable suggestion list and lets the player pick a full name', async () => {
+    vi.spyOn(matchTurnStateService, 'searchMatchPlayers').mockResolvedValueOnce([
+      {
+        canonicalPlayerId: '8475786',
+        displayName: 'Zach Hyman',
+        position: 'LW',
+        seasonLabel: '2025-2026',
+        teamDisplayName: 'Edmonton Oilers'
+      }
+    ]);
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player full name/i), {
+      target: {
+        value: 'zac hym'
+      }
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-suggestions')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('option', { name: /zach hyman/i }));
+
+    expect(screen.getByLabelText(/player full name/i)).toHaveValue('Zach Hyman');
   });
 
   it('submits and renders accepted status', async () => {

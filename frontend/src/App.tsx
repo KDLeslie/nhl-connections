@@ -267,8 +267,7 @@ export function App() {
             </p>
             <p>Status: {activePrivateMatch.matchStatus}</p>
             <p>Participant slot: {activePrivateMatch.playerSlotId}</p>
-            <p>Current turn: {activePrivateMatch.turnId ?? 'turn-1'}</p>
-            <p>Current player seed: {activePrivateMatch.currentPlayerId ?? 'awaiting sync'}</p>
+            <p>Turn token: {activePrivateMatch.turnId ?? 'turn-1'}</p>
             {activePrivateMatch.matchStatus === 'active' ? (
               <TurnSubmissionPanel
                 initialCurrentPlayerId={activePrivateMatch.currentPlayerId ?? undefined}
