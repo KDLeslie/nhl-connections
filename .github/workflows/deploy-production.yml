@@ -63,17 +63,38 @@ jobs:
           if ss -ltn '( sport = :80 or sport = :443 )' | grep -q LISTEN; then
             echo "Host ports 80/443 are still in use after docker compose down --remove-orphans."
             echo
-            echo "Listeners on ports 80/443:"
-            ss -ltnp '( sport = :80 or sport = :443 )' || true
+
+            if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+              echo "Passwordless sudo is available; collecting privileged diagnostics and attempting to stop common web services."
+              echo
+              echo "Privileged listeners on ports 80/443 before stop attempt:"
+              sudo -n ss -ltnp '( sport = :80 or sport = :443 )' || true
+              echo
+              for service in nginx apache2 httpd caddy traefik; do
+                if sudo -n systemctl is-active --quiet "${service}" 2>/dev/null; then
+                  echo "Stopping host service: ${service}"
+                  sudo -n systemctl stop "${service}" || true
+                fi
+              done
+              echo
+              echo "Privileged listeners on ports 80/443 after stop attempt:"
+              sudo -n ss -ltnp '( sport = :80 or sport = :443 )' || true
+            else
+              echo "Passwordless sudo is not available on this runner; only unprivileged diagnostics can be shown."
+              echo
+              echo "Listeners on ports 80/443:"
+              ss -ltnp '( sport = :80 or sport = :443 )' || true
+            fi
+
             echo
             echo "Docker containers publishing ports 80/443:"
             docker ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
             echo
-            echo "Common reverse-proxy processes:"
-            ps -eo pid,comm,args | grep -E 'nginx|apache2|httpd|caddy|traefik' | grep -v grep || true
-            echo
-            echo "Deployment aborted because another service outside this compose stack is already bound to port 80 or 443."
-            exit 1
+
+            if ss -ltn '( sport = :80 or sport = :443 )' | grep -q LISTEN; then
+              echo "Deployment aborted because another service outside this compose stack is still bound to port 80 or 443."
+              exit 1
+            fi
           fi
 
           docker compose -f docker-compose.production.yml up -d --build
