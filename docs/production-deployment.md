@@ -56,6 +56,7 @@ mkdir -p ops-data/sqlite \
          ops-data/caddy/config \
          ops-data/backups
 
+docker compose -f docker-compose.production.yml down --remove-orphans
 docker compose -f docker-compose.production.yml up -d --build
 docker compose -f docker-compose.production.yml ps
 ```
@@ -76,6 +77,7 @@ Workflow:
    - `git fetch --all --prune`
    - `git checkout production`
    - `git pull --ff-only origin production`
+   - `docker compose -f docker-compose.production.yml down --remove-orphans`
    - `docker compose -f docker-compose.production.yml up -d --build`
 
 Recommended safeguard: keep branch protection on `production` and require `CI Checks` before merge/push.
@@ -130,6 +132,7 @@ cd ~/server/ece493_2026w_group09
 
 git log --oneline -n 5
 git checkout <LAST_KNOWN_GOOD_COMMIT>
+docker compose -f docker-compose.production.yml down --remove-orphans
 docker compose -f docker-compose.production.yml up -d --build
 docker compose -f docker-compose.production.yml ps
 ```

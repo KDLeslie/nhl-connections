@@ -58,5 +58,6 @@ jobs:
           trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
           printf '{ "auths": {} }\n' > "${DOCKER_CONFIG}/config.json"
 
+          docker compose -f docker-compose.production.yml down --remove-orphans
           docker compose -f docker-compose.production.yml up -d --build
           docker compose -f docker-compose.production.yml ps
