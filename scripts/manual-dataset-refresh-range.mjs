@@ -381,9 +381,8 @@ function propagatePreferredDisplayNames(relationshipSnapshot, preferredNamesByPl
   };
 }
 
-async function repairCandidateDisplayNames({
+function repairCandidateDisplayNames({
   candidateDataset,
-  resolvePlayerFullName,
   datasetVersionRepository
 }) {
   if (!candidateDataset || !Array.isArray(candidateDataset.relationshipSnapshot)) {
@@ -396,20 +395,6 @@ async function repairCandidateDisplayNames({
   const preferredNamesByPlayerId = buildPreferredDisplayNamesByPlayerId(
     candidateDataset.relationshipSnapshot
   );
-
-  const playerIdsNeedingLookup = Array.from(preferredNamesByPlayerId.entries())
-    .filter(([playerId, displayName]) => shouldResolveNameForPlayer(displayName, playerId))
-    .map(([playerId]) => playerId);
-  const resolvedNamesByPlayerId = await resolveDisplayNamesForPlayerIds({
-    playerIds: playerIdsNeedingLookup,
-    resolvePlayerFullName
-  });
-  resolvedNamesByPlayerId.forEach((resolvedName, playerId) => {
-    preferredNamesByPlayerId.set(
-      playerId,
-      choosePreferredDisplayName(preferredNamesByPlayerId.get(playerId), resolvedName, playerId)
-    );
-  });
 
   if (preferredNamesByPlayerId.size === 0) {
     return {
@@ -725,9 +710,8 @@ async function runOneDate({
     const {
       candidateDataset: candidateWithRepairedNames,
       repairedNameCount
-    } = await repairCandidateDisplayNames({
+    } = repairCandidateDisplayNames({
       candidateDataset,
-      resolvePlayerFullName,
       datasetVersionRepository
     });
 
