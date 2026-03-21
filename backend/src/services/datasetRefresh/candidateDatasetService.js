@@ -6,7 +6,8 @@ import {
 } from '../../models/datasetRefresh/index.js';
 
 function buildRelationshipContextId(record) {
-  const playerIds = [String(record.playerAId).trim(), String(record.playerBId).trim()].sort();
+  const canonicalPair = canonicalizePlayerPair(record);
+  const playerIds = [canonicalPair.playerAId, canonicalPair.playerBId];
   return [
     playerIds[0],
     playerIds[1],
@@ -25,59 +26,105 @@ function resolveOptionalDisplayName(value) {
   return normalized.length > 0 ? normalized : null;
 }
 
+function canonicalizePlayerPair(record) {
+  const playerAId = String(record?.playerAId ?? '').trim();
+  const playerBId = String(record?.playerBId ?? '').trim();
+  const playerADisplayName = resolveOptionalDisplayName(record?.playerADisplayName);
+  const playerBDisplayName = resolveOptionalDisplayName(record?.playerBDisplayName);
+
+  if (playerAId.localeCompare(playerBId) <= 0) {
+    return {
+      playerAId,
+      playerADisplayName,
+      playerBId,
+      playerBDisplayName
+    };
+  }
+
+  return {
+    playerAId: playerBId,
+    playerADisplayName: playerBDisplayName,
+    playerBId: playerAId,
+    playerBDisplayName: playerADisplayName
+  };
+}
+
 function looksLikeInitialToken(token) {
   return /^[A-Z]\.?$/iu.test(String(token ?? '').trim());
 }
 
-function scoreDisplayName(name, canonicalPlayerId) {
-  if (typeof name !== 'string' || name.trim().length === 0) {
-    return 0;
+function isLikelyAuthoritativeDisplayName(name, playerId) {
+  const normalized = resolveOptionalDisplayName(name);
+  if (!normalized) {
+    return false;
   }
 
-  const normalized = name.trim();
-  if (normalized === String(canonicalPlayerId).trim()) {
-    return 1;
+  if (normalized === String(playerId).trim()) {
+    return false;
   }
 
   const tokens = normalized.split(/\s+/u).filter(Boolean);
-  const hasInitialToken = tokens.some((token) => looksLikeInitialToken(token));
-  const alphaLength = normalized.replace(/[^A-Za-z]/gu, '').length;
+  if (tokens.length < 2) {
+    return false;
+  }
 
-  return 20 + (tokens.length >= 2 ? 6 : 0) + (hasInitialToken ? -4 : 2) + Math.floor(alphaLength / 6);
+  return !tokens.some((token) => looksLikeInitialToken(token));
 }
 
 function choosePreferredDisplayName({ existingName, incomingName, playerId }) {
   const normalizedExisting = resolveOptionalDisplayName(existingName);
   const normalizedIncoming = resolveOptionalDisplayName(incomingName);
-  const existingScore = scoreDisplayName(normalizedExisting, playerId);
-  const incomingScore = scoreDisplayName(normalizedIncoming, playerId);
-
-  if (incomingScore > existingScore) {
-    return normalizedIncoming;
-  }
-
-  if (existingScore > 0) {
+  if (!normalizedIncoming) {
     return normalizedExisting;
   }
 
-  return null;
+  if (!normalizedExisting) {
+    return normalizedIncoming;
+  }
+
+  if (normalizedIncoming === normalizedExisting) {
+    return normalizedIncoming;
+  }
+
+  const incomingLooksWeak = !isLikelyAuthoritativeDisplayName(normalizedIncoming, playerId);
+  const existingLooksStrong = isLikelyAuthoritativeDisplayName(normalizedExisting, playerId);
+
+  if (incomingLooksWeak && existingLooksStrong) {
+    return normalizedExisting;
+  }
+
+  return normalizedIncoming;
+}
+
+function mapDisplayNamesByPlayerId(record) {
+  const namesByPlayerId = new Map();
+  const playerAId = String(record?.playerAId ?? '').trim();
+  const playerBId = String(record?.playerBId ?? '').trim();
+  if (playerAId.length > 0) {
+    namesByPlayerId.set(playerAId, resolveOptionalDisplayName(record?.playerADisplayName));
+  }
+  if (playerBId.length > 0) {
+    namesByPlayerId.set(playerBId, resolveOptionalDisplayName(record?.playerBDisplayName));
+  }
+  return namesByPlayerId;
 }
 
 function canonicalizeRelationshipRecord(record) {
+  const canonicalPair = canonicalizePlayerPair(record);
   const canonical = {
     ...record,
+    playerAId: canonicalPair.playerAId,
+    playerBId: canonicalPair.playerBId,
     relationshipId: buildRelationshipContextId(record)
   };
 
-  const playerADisplayName = resolveOptionalDisplayName(record.playerADisplayName);
-  const playerBDisplayName = resolveOptionalDisplayName(record.playerBDisplayName);
-  if (playerADisplayName) {
-    canonical.playerADisplayName = playerADisplayName;
+  if (canonicalPair.playerADisplayName) {
+    canonical.playerADisplayName = canonicalPair.playerADisplayName;
   } else {
     delete canonical.playerADisplayName;
   }
-  if (playerBDisplayName) {
-    canonical.playerBDisplayName = playerBDisplayName;
+  if (canonicalPair.playerBDisplayName) {
+    canonical.playerBDisplayName = canonicalPair.playerBDisplayName;
   } else {
     delete canonical.playerBDisplayName;
   }
@@ -93,13 +140,18 @@ function mergeRelationshipRecord(existingRecord, incomingRecord) {
   const merged = {
     ...existingRecord,
     ...incomingRecord,
+    playerAId: incomingRecord.playerAId,
+    playerBId: incomingRecord.playerBId,
     relationshipId: incomingRecord.relationshipId
   };
 
+  const existingNamesByPlayerId = mapDisplayNamesByPlayerId(existingRecord);
+  const incomingNamesByPlayerId = mapDisplayNamesByPlayerId(incomingRecord);
+
   const playerADisplayName = choosePreferredDisplayName({
-    existingName: existingRecord.playerADisplayName,
-    incomingName: incomingRecord.playerADisplayName,
-    playerId: incomingRecord.playerAId
+    existingName: existingNamesByPlayerId.get(merged.playerAId),
+    incomingName: incomingNamesByPlayerId.get(merged.playerAId),
+    playerId: merged.playerAId
   });
   if (playerADisplayName) {
     merged.playerADisplayName = playerADisplayName;
@@ -108,9 +160,9 @@ function mergeRelationshipRecord(existingRecord, incomingRecord) {
   }
 
   const playerBDisplayName = choosePreferredDisplayName({
-    existingName: existingRecord.playerBDisplayName,
-    incomingName: incomingRecord.playerBDisplayName,
-    playerId: incomingRecord.playerBId
+    existingName: existingNamesByPlayerId.get(merged.playerBId),
+    incomingName: incomingNamesByPlayerId.get(merged.playerBId),
+    playerId: merged.playerBId
   });
   if (playerBDisplayName) {
     merged.playerBDisplayName = playerBDisplayName;

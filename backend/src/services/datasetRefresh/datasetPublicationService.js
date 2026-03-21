@@ -33,33 +33,46 @@ function looksLikeInitialToken(token) {
   return /^[A-Z]\.?$/iu.test(String(token ?? '').trim());
 }
 
-function scoreDisplayName(displayName, playerId) {
+function isLikelyAuthoritativeDisplayName(displayName, playerId) {
   if (!displayName) {
-    return 0;
+    return false;
   }
 
   if (displayName === String(playerId).trim()) {
-    return 1;
+    return false;
   }
 
   const tokens = displayName.split(/\s+/u).filter(Boolean);
-  const hasInitialToken = tokens.some((token) => looksLikeInitialToken(token));
-  const alphaLength = displayName.replace(/[^A-Za-z]/gu, '').length;
+  if (tokens.length < 2) {
+    return false;
+  }
 
-  return 20 + (tokens.length >= 2 ? 6 : 0) + (hasInitialToken ? -4 : 2) + Math.floor(alphaLength / 6);
+  return !tokens.some((token) => looksLikeInitialToken(token));
 }
 
 function chooseDisplayName(existingName, incomingName, playerId) {
   const normalizedExisting = normalizeOptionalDisplayName(existingName);
   const normalizedIncoming = normalizeOptionalDisplayName(incomingName);
-  const existingScore = scoreDisplayName(normalizedExisting, playerId);
-  const incomingScore = scoreDisplayName(normalizedIncoming, playerId);
+  if (!normalizedIncoming) {
+    return normalizedExisting;
+  }
 
-  if (incomingScore > existingScore) {
+  if (!normalizedExisting) {
     return normalizedIncoming;
   }
 
-  return normalizedExisting;
+  if (normalizedIncoming === normalizedExisting) {
+    return normalizedIncoming;
+  }
+
+  const incomingLooksWeak = !isLikelyAuthoritativeDisplayName(normalizedIncoming, playerId);
+  const existingLooksStrong = isLikelyAuthoritativeDisplayName(normalizedExisting, playerId);
+
+  if (incomingLooksWeak && existingLooksStrong) {
+    return normalizedExisting;
+  }
+
+  return normalizedIncoming;
 }
 
 /**

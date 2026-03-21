@@ -221,10 +221,11 @@ test('candidate dataset service replaces initial-style names when full names are
     sourceWindowStartAt: '2026-03-15T00:00:00.000Z'
   });
 
-  assert.equal(
-    candidate.relationshipSnapshot[0].playerADisplayName,
-    'Connor McDavid'
-  );
+  const candidateNamesByPlayerId = new Map([
+    [candidate.relationshipSnapshot[0].playerAId, candidate.relationshipSnapshot[0].playerADisplayName],
+    [candidate.relationshipSnapshot[0].playerBId, candidate.relationshipSnapshot[0].playerBDisplayName]
+  ]);
+  assert.equal(candidateNamesByPlayerId.get('8478402'), 'Connor McDavid');
 });
 
 test('join attempt service falls back to the first relationship candidate when random starter selection is invalid', () => {

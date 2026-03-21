@@ -205,12 +205,31 @@ test('source ingestion filters by cutoff, supports live NHL payloads, and source
     sourceCutoffAt: '2026-03-15T12:00:00.000Z'
   });
 
-  assert.equal(liveFetchCalls.length, 2);
+  assert.equal(
+    liveFetchCalls.includes('https://api-web.nhle.com/v1/schedule/2026-03-15'),
+    true
+  );
+  assert.equal(
+    liveFetchCalls.includes('https://api-web.nhle.com/v1/gamecenter/2025021042/boxscore'),
+    true
+  );
+  assert.equal(
+    liveFetchCalls.includes('https://api-web.nhle.com/v1/player/8478402/landing'),
+    true
+  );
+  assert.equal(
+    liveFetchCalls.includes('https://api-web.nhle.com/v1/player/8477934/landing'),
+    true
+  );
   assert.equal(liveFetched.length, 1);
   assert.equal(liveFetched[0].supportingGameId, '2025021042');
   assert.equal(liveFetched[0].supportingTeamId, '22');
-  assert.equal(liveFetched[0].playerADisplayName, 'Connor McDavid');
-  assert.equal(liveFetched[0].playerBDisplayName, 'Leon Draisaitl');
+  const liveFetchedNamesByPlayerId = new Map([
+    [liveFetched[0].playerAId, liveFetched[0].playerADisplayName],
+    [liveFetched[0].playerBId, liveFetched[0].playerBDisplayName]
+  ]);
+  assert.equal(liveFetchedNamesByPlayerId.get('8478402'), 'Connor McDavid');
+  assert.equal(liveFetchedNamesByPlayerId.get('8477934'), 'Leon Draisaitl');
 
   assert.throws(
     () => sourceNormalizationService.normalizeRecords({}),
@@ -254,6 +273,32 @@ test('source ingestion filters by cutoff, supports live NHL payloads, and source
   assert.equal(
     normalizedDuplicateContextRecords[0].relationshipId,
     normalizedDuplicateContextRecords[1].relationshipId
+  );
+});
+
+test('source normalization canonicalizes player ordering while keeping names bound to ids', () => {
+  const sourceNormalizationService = createSourceNormalizationService();
+  const [normalizedRecord] = sourceNormalizationService.normalizeRecords([
+    {
+      changedAt: '2026-03-15T11:50:00.000Z',
+      playerAId: '8478402',
+      playerADisplayName: 'Connor McDavid',
+      playerBId: '8477934',
+      playerBDisplayName: 'Leon Draisaitl',
+      supportingGameId: '2025021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    }
+  ]);
+
+  assert.equal(normalizedRecord.playerAId, '8477934');
+  assert.equal(normalizedRecord.playerADisplayName, 'Leon Draisaitl');
+  assert.equal(normalizedRecord.playerBId, '8478402');
+  assert.equal(normalizedRecord.playerBDisplayName, 'Connor McDavid');
+  assert.equal(
+    normalizedRecord.relationshipId,
+    '8477934::8478402::22::2025-2026::regular_season'
   );
 });
 
@@ -696,6 +741,24 @@ test('live NHL source ingestion prefers landing full names and falls back when l
         return new Promise(() => {});
       }
 
+      if (url.endsWith('/v1/player/8477492/landing')) {
+        requestedLandingUrls.push(url);
+        return {
+          ok: true,
+          json: async () => ({
+            firstName: {
+              default: 'Nathan'
+            },
+            lastName: {
+              default: 'MacKinnon'
+            },
+            name: {
+              default: 'N. MacKinnon'
+            }
+          })
+        };
+      }
+
       throw new Error(`Unexpected URL: ${url}`);
     }
   });
@@ -714,6 +777,7 @@ test('live NHL source ingestion prefers landing full names and falls back when l
     requestedLandingUrls.sort(),
     [
       'https://api-web.nhle.com/v1/player/8476967/landing',
+      'https://api-web.nhle.com/v1/player/8477492/landing',
       'https://api-web.nhle.com/v1/player/8477934/landing'
     ]
   );
@@ -1034,6 +1098,66 @@ test('candidate dataset service consolidates per-game duplicates into one contex
     candidate.relationshipSnapshot[0].relationshipId,
     '8477934::8478402::22::2025-2026::regular_season'
   );
+});
+
+test('candidate dataset service preserves id-to-name mapping when record orientation changes', () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+  datasetVersionRepository.seedPublishedDataset({
+    datasetVersionId: 'dataset-candidate-name-binding-base',
+    publishedAt: '2026-03-15T00:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-base',
+    relationshipSnapshot: [
+      {
+        changedAt: '2026-03-15T00:00:00.000Z',
+        playerAId: '8478402',
+        playerADisplayName: 'Connor McDavid',
+        playerBId: '8477934',
+        playerBDisplayName: 'Leon Draisaitl',
+        relationshipId: '8477934::8478402::22::2025-2026::regular_season',
+        supportingGameId: '2025021001',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ],
+    sourceCutoffAt: '2026-03-15T00:00:00.000Z',
+    stalenessDeadlineAt: '2026-03-16T00:00:00.000Z'
+  });
+
+  const candidateDatasetService = createCandidateDatasetService({
+    clock,
+    datasetVersionRepository
+  });
+
+  const candidate = candidateDatasetService.createCandidateDataset({
+    normalizedRecords: [
+      {
+        changedAt: '2026-03-15T11:50:00.000Z',
+        playerAId: '8477934',
+        playerADisplayName: 'L. Draisaitl',
+        playerBId: '8478402',
+        playerBDisplayName: 'Connor McDavid',
+        relationshipId: '8477934::8478402::22::2025-2026::regular_season',
+        supportingGameId: '2025021042',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ],
+    refreshRunId: 'refresh-candidate-name-binding',
+    sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+    sourceWindowStartAt: '2026-03-15T00:00:00.000Z'
+  });
+
+  assert.equal(candidate.relationshipSnapshot.length, 1);
+  assert.equal(candidate.relationshipSnapshot[0].playerAId, '8477934');
+  assert.equal(candidate.relationshipSnapshot[0].playerADisplayName, 'Leon Draisaitl');
+  assert.equal(candidate.relationshipSnapshot[0].playerBId, '8478402');
+  assert.equal(candidate.relationshipSnapshot[0].playerBDisplayName, 'Connor McDavid');
 });
 
 test('player relationship repository can replace the active snapshot with defaulted relationship metadata', () => {
