@@ -86,6 +86,25 @@ function looksLikeInitialToken(token) {
   return /^[A-Z]\.?$/iu.test(String(token ?? '').trim());
 }
 
+function shouldResolveNameForPlayer(displayName, playerId = '') {
+  const normalizedName = normalizeOptionalDisplayName(displayName);
+  const normalizedPlayerId = String(playerId ?? '').trim();
+  if (!normalizedName) {
+    return true;
+  }
+
+  if (normalizedPlayerId && normalizedName === normalizedPlayerId) {
+    return true;
+  }
+
+  const tokens = normalizedName.split(/\s+/u).filter(Boolean);
+  if (tokens.length === 1) {
+    return true;
+  }
+
+  return tokens.some((token) => looksLikeInitialToken(token));
+}
+
 function scoreDisplayName(displayName, playerId) {
   if (!displayName) {
     return 0;
@@ -213,8 +232,38 @@ async function enrichSourceChangesWithFullNames({
     };
   }
 
+  const bestKnownNamesByPlayerId = new Map();
+  sourceChanges.forEach((record) => {
+    const playerAId = String(record?.playerAId ?? '').trim();
+    const playerBId = String(record?.playerBId ?? '').trim();
+    if (playerAId) {
+      bestKnownNamesByPlayerId.set(
+        playerAId,
+        choosePreferredDisplayName(
+          bestKnownNamesByPlayerId.get(playerAId),
+          record?.playerADisplayName ?? record?.playerAName,
+          playerAId
+        )
+      );
+    }
+    if (playerBId) {
+      bestKnownNamesByPlayerId.set(
+        playerBId,
+        choosePreferredDisplayName(
+          bestKnownNamesByPlayerId.get(playerBId),
+          record?.playerBDisplayName ?? record?.playerBName,
+          playerBId
+        )
+      );
+    }
+  });
+
+  const playerIdsNeedingLookup = Array.from(bestKnownNamesByPlayerId.entries())
+    .filter(([playerId, displayName]) => shouldResolveNameForPlayer(displayName, playerId))
+    .map(([playerId]) => playerId);
+
   const displayNamesByPlayerId = await resolveDisplayNamesForPlayerIds({
-    playerIds: sourceChanges.flatMap((record) => [record?.playerAId, record?.playerBId]),
+    playerIds: playerIdsNeedingLookup,
     resolvePlayerFullName
   });
 
@@ -348,11 +397,11 @@ async function repairCandidateDisplayNames({
     candidateDataset.relationshipSnapshot
   );
 
+  const playerIdsNeedingLookup = Array.from(preferredNamesByPlayerId.entries())
+    .filter(([playerId, displayName]) => shouldResolveNameForPlayer(displayName, playerId))
+    .map(([playerId]) => playerId);
   const resolvedNamesByPlayerId = await resolveDisplayNamesForPlayerIds({
-    playerIds: candidateDataset.relationshipSnapshot.flatMap((record) => [
-      record?.playerAId,
-      record?.playerBId
-    ]),
+    playerIds: playerIdsNeedingLookup,
     resolvePlayerFullName
   });
   resolvedNamesByPlayerId.forEach((resolvedName, playerId) => {
@@ -656,6 +705,7 @@ async function runOneDate({
       };
     }
 
+    refreshRunAuditService.markRunStatus(refreshRunId, 'validating');
     const {
       resolvedNameCount,
       sourceChanges: sourceChangesWithFullNames
@@ -663,8 +713,6 @@ async function runOneDate({
       resolvePlayerFullName,
       sourceChanges
     });
-
-    refreshRunAuditService.markRunStatus(refreshRunId, 'validating');
     const normalizedRecords = services.sourceNormalizationService.normalizeRecords(sourceChangesWithFullNames);
 
     refreshRunAuditService.markRunStatus(refreshRunId, 'applying_updates');
