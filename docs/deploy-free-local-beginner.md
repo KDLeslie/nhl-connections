@@ -319,3 +319,111 @@ You are done when:
 3. CI-gated auto-deploy runs on pushes to `production`.
 4. Scheduler runs in production and logs expected events.
 5. Backups are created nightly.
+
+## 19. Docker CLI Monitoring And Management (Default Context)
+
+Use these commands when your production deploy runs in Docker `default` context (not `desktop-linux`).
+
+Go to deploy directory first:
+
+```bash
+cd ~/server/ece493_2026w_group09
+```
+
+Confirm active context and available contexts:
+
+```bash
+docker context show
+docker context ls
+```
+
+List production services and state:
+
+```bash
+docker --context default compose -f docker-compose.production.yml ps
+```
+
+Show all containers (running + stopped) for quick troubleshooting:
+
+```bash
+docker --context default ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}\t{{.Ports}}'
+```
+
+Follow logs for one service:
+
+```bash
+docker --context default compose -f docker-compose.production.yml logs -f backend
+docker --context default compose -f docker-compose.production.yml logs -f neo4j
+docker --context default compose -f docker-compose.production.yml logs -f scheduler
+docker --context default compose -f docker-compose.production.yml logs -f caddy
+```
+
+Tail recent logs for all services:
+
+```bash
+docker --context default compose -f docker-compose.production.yml logs --tail=200
+```
+
+Check restart loops or unhealthy containers:
+
+```bash
+docker --context default ps -a --filter "status=restarting"
+docker --context default ps -a --filter "health=unhealthy"
+```
+
+Restart one service:
+
+```bash
+docker --context default compose -f docker-compose.production.yml restart backend
+```
+
+Restart full stack:
+
+```bash
+docker --context default compose -f docker-compose.production.yml restart
+```
+
+Rebuild + redeploy all services:
+
+```bash
+docker --context default compose -f docker-compose.production.yml up -d --build
+```
+
+Start/stop entire stack without deleting volumes:
+
+```bash
+docker --context default compose -f docker-compose.production.yml stop
+docker --context default compose -f docker-compose.production.yml start
+```
+
+Stop and remove stack containers/network (preserves bind-mounted data):
+
+```bash
+docker --context default compose -f docker-compose.production.yml down --remove-orphans
+```
+
+Open shell inside a running container:
+
+```bash
+docker --context default exec -it ece493_2026w_group09-backend-1 sh
+docker --context default exec -it ece493_2026w_group09-neo4j-1 bash
+```
+
+Check resource usage:
+
+```bash
+docker --context default stats --no-stream
+```
+
+See image and volume usage:
+
+```bash
+docker --context default system df
+```
+
+Safe-ish cleanup of dangling images/cache:
+
+```bash
+docker --context default image prune -f
+docker --context default builder prune -f
+```
