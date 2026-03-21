@@ -617,6 +617,111 @@ test('live NHL source ingestion reads skaters from playerByGameStats while prese
   assert.equal(fetched[0].supportingTeamId, '22');
 });
 
+test('live NHL source ingestion prefers landing full names and falls back when landing lookup times out', async () => {
+  const requestedLandingUrls = [];
+  const client = createSourceIngestionClient({
+    config: {
+      apiRequestTimeoutMs: 25,
+      webApiBaseUrl: 'https://api-web.nhle.com'
+    },
+    fetchImplementation: async (url) => {
+      if (url.endsWith('/v1/schedule/2026-03-15')) {
+        return {
+          ok: true,
+          json: async () => ({
+            games: [
+              {
+                gameState: 'OFF',
+                gameType: 2,
+                id: 2025025555,
+                season: 20252026,
+                startTimeUTC: '2026-03-15T03:00:00.000Z'
+              }
+            ]
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/gamecenter/2025025555/boxscore')) {
+        return {
+          ok: true,
+          json: async () => ({
+            homeTeam: {
+              id: 22,
+              players: [
+                {
+                  name: {
+                    default: 'B. Kulak'
+                  },
+                  playerId: 8476967
+                },
+                {
+                  name: {
+                    default: 'L. Draisaitl'
+                  },
+                  playerId: 8477934
+                },
+                {
+                  name: {
+                    default: 'Nathan MacKinnon'
+                  },
+                  playerId: 8477492
+                }
+              ]
+            }
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/player/8476967/landing')) {
+        requestedLandingUrls.push(url);
+        return {
+          ok: true,
+          json: async () => ({
+            firstName: {
+              default: 'Brett'
+            },
+            lastName: {
+              default: 'Kulak'
+            },
+            name: {
+              default: 'B. Kulak'
+            }
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/player/8477934/landing')) {
+        requestedLandingUrls.push(url);
+        return new Promise(() => {});
+      }
+
+      throw new Error(`Unexpected URL: ${url}`);
+    }
+  });
+
+  const fetched = await client.fetchEligibleChanges({
+    sinceCutoffAt: '2026-03-15T00:00:00.000Z',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+  const observedDisplayNamesByPlayerId = new Map();
+  fetched.forEach((record) => {
+    observedDisplayNamesByPlayerId.set(record.playerAId, record.playerADisplayName);
+    observedDisplayNamesByPlayerId.set(record.playerBId, record.playerBDisplayName);
+  });
+
+  assert.deepEqual(
+    requestedLandingUrls.sort(),
+    [
+      'https://api-web.nhle.com/v1/player/8476967/landing',
+      'https://api-web.nhle.com/v1/player/8477934/landing'
+    ]
+  );
+  assert.equal(observedDisplayNamesByPlayerId.get('8476967'), 'Brett Kulak');
+  assert.equal(observedDisplayNamesByPlayerId.get('8477934'), 'L. Draisaitl');
+  assert.equal(observedDisplayNamesByPlayerId.get('8477492'), 'Nathan MacKinnon');
+});
+
 test('refresh retry policy retries operations and failure classifier maps all supported outcomes', async () => {
   const refreshRetryPolicy = createRefreshRetryPolicy({
     maxFetchRetries: 3

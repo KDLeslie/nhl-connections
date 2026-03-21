@@ -3,6 +3,7 @@
 
 const COMPLETED_GAME_STATES = new Set(['FINAL', 'OFF', 'OVER']);
 const ELIGIBLE_GAME_TYPES = new Set([2, 3, '2', '3']);
+const LANDING_LOOKUP_CONCURRENCY = 12;
 
 function cloneRecord(record) {
   return structuredClone(record);
@@ -103,6 +104,25 @@ function chooseBestDisplayName(...candidates) {
   }
 
   return selected;
+}
+
+function shouldLookupLandingDisplayName(displayName, playerId) {
+  const normalized = resolveLocalizedText(displayName);
+  if (!normalized) {
+    return false;
+  }
+
+  const normalizedPlayerId = String(playerId ?? '').trim();
+  if (normalizedPlayerId.length > 0 && normalized === normalizedPlayerId) {
+    return true;
+  }
+
+  const tokens = normalized.split(/\s+/u).filter(Boolean);
+  if (tokens.length <= 1) {
+    return true;
+  }
+
+  return tokens.some((token) => looksLikeInitialToken(token));
 }
 
 function resolvePlayerDisplayName(player) {
@@ -265,6 +285,14 @@ function buildLiveSourceRecord({ changedAt, game, playerAId, playerBId, team }) 
   };
 }
 
+function resolveLandingDisplayName(payload) {
+  const firstName = resolveLocalizedText(payload?.firstName ?? payload?.player?.firstName);
+  const lastName = resolveLocalizedText(payload?.lastName ?? payload?.player?.lastName);
+  const firstLastName = `${firstName} ${lastName}`.trim();
+  const directName = resolveLocalizedText(payload?.fullName ?? payload?.name ?? payload?.player?.name);
+  return chooseBestDisplayName(firstLastName, directName);
+}
+
 function createFetchError(message, code = 'source_unavailable') {
   const error = new Error(message);
   error.code = code;
@@ -332,6 +360,77 @@ function normalizeLiveWindow({ bootstrapLookbackDays, sinceCutoffAt, sourceCutof
   };
 }
 
+async function resolveLandingDisplayNameForPlayer({
+  baseUrl,
+  cache,
+  fetchImplementation,
+  headers,
+  playerId,
+  timeoutMs
+}) {
+  if (cache.has(playerId)) {
+    return cache.get(playerId);
+  }
+
+  try {
+    const payload = await fetchJson(
+      fetchImplementation,
+      `${baseUrl}/v1/player/${encodeURIComponent(playerId)}/landing`,
+      timeoutMs,
+      headers
+    );
+    const resolvedName = resolveLandingDisplayName(payload);
+    const normalized = resolvedName.length > 0 ? resolvedName : null;
+    cache.set(playerId, normalized);
+    return normalized;
+  } catch {
+    cache.set(playerId, null);
+    return null;
+  }
+}
+
+async function resolveLandingDisplayNamesByPlayerId({
+  baseUrl,
+  cache,
+  fetchImplementation,
+  headers,
+  playerIds,
+  timeoutMs
+}) {
+  const dedupedPlayerIds = [...new Set(
+    playerIds
+      .map((playerId) => String(playerId ?? '').trim())
+      .filter((playerId) => playerId.length > 0)
+  )];
+  if (dedupedPlayerIds.length === 0) {
+    return new Map();
+  }
+
+  let cursor = 0;
+  const resolvedNames = new Map();
+  const workerCount = Math.max(1, Math.min(LANDING_LOOKUP_CONCURRENCY, dedupedPlayerIds.length));
+
+  async function runWorker() {
+    while (cursor < dedupedPlayerIds.length) {
+      const index = cursor;
+      cursor += 1;
+      const playerId = dedupedPlayerIds[index];
+      const resolvedName = await resolveLandingDisplayNameForPlayer({
+        baseUrl,
+        cache,
+        fetchImplementation,
+        headers,
+        playerId,
+        timeoutMs
+      });
+      resolvedNames.set(playerId, resolvedName);
+    }
+  }
+
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return resolvedNames;
+}
+
 /**
  * Create the source-ingestion client.
  * @param {{
@@ -355,6 +454,8 @@ export function createSourceIngestionClient({
   fetchImplementation = globalThis.fetch?.bind(globalThis),
   testControls = {}
 } = {}) {
+  const landingDisplayNameCache = new Map();
+
   return {
     async fetchEligibleChanges({ sinceCutoffAt, sourceCutoffAt }) {
       const source = testControls.datasetRefreshSource ?? {};
@@ -435,7 +536,7 @@ export function createSourceIngestionClient({
         }))
       );
 
-      const liveRecords = [];
+      const rosterContexts = [];
       boxscores.forEach(({ boxscore, game }) => {
         const changedAt = formatGameTimestamp(boxscore) ?? formatGameTimestamp(game);
 
@@ -444,21 +545,57 @@ export function createSourceIngestionClient({
           const teamForMetadata = identity && typeof identity === 'object'
             ? identity
             : roster;
-
-          for (let leftIndex = 0; leftIndex < players.length; leftIndex += 1) {
-            for (let rightIndex = leftIndex + 1; rightIndex < players.length; rightIndex += 1) {
-              liveRecords.push(
-                buildLiveSourceRecord({
-                  changedAt,
-                  game,
-                  playerAId: players[leftIndex],
-                  playerBId: players[rightIndex],
-                  team: teamForMetadata
-                })
-              );
-            }
-          }
+          rosterContexts.push({
+            changedAt,
+            game,
+            players,
+            teamForMetadata
+          });
         });
+      });
+
+      const playerIdsRequiringLandingLookup = rosterContexts
+        .flatMap((context) =>
+          context.players
+            .filter((player) => shouldLookupLandingDisplayName(player.displayName, player.playerId))
+            .map((player) => player.playerId)
+        );
+      const resolvedLandingNamesByPlayerId = await resolveLandingDisplayNamesByPlayerId({
+        baseUrl,
+        cache: landingDisplayNameCache,
+        fetchImplementation,
+        headers,
+        playerIds: playerIdsRequiringLandingLookup,
+        timeoutMs: config.apiRequestTimeoutMs ?? 10000
+      });
+
+      const liveRecords = [];
+      rosterContexts.forEach(({ changedAt, game, players, teamForMetadata }) => {
+        const playersWithPreferredNames = players.map((player) => {
+          const resolvedLandingName = resolvedLandingNamesByPlayerId.get(player.playerId);
+          const preferredDisplayName = chooseBestDisplayName(player.displayName, resolvedLandingName);
+          if (!preferredDisplayName || preferredDisplayName === player.displayName) {
+            return player;
+          }
+          return {
+            ...player,
+            displayName: preferredDisplayName
+          };
+        });
+
+        for (let leftIndex = 0; leftIndex < playersWithPreferredNames.length; leftIndex += 1) {
+          for (let rightIndex = leftIndex + 1; rightIndex < playersWithPreferredNames.length; rightIndex += 1) {
+            liveRecords.push(
+              buildLiveSourceRecord({
+                changedAt,
+                game,
+                playerAId: playersWithPreferredNames[leftIndex],
+                playerBId: playersWithPreferredNames[rightIndex],
+                team: teamForMetadata
+              })
+            );
+          }
+        }
       });
 
       const sinceTime = sinceCutoffAt ? Date.parse(sinceCutoffAt) : Number.NEGATIVE_INFINITY;
