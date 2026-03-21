@@ -70,19 +70,48 @@ function resolveLocalizedText(value) {
   return '';
 }
 
-function resolvePlayerDisplayName(player) {
-  const directName = resolveLocalizedText(player?.name);
-  if (directName.length > 0) {
-    return directName;
+function looksLikeInitialToken(token) {
+  return /^[A-Z]\.?$/iu.test(String(token ?? '').trim());
+}
+
+function scoreDisplayNameQuality(value) {
+  const trimmed = resolveLocalizedText(value);
+  if (!trimmed) {
+    return Number.NEGATIVE_INFINITY;
   }
 
+  const tokens = trimmed.split(/\s+/u).filter(Boolean);
+  const alphaLength = trimmed.replace(/[^A-Za-z]/gu, '').length;
+  const hasInitialToken = tokens.some((token) => looksLikeInitialToken(token));
+  const multiTokenBonus = tokens.length >= 2 ? 6 : 0;
+  const initialPenalty = hasInitialToken ? -4 : 2;
+
+  return 20 + multiTokenBonus + initialPenalty + Math.floor(alphaLength / 6);
+}
+
+function chooseBestDisplayName(...candidates) {
+  let selected = '';
+  let selectedScore = Number.NEGATIVE_INFINITY;
+
+  for (const candidate of candidates) {
+    const normalized = resolveLocalizedText(candidate);
+    const score = scoreDisplayNameQuality(normalized);
+    if (score > selectedScore) {
+      selected = normalized;
+      selectedScore = score;
+    }
+  }
+
+  return selected;
+}
+
+function resolvePlayerDisplayName(player) {
   const firstName = resolveLocalizedText(player?.firstName);
   const lastName = resolveLocalizedText(player?.lastName);
-  if (firstName.length > 0 || lastName.length > 0) {
-    return `${firstName} ${lastName}`.trim();
-  }
+  const firstLastName = `${firstName} ${lastName}`.trim();
+  const directName = resolveLocalizedText(player?.name);
 
-  return '';
+  return chooseBestDisplayName(firstLastName, directName);
 }
 
 function normalizeTeamPlayer(player) {

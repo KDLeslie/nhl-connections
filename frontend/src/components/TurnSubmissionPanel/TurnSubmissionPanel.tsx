@@ -1,7 +1,7 @@
 /* v8 ignore file */
 /* c8 ignore file */
 /* Purpose: Render UC-06 turn submission input, shared turn-state sync, and ambiguity selection controls. */
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';
 import type { MatchSessionContext } from '../../services/connectionValidationApi';
 import {
@@ -24,8 +24,40 @@ export interface TurnSubmissionPanelProps {
   sessionContext: MatchSessionContext;
 }
 
+const DEFAULT_PLAYER_IMAGE_URL = 'https://assets.nhle.com/mugs/nhl/default-skater.png';
+
 function buildSubmissionId() {
   return `submission-${Date.now()}`;
+}
+
+function normalizeCanonicalPlayerId(canonicalPlayerId?: string | null) {
+  if (!canonicalPlayerId || typeof canonicalPlayerId !== 'string') {
+    return '';
+  }
+
+  return canonicalPlayerId.replace(/\D+/g, '');
+}
+
+function buildPlayerImageUrl(canonicalPlayerId?: string | null) {
+  const normalizedPlayerId = normalizeCanonicalPlayerId(canonicalPlayerId);
+  if (!normalizedPlayerId) {
+    return DEFAULT_PLAYER_IMAGE_URL;
+  }
+
+  return `https://assets.nhle.com/mugs/nhl/latest/${normalizedPlayerId}.png`;
+}
+
+function handlePlayerImageError(event: React.SyntheticEvent<HTMLImageElement>) {
+  if (event.currentTarget.src === DEFAULT_PLAYER_IMAGE_URL) {
+    return;
+  }
+
+  event.currentTarget.src = DEFAULT_PLAYER_IMAGE_URL;
+}
+
+function formatCandidateId(canonicalPlayerId: string) {
+  const normalizedPlayerId = normalizeCanonicalPlayerId(canonicalPlayerId);
+  return normalizedPlayerId || canonicalPlayerId;
 }
 
 function firstErrorMessage(result: Extract<TurnSubmissionResult, { kind: 'rejected' }>) {
@@ -86,7 +118,9 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchResults, setSearchResults] = useState<MatchPlayerSearchCandidate[]>([]);
+  const [isSuggestionPinned, setIsSuggestionPinned] = useState(false);
   const deferredSubmissionText = useDeferredValue(submissionText);
+  const panelRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +159,11 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       return;
     }
 
+    if (isSuggestionPinned) {
+      setSearchResults([]);
+      return;
+    }
+
     if (result?.kind === 'ambiguous') {
       return;
     }
@@ -149,7 +188,36 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [deferredSubmissionText, matchId, result?.kind, sessionContext]);
+  }, [deferredSubmissionText, isSuggestionPinned, matchId, result?.kind, sessionContext]);
+
+  useEffect(() => {
+    function handleDocumentInteraction(event: MouseEvent | KeyboardEvent) {
+      if (event instanceof KeyboardEvent && event.key === 'Escape') {
+        setSearchResults([]);
+        return;
+      }
+
+      if (!(event instanceof MouseEvent)) {
+        return;
+      }
+
+      const targetNode = event.target as Node | null;
+      if (!targetNode || !panelRef.current) {
+        return;
+      }
+
+      if (!panelRef.current.contains(targetNode)) {
+        setSearchResults([]);
+      }
+    }
+
+    document.addEventListener('mousedown', handleDocumentInteraction);
+    document.addEventListener('keydown', handleDocumentInteraction);
+    return () => {
+      document.removeEventListener('mousedown', handleDocumentInteraction);
+      document.removeEventListener('keydown', handleDocumentInteraction);
+    };
+  }, []);
 
   const statusMessage = useMemo(() => {
     if (requestErrorMessage) {
@@ -214,6 +282,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       if (nextResult.kind === 'accepted') {
         setSubmissionText('');
         setSearchResults([]);
+        setIsSuggestionPinned(false);
         await refreshAfterSuccessfulStateChange();
       }
 
@@ -257,6 +326,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       if (nextResult.kind === 'accepted') {
         setSubmissionText('');
         setSearchResults([]);
+        setIsSuggestionPinned(false);
         await refreshAfterSuccessfulStateChange();
       }
 
@@ -273,7 +343,12 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }
 
   return (
-    <section aria-live="polite" className="turn-submission-panel" data-testid="turn-submission-panel">
+    <section
+      aria-live="polite"
+      className="turn-submission-panel"
+      data-testid="turn-submission-panel"
+      ref={panelRef}
+    >
       <div
         className={`turn-submission-turn-banner ${turnState?.isCurrentUsersTurn ? 'turn-submission-turn-banner--active' : 'turn-submission-turn-banner--waiting'}`}
         data-testid="turn-submission-turn-banner"
@@ -283,17 +358,58 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         <span data-testid="turn-submission-turn-id">{turnId}</span>
       </div>
 
-      <div className="turn-submission-summary-grid">
-        <p data-testid="turn-submission-starting-player">Starting player: {startingPlayerName}</p>
-        <p data-testid="turn-submission-current-player">Current player: {currentPlayerName}</p>
+      <div className="turn-submission-summary-grid turn-submission-player-grid">
+        <article className="turn-submission-player-card">
+          <div className="turn-submission-player-card__media">
+            <img
+              alt={`${startingPlayerName} headshot`}
+              onError={handlePlayerImageError}
+              src={buildPlayerImageUrl(turnState?.startingPlayer?.canonicalPlayerId)}
+            />
+          </div>
+          <div className="turn-submission-player-card__body">
+            <p className="turn-submission-section-label">Starting player</p>
+            <strong data-testid="turn-submission-starting-player">{startingPlayerName}</strong>
+            {turnState?.startingPlayer?.canonicalPlayerId ? (
+              <span>#{formatCandidateId(turnState.startingPlayer.canonicalPlayerId)}</span>
+            ) : null}
+          </div>
+        </article>
+        <article className="turn-submission-player-card">
+          <div className="turn-submission-player-card__media">
+            <img
+              alt={`${currentPlayerName} headshot`}
+              onError={handlePlayerImageError}
+              src={buildPlayerImageUrl(turnState?.currentPlayer?.canonicalPlayerId)}
+            />
+          </div>
+          <div className="turn-submission-player-card__body">
+            <p className="turn-submission-section-label">Current player</p>
+            <strong data-testid="turn-submission-current-player">{currentPlayerName}</strong>
+            {turnState?.currentPlayer?.canonicalPlayerId ? (
+              <span>#{formatCandidateId(turnState.currentPlayer.canonicalPlayerId)}</span>
+            ) : null}
+          </div>
+        </article>
       </div>
 
       <div className="turn-submission-recent-list" data-testid="turn-submission-recent-players">
         <p className="turn-submission-section-label">Recently guessed players</p>
         {turnState?.recentPlayers.length ? (
           <ul>
-            {turnState.recentPlayers.map((player) => (
-              <li key={`${player.canonicalPlayerId}-${player.relativeOrder}`}>{player.displayName}</li>
+            {turnState.recentPlayers.map((player, index) => (
+              <li key={`${player.canonicalPlayerId}-${player.relativeOrder}`}>
+                <img
+                  alt={`${player.displayName} headshot`}
+                  onError={handlePlayerImageError}
+                  src={buildPlayerImageUrl(player.canonicalPlayerId)}
+                />
+                <div className="turn-submission-recent-player-copy">
+                  <strong>{player.displayName}</strong>
+                  <small>#{formatCandidateId(player.canonicalPlayerId)}</small>
+                </div>
+                <span className="turn-submission-recent-player-order">#{index + 1}</span>
+              </li>
             ))}
           </ul>
         ) : (
@@ -302,7 +418,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       </div>
 
       <h3>Submit Teammate</h3>
-      <label htmlFor="turn-submission-input">Player name</label>
+      <label htmlFor="turn-submission-input">Player full name (player name)</label>
       <input
         aria-controls="turn-submission-suggestions"
         aria-expanded={searchResults.length > 0}
@@ -311,10 +427,11 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         maxLength={60}
         onChange={(event) => {
           setSubmissionText(event.target.value);
+          setIsSuggestionPinned(false);
           setRequestErrorMessage(null);
         }}
         placeholder="Type a full NHL player name"
-        type="text"
+        type="search"
         value={submissionText}
       />
 
@@ -335,12 +452,21 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
                 onClick={() => {
                   setSubmissionText(candidate.displayName);
                   setSearchResults([]);
+                  setIsSuggestionPinned(true);
                 }}
                 role="option"
                 type="button"
               >
-                <span>{candidate.displayName}</span>
-                {meta ? <small>{meta}</small> : null}
+                <img
+                  alt={`${candidate.displayName} headshot`}
+                  onError={handlePlayerImageError}
+                  src={buildPlayerImageUrl(candidate.canonicalPlayerId)}
+                />
+                <span className="turn-submission-suggestion-copy">
+                  <strong>{candidate.displayName}</strong>
+                  {meta ? <small>{meta}</small> : null}
+                </span>
+                <small>#{formatCandidateId(candidate.canonicalPlayerId)}</small>
               </button>
             );
           })}
@@ -369,17 +495,32 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       {result?.kind === 'ambiguous' && submissionId ? (
         <div className="turn-submission-ambiguity" data-testid="turn-submission-ambiguity">
           <p>Select the correct player identity:</p>
-          {result.disambiguation.candidates.map((candidate) => (
-            <button
-              key={candidate.candidateId}
-              onClick={() => {
-                void handleResolveAmbiguity(submissionId, candidate.candidateId);
-              }}
-              type="button"
-            >
-              {candidate.displayName} · {candidate.teamDisplayName} · {candidate.seasonLabel}
-            </button>
-          ))}
+          {result.disambiguation.candidates.map((candidate) => {
+            const ambiguityMeta = [candidate.teamDisplayName, candidate.seasonLabel, candidate.position]
+              .filter((value) => typeof value === 'string' && value.trim().length > 0)
+              .join(' · ');
+
+            return (
+              <button
+                className="turn-submission-ambiguity-option"
+                key={candidate.candidateId}
+                onClick={() => {
+                  void handleResolveAmbiguity(submissionId, candidate.candidateId);
+                }}
+                type="button"
+              >
+                <img
+                  alt={`${candidate.displayName} headshot`}
+                  onError={handlePlayerImageError}
+                  src={buildPlayerImageUrl(candidate.candidateId)}
+                />
+                <span>
+                  <strong>{candidate.displayName}</strong>
+                  {ambiguityMeta ? <small>{ambiguityMeta}</small> : null}
+                </span>
+              </button>
+            );
+          })}
         </div>
       ) : null}
     </section>

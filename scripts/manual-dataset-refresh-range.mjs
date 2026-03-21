@@ -56,6 +56,344 @@ function parseBooleanOption(value, fallback) {
   return fallback;
 }
 
+function normalizeOptionalDisplayName(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const normalized = value.trim();
+  return normalized.length > 0 ? normalized : null;
+}
+
+function resolveLocalizedText(value) {
+  if (typeof value === 'string' && value.trim().length > 0) {
+    return value.trim();
+  }
+
+  if (value && typeof value === 'object') {
+    const keyedValue = ['default', 'en', 'fr']
+      .map((key) => value?.[key])
+      .find((candidate) => typeof candidate === 'string' && candidate.trim().length > 0);
+    if (keyedValue) {
+      return keyedValue.trim();
+    }
+  }
+
+  return '';
+}
+
+function looksLikeInitialToken(token) {
+  return /^[A-Z]\.?$/iu.test(String(token ?? '').trim());
+}
+
+function scoreDisplayName(displayName, playerId) {
+  if (!displayName) {
+    return 0;
+  }
+
+  if (displayName === String(playerId ?? '').trim()) {
+    return 1;
+  }
+
+  const tokens = displayName.split(/\s+/u).filter(Boolean);
+  const hasInitialToken = tokens.some((token) => looksLikeInitialToken(token));
+  const alphaLength = displayName.replace(/[^A-Za-z]/gu, '').length;
+
+  return 20 + (tokens.length >= 2 ? 6 : 0) + (hasInitialToken ? -4 : 2) + Math.floor(alphaLength / 6);
+}
+
+function choosePreferredDisplayName(existingName, incomingName, playerId) {
+  const normalizedExisting = normalizeOptionalDisplayName(existingName);
+  const normalizedIncoming = normalizeOptionalDisplayName(incomingName);
+  const existingScore = scoreDisplayName(normalizedExisting, playerId);
+  const incomingScore = scoreDisplayName(normalizedIncoming, playerId);
+
+  if (incomingScore > existingScore) {
+    return normalizedIncoming;
+  }
+
+  return normalizedExisting;
+}
+
+function resolvePlayerFullNameFromLandingPayload(payload) {
+  const firstName = resolveLocalizedText(payload?.firstName ?? payload?.player?.firstName);
+  const lastName = resolveLocalizedText(payload?.lastName ?? payload?.player?.lastName);
+  const firstLastName = `${firstName} ${lastName}`.trim();
+  const directName = resolveLocalizedText(payload?.fullName ?? payload?.name ?? payload?.player?.name);
+
+  return choosePreferredDisplayName(directName, firstLastName, '');
+}
+
+function normalizeWebApiBaseUrl(value) {
+  const normalized = String(value ?? '').trim().replace(/\/+$/u, '');
+  return normalized.length > 0 ? normalized : 'https://api-web.nhle.com';
+}
+
+function createPlayerFullNameResolver({ requestTimeoutMs, webApiBaseUrl }) {
+  const normalizedBaseUrl = normalizeWebApiBaseUrl(webApiBaseUrl);
+  const timeoutMs = parsePositiveInteger(requestTimeoutMs, 10000);
+  const cache = new Map();
+
+  return async function resolvePlayerFullName(playerId) {
+    const normalizedPlayerId = String(playerId ?? '').trim();
+    if (normalizedPlayerId.length === 0) {
+      return null;
+    }
+
+    if (cache.has(normalizedPlayerId)) {
+      return cache.get(normalizedPlayerId);
+    }
+
+    const endpoint = `${normalizedBaseUrl}/v1/player/${encodeURIComponent(normalizedPlayerId)}/landing`;
+    try {
+      const response = await fetch(endpoint, {
+        headers: {
+          Accept: 'application/json'
+        },
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+
+      if (!response.ok) {
+        cache.set(normalizedPlayerId, null);
+        return null;
+      }
+
+      const payload = await response.json();
+      const resolvedName = normalizeOptionalDisplayName(resolvePlayerFullNameFromLandingPayload(payload));
+      cache.set(normalizedPlayerId, resolvedName);
+      return resolvedName;
+    } catch {
+      cache.set(normalizedPlayerId, null);
+      return null;
+    }
+  };
+}
+
+async function resolveDisplayNamesForPlayerIds({
+  concurrency = 12,
+  playerIds,
+  resolvePlayerFullName
+}) {
+  const uniquePlayerIds = [...new Set(
+    playerIds
+      .map((playerId) => String(playerId ?? '').trim())
+      .filter((playerId) => playerId.length > 0)
+  )];
+  const displayNamesByPlayerId = new Map();
+
+  if (uniquePlayerIds.length === 0) {
+    return displayNamesByPlayerId;
+  }
+
+  let cursor = 0;
+  const workerCount = Math.max(1, Math.min(concurrency, uniquePlayerIds.length));
+
+  async function runWorker() {
+    while (cursor < uniquePlayerIds.length) {
+      const index = cursor;
+      cursor += 1;
+      const playerId = uniquePlayerIds[index];
+      const resolvedName = await resolvePlayerFullName(playerId);
+      displayNamesByPlayerId.set(playerId, resolvedName);
+    }
+  }
+
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return displayNamesByPlayerId;
+}
+
+async function enrichSourceChangesWithFullNames({
+  resolvePlayerFullName,
+  sourceChanges
+}) {
+  if (!Array.isArray(sourceChanges) || sourceChanges.length === 0) {
+    return {
+      resolvedNameCount: 0,
+      sourceChanges
+    };
+  }
+
+  const displayNamesByPlayerId = await resolveDisplayNamesForPlayerIds({
+    playerIds: sourceChanges.flatMap((record) => [record?.playerAId, record?.playerBId]),
+    resolvePlayerFullName
+  });
+
+  let resolvedNameCount = 0;
+  const enrichedChanges = sourceChanges.map((record) => {
+    const enriched = { ...record };
+    const playerAId = String(record?.playerAId ?? '').trim();
+    const playerBId = String(record?.playerBId ?? '').trim();
+
+    const resolvedAName = playerAId ? displayNamesByPlayerId.get(playerAId) : null;
+    const resolvedBName = playerBId ? displayNamesByPlayerId.get(playerBId) : null;
+
+    const selectedAName = choosePreferredDisplayName(
+      normalizeOptionalDisplayName(record?.playerADisplayName ?? record?.playerAName),
+      resolvedAName,
+      playerAId
+    );
+    const selectedBName = choosePreferredDisplayName(
+      normalizeOptionalDisplayName(record?.playerBDisplayName ?? record?.playerBName),
+      resolvedBName,
+      playerBId
+    );
+
+    const normalizedCurrentAName = normalizeOptionalDisplayName(
+      record?.playerADisplayName ?? record?.playerAName
+    );
+    const normalizedCurrentBName = normalizeOptionalDisplayName(
+      record?.playerBDisplayName ?? record?.playerBName
+    );
+
+    if (selectedAName && selectedAName !== normalizedCurrentAName) {
+      enriched.playerADisplayName = selectedAName;
+      resolvedNameCount += 1;
+    }
+    if (selectedBName && selectedBName !== normalizedCurrentBName) {
+      enriched.playerBDisplayName = selectedBName;
+      resolvedNameCount += 1;
+    }
+
+    return enriched;
+  });
+
+  return {
+    resolvedNameCount,
+    sourceChanges: enrichedChanges
+  };
+}
+
+function buildPreferredDisplayNamesByPlayerId(relationshipSnapshot) {
+  const preferredNames = new Map();
+
+  relationshipSnapshot.forEach((record) => {
+    const pairs = [
+      {
+        playerId: String(record?.playerAId ?? '').trim(),
+        displayName: record?.playerADisplayName
+      },
+      {
+        playerId: String(record?.playerBId ?? '').trim(),
+        displayName: record?.playerBDisplayName
+      }
+    ];
+
+    pairs.forEach(({ playerId, displayName }) => {
+      if (!playerId) {
+        return;
+      }
+      preferredNames.set(
+        playerId,
+        choosePreferredDisplayName(preferredNames.get(playerId), displayName, playerId)
+      );
+    });
+  });
+
+  return preferredNames;
+}
+
+function propagatePreferredDisplayNames(relationshipSnapshot, preferredNamesByPlayerId) {
+  let replacedNamesCount = 0;
+  const nextSnapshot = relationshipSnapshot.map((record) => {
+    const nextRecord = { ...record };
+    const playerAId = String(record?.playerAId ?? '').trim();
+    const playerBId = String(record?.playerBId ?? '').trim();
+    const preferredAName = playerAId ? preferredNamesByPlayerId.get(playerAId) : null;
+    const preferredBName = playerBId ? preferredNamesByPlayerId.get(playerBId) : null;
+
+    const resolvedAName = choosePreferredDisplayName(record?.playerADisplayName, preferredAName, playerAId);
+    const normalizedCurrentAName = normalizeOptionalDisplayName(record?.playerADisplayName);
+    if (resolvedAName) {
+      nextRecord.playerADisplayName = resolvedAName;
+    } else {
+      delete nextRecord.playerADisplayName;
+    }
+    if (resolvedAName !== normalizedCurrentAName) {
+      replacedNamesCount += 1;
+    }
+
+    const resolvedBName = choosePreferredDisplayName(record?.playerBDisplayName, preferredBName, playerBId);
+    const normalizedCurrentBName = normalizeOptionalDisplayName(record?.playerBDisplayName);
+    if (resolvedBName) {
+      nextRecord.playerBDisplayName = resolvedBName;
+    } else {
+      delete nextRecord.playerBDisplayName;
+    }
+    if (resolvedBName !== normalizedCurrentBName) {
+      replacedNamesCount += 1;
+    }
+
+    return nextRecord;
+  });
+
+  return {
+    relationshipSnapshot: nextSnapshot,
+    replacedNamesCount
+  };
+}
+
+async function repairCandidateDisplayNames({
+  candidateDataset,
+  resolvePlayerFullName,
+  datasetVersionRepository
+}) {
+  if (!candidateDataset || !Array.isArray(candidateDataset.relationshipSnapshot)) {
+    return {
+      candidateDataset,
+      repairedNameCount: 0
+    };
+  }
+
+  const preferredNamesByPlayerId = buildPreferredDisplayNamesByPlayerId(
+    candidateDataset.relationshipSnapshot
+  );
+
+  const resolvedNamesByPlayerId = await resolveDisplayNamesForPlayerIds({
+    playerIds: candidateDataset.relationshipSnapshot.flatMap((record) => [
+      record?.playerAId,
+      record?.playerBId
+    ]),
+    resolvePlayerFullName
+  });
+  resolvedNamesByPlayerId.forEach((resolvedName, playerId) => {
+    preferredNamesByPlayerId.set(
+      playerId,
+      choosePreferredDisplayName(preferredNamesByPlayerId.get(playerId), resolvedName, playerId)
+    );
+  });
+
+  if (preferredNamesByPlayerId.size === 0) {
+    return {
+      candidateDataset,
+      repairedNameCount: 0
+    };
+  }
+
+  const {
+    relationshipSnapshot,
+    replacedNamesCount
+  } = propagatePreferredDisplayNames(candidateDataset.relationshipSnapshot, preferredNamesByPlayerId);
+
+  if (replacedNamesCount === 0) {
+    return {
+      candidateDataset,
+      repairedNameCount: 0
+    };
+  }
+
+  const updatedCandidateDataset = datasetVersionRepository.updateCandidateVersion(
+    candidateDataset.candidateVersionId,
+    {
+      relationshipSnapshot
+    }
+  );
+
+  return {
+    candidateDataset: updatedCandidateDataset,
+    repairedNameCount: replacedNamesCount
+  };
+}
+
 function parseCliArgs(argv) {
   const options = new Map();
   for (let index = 0; index < argv.length; index += 1) {
@@ -276,6 +614,8 @@ async function createRunWithRetry({
 
 async function runOneDate({
   datePart,
+  datasetVersionRepository,
+  resolvePlayerFullName,
   services,
   refreshRunAuditService,
   maxWaitAttempts,
@@ -310,13 +650,22 @@ async function runOneDate({
       return {
         publicationOutcomeReason: completed.publicationOutcomeReason,
         refreshRunId,
+        resolvedNameCount: 0,
         runStatus: completed.runStatus,
         sourceChangeCount: 0
       };
     }
 
+    const {
+      resolvedNameCount,
+      sourceChanges: sourceChangesWithFullNames
+    } = await enrichSourceChangesWithFullNames({
+      resolvePlayerFullName,
+      sourceChanges
+    });
+
     refreshRunAuditService.markRunStatus(refreshRunId, 'validating');
-    const normalizedRecords = services.sourceNormalizationService.normalizeRecords(sourceChanges);
+    const normalizedRecords = services.sourceNormalizationService.normalizeRecords(sourceChangesWithFullNames);
 
     refreshRunAuditService.markRunStatus(refreshRunId, 'applying_updates');
     const candidateDataset = services.candidateDatasetService.createCandidateDataset({
@@ -325,10 +674,18 @@ async function runOneDate({
       sourceWindowEndAt: sourceCutoffAt,
       sourceWindowStartAt
     });
+    const {
+      candidateDataset: candidateWithRepairedNames,
+      repairedNameCount
+    } = await repairCandidateDisplayNames({
+      candidateDataset,
+      resolvePlayerFullName,
+      datasetVersionRepository
+    });
 
     refreshRunAuditService.markRunStatus(refreshRunId, 'quality_checking');
     const publishedDataset = await services.datasetPublicationService.publishCandidate({
-      candidateVersion: candidateDataset,
+      candidateVersion: candidateWithRepairedNames,
       refreshRunId,
       sourceCutoffAt
     });
@@ -340,8 +697,10 @@ async function runOneDate({
 
     return {
       activeDatasetVersionAfterRun: completed.activeDatasetVersionAfterRun,
+      repairedNameCount,
       publicationOutcomeReason: completed.publicationOutcomeReason,
       refreshRunId,
+      resolvedNameCount,
       runStatus: completed.runStatus,
       sourceChangeCount: sourceChanges.length
     };
@@ -365,6 +724,7 @@ async function runOneDate({
       errorMessage: error instanceof Error ? error.message : String(error),
       publicationOutcomeReason: failedRun.publicationOutcomeReason,
       refreshRunId,
+      resolvedNameCount: 0,
       runStatus: failedRun.runStatus,
       sourceChangeCount: null
     };
@@ -449,6 +809,12 @@ async function run() {
 
   const app = createApp();
   const services = app.locals.datasetRefreshContext.services;
+  const datasetRefreshConfig = app.locals.datasetRefreshContext.config;
+  const datasetVersionRepository = app.locals.datasetRefreshContext.repositories.datasetVersionRepository;
+  const resolvePlayerFullName = createPlayerFullNameResolver({
+    requestTimeoutMs: datasetRefreshConfig.apiRequestTimeoutMs,
+    webApiBaseUrl: datasetRefreshConfig.webApiBaseUrl
+  });
   const refreshRunAuditService = services.refreshRunAuditService;
 
   let publishedCount = 0;
@@ -460,8 +826,10 @@ async function run() {
       process.stdout.write(`\n[${datePart}] processing ... `);
       const result = await runOneDate({
         datePart,
+        datasetVersionRepository,
         maxWaitAttempts,
         refreshRunAuditService,
+        resolvePlayerFullName,
         services,
         waitMs
       });
@@ -482,7 +850,15 @@ async function run() {
         publishedCount += 1;
       }
 
-      console.log(`${result.runStatus}, outcome=${result.publicationOutcomeReason}, sourceChanges=${result.sourceChangeCount}`);
+      const repairedNamesText = result.repairedNameCount
+        ? `, repairedNames=${result.repairedNameCount}`
+        : '';
+      const resolvedNamesText = result.resolvedNameCount
+        ? `, resolvedNames=${result.resolvedNameCount}`
+        : '';
+      console.log(
+        `${result.runStatus}, outcome=${result.publicationOutcomeReason}, sourceChanges=${result.sourceChangeCount}${resolvedNamesText}${repairedNamesText}`
+      );
     }
   } finally {
     await closeAppResources(app);

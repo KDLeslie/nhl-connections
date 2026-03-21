@@ -346,7 +346,11 @@ export function createMatchTurnStateService({
           return left.displayName.localeCompare(right.displayName);
         })
         .slice(0, clampLimit(limit))
-        .map(({ score, ...candidate }) => candidate);
+        .map((scoredCandidate) => {
+          const candidate = { ...scoredCandidate };
+          delete candidate.score;
+          return candidate;
+        });
 
       return {
         candidates

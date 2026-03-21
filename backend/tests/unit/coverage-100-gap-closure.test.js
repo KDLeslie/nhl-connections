@@ -175,6 +175,58 @@ test('candidate dataset service merges display names by quality and emits a sort
   assert.equal('playerBDisplayName' in blankDisplayNameRecord, false);
 });
 
+test('candidate dataset service replaces initial-style names when full names are available', () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+
+  datasetVersionRepository.seedPublishedDataset({
+    datasetVersionId: 'dataset-candidate-initial-upgrade',
+    publishedAt: '2026-03-15T00:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-candidate-initial-upgrade',
+    relationshipSnapshot: [
+      {
+        ...createSourceRecord({
+          playerAId: '8478402',
+          playerBId: '8477934',
+          supportingGameId: '2025000999'
+        }),
+        playerADisplayName: 'C. McDavid'
+      }
+    ],
+    sourceCutoffAt: '2026-03-15T00:00:00.000Z',
+    stalenessDeadlineAt: '2026-03-16T00:00:00.000Z'
+  });
+
+  const candidateDatasetService = createCandidateDatasetService({
+    clock,
+    datasetVersionRepository
+  });
+
+  const candidate = candidateDatasetService.createCandidateDataset({
+    normalizedRecords: [
+      {
+        ...createSourceRecord({
+          playerAId: '8478402',
+          playerBId: '8477934',
+          supportingGameId: '2025001000'
+        }),
+        playerADisplayName: 'Connor McDavid'
+      }
+    ],
+    refreshRunId: 'refresh-candidate-initial-upgrade',
+    sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+    sourceWindowStartAt: '2026-03-15T00:00:00.000Z'
+  });
+
+  assert.equal(
+    candidate.relationshipSnapshot[0].playerADisplayName,
+    'Connor McDavid'
+  );
+});
+
 test('join attempt service falls back to the first relationship candidate when random starter selection is invalid', () => {
   const clock = createFakeClock('2026-03-15T19:15:00.000Z');
   const lobbyRepository = createLobbyRepository();
@@ -480,7 +532,7 @@ test('dataset publication service updates canonical players, preserves better na
       findCanonicalPlayer(canonicalPlayerId) {
         if (canonicalPlayerId === '8478402') {
           return {
-            displayName: 'Connor McDavid',
+            displayName: 'C. McDavid',
             sourceAttributes: {
               source: 'existing'
             },

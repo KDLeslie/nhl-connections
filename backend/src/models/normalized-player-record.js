@@ -6,6 +6,56 @@ function assertNonEmptyString(value, fieldName) {
   }
 }
 
+function resolveLocalizedText(value) {
+  if (typeof value === 'string' && value.trim().length > 0) {
+    return value.trim();
+  }
+
+  if (value && typeof value === 'object') {
+    const keyedValue = ['default', 'en', 'fr']
+      .map((key) => value?.[key])
+      .find((candidate) => typeof candidate === 'string' && candidate.trim().length > 0);
+    if (keyedValue) {
+      return keyedValue.trim();
+    }
+  }
+
+  return '';
+}
+
+function looksLikeInitialToken(token) {
+  return /^[A-Z]\.?$/iu.test(String(token ?? '').trim());
+}
+
+function scoreDisplayNameQuality(value) {
+  const trimmed = resolveLocalizedText(value);
+  if (!trimmed) {
+    return Number.NEGATIVE_INFINITY;
+  }
+
+  const tokens = trimmed.split(/\s+/u).filter(Boolean);
+  const hasInitialToken = tokens.some((token) => looksLikeInitialToken(token));
+  const alphaLength = trimmed.replace(/[^A-Za-z]/gu, '').length;
+
+  return 20 + (tokens.length >= 2 ? 6 : 0) + (hasInitialToken ? -4 : 2) + Math.floor(alphaLength / 6);
+}
+
+function chooseBestDisplayName(...candidates) {
+  let selected = '';
+  let selectedScore = Number.NEGATIVE_INFINITY;
+
+  for (const candidate of candidates) {
+    const normalized = resolveLocalizedText(candidate);
+    const score = scoreDisplayNameQuality(normalized);
+    if (score > selectedScore) {
+      selected = normalized;
+      selectedScore = score;
+    }
+  }
+
+  return selected;
+}
+
 /**
  * Normalize a display name into a stable lowercase identity key.
  * @param {string} value
@@ -41,15 +91,14 @@ export function createNormalizedPlayerRecord(input) {
 }
 
 function resolveDisplayName(player, playerDetails) {
-  if (typeof player?.name?.default === 'string' && player.name.default.trim().length > 0) {
-    return player.name.default.trim();
-  }
+  const directName = resolveLocalizedText(player?.name);
+  const firstName = resolveLocalizedText(playerDetails?.firstName);
+  const lastName = resolveLocalizedText(playerDetails?.lastName);
+  const firstLastName = `${firstName} ${lastName}`.trim();
+  const bestDisplayName = chooseBestDisplayName(firstLastName, directName);
 
-  if (
-    typeof playerDetails?.firstName?.default === 'string' &&
-    typeof playerDetails?.lastName?.default === 'string'
-  ) {
-    return `${playerDetails.firstName.default} ${playerDetails.lastName.default}`.trim();
+  if (bestDisplayName.length > 0) {
+    return bestDisplayName;
   }
 
   throw new TypeError('player display name could not be derived from the NHL API payload.');
