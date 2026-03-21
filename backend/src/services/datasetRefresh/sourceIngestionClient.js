@@ -272,16 +272,43 @@ function createFetchError(message, code = 'source_unavailable') {
 }
 
 async function fetchJson(fetchImplementation, url, timeoutMs, headers) {
-  const response = await fetchImplementation(url, {
-    headers,
-    signal: AbortSignal.timeout(timeoutMs)
-  });
+  const timeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 10000;
+  const abortController = new AbortController();
+  let timeoutHandle = null;
 
-  if (!response.ok) {
-    throw createFetchError(`The source provider returned HTTP ${response.status} for ${url}.`);
+  try {
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutHandle = setTimeout(() => {
+        abortController.abort();
+        reject(createFetchError(`The source provider timed out after ${timeout}ms for ${url}.`));
+      }, timeout);
+    });
+
+    const response = await Promise.race([
+      fetchImplementation(url, {
+        headers,
+        signal: abortController.signal
+      }),
+      timeoutPromise
+    ]);
+
+    if (!response?.ok) {
+      throw createFetchError(`The source provider returned HTTP ${response?.status} for ${url}.`);
+    }
+
+    return response.json();
+  } catch (error) {
+    const abortedByTimeout =
+      error?.name === 'AbortError' || error?.code === 'ABORT_ERR';
+    if (abortedByTimeout) {
+      throw createFetchError(`The source provider timed out after ${timeout}ms for ${url}.`);
+    }
+    throw error;
+  } finally {
+    if (timeoutHandle !== null) {
+      clearTimeout(timeoutHandle);
+    }
   }
-
-  return response.json();
 }
 
 /* c8 ignore next */
