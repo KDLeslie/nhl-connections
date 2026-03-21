@@ -25,12 +25,25 @@ function resolveOptionalDisplayName(value) {
   return normalized.length > 0 ? normalized : null;
 }
 
+function looksLikeInitialToken(token) {
+  return /^[A-Z]\.?$/iu.test(String(token ?? '').trim());
+}
+
 function scoreDisplayName(name, canonicalPlayerId) {
   if (typeof name !== 'string' || name.trim().length === 0) {
     return 0;
   }
 
-  return name.trim() === String(canonicalPlayerId).trim() ? 1 : 2;
+  const normalized = name.trim();
+  if (normalized === String(canonicalPlayerId).trim()) {
+    return 1;
+  }
+
+  const tokens = normalized.split(/\s+/u).filter(Boolean);
+  const hasInitialToken = tokens.some((token) => looksLikeInitialToken(token));
+  const alphaLength = normalized.replace(/[^A-Za-z]/gu, '').length;
+
+  return 20 + (tokens.length >= 2 ? 6 : 0) + (hasInitialToken ? -4 : 2) + Math.floor(alphaLength / 6);
 }
 
 function choosePreferredDisplayName({ existingName, incomingName, playerId }) {

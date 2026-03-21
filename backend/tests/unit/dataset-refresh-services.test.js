@@ -173,8 +173,14 @@ test('source ingestion filters by cutoff, supports live NHL payloads, and source
               id: 22,
               forwards: [
                 {
+                  firstName: {
+                    default: 'Connor'
+                  },
+                  lastName: {
+                    default: 'McDavid'
+                  },
                   name: {
-                    default: 'Connor McDavid'
+                    default: 'C. McDavid'
                   },
                   playerId: 8478402
                 },

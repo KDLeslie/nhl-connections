@@ -369,6 +369,25 @@ test('graph model helpers normalize NHL API shapes and reject invalid identity o
     }).displayName,
     'Stuart Skinner'
   );
+  assert.equal(
+    createNormalizedPlayerRecordFromApi({
+      player: {
+        name: {
+          default: 'C. McDavid'
+        },
+        playerId: 8478402
+      },
+      playerDetails: {
+        firstName: {
+          default: 'Connor'
+        },
+        lastName: {
+          default: 'McDavid'
+        }
+      }
+    }).displayName,
+    'Connor McDavid'
+  );
 
   assert.equal(normalizeSupportingGameType(2), 'regular_season');
   assert.equal(normalizeSupportingGameType('3'), 'playoff');
