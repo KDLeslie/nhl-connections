@@ -64,7 +64,7 @@ jobs:
           else
             DOCKER_CONTEXT_NAME="$(docker context show 2>/dev/null || true)"
             if [ -z "${DOCKER_CONTEXT_NAME}" ]; then
-              DOCKER_CONTEXT_NAME="desktop-linux"
+              DOCKER_CONTEXT_NAME="default"
             fi
             CONTEXT_SOURCE="docker context show"
           fi
