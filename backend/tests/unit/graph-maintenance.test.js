@@ -120,6 +120,11 @@ test('graph maintenance config reads defaults and parses explicit environment ov
     GRAPH_INDEX_LAG_THRESHOLD_MINUTES: process.env.GRAPH_INDEX_LAG_THRESHOLD_MINUTES,
     GRAPH_NEO4J_DATABASE: process.env.GRAPH_NEO4J_DATABASE,
     GRAPH_NEO4J_ENABLED: process.env.GRAPH_NEO4J_ENABLED,
+    GRAPH_NEO4J_FALLBACK_DATABASE: process.env.GRAPH_NEO4J_FALLBACK_DATABASE,
+    GRAPH_NEO4J_FALLBACK_ENABLED: process.env.GRAPH_NEO4J_FALLBACK_ENABLED,
+    GRAPH_NEO4J_FALLBACK_PASSWORD: process.env.GRAPH_NEO4J_FALLBACK_PASSWORD,
+    GRAPH_NEO4J_FALLBACK_URI: process.env.GRAPH_NEO4J_FALLBACK_URI,
+    GRAPH_NEO4J_FALLBACK_USERNAME: process.env.GRAPH_NEO4J_FALLBACK_USERNAME,
     GRAPH_NEO4J_PASSWORD: process.env.GRAPH_NEO4J_PASSWORD,
     GRAPH_NEO4J_URI: process.env.GRAPH_NEO4J_URI,
     GRAPH_NEO4J_USERNAME: process.env.GRAPH_NEO4J_USERNAME,
@@ -130,6 +135,11 @@ test('graph maintenance config reads defaults and parses explicit environment ov
     delete process.env.GRAPH_INDEX_LAG_THRESHOLD_MINUTES;
     delete process.env.GRAPH_NEO4J_DATABASE;
     delete process.env.GRAPH_NEO4J_ENABLED;
+    delete process.env.GRAPH_NEO4J_FALLBACK_DATABASE;
+    delete process.env.GRAPH_NEO4J_FALLBACK_ENABLED;
+    delete process.env.GRAPH_NEO4J_FALLBACK_PASSWORD;
+    delete process.env.GRAPH_NEO4J_FALLBACK_URI;
+    delete process.env.GRAPH_NEO4J_FALLBACK_USERNAME;
     delete process.env.GRAPH_RECOVERY_MAX_ATTEMPTS;
     delete process.env.GRAPH_NEO4J_URI;
     delete process.env.GRAPH_NEO4J_USERNAME;
@@ -139,6 +149,11 @@ test('graph maintenance config reads defaults and parses explicit environment ov
       indexLagThresholdMinutes: 5,
       neo4jDatabase: 'neo4j',
       neo4jEnabled: false,
+      neo4jFallbackDatabase: 'neo4j',
+      neo4jFallbackEnabled: true,
+      neo4jFallbackPassword: 'change_me',
+      neo4jFallbackUri: 'neo4j://localhost:7687',
+      neo4jFallbackUsername: 'neo4j',
       neo4jPassword: 'change_me',
       neo4jUri: 'neo4j://localhost:7687',
       neo4jUsername: 'neo4j',
@@ -148,6 +163,11 @@ test('graph maintenance config reads defaults and parses explicit environment ov
     process.env.GRAPH_INDEX_LAG_THRESHOLD_MINUTES = '8';
     process.env.GRAPH_NEO4J_DATABASE = 'player-graph';
     process.env.GRAPH_NEO4J_ENABLED = 'true';
+    process.env.GRAPH_NEO4J_FALLBACK_DATABASE = 'local-graph';
+    process.env.GRAPH_NEO4J_FALLBACK_ENABLED = 'false';
+    process.env.GRAPH_NEO4J_FALLBACK_PASSWORD = 'local-pass';
+    process.env.GRAPH_NEO4J_FALLBACK_URI = 'neo4j://localhost:8687';
+    process.env.GRAPH_NEO4J_FALLBACK_USERNAME = 'local-user';
     process.env.GRAPH_RECOVERY_MAX_ATTEMPTS = '4';
     process.env.GRAPH_NEO4J_URI = 'neo4j://graph.example:7687';
     process.env.GRAPH_NEO4J_USERNAME = 'graph-user';
@@ -157,6 +177,11 @@ test('graph maintenance config reads defaults and parses explicit environment ov
       indexLagThresholdMinutes: 8,
       neo4jDatabase: 'player-graph',
       neo4jEnabled: true,
+      neo4jFallbackDatabase: 'local-graph',
+      neo4jFallbackEnabled: false,
+      neo4jFallbackPassword: 'local-pass',
+      neo4jFallbackUri: 'neo4j://localhost:8687',
+      neo4jFallbackUsername: 'local-user',
       neo4jPassword: 'graph-pass',
       neo4jUri: 'neo4j://graph.example:7687',
       neo4jUsername: 'graph-user',

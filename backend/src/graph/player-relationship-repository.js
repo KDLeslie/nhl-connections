@@ -239,8 +239,79 @@ function shouldEnableNeo4j(config) {
   return config?.neo4jEnabled === true;
 }
 
+function createSessionRunner({ database, driver }) {
+  return async function withSession(defaultAccessMode, work) {
+    const session = driver.session({
+      database,
+      defaultAccessMode
+    });
+
+    try {
+      return await work(session);
+    } finally {
+      await session.close();
+    }
+  };
+}
+
+function createConnectionTarget({ database, label, password, uri, username }) {
+  const normalizedUri = typeof uri === 'string' ? uri.trim() : '';
+  if (normalizedUri.length === 0) {
+    return null;
+  }
+
+  return {
+    database: typeof database === 'string' && database.trim().length > 0 ? database.trim() : 'neo4j',
+    label,
+    password: typeof password === 'string' && password.trim().length > 0 ? password : 'change_me',
+    uri: normalizedUri,
+    username: typeof username === 'string' && username.trim().length > 0 ? username.trim() : 'neo4j'
+  };
+}
+
+function buildNeo4jConnectionTargets(config) {
+  const primaryTarget = createConnectionTarget({
+    database: config.neo4jDatabase,
+    label: 'primary',
+    password: config.neo4jPassword,
+    uri: config.neo4jUri,
+    username: config.neo4jUsername
+  });
+
+  const targets = primaryTarget ? [primaryTarget] : [];
+
+  if (config.neo4jFallbackEnabled !== true) {
+    return targets;
+  }
+
+  const fallbackTarget = createConnectionTarget({
+    database: config.neo4jFallbackDatabase,
+    label: 'fallback',
+    password: config.neo4jFallbackPassword,
+    uri: config.neo4jFallbackUri,
+    username: config.neo4jFallbackUsername
+  });
+
+  if (!fallbackTarget) {
+    return targets;
+  }
+
+  const isDuplicate =
+    primaryTarget &&
+    primaryTarget.uri === fallbackTarget.uri &&
+    primaryTarget.database === fallbackTarget.database &&
+    primaryTarget.username === fallbackTarget.username;
+
+  if (!isDuplicate) {
+    targets.push(fallbackTarget);
+  }
+
+  return targets;
+}
+
 function createNeo4jPersistence({ config, logger, memoryRepository }) {
   const enabled = shouldEnableNeo4j(config);
+  const connectionTargets = buildNeo4jConnectionTargets(config);
   const state = {
     enabled,
     lastError: null,
@@ -265,26 +336,13 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
     };
   }
 
-  const driver = neo4j.driver(
-    config.neo4jUri,
-    neo4j.auth.basic(config.neo4jUsername, config.neo4jPassword)
-  );
+  let driver = null;
+  let withSession = async () => {
+    throw new Error('Neo4j persistence is not connected.');
+  };
 
-  async function withSession(defaultAccessMode, work) {
-    const session = driver.session({
-      database: config.neo4jDatabase,
-      defaultAccessMode
-    });
-
-    try {
-      return await work(session);
-    } finally {
-      await session.close();
-    }
-  }
-
-  async function ensureSchema() {
-    await withSession(neo4j.session.WRITE, (session) =>
+  async function ensureSchema(withSessionImplementation) {
+    await withSessionImplementation(neo4j.session.WRITE, (session) =>
       session.run(
         `CREATE CONSTRAINT canonical_player_id IF NOT EXISTS
          FOR (player:CanonicalPlayer)
@@ -293,8 +351,8 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
     );
   }
 
-  async function loadSnapshot() {
-    const canonicalPlayers = await withSession(neo4j.session.READ, async (session) => {
+  async function loadSnapshot(withSessionImplementation) {
+    const canonicalPlayers = await withSessionImplementation(neo4j.session.READ, async (session) => {
       const result = await session.run(
         `MATCH (player:CanonicalPlayer)
          RETURN player
@@ -304,7 +362,7 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
       return result.records.map((record) => mapNodeToCanonicalPlayer(record.get('player').properties));
     });
 
-    const relationships = await withSession(neo4j.session.READ, async (session) => {
+    const relationships = await withSessionImplementation(neo4j.session.READ, async (session) => {
       const result = await session.run(
         `MATCH (playerA:CanonicalPlayer)-[relationship:TEAMMATE]->(playerB:CanonicalPlayer)
          RETURN playerA.canonicalPlayerId AS playerAId,
@@ -336,15 +394,51 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
   }
 
   const readyPromise = (async () => {
-    try {
-      await ensureSchema();
-      await loadSnapshot();
-      state.status = 'ready';
-    } catch (error) {
-      state.lastError = normalizePersistenceError(error);
-      state.status = 'error';
-      throw error;
+    const connectionErrors = [];
+
+    for (const target of connectionTargets) {
+      const candidateDriver = neo4j.driver(
+        target.uri,
+        neo4j.auth.basic(target.username, target.password)
+      );
+      const candidateSessionRunner = createSessionRunner({
+        database: target.database,
+        driver: candidateDriver
+      });
+
+      try {
+        await ensureSchema(candidateSessionRunner);
+        await loadSnapshot(candidateSessionRunner);
+        driver = candidateDriver;
+        withSession = candidateSessionRunner;
+        state.status = 'ready';
+        if (target.label === 'fallback') {
+          logger?.error?.(
+            `Neo4j primary connection failed; using fallback target "${target.uri}" for persistence.`
+          );
+        }
+        return;
+      } catch (error) {
+        await candidateDriver.close().catch(() => {});
+        const normalizedError = normalizePersistenceError(error);
+        connectionErrors.push({
+          ...normalizedError,
+          target: target.label,
+          uri: target.uri
+        });
+        logger?.error?.(
+          `Neo4j persistence connection failed for ${target.label} target "${target.uri}": ${normalizedError.message}`
+        );
+      }
     }
+
+    state.lastError = {
+      code: 'neo4j_persistence_unavailable',
+      connectionErrors,
+      message: 'Unable to connect to any configured Neo4j persistence target.'
+    };
+    state.status = 'error';
+    throw new Error(state.lastError.message);
   })();
 
   let writeQueue = readyPromise;
@@ -371,7 +465,9 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
   return {
     async close() {
       await Promise.allSettled([writeQueue]);
-      await driver.close();
+      if (driver) {
+        await driver.close();
+      }
     },
     enqueue(label, work) {
       queueWrite(label, work);
@@ -576,6 +672,11 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
  *   config?: {
  *     neo4jDatabase?: string,
  *     neo4jEnabled?: boolean,
+ *     neo4jFallbackDatabase?: string,
+ *     neo4jFallbackEnabled?: boolean,
+ *     neo4jFallbackPassword?: string,
+ *     neo4jFallbackUri?: string,
+ *     neo4jFallbackUsername?: string,
  *     neo4jPassword?: string,
  *     neo4jUri?: string,
  *     neo4jUsername?: string

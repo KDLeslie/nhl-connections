@@ -2,6 +2,8 @@
 .github
 .codex
 .specify
+Dockerfile*
+.dockerignore
 node_modules/
 **/node_modules/
 coverage/
@@ -10,7 +12,7 @@ dist/
 build/
 storybook-static/
 ops-data/
-*.log
+*.log*
 *.tmp
 .env
 .env.*
