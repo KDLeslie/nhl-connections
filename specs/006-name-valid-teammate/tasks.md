@@ -159,3 +159,19 @@ Task: "Integration test for valid submission and turn advance in backend/tests/i
 - [US1] label maps task to User Story 1 for traceability
 - Contract tests are required because new API/realtime contracts were created
 - Follow `style_guides/google_js_style_guide.md` and `style_guides/react_style_guide.md`
+
+---
+
+## Phase 6: UC-06 UX Navigation Remediation
+
+**Purpose**: Move the single-page shell to route-based navigation and enforce lobby-entry expectations from the latest UC-06 feedback.
+
+- [X] T047 [US1] Refactor app shell into route-based pages with top-right auth controls and corner tabs in `frontend/src/App.tsx`
+- [X] T048 [US1] Implement dashboard-only home layout with public/private lobby cards and private-code join control in `frontend/src/App.tsx`
+- [X] T049 [US1] Add post-auth intent redirect handling and private-lobby create redirect semantics in `frontend/src/App.tsx`
+- [X] T050 [US1] Add auto-create support for private lobby host page after redirect-based login in `frontend/src/pages/PrivateLobbyPage.tsx`
+- [X] T051 [US1] Update app-shell styling for routed layout, dashboard cards, and tabbed corner navigation in `frontend/src/app.css`
+- [X] T052 [US1] Replace app-shell integration tests with route/navigation coverage in `frontend/src/App.test.tsx` and `frontend/src/App.coverage.test.tsx`
+- [X] T053 [US1] Auto-start guest session fallback for private invite links without prior login in `frontend/src/App.tsx` and `frontend/src/App.test.tsx`
+- [X] T054 [US1] Promote active private match to primary stage and move participant/chat tools to collapsible secondary panels in `frontend/src/pages/PrivateLobbyPage.tsx`, `frontend/src/App.tsx`, and `frontend/src/app.css`
+- [X] T055 [US1] Enforce in-match support-only lobby view after Join Match so only participants/chat/invite tools remain visible in `frontend/src/App.tsx`, `frontend/src/pages/PrivateLobbyPage.tsx`, and `frontend/src/app.css`
