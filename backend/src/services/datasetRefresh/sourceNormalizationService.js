@@ -8,14 +8,20 @@ function assertNonEmptyString(value, fieldName) {
   }
 }
 
-function normalizeRelationshipId(record) {
-  const playerIds = [record.playerAId.trim(), record.playerBId.trim()].sort();
+function normalizeRelationshipId({
+  playerAId,
+  playerBId,
+  supportingGameType,
+  supportingSeasonLabel,
+  supportingTeamId
+}) {
+  const playerIds = [playerAId, playerBId].sort();
   return [
     playerIds[0],
     playerIds[1],
-    record.supportingTeamId.trim(),
-    record.supportingSeasonLabel.trim(),
-    record.supportingGameType.trim()
+    supportingTeamId,
+    supportingSeasonLabel,
+    supportingGameType
   ].join('::');
 }
 
@@ -27,6 +33,29 @@ function normalizeOptionalName(record, ...fieldNames) {
   }
 
   return null;
+}
+
+function canonicalizePlayerPair(record) {
+  const playerAId = record.playerAId.trim();
+  const playerBId = record.playerBId.trim();
+  const playerADisplayName = normalizeOptionalName(record, 'playerADisplayName', 'playerAName');
+  const playerBDisplayName = normalizeOptionalName(record, 'playerBDisplayName', 'playerBName');
+
+  if (playerAId.localeCompare(playerBId) <= 0) {
+    return {
+      playerAId,
+      playerADisplayName,
+      playerBId,
+      playerBDisplayName
+    };
+  }
+
+  return {
+    playerAId: playerBId,
+    playerADisplayName: playerBDisplayName,
+    playerBId: playerAId,
+    playerBDisplayName: playerADisplayName
+  };
 }
 
 /**
@@ -56,21 +85,30 @@ export function createSourceNormalizationService() {
           throw error;
         }
 
-        const playerADisplayName = normalizeOptionalName(record, 'playerADisplayName', 'playerAName');
-        const playerBDisplayName = normalizeOptionalName(record, 'playerBDisplayName', 'playerBName');
+        const supportingGameId = record.supportingGameId.trim();
+        const supportingGameType = record.supportingGameType.trim();
+        const supportingSeasonLabel = record.supportingSeasonLabel.trim();
+        const supportingTeamId = record.supportingTeamId.trim();
+        const canonicalPair = canonicalizePlayerPair(record);
 
         return {
           changedAt: record.changedAt.trim(),
-          playerAId: record.playerAId.trim(),
-          ...(playerADisplayName ? { playerADisplayName } : {}),
-          playerBId: record.playerBId.trim(),
-          ...(playerBDisplayName ? { playerBDisplayName } : {}),
-          relationshipId: normalizeRelationshipId(record),
+          playerAId: canonicalPair.playerAId,
+          ...(canonicalPair.playerADisplayName ? { playerADisplayName: canonicalPair.playerADisplayName } : {}),
+          playerBId: canonicalPair.playerBId,
+          ...(canonicalPair.playerBDisplayName ? { playerBDisplayName: canonicalPair.playerBDisplayName } : {}),
+          relationshipId: normalizeRelationshipId({
+            playerAId: canonicalPair.playerAId,
+            playerBId: canonicalPair.playerBId,
+            supportingGameType,
+            supportingSeasonLabel,
+            supportingTeamId
+          }),
           removed: record.removed === true,
-          supportingGameId: record.supportingGameId.trim(),
-          supportingGameType: record.supportingGameType.trim(),
-          supportingSeasonLabel: record.supportingSeasonLabel.trim(),
-          supportingTeamId: record.supportingTeamId.trim()
+          supportingGameId,
+          supportingGameType,
+          supportingSeasonLabel,
+          supportingTeamId
         };
       });
     }

@@ -106,23 +106,8 @@ function chooseBestDisplayName(...candidates) {
   return selected;
 }
 
-function shouldLookupLandingDisplayName(displayName, playerId) {
-  const normalized = resolveLocalizedText(displayName);
-  if (!normalized) {
-    return false;
-  }
-
-  const normalizedPlayerId = String(playerId ?? '').trim();
-  if (normalizedPlayerId.length > 0 && normalized === normalizedPlayerId) {
-    return true;
-  }
-
-  const tokens = normalized.split(/\s+/u).filter(Boolean);
-  if (tokens.length <= 1) {
-    return true;
-  }
-
-  return tokens.some((token) => looksLikeInitialToken(token));
+function shouldLookupLandingDisplayName(playerId) {
+  return String(playerId ?? '').trim().length > 0;
 }
 
 function resolvePlayerDisplayName(player) {
@@ -380,11 +365,12 @@ async function resolveLandingDisplayNameForPlayer({
       headers
     );
     const resolvedName = resolveLandingDisplayName(payload);
-    const normalized = resolvedName.length > 0 ? resolvedName : null;
-    cache.set(playerId, normalized);
-    return normalized;
+    if (resolvedName.length > 0) {
+      cache.set(playerId, resolvedName);
+      return resolvedName;
+    }
+    return null;
   } catch {
-    cache.set(playerId, null);
     return null;
   }
 }
@@ -541,7 +527,9 @@ export function createSourceIngestionClient({
         const changedAt = formatGameTimestamp(boxscore) ?? formatGameTimestamp(game);
 
         extractBoxscoreTeamEntries(boxscore).forEach(({ identity, roster }) => {
-          const players = extractTeamPlayers(roster);
+          const players = extractTeamPlayers(roster).sort((left, right) =>
+            String(left?.playerId ?? '').localeCompare(String(right?.playerId ?? ''))
+          );
           const teamForMetadata = identity && typeof identity === 'object'
             ? identity
             : roster;
@@ -557,7 +545,7 @@ export function createSourceIngestionClient({
       const playerIdsRequiringLandingLookup = rosterContexts
         .flatMap((context) =>
           context.players
-            .filter((player) => shouldLookupLandingDisplayName(player.displayName, player.playerId))
+            .filter((player) => shouldLookupLandingDisplayName(player.playerId))
             .map((player) => player.playerId)
         );
       const resolvedLandingNamesByPlayerId = await resolveLandingDisplayNamesByPlayerId({
@@ -573,13 +561,12 @@ export function createSourceIngestionClient({
       rosterContexts.forEach(({ changedAt, game, players, teamForMetadata }) => {
         const playersWithPreferredNames = players.map((player) => {
           const resolvedLandingName = resolvedLandingNamesByPlayerId.get(player.playerId);
-          const preferredDisplayName = chooseBestDisplayName(player.displayName, resolvedLandingName);
-          if (!preferredDisplayName || preferredDisplayName === player.displayName) {
+          if (!resolvedLandingName || resolvedLandingName === player.displayName) {
             return player;
           }
           return {
             ...player,
-            displayName: preferredDisplayName
+            displayName: resolvedLandingName
           };
         });
 
