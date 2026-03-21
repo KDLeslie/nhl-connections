@@ -356,6 +356,7 @@ docker --context default compose -f docker-compose.production.yml logs -f backen
 docker --context default compose -f docker-compose.production.yml logs -f neo4j
 docker --context default compose -f docker-compose.production.yml logs -f scheduler
 docker --context default compose -f docker-compose.production.yml logs -f caddy
+docker --context default compose -f docker-compose.production.yml logs -f frontend
 ```
 
 Tail recent logs for all services:
