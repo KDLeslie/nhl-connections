@@ -82,7 +82,12 @@ function areDisplayNamesCompatible(existingName, incomingName, playerId) {
   return tokenizeDisplayName(normalizedExisting).some((token) => incomingTokens.has(token));
 }
 
-function chooseDisplayName(existingName, incomingName, playerId) {
+function chooseDisplayName(
+  existingName,
+  incomingName,
+  playerId,
+  { preferIncomingOnConflict = false } = {}
+) {
   const normalizedExisting = normalizeOptionalDisplayName(existingName);
   const normalizedIncoming = normalizeOptionalDisplayName(incomingName);
   if (!normalizedIncoming) {
@@ -97,20 +102,23 @@ function chooseDisplayName(existingName, incomingName, playerId) {
     return normalizedIncoming;
   }
 
-  if (!areDisplayNamesCompatible(normalizedExisting, normalizedIncoming, playerId)) {
-    return normalizedExisting;
-  }
-
   const incomingLooksWeak = !isLikelyAuthoritativeDisplayName(normalizedIncoming, playerId);
   const existingLooksStrong = isLikelyAuthoritativeDisplayName(normalizedExisting, playerId);
   const incomingLooksStrong = !incomingLooksWeak;
+
+  if (!areDisplayNamesCompatible(normalizedExisting, normalizedIncoming, playerId)) {
+    if (preferIncomingOnConflict && incomingLooksStrong) {
+      return normalizedIncoming;
+    }
+    return normalizedExisting;
+  }
 
   if (incomingLooksWeak && existingLooksStrong) {
     return normalizedExisting;
   }
 
   if (existingLooksStrong && incomingLooksStrong) {
-    return normalizedExisting;
+    return preferIncomingOnConflict ? normalizedIncoming : normalizedExisting;
   }
 
   return normalizedIncoming;
@@ -196,7 +204,10 @@ export function createDatasetPublicationService({
           const displayName = chooseDisplayName(
             existingPlayer?.displayName,
             snapshotPlayer.displayName,
-            snapshotPlayer.canonicalPlayerId
+            snapshotPlayer.canonicalPlayerId,
+            {
+              preferIncomingOnConflict: true
+            }
           );
           /* c8 ignore next 3 -- defensive fallback; upstream aggregation normalizes display names */
           if (!displayName) {

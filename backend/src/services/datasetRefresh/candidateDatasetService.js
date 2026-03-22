@@ -103,7 +103,12 @@ function areDisplayNamesCompatible(existingName, incomingName, playerId) {
   return tokenizeDisplayName(normalizedExisting).some((token) => incomingTokens.has(token));
 }
 
-function choosePreferredDisplayName({ existingName, incomingName, playerId }) {
+function choosePreferredDisplayName({
+  existingName,
+  incomingName,
+  playerId,
+  preferIncomingOnConflict = false
+}) {
   const normalizedExisting = resolveOptionalDisplayName(existingName);
   const normalizedIncoming = resolveOptionalDisplayName(incomingName);
   if (!normalizedIncoming) {
@@ -118,20 +123,23 @@ function choosePreferredDisplayName({ existingName, incomingName, playerId }) {
     return normalizedIncoming;
   }
 
-  if (!areDisplayNamesCompatible(normalizedExisting, normalizedIncoming, playerId)) {
-    return normalizedExisting;
-  }
-
   const incomingLooksWeak = !isLikelyAuthoritativeDisplayName(normalizedIncoming, playerId);
   const existingLooksStrong = isLikelyAuthoritativeDisplayName(normalizedExisting, playerId);
   const incomingLooksStrong = !incomingLooksWeak;
+
+  if (!areDisplayNamesCompatible(normalizedExisting, normalizedIncoming, playerId)) {
+    if (preferIncomingOnConflict && incomingLooksStrong) {
+      return normalizedIncoming;
+    }
+    return normalizedExisting;
+  }
 
   if (incomingLooksWeak && existingLooksStrong) {
     return normalizedExisting;
   }
 
   if (existingLooksStrong && incomingLooksStrong) {
-    return normalizedExisting;
+    return preferIncomingOnConflict ? normalizedIncoming : normalizedExisting;
   }
 
   return normalizedIncoming;
@@ -173,7 +181,11 @@ function canonicalizeRelationshipRecord(record) {
   return canonical;
 }
 
-function mergeRelationshipRecord(existingRecord, incomingRecord) {
+function mergeRelationshipRecord(
+  existingRecord,
+  incomingRecord,
+  { preferIncomingOnConflict = false } = {}
+) {
   if (!existingRecord) {
     return incomingRecord;
   }
@@ -192,7 +204,8 @@ function mergeRelationshipRecord(existingRecord, incomingRecord) {
   const playerADisplayName = choosePreferredDisplayName({
     existingName: existingNamesByPlayerId.get(merged.playerAId),
     incomingName: incomingNamesByPlayerId.get(merged.playerAId),
-    playerId: merged.playerAId
+    playerId: merged.playerAId,
+    preferIncomingOnConflict
   });
   if (playerADisplayName) {
     merged.playerADisplayName = playerADisplayName;
@@ -203,7 +216,8 @@ function mergeRelationshipRecord(existingRecord, incomingRecord) {
   const playerBDisplayName = choosePreferredDisplayName({
     existingName: existingNamesByPlayerId.get(merged.playerBId),
     incomingName: incomingNamesByPlayerId.get(merged.playerBId),
-    playerId: merged.playerBId
+    playerId: merged.playerBId,
+    preferIncomingOnConflict
   });
   if (playerBDisplayName) {
     merged.playerBDisplayName = playerBDisplayName;
@@ -246,7 +260,10 @@ export function createCandidateDatasetService({
           canonicalRecord.relationshipId,
           mergeRelationshipRecord(
             relationshipMap.get(canonicalRecord.relationshipId),
-            canonicalRecord
+            canonicalRecord,
+            {
+              preferIncomingOnConflict: false
+            }
           )
         );
       });
@@ -262,7 +279,10 @@ export function createCandidateDatasetService({
           canonicalRecord.relationshipId,
           mergeRelationshipRecord(
             relationshipMap.get(canonicalRecord.relationshipId),
-            canonicalRecord
+            canonicalRecord,
+            {
+              preferIncomingOnConflict: true
+            }
           )
         );
       });
