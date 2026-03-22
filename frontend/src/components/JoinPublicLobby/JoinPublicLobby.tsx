@@ -29,6 +29,7 @@ export interface JoinPublicLobbyProps {
   getLobbyState?: typeof getPublicLobbyStateRequest;
   joinLobby?: typeof joinPublicLobbyRequest;
   leaveLobby?: typeof leavePublicLobbyRequest;
+  onJoinMatch?: (assignment: PublicLobbyAssignment) => void | Promise<void>;
   onContinueAsGuest?: () => void;
   onCreatePublicLobby?: () => void;
   onReturnToMainMenu?: () => void;
@@ -76,6 +77,7 @@ export function JoinPublicLobby({
   getLobbyState = getPublicLobbyStateRequest,
   joinLobby = joinPublicLobbyRequest,
   leaveLobby = leavePublicLobbyRequest,
+  onJoinMatch,
   onContinueAsGuest,
   onCreatePublicLobby,
   onReturnToMainMenu,
@@ -327,6 +329,9 @@ export function JoinPublicLobby({
       stateKind === 'late_join_denied' ||
       (stateKind === 'error' && Boolean(errorResult?.retryable))
     );
+  const canJoinMatch = assignment
+    ? assignment.stateSnapshot.participants.length >= assignment.stateSnapshot.settings.maxPlayers
+    : false;
 
   return (
     <section className="join-public-lobby">
@@ -392,6 +397,18 @@ export function JoinPublicLobby({
               type="button"
             >
               {isLeaving ? 'Leaving Lobby' : PUBLIC_LOBBY_FRONTEND_CONFIG.leaveButtonLabel}
+            </button>
+          ) : null}
+
+          {assignment && canJoinMatch ? (
+            <button
+              disabled={isJoining || isLeaving}
+              onClick={() => {
+                void onJoinMatch?.(assignment);
+              }}
+              type="button"
+            >
+              Join Active Match
             </button>
           ) : null}
 

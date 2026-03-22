@@ -128,6 +128,36 @@ describe('JoinPublicLobby', () => {
     expect(screen.getByTestId('mock-public-lobby-chat')).toHaveTextContent('PUBLIC-1');
     expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /leave public lobby/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /join active match/i })).not.toBeInTheDocument();
+  });
+
+  it('shows a join-active-match action when the assigned public lobby is full', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(4, 4));
+    const onJoinMatch = vi.fn();
+
+    render(
+      <JoinPublicLobby
+        joinLobby={joinLobby}
+        onJoinMatch={onJoinMatch}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /join active match/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /join active match/i }));
+    expect(onJoinMatch).toHaveBeenCalledWith(expect.objectContaining({
+      lobbyId: 'PUBLIC-1',
+      participantId: 'participant-joiner'
+    }));
   });
 
   it('submits the selected preferred lobby size and defaults to a 2-player lobby when unchanged', async () => {

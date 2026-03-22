@@ -136,8 +136,32 @@ vi.mock('./pages/guest/GuestEntryPage', () => ({
 
 vi.mock('./pages/MatchmakingPage', () => ({
   MatchmakingPage({
+    onJoinMatch,
     sessionContext
   }: {
+    onJoinMatch?: (assignment: {
+      assignmentId: string;
+      connectToken: string;
+      idempotencyWindowSeconds: number;
+      lobbyId: string;
+      participantId: string;
+      stateSnapshot: {
+        capturedAt: string;
+        lobbyId: string;
+        participants: Array<{
+          displayName: string;
+          participantId: string;
+          ready: boolean;
+        }>;
+        readyStatus: Record<string, boolean>;
+        settings: {
+          maxPlayers: number;
+          ruleVariants: string[];
+          timerRules: 'standard';
+        };
+        stateVersion: number;
+      };
+    }) => void;
     sessionContext?:
       | {
           guestSessionId: string;
@@ -155,6 +179,46 @@ vi.mock('./pages/MatchmakingPage', () => ({
         <p data-testid="public-lobby-context">
           {sessionContext ? JSON.stringify(sessionContext) : 'none'}
         </p>
+        <button
+          onClick={() => {
+            onJoinMatch?.({
+              assignmentId: 'assignment-public-1',
+              connectToken: 'connect-public-1',
+              idempotencyWindowSeconds: 30,
+              lobbyId: 'PUBLIC-1',
+              participantId: 'participant-public-1',
+              stateSnapshot: {
+                capturedAt: '2026-03-22T18:00:00.000Z',
+                lobbyId: 'PUBLIC-1',
+                participants: [
+                  {
+                    displayName: 'Skater 1',
+                    participantId: 'participant-public-1',
+                    ready: true
+                  },
+                  {
+                    displayName: 'Skater 2',
+                    participantId: 'participant-public-2',
+                    ready: true
+                  }
+                ],
+                readyStatus: {
+                  'participant-public-1': true,
+                  'participant-public-2': true
+                },
+                settings: {
+                  maxPlayers: 2,
+                  ruleVariants: ['captains_pick'],
+                  timerRules: 'standard'
+                },
+                stateVersion: 3
+              }
+            });
+          }}
+          type="button"
+        >
+          Mock Join Active Public Match
+        </button>
       </section>
     );
   }
@@ -399,5 +463,20 @@ describe('App', () => {
 
     expect(screen.getByTestId('public-lobby-page')).toBeInTheDocument();
     expect(screen.getByTestId('public-lobby-context')).toHaveTextContent('"playerType":"guest_user"');
+  });
+
+  it('shows the active public match gameplay shell when matchmaking hands off a full lobby assignment', () => {
+    render(<App />);
+
+    const publicCard = screen.getByTestId('public-lobby-card');
+    fireEvent.click(within(publicCard).getByRole('button', { name: /play as guest/i }));
+    fireEvent.click(screen.getByRole('button', { name: /activate guest/i }));
+
+    expect(screen.getByTestId('public-lobby-page')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /mock join active public match/i }));
+
+    expect(screen.getByTestId('active-public-match-shell')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /active public match/i })).toBeInTheDocument();
+    expect(screen.getByTestId('turn-submission-panel')).toBeInTheDocument();
   });
 });

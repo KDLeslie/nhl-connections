@@ -24,6 +24,7 @@ import type { GuestMode } from './services/guest/guestSessionApiClient';
 import { retryGuestSessionStart, startGuestSession } from './services/guest/guestSessionApiClient';
 import { joinMatch, type MatchJoinResult } from './services/matchJoin';
 import type { MatchSessionContext } from './services/connectionValidationApi';
+import type { PublicLobbyAssignment } from './types/publicLobby';
 import './app.css';
 
 type AppRouteKind =
@@ -273,6 +274,11 @@ export function App() {
   const [privateCodeInput, setPrivateCodeInput] = useState('');
   const [isJoiningPrivateMatch, setIsJoiningPrivateMatch] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [activePublicMatch, setActivePublicMatch] = useState<{
+    matchId: string;
+    participantId: string;
+    turnId: string;
+  } | null>(null);
   const [privateMatchJoinResult, setPrivateMatchJoinResult] = useState<MatchJoinResult | null>(null);
 
   const isRegisteredSession = profileSessionContext?.playerType === 'registered_user';
@@ -308,6 +314,9 @@ export function App() {
   const activeMatchSessionContext = activePrivateMatch
     ? toMatchSessionContext(profileSessionContext, activePrivateMatch.playerSlotId)
     : null;
+  const activePublicMatchSessionContext = activePublicMatch
+    ? toMatchSessionContext(profileSessionContext, activePublicMatch.participantId)
+    : null;
   const privateMatchJoinMessage = privateMatchJoinResult
     ? privateMatchJoinResult.status === 'accepted'
       ? privateMatchJoinResult.matchStatus === 'active'
@@ -328,6 +337,9 @@ export function App() {
     routeState.kind === 'private_lobby' || routeState.kind === 'private_invite';
   const shouldUseMatchPrimaryStage =
     Boolean(activePrivateMatch && activeMatchSessionContext) && isPrivateLobbyContext;
+  const shouldUsePublicMatchPrimaryStage =
+    Boolean(activePublicMatch && activePublicMatchSessionContext) &&
+    routeState.kind === 'public_lobby';
 
   function navigateTo(nextPath: string, options?: { replace?: boolean }) {
     if (typeof window === 'undefined') {
@@ -398,6 +410,7 @@ export function App() {
         currentSessionContext?.playerType === 'registered_user' ? null : currentSessionContext
       );
       setRegisteredGreetingName(null);
+      setActivePublicMatch(null);
       setPrivateMatchJoinResult(null);
     });
   }
@@ -407,6 +420,7 @@ export function App() {
       setProfileSessionContext((currentSessionContext) =>
         currentSessionContext?.playerType === 'guest_user' ? null : currentSessionContext
       );
+      setActivePublicMatch(null);
       setPrivateMatchJoinResult(null);
     });
   }
@@ -453,6 +467,25 @@ export function App() {
     } finally {
       setIsJoiningPrivateMatch(false);
     }
+  }
+
+  function handleJoinPublicMatch(assignment: PublicLobbyAssignment) {
+    const activeParticipants = assignment.stateSnapshot.participants.length;
+    const requiredParticipants = assignment.stateSnapshot.settings.maxPlayers;
+
+    if (activeParticipants < requiredParticipants) {
+      setDashboardNotice(
+        `Lobby ${assignment.lobbyId} is still filling (${activeParticipants}/${requiredParticipants}).`
+      );
+      return;
+    }
+
+    setDashboardNotice(`Joined public match ${assignment.lobbyId}.`);
+    setActivePublicMatch({
+      matchId: assignment.lobbyId,
+      participantId: assignment.participantId,
+      turnId: 'turn-1'
+    });
   }
 
   useEffect(() => {
@@ -748,7 +781,10 @@ export function App() {
         return (
           <section className="panel-card page-shell" data-testid="public-lobby-page-shell">
             {renderPageToolbar()}
-            <MatchmakingPage sessionContext={profileSessionContext} />
+            <MatchmakingPage
+              onJoinMatch={handleJoinPublicMatch}
+              sessionContext={profileSessionContext}
+            />
           </section>
         );
       case 'private_lobby':
@@ -922,6 +958,29 @@ export function App() {
         </section>
       ) : null}
 
+      {shouldUsePublicMatchPrimaryStage ? (
+        <section
+          className="panel-card match-shell match-shell--performance match-shell--primary"
+          data-testid="active-public-match-shell"
+        >
+          <section className="private-lobby-card" aria-label="Active public match">
+            <p className="eyebrow">Gameplay</p>
+            <h2>Active Public Match</h2>
+            <p>
+              Match ID: <strong>{activePublicMatch!.matchId}</strong>
+            </p>
+            <p>Status: active</p>
+            <p>Participant slot: {activePublicMatch!.participantId}</p>
+            <p>Turn token: {activePublicMatch!.turnId}</p>
+            <TurnSubmissionPanel
+              initialTurnId={activePublicMatch!.turnId}
+              matchId={activePublicMatch!.matchId}
+              sessionContext={activePublicMatchSessionContext!}
+            />
+          </section>
+        </section>
+      ) : null}
+
       {renderRouteContent()}
 
       {activePrivateMatch && activeMatchSessionContext && !shouldUseMatchPrimaryStage ? (
@@ -950,6 +1009,28 @@ export function App() {
                 unlock once the match becomes active.
               </p>
             )}
+          </section>
+        </section>
+      ) : null}
+
+      {activePublicMatch && activePublicMatchSessionContext && !shouldUsePublicMatchPrimaryStage ? (
+        <section
+          className="panel-card match-shell match-shell--performance"
+          data-testid="active-public-match-shell"
+        >
+          <section className="private-lobby-card" aria-label="Active public match">
+            <h2>Active Public Match</h2>
+            <p>
+              Match ID: <strong>{activePublicMatch.matchId}</strong>
+            </p>
+            <p>Status: active</p>
+            <p>Participant slot: {activePublicMatch.participantId}</p>
+            <p>Turn token: {activePublicMatch.turnId}</p>
+            <TurnSubmissionPanel
+              initialTurnId={activePublicMatch.turnId}
+              matchId={activePublicMatch.matchId}
+              sessionContext={activePublicMatchSessionContext}
+            />
           </section>
         </section>
       ) : null}

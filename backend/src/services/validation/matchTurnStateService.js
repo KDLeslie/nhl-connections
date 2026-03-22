@@ -4,8 +4,8 @@ import { VALIDATION_READ_MODES } from '../../models/relationship-update-batch.js
 
 const MIN_SEARCH_QUERY_LENGTH = 3;
 const SUBSTRING_MATCH_MIN_QUERY_LENGTH = 4;
-const EDIT_DISTANCE_MAX_DISTANCE = 2;
-const EDIT_DISTANCE_MIN_QUERY_LENGTH = 6;
+const COMPACT_EDIT_DISTANCE_MIN_QUERY_LENGTH = 6;
+const FUZZY_TOKEN_MATCH_MIN_QUERY_LENGTH = 4;
 
 function clampLimit(rawLimit, fallback = 8, max = 20) {
   const parsed = Number(rawLimit);
@@ -117,6 +117,14 @@ function scoreTokenSubstringMatch(normalizedCandidate, queryTokens) {
   return queryTokens.every((queryToken) => normalizedCandidate.includes(queryToken));
 }
 
+function resolveTokenEditDistanceThreshold(queryTokenLength) {
+  if (queryTokenLength <= 4) {
+    return 1;
+  }
+
+  return 2;
+}
+
 function calculateEditDistance(left, right, maxDistance = 2) {
   if (left === right) {
     return 0;
@@ -153,6 +161,67 @@ function calculateEditDistance(left, right, maxDistance = 2) {
   }
 
   return previous[right.length];
+}
+
+function scoreFuzzyTokenMatch(candidateTokens, queryTokens) {
+  if (queryTokens.length === 0 || candidateTokens.length === 0) {
+    return null;
+  }
+
+  const requireDistinctMatches = candidateTokens.length >= queryTokens.length;
+  const usedCandidateTokenIndexes = new Set();
+  let totalDistance = 0;
+
+  for (const queryToken of queryTokens) {
+    const maxDistance = resolveTokenEditDistanceThreshold(queryToken.length);
+    let bestDistance = maxDistance + 1;
+    let bestTokenIndex = -1;
+
+    for (const [candidateIndex, candidateToken] of candidateTokens.entries()) {
+      if (requireDistinctMatches && usedCandidateTokenIndexes.has(candidateIndex)) {
+        continue;
+      }
+
+      if (Math.abs(candidateToken.length - queryToken.length) > maxDistance) {
+        continue;
+      }
+
+      const distance = calculateEditDistance(candidateToken, queryToken, maxDistance);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestTokenIndex = candidateIndex;
+      }
+    }
+
+    if (bestDistance > maxDistance || bestTokenIndex < 0) {
+      return null;
+    }
+
+    if (requireDistinctMatches) {
+      usedCandidateTokenIndexes.add(bestTokenIndex);
+    }
+    totalDistance += bestDistance;
+  }
+
+  return totalDistance;
+}
+
+function scoreCompactFuzzyMatch(compactCandidate, compactQuery) {
+  if (compactQuery.length < COMPACT_EDIT_DISTANCE_MIN_QUERY_LENGTH) {
+    return null;
+  }
+
+  const maxDistance = compactQuery.length <= 8 ? 2 : 3;
+  if (Math.abs(compactCandidate.length - compactQuery.length) > maxDistance) {
+    return null;
+  }
+
+  const distance = calculateEditDistance(compactCandidate, compactQuery, maxDistance);
+  if (distance > maxDistance) {
+    return null;
+  }
+
+  return distance;
 }
 
 /**
@@ -279,25 +348,35 @@ export function createMatchTurnStateService({
     }
 
     let primaryScore = null;
+    let fuzzyDistance = 0;
 
     if (normalizedCandidate === rawQuery) {
       primaryScore = 0;
-    } else if (normalizedCandidate.startsWith(rawQuery)) {
+    } else if (compactCandidate === compactQuery) {
       primaryScore = 1;
-    } else if (scoreTokenPrefixMatch(candidateTokens, queryTokens)) {
+    } else if (normalizedCandidate.startsWith(rawQuery)) {
       primaryScore = 2;
+    } else if (compactCandidate.startsWith(compactQuery)) {
+      primaryScore = 3;
+    } else if (scoreTokenPrefixMatch(candidateTokens, queryTokens)) {
+      primaryScore = 4;
     } else if (
       rawQuery.length >= SUBSTRING_MATCH_MIN_QUERY_LENGTH &&
       scoreTokenSubstringMatch(normalizedCandidate, queryTokens)
     ) {
-      primaryScore = 3;
-    } else if (
-      rawQuery.length >= EDIT_DISTANCE_MIN_QUERY_LENGTH &&
-      compactCandidate.startsWith(compactQuery[0]) &&
-      calculateEditDistance(compactCandidate, compactQuery, EDIT_DISTANCE_MAX_DISTANCE) <=
-        EDIT_DISTANCE_MAX_DISTANCE
-    ) {
-      primaryScore = 4;
+      primaryScore = 5;
+    } else if (compactQuery.length >= FUZZY_TOKEN_MATCH_MIN_QUERY_LENGTH) {
+      const tokenDistance = scoreFuzzyTokenMatch(candidateTokens, queryTokens);
+      if (tokenDistance !== null) {
+        primaryScore = 6;
+        fuzzyDistance = tokenDistance;
+      } else if (compactCandidate.startsWith(compactQuery[0])) {
+        const compactDistance = scoreCompactFuzzyMatch(compactCandidate, compactQuery);
+        if (compactDistance !== null) {
+          primaryScore = 7;
+          fuzzyDistance = compactDistance;
+        }
+      }
     }
 
     if (primaryScore === null) {
@@ -305,6 +384,7 @@ export function createMatchTurnStateService({
     }
 
     return {
+      fuzzyDistance,
       teammateBoost: currentPlayerTeammateIds.has(candidateId) ? 0 : 1,
       value: primaryScore
     };
@@ -410,6 +490,10 @@ export function createMatchTurnStateService({
         .sort((left, right) => {
           if (left.score.value !== right.score.value) {
             return left.score.value - right.score.value;
+          }
+
+          if (left.score.fuzzyDistance !== right.score.fuzzyDistance) {
+            return left.score.fuzzyDistance - right.score.fuzzyDistance;
           }
 
           if (left.score.teammateBoost !== right.score.teammateBoost) {
