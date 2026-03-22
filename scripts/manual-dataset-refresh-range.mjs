@@ -690,7 +690,23 @@ function sleep(milliseconds) {
   });
 }
 
+async function runWithProgress({ intervalMs = 15000, label, operation }) {
+  const startedAt = Date.now();
+  const ticker = setInterval(() => {
+    const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
+    console.log(`${label} ... still running (${elapsedSeconds}s elapsed)`);
+  }, intervalMs);
+  ticker.unref?.();
+
+  try {
+    return await operation();
+  } finally {
+    clearInterval(ticker);
+  }
+}
+
 async function createRunWithRetry({
+  datePart,
   refreshRunAuditService,
   scheduledStartAt,
   sourceCutoffAt,
@@ -707,8 +723,29 @@ async function createRunWithRetry({
     } catch (error) {
       const isInProgress = error?.errorCode === 'dataset_refresh_run_in_progress';
       if (!isInProgress || attempt >= maxWaitAttempts) {
+        if (isInProgress) {
+          const activeRun = refreshRunAuditService.findInProgressRun();
+          const activeDetail = activeRun
+            ? `${activeRun.refreshRunId} (${activeRun.runStatus})`
+            : 'unknown-run';
+          throw new Error(
+            `Timed out waiting for active refresh run to finish after ${maxWaitAttempts} attempts: ${activeDetail}.`
+          );
+        }
         throw error;
       }
+
+      if (attempt === 1 || attempt % 20 === 0) {
+        const activeRun = refreshRunAuditService.findInProgressRun();
+        const activeDetail = activeRun
+          ? `${activeRun.refreshRunId} (${activeRun.runStatus})`
+          : 'unknown-run';
+        console.log(
+          `[${datePart}] waiting for in-progress refresh run ${activeDetail} ` +
+          `(attempt ${attempt}/${maxWaitAttempts}, retry in ${waitMs}ms)`
+        );
+      }
+
       await sleep(waitMs);
     }
   }
@@ -731,7 +768,9 @@ async function runOneDate({
   const sinceCutoffAt = toIsoOneMillisecondBefore(sourceWindowStartAt);
   const scheduledStartAt = new Date().toISOString();
 
+  console.log(`[${datePart}] creating refresh run...`);
   const refreshRun = await createRunWithRetry({
+    datePart,
     maxWaitAttempts,
     refreshRunAuditService,
     scheduledStartAt,
@@ -740,15 +779,22 @@ async function runOneDate({
   });
 
   const refreshRunId = refreshRun.refreshRunId;
+  console.log(`[${datePart}] refresh run created: ${refreshRunId}`);
 
   try {
     refreshRunAuditService.markRunStatus(refreshRunId, 'fetching');
-    const sourceChanges = await services.refreshRetryPolicy.run(() =>
-      services.sourceIngestionClient.fetchEligibleChanges({
-        sinceCutoffAt,
-        sourceCutoffAt
-      })
-    );
+    console.log(`[${datePart}] fetching source changes...`);
+    const sourceChanges = await runWithProgress({
+      label: `[${datePart}] fetch source changes`,
+      operation: () =>
+        services.refreshRetryPolicy.run(() =>
+          services.sourceIngestionClient.fetchEligibleChanges({
+            sinceCutoffAt,
+            sourceCutoffAt
+          })
+        )
+    });
+    console.log(`[${datePart}] fetched ${sourceChanges.length} source change(s).`);
 
     if (sourceChanges.length === 0) {
       const completed = refreshRunAuditService.completeNoChangeRun(refreshRunId);
@@ -765,16 +811,21 @@ async function runOneDate({
     let resolvedNameCount = 0;
     let recordsForNormalization = sourceChanges;
     if (resolveFullNames) {
+      console.log(`[${datePart}] enriching source names from landing endpoints...`);
       const enriched = await enrichSourceChangesWithFullNames({
         resolvePlayerFullName,
         sourceChanges
       });
       resolvedNameCount = enriched.resolvedNameCount;
       recordsForNormalization = enriched.sourceChanges;
+      console.log(`[${datePart}] resolved ${resolvedNameCount} name override(s).`);
     }
+    console.log(`[${datePart}] normalizing source records...`);
     const normalizedRecords = services.sourceNormalizationService.normalizeRecords(recordsForNormalization);
+    console.log(`[${datePart}] normalized ${normalizedRecords.length} record(s).`);
 
     refreshRunAuditService.markRunStatus(refreshRunId, 'applying_updates');
+    console.log(`[${datePart}] building candidate dataset...`);
     const candidateDataset = services.candidateDatasetService.createCandidateDataset({
       normalizedRecords,
       refreshRunId,
@@ -784,20 +835,27 @@ async function runOneDate({
     let candidateForPublication = candidateDataset;
     let repairedNameCount = 0;
     if (resolveFullNames) {
+      console.log(`[${datePart}] repairing candidate display-name consistency...`);
       const repaired = repairCandidateDisplayNames({
         candidateDataset,
         datasetVersionRepository
       });
       candidateForPublication = repaired.candidateDataset;
       repairedNameCount = repaired.repairedNameCount;
+      console.log(`[${datePart}] repaired ${repairedNameCount} candidate name field(s).`);
     }
 
     refreshRunAuditService.markRunStatus(refreshRunId, 'quality_checking');
-    const publishedDataset = await services.datasetPublicationService.publishCandidate({
-      candidateVersion: candidateForPublication,
-      refreshRunId,
-      sourceCutoffAt
+    console.log(`[${datePart}] publishing candidate dataset...`);
+    const publishedDataset = await runWithProgress({
+      label: `[${datePart}] publish candidate dataset`,
+      operation: () => services.datasetPublicationService.publishCandidate({
+        candidateVersion: candidateForPublication,
+        refreshRunId,
+        sourceCutoffAt
+      })
     });
+    console.log(`[${datePart}] publication completed: ${publishedDataset.datasetVersionId}`);
 
     const completed = refreshRunAuditService.completePublishedRun({
       publishedDataset,
