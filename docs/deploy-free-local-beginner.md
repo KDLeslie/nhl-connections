@@ -604,3 +604,9 @@ Use this pattern in `WHERE` when you want relationships currently valid for game
 WHERE r.relationshipStatus = 'active'
   AND coalesce(r.isInQueryReadySnapshot, false) = true
 ```
+
+### Nuclear: delete all nodes and relationships
+
+```cypher
+MATCH (n) DETACH DELETE n;
+```

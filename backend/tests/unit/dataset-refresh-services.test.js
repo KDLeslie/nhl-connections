@@ -1259,7 +1259,7 @@ test('candidate dataset service preserves id-to-name mapping when record orienta
   assert.equal(candidate.relationshipSnapshot[0].playerBDisplayName, 'Connor McDavid');
 });
 
-test('candidate dataset service preserves existing display name when incompatible strong names conflict', () => {
+test('candidate dataset service prefers newer source names when incompatible strong names conflict', () => {
   const clock = createFakeClock('2026-03-15T12:00:00.000Z');
   const datasetVersionRepository = createDatasetVersionRepository({
     clock,
@@ -1314,7 +1314,7 @@ test('candidate dataset service preserves existing display name when incompatibl
 
   assert.equal(candidate.relationshipSnapshot.length, 1);
   assert.equal(candidate.relationshipSnapshot[0].playerAId, '8475343');
-  assert.equal(candidate.relationshipSnapshot[0].playerADisplayName, 'Nic Dowd');
+  assert.equal(candidate.relationshipSnapshot[0].playerADisplayName, 'Ivan Barbashev');
 });
 
 test('player relationship repository can replace the active snapshot with defaulted relationship metadata', () => {

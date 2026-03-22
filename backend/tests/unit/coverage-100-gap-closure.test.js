@@ -526,6 +526,17 @@ test('dataset publication service updates canonical players, preserves better na
               supportingTeamId: '31'
             },
             {
+              playerAId: '8475343',
+              playerADisplayName: 'Nic Dowd',
+              playerBId: '8477934',
+              playerBDisplayName: 'Leon Draisaitl',
+              relationshipId: '8475343::8477934::22::2025-2026::regular_season',
+              supportingGameId: '2025021046',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            },
+            {
               playerAId: '9300001',
               playerADisplayName: '   ',
               playerBId: '9300002',
@@ -562,6 +573,16 @@ test('dataset publication service updates canonical players, preserves better na
           };
         }
 
+        if (canonicalPlayerId === '8475343') {
+          return {
+            displayName: 'Ivan Barbashev',
+            sourceAttributes: {
+              source: 'stale-conflict'
+            },
+            status: 'active'
+          };
+        }
+
         return null;
       },
       replaceActiveRelationships(payload) {
@@ -593,7 +614,7 @@ test('dataset publication service updates canonical players, preserves better na
   assert.equal(published.datasetVersionId, 'dataset-refresh-publish');
   assert.equal(waitForIdleCalls, 1);
   assert.equal(resolveOpenAlertsCalls, 1);
-  assert.equal(upsertedPlayers.length, 3);
+  assert.equal(upsertedPlayers.length, 4);
 
   const player8477934 = upsertedPlayers.find((player) => player.canonicalPlayerId === '8477934');
   assert.equal(player8477934.displayName, 'Leon Draisaitl');
@@ -612,8 +633,15 @@ test('dataset publication service updates canonical players, preserves better na
   });
   assert.equal(player8479344.status, 'retired_from_source');
 
+  const player8475343 = upsertedPlayers.find((player) => player.canonicalPlayerId === '8475343');
+  assert.equal(player8475343.displayName, 'Nic Dowd');
+  assert.deepEqual(player8475343.sourceAttributes, {
+    source: 'stale-conflict'
+  });
+  assert.equal(player8475343.status, 'active');
+
   assert.equal(replacedRelationshipPayloads.length, 1);
-  assert.equal(replacedRelationshipPayloads[0].relationshipRecords.length, 5);
+  assert.equal(replacedRelationshipPayloads[0].relationshipRecords.length, 6);
   assert.equal(
     replacedRelationshipPayloads[0].relationshipRecords[0].sourceSnapshotId,
     'dataset-refresh-publish'

@@ -155,7 +155,12 @@ function areDisplayNamesCompatible(existingName, incomingName, playerId) {
   return tokenizeDisplayName(normalizedExisting).some((token) => incomingTokens.has(token));
 }
 
-function choosePreferredDisplayName(existingName, incomingName, playerId) {
+function choosePreferredDisplayName(
+  existingName,
+  incomingName,
+  playerId,
+  { preferIncomingOnConflict = false } = {}
+) {
   const normalizedExisting = normalizeOptionalDisplayName(existingName);
   const normalizedIncoming = normalizeOptionalDisplayName(incomingName);
   if (!normalizedIncoming) {
@@ -170,19 +175,23 @@ function choosePreferredDisplayName(existingName, incomingName, playerId) {
     return normalizedIncoming;
   }
 
-  if (!areDisplayNamesCompatible(normalizedExisting, normalizedIncoming, playerId)) {
-    return normalizedExisting;
-  }
-
   const incomingLooksWeak = !isLikelyAuthoritativeDisplayName(normalizedIncoming, playerId);
   const existingLooksStrong = isLikelyAuthoritativeDisplayName(normalizedExisting, playerId);
   const incomingLooksStrong = !incomingLooksWeak;
+
+  if (!areDisplayNamesCompatible(normalizedExisting, normalizedIncoming, playerId)) {
+    if (preferIncomingOnConflict && incomingLooksStrong) {
+      return normalizedIncoming;
+    }
+    return normalizedExisting;
+  }
+
   if (incomingLooksWeak && existingLooksStrong) {
     return normalizedExisting;
   }
 
   if (existingLooksStrong && incomingLooksStrong) {
-    return normalizedExisting;
+    return preferIncomingOnConflict ? normalizedIncoming : normalizedExisting;
   }
 
   return normalizedIncoming;
@@ -333,12 +342,18 @@ async function enrichSourceChangesWithFullNames({
     const selectedAName = choosePreferredDisplayName(
       normalizeOptionalDisplayName(record?.playerADisplayName ?? record?.playerAName),
       resolvedAName,
-      playerAId
+      playerAId,
+      {
+        preferIncomingOnConflict: true
+      }
     );
     const selectedBName = choosePreferredDisplayName(
       normalizeOptionalDisplayName(record?.playerBDisplayName ?? record?.playerBName),
       resolvedBName,
-      playerBId
+      playerBId,
+      {
+        preferIncomingOnConflict: true
+      }
     );
 
     const normalizedCurrentAName = normalizeOptionalDisplayName(
