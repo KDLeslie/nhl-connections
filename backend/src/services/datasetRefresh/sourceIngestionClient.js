@@ -48,7 +48,6 @@ function dedupeById(records, keyName) {
 function resolvePlayerId(player) {
   const candidate = [
     player?.playerId,
-    player?.id,
     player?.personId
   ].find((value) => value !== null && typeof value !== 'undefined');
   return String(candidate ?? '').trim();

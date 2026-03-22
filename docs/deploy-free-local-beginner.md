@@ -428,3 +428,179 @@ Safe-ish cleanup of dangling images/cache:
 docker --context default image prune -f
 docker --context default builder prune -f
 ```
+
+## 20. Common Neo4j Cypher Queries (Teams, Years, Players)
+
+These queries match this project graph shape:
+
+- Nodes: `(:CanonicalPlayer)`
+- Relationship: `[:TEAMMATE]`
+- Player keys: `canonicalPlayerId`, `displayName`, `normalizedName`, `status`
+- Relationship keys: `relationshipId`, `relationshipStatus`, `supportingTeamId`, `supportingSeasonLabel`, `supportingGameId`, `supportingGameType`, `lastValidatedFromSourceAt`, `lastQueryReadyAt`
+
+Tip: in Neo4j Browser, define parameters once and reuse them:
+
+```cypher
+:param playerId => '8478402';
+:param playerName => 'connor mcdavid';
+:param teamId => '22';
+:param seasonLabel => '2023-2024';
+```
+
+### Quick sanity checks
+
+Count players and teammate edges:
+
+```cypher
+MATCH (p:CanonicalPlayer)
+RETURN count(p) AS playerCount;
+
+MATCH ()-[r:TEAMMATE]->()
+RETURN count(r) AS teammateRelationshipCount;
+```
+
+List which relationship statuses exist:
+
+```cypher
+MATCH ()-[r:TEAMMATE]->()
+RETURN r.relationshipStatus AS status, count(*) AS count
+ORDER BY count DESC;
+```
+
+### Find players (by id or name)
+
+Player by exact canonical ID:
+
+```cypher
+MATCH (p:CanonicalPlayer {canonicalPlayerId: $playerId})
+RETURN p;
+```
+
+Players by partial display name (case-insensitive):
+
+```cypher
+MATCH (p:CanonicalPlayer)
+WHERE toLower(coalesce(p.displayName, '')) CONTAINS toLower($playerName)
+RETURN p.canonicalPlayerId AS playerId,
+       p.displayName AS displayName,
+       p.status AS status
+ORDER BY displayName
+LIMIT 50;
+```
+
+### Find teammate links for one player
+
+All teammates for a player ID (both incoming and outgoing):
+
+```cypher
+MATCH (p:CanonicalPlayer {canonicalPlayerId: $playerId})
+MATCH (p)-[r:TEAMMATE]-(other:CanonicalPlayer)
+RETURN r.relationshipId AS relationshipId,
+       other.canonicalPlayerId AS teammateId,
+       other.displayName AS teammateName,
+       r.relationshipStatus AS relationshipStatus,
+       r.supportingTeamId AS supportingTeamId,
+       r.supportingSeasonLabel AS supportingSeasonLabel,
+       r.supportingGameType AS supportingGameType
+ORDER BY r.lastValidatedFromSourceAt DESC
+LIMIT 200;
+```
+
+Check if two specific players are directly connected:
+
+```cypher
+MATCH (a:CanonicalPlayer {canonicalPlayerId: '8478402'})-[r:TEAMMATE]-(b:CanonicalPlayer {canonicalPlayerId: '8471214'})
+RETURN r;
+```
+
+### Team-focused queries
+
+All relationships supported by a team ID:
+
+```cypher
+MATCH (a:CanonicalPlayer)-[r:TEAMMATE]->(b:CanonicalPlayer)
+WHERE r.supportingTeamId = $teamId
+RETURN r.relationshipId AS relationshipId,
+       a.displayName AS playerA,
+       b.displayName AS playerB,
+       r.supportingSeasonLabel AS season,
+       r.relationshipStatus AS status
+ORDER BY season DESC, playerA, playerB
+LIMIT 200;
+```
+
+Top players by number of teammate links for one team:
+
+```cypher
+MATCH (p:CanonicalPlayer)-[r:TEAMMATE]-(:CanonicalPlayer)
+WHERE r.supportingTeamId = $teamId
+RETURN p.canonicalPlayerId AS playerId,
+       p.displayName AS playerName,
+       count(r) AS relationshipCount
+ORDER BY relationshipCount DESC, playerName
+LIMIT 25;
+```
+
+List distinct team IDs in the graph:
+
+```cypher
+MATCH ()-[r:TEAMMATE]->()
+WHERE r.supportingTeamId IS NOT NULL
+RETURN r.supportingTeamId AS teamId, count(*) AS relationshipCount
+ORDER BY relationshipCount DESC, teamId;
+```
+
+### Year/season-focused queries
+
+List distinct seasons available:
+
+```cypher
+MATCH ()-[r:TEAMMATE]->()
+WHERE r.supportingSeasonLabel IS NOT NULL
+RETURN r.supportingSeasonLabel AS seasonLabel, count(*) AS relationshipCount
+ORDER BY seasonLabel DESC;
+```
+
+Relationships in one season:
+
+```cypher
+MATCH (a:CanonicalPlayer)-[r:TEAMMATE]->(b:CanonicalPlayer)
+WHERE r.supportingSeasonLabel = $seasonLabel
+RETURN r.relationshipId AS relationshipId,
+       a.displayName AS playerA,
+       b.displayName AS playerB,
+       r.supportingTeamId AS teamId,
+       r.relationshipStatus AS status
+ORDER BY teamId, playerA, playerB
+LIMIT 200;
+```
+
+Filter by season prefix (example: all `2023-*` seasons):
+
+```cypher
+MATCH ()-[r:TEAMMATE]->()
+WHERE r.supportingSeasonLabel STARTS WITH '2023-'
+RETURN r.supportingSeasonLabel AS seasonLabel,
+       count(*) AS relationshipCount
+ORDER BY seasonLabel;
+```
+
+### Useful path query (shortest connection between two players)
+
+Find one shortest teammate path between two player IDs (up to 6 hops):
+
+```cypher
+MATCH (start:CanonicalPlayer {canonicalPlayerId: '8478402'}),
+      (target:CanonicalPlayer {canonicalPlayerId: '8471214'})
+MATCH p = shortestPath((start)-[:TEAMMATE*..6]-(target))
+RETURN p;
+```
+
+### Optional: only show active/query-ready relationships
+
+Use this pattern in `WHERE` when you want relationships currently valid for gameplay:
+
+```cypher
+WHERE r.relationshipStatus = 'active'
+  AND coalesce(r.isInQueryReadySnapshot, false) = true
+```

@@ -989,12 +989,11 @@ textarea {
 }
 
 .match-shell {
-  background:
-    radial-gradient(circle at 8% -10%, rgba(100, 231, 198, 0.2), rgba(100, 231, 198, 0) 42%),
-    radial-gradient(circle at 95% 20%, rgba(243, 200, 106, 0.16), rgba(243, 200, 106, 0) 42%),
-    rgba(7, 14, 23, 0.78);
+  background: rgba(7, 14, 23, 0.9);
   border-color: rgba(100, 231, 198, 0.4);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+  contain: paint;
+  overflow-anchor: none;
 }
 
 .match-shell--primary .private-lobby-card {
@@ -1002,8 +1001,45 @@ textarea {
   border-color: rgba(100, 231, 198, 0.36);
 }
 
+/* Performance-focused variant for the active private-match tile. */
+.match-shell--performance,
+.match-shell--performance .private-lobby-card,
+.match-shell--performance .turn-submission-panel,
+.match-shell--performance .turn-submission-player-card,
+.match-shell--performance .turn-submission-recent-list,
+.match-shell--performance .turn-submission-suggestions,
+.match-shell--performance .turn-submission-suggestion,
+.match-shell--performance .turn-submission-ambiguity-option {
+  background: #122337;
+  border-color: #2a3f56;
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+
+.match-shell--performance .turn-submission-panel {
+  contain: layout paint;
+}
+
+.match-shell--performance .turn-submission-player-grid {
+  grid-template-columns: 1fr;
+}
+
+.match-shell--performance .turn-submission-player-card__media,
+.match-shell--performance .turn-submission-player-card__media img,
+.match-shell--performance .turn-submission-recent-list li img,
+.match-shell--performance .turn-submission-suggestion img,
+.match-shell--performance .turn-submission-ambiguity-option img {
+  border-radius: 0;
+}
+
+/* Avoid nested scroll containers in the tile, which can produce wheel-jitter on some systems. */
+.match-shell--performance .turn-submission-suggestions {
+  max-height: none;
+  overflow-y: visible;
+}
+
 .turn-submission-panel {
-  background: linear-gradient(165deg, rgba(15, 27, 40, 0.66), rgba(8, 15, 24, 0.82));
+  background: rgba(11, 20, 31, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 1rem;
   display: grid;
@@ -1012,7 +1048,6 @@ textarea {
 }
 
 .turn-submission-turn-banner {
-  backdrop-filter: blur(1px);
   border-radius: 1rem;
   display: grid;
   gap: 0.2rem;
@@ -1233,6 +1268,12 @@ textarea {
   color: rgba(245, 242, 232, 0.64);
 }
 
+.match-shell .turn-submission-suggestion {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 0.75rem;
+  color: #f5f2e8;
+}
+
 .turn-submission-ambiguity {
   display: grid;
   gap: 0.55rem;
@@ -1273,7 +1314,17 @@ textarea {
   color: rgba(245, 242, 232, 0.72);
 }
 
+.match-shell .turn-submission-ambiguity-option {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 0.75rem;
+  color: #f5f2e8;
+}
+
 .turn-submission-panel > button[type='button'] {
+  background: #f3c86a;
+  border: 1px solid #f3c86a;
+  border-radius: 0.8rem;
+  color: #0f1d2a;
   justify-self: start;
   min-width: 7rem;
 }
