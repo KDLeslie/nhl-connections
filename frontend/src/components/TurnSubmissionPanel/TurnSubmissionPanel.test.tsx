@@ -1,6 +1,6 @@
 /* Purpose: Verify TurnSubmissionPanel idle, accepted, ambiguous, rejected, and unavailable rendering branches. */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as matchTurnStateService from '../../services/matchTurnState';
 import * as turnSubmissionService from '../../services/turnSubmission';
@@ -102,6 +102,44 @@ describe('TurnSubmissionPanel', () => {
     fireEvent.click(screen.getByRole('option', { name: /zach hyman/i }));
 
     expect(screen.getByLabelText(/player full name/i)).toHaveValue('Zach Hyman');
+  });
+
+  it('waits for at least three typed characters before requesting player suggestions', async () => {
+    vi.useFakeTimers();
+    try {
+      const searchSpy = vi.mocked(matchTurnStateService.searchMatchPlayers);
+      render(
+        <TurnSubmissionPanel
+          matchId="match-1"
+          sessionContext={registeredSession}
+        />
+      );
+
+      fireEvent.change(screen.getByLabelText(/player full name/i), {
+        target: {
+          value: 'za'
+        }
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      expect(searchSpy).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByLabelText(/player full name/i), {
+        target: {
+          value: 'zac'
+        }
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      expect(searchSpy).toHaveBeenCalledTimes(1);
+      expect(searchSpy).toHaveBeenCalledWith('match-1', 'zac', registeredSession);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('submits and renders accepted status', async () => {

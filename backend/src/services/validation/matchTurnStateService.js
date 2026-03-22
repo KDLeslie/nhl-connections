@@ -1,5 +1,11 @@
 /* Purpose: Expose presentation-ready turn state and fuzzy player suggestions for active-match clients. */
 import { ApiError } from '../../api/error-handler.js';
+import { VALIDATION_READ_MODES } from '../../models/relationship-update-batch.js';
+
+const MIN_SEARCH_QUERY_LENGTH = 3;
+const SUBSTRING_MATCH_MIN_QUERY_LENGTH = 4;
+const EDIT_DISTANCE_MAX_DISTANCE = 2;
+const EDIT_DISTANCE_MIN_QUERY_LENGTH = 6;
 
 function clampLimit(rawLimit, fallback = 8, max = 20) {
   const parsed = Number(rawLimit);
@@ -22,6 +28,48 @@ function normalizeSearchText(value) {
 
 function compactSearchText(value) {
   return value.replace(/\s+/gu, '');
+}
+
+function createCandidateSearchIndex() {
+  const entriesByCanonicalPlayerId = new Map();
+
+  function createEntry(candidate) {
+    const sourceText =
+      typeof candidate?.normalizedName === 'string' && candidate.normalizedName.trim().length > 0
+        ? candidate.normalizedName.trim()
+        : String(candidate?.displayName ?? candidate?.canonicalPlayerId ?? '');
+    const normalizedCandidate = normalizeSearchText(sourceText);
+
+    return {
+      candidateTokens: normalizedCandidate.split(' ').filter(Boolean),
+      compactCandidate: compactSearchText(normalizedCandidate),
+      normalizedCandidate,
+      sourceText
+    };
+  }
+
+  return {
+    get(candidate) {
+      const candidateId = candidate?.canonicalPlayerId;
+      if (typeof candidateId !== 'string' || candidateId.trim().length === 0) {
+        return createEntry(candidate);
+      }
+
+      const key = candidateId.trim();
+      const nextSourceText =
+        typeof candidate?.normalizedName === 'string' && candidate.normalizedName.trim().length > 0
+          ? candidate.normalizedName.trim()
+          : String(candidate?.displayName ?? candidateId);
+      const cached = entriesByCanonicalPlayerId.get(key);
+      if (cached?.sourceText === nextSourceText) {
+        return cached;
+      }
+
+      const nextEntry = createEntry(candidate);
+      entriesByCanonicalPlayerId.set(key, nextEntry);
+      return nextEntry;
+    }
+  };
 }
 
 function toPlayerDisplayName(player, fallbackId) {
@@ -181,27 +229,39 @@ export function createMatchTurnStateService({
     return participantLabels;
   }
 
-  function hasRelationshipEvidence(currentPlayerId, candidatePlayerId) {
-    if (
-      typeof currentPlayerId !== 'string' ||
-      currentPlayerId.trim().length === 0 ||
-      typeof candidatePlayerId !== 'string' ||
-      candidatePlayerId.trim().length === 0
-    ) {
-      return false;
+  function resolveCurrentPlayerTeammateIds(currentPlayerId) {
+    if (typeof currentPlayerId !== 'string' || currentPlayerId.trim().length === 0) {
+      return new Set();
     }
 
-    const [playerAId, playerBId] = [currentPlayerId.trim(), candidatePlayerId.trim()].sort();
-    return (
-      playerRelationshipRepository.findRelationshipEvidence({
-        playerAId,
-        playerBId,
-        readMode: 'current_query_ready_state'
-      }).length > 0
-    );
+    const normalizedCurrentPlayerId = currentPlayerId.trim();
+    const teammateIds = new Set();
+    const relationships = playerRelationshipRepository.listRelationships({
+      includeInactive: false,
+      readMode: VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE
+    });
+
+    relationships.forEach((relationship) => {
+      if (relationship.playerAId === normalizedCurrentPlayerId) {
+        teammateIds.add(relationship.playerBId);
+      } else if (relationship.playerBId === normalizedCurrentPlayerId) {
+        teammateIds.add(relationship.playerAId);
+      }
+    });
+
+    return teammateIds;
   }
 
-  function scoreCandidate({ candidate, currentPlayerId, queryTokens, rawQuery, usedPlayerIds }) {
+  const candidateSearchIndex = createCandidateSearchIndex();
+
+  function scoreCandidate({
+    candidate,
+    compactQuery,
+    currentPlayerTeammateIds,
+    queryTokens,
+    rawQuery,
+    usedPlayerIds
+  }) {
     if (
       typeof candidate?.canonicalPlayerId !== 'string' ||
       candidate.canonicalPlayerId.trim().length === 0 ||
@@ -210,14 +270,14 @@ export function createMatchTurnStateService({
       return null;
     }
 
-    const normalizedCandidate = normalizeSearchText(
-      candidate.normalizedName ?? candidate.displayName ?? candidate.canonicalPlayerId
+    const candidateId = candidate.canonicalPlayerId.trim();
+    const { candidateTokens, compactCandidate, normalizedCandidate } = candidateSearchIndex.get(
+      candidate
     );
     if (!normalizedCandidate) {
       return null;
     }
 
-    const candidateTokens = normalizedCandidate.split(' ').filter(Boolean);
     let primaryScore = null;
 
     if (normalizedCandidate === rawQuery) {
@@ -226,12 +286,16 @@ export function createMatchTurnStateService({
       primaryScore = 1;
     } else if (scoreTokenPrefixMatch(candidateTokens, queryTokens)) {
       primaryScore = 2;
-    } else if (scoreTokenSubstringMatch(normalizedCandidate, queryTokens)) {
+    } else if (
+      rawQuery.length >= SUBSTRING_MATCH_MIN_QUERY_LENGTH &&
+      scoreTokenSubstringMatch(normalizedCandidate, queryTokens)
+    ) {
       primaryScore = 3;
     } else if (
-      rawQuery.length >= 5 &&
-      calculateEditDistance(compactSearchText(normalizedCandidate), compactSearchText(rawQuery), 2) <=
-        2
+      rawQuery.length >= EDIT_DISTANCE_MIN_QUERY_LENGTH &&
+      compactCandidate.startsWith(compactQuery[0]) &&
+      calculateEditDistance(compactCandidate, compactQuery, EDIT_DISTANCE_MAX_DISTANCE) <=
+        EDIT_DISTANCE_MAX_DISTANCE
     ) {
       primaryScore = 4;
     }
@@ -241,7 +305,7 @@ export function createMatchTurnStateService({
     }
 
     return {
-      teammateBoost: hasRelationshipEvidence(currentPlayerId, candidate.canonicalPlayerId) ? 0 : 1,
+      teammateBoost: currentPlayerTeammateIds.has(candidateId) ? 0 : 1,
       value: primaryScore
     };
   }
@@ -295,14 +359,23 @@ export function createMatchTurnStateService({
         };
       }
 
+      if (normalizedQuery.length < MIN_SEARCH_QUERY_LENGTH) {
+        return {
+          candidates: []
+        };
+      }
+
+      const compactQuery = compactSearchText(normalizedQuery);
       const queryTokens = normalizedQuery.split(' ').filter(Boolean);
+      const currentPlayerTeammateIds = resolveCurrentPlayerTeammateIds(match.currentPlayerId);
       const usedPlayerIds = new Set(match.chainPlayerIds);
       const candidates = playerRelationshipRepository
         .listCanonicalPlayers()
         .map((candidate) => {
           const score = scoreCandidate({
             candidate,
-            currentPlayerId: match.currentPlayerId,
+            compactQuery,
+            currentPlayerTeammateIds,
             queryTokens,
             rawQuery: normalizedQuery,
             usedPlayerIds

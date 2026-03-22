@@ -25,6 +25,8 @@ export interface TurnSubmissionPanelProps {
 }
 
 const DEFAULT_PLAYER_IMAGE_URL = 'https://assets.nhle.com/mugs/nhl/default-skater.png';
+const MIN_SEARCH_QUERY_LENGTH = 3;
+const SEARCH_DEBOUNCE_MS = 180;
 
 function buildSubmissionId() {
   return `submission-${Date.now()}`;
@@ -154,7 +156,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
   useEffect(() => {
     const trimmedQuery = deferredSubmissionText.trim();
-    if (trimmedQuery.length === 0) {
+    if (trimmedQuery.length < MIN_SEARCH_QUERY_LENGTH) {
       setSearchResults([]);
       return;
     }
@@ -183,10 +185,13 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       }
     }
 
-    void loadSuggestions();
+    const timeoutId = window.setTimeout(() => {
+      void loadSuggestions();
+    }, SEARCH_DEBOUNCE_MS);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
     };
   }, [deferredSubmissionText, isSuggestionPinned, matchId, result?.kind, sessionContext]);
 

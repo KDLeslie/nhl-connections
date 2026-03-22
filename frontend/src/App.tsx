@@ -892,7 +892,10 @@ export function App() {
       {currentNoticeMessage ? <p className="app-notice">{currentNoticeMessage}</p> : null}
 
       {shouldUseMatchPrimaryStage ? (
-        <section className="panel-card match-shell match-shell--primary" data-testid="active-private-match-shell">
+        <section
+          className="panel-card match-shell match-shell--performance match-shell--primary"
+          data-testid="active-private-match-shell"
+        >
           <section className="private-lobby-card" aria-label="Active private match">
             <p className="eyebrow">Gameplay</p>
             <h2>Active Private Match</h2>
@@ -922,7 +925,10 @@ export function App() {
       {renderRouteContent()}
 
       {activePrivateMatch && activeMatchSessionContext && !shouldUseMatchPrimaryStage ? (
-        <section className="panel-card match-shell" data-testid="active-private-match-shell">
+        <section
+          className="panel-card match-shell match-shell--performance"
+          data-testid="active-private-match-shell"
+        >
           <section className="private-lobby-card" aria-label="Active private match">
             <h2>Active Private Match</h2>
             <p>

@@ -83,6 +83,14 @@ test('player-search returns fuzzy full-name suggestions and excludes already use
       },
       harness.submitterHeaders
     );
+    const shortQuery = await getMatchPlayerSearch(
+      harness.app,
+      harness.matchId,
+      {
+        q: 'co'
+      },
+      harness.submitterHeaders
+    );
 
     assert.equal(fuzzyMatch.status, 200);
     assert.equal(fuzzyMatch.body.candidates[0].displayName, 'Zach Hyman');
@@ -90,6 +98,9 @@ test('player-search returns fuzzy full-name suggestions and excludes already use
 
     assert.equal(excludesCurrentSeed.status, 200);
     assert.deepEqual(excludesCurrentSeed.body.candidates, []);
+
+    assert.equal(shortQuery.status, 200);
+    assert.deepEqual(shortQuery.body.candidates, []);
   } finally {
     await harness.close();
   }
