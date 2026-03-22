@@ -9,6 +9,8 @@ import { createApp } from '../backend/src/api/server.js';
 const TERMINAL_FAILURE_STATUSES = new Set(['failed_fetch', 'failed_integrity']);
 const DEFAULT_BACKEND_SERVICE_NAME = 'backend';
 const DEFAULT_COMPOSE_FILE_NAME = 'docker-compose.production.yml';
+const DEFAULT_STALE_RUN_MS = 5 * 60 * 1000;
+const STALE_RUN_RECOVERY_REASON = 'stale_in_progress_run_recovered_by_manual_script';
 
 function printUsage() {
   console.log([
@@ -25,6 +27,8 @@ function printUsage() {
     '  --neo4j-uri <uri>   Override Neo4j URI used by this host-run script',
     '  --wait-ms <ms>      Wait time when another refresh is in progress (default: 1000)',
     '  --max-wait <count>  Max retries while waiting for active refresh to finish (default: 60)',
+    `  --stale-run-ms <ms> Mark in-progress runs stale after this age (default: ${DEFAULT_STALE_RUN_MS})`,
+    '  --auto-recover-stale-run <true|false> Auto-fail stale in-progress runs (default: true)',
     '  --resolve-full-names <true|false> Enable extra landing-name enrichment + candidate repair (default: false)',
     `  --compose-file <p>  Docker compose file path (default: ${DEFAULT_COMPOSE_FILE_NAME})`,
     `  --backend-service <name> Docker compose backend service name (default: ${DEFAULT_BACKEND_SERVICE_NAME})`,
@@ -37,6 +41,11 @@ function printUsage() {
 function parsePositiveInteger(value, fallback) {
   const parsed = Number.parseInt(String(value ?? ''), 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parseNonNegativeInteger(value, fallback) {
+  const parsed = Number.parseInt(String(value ?? ''), 10);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 function parseBooleanOption(value, fallback) {
@@ -690,6 +699,74 @@ function sleep(milliseconds) {
   });
 }
 
+function formatDuration(milliseconds) {
+  if (!Number.isFinite(milliseconds) || milliseconds < 0) {
+    return 'unknown';
+  }
+
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  if (totalSeconds < 60) {
+    return `${totalSeconds}s`;
+  }
+
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const remainingSeconds = totalSeconds % 60;
+  if (totalMinutes < 60) {
+    return remainingSeconds > 0
+      ? `${totalMinutes}m ${remainingSeconds}s`
+      : `${totalMinutes}m`;
+  }
+
+  const totalHours = Math.floor(totalMinutes / 60);
+  const remainingMinutes = totalMinutes % 60;
+  return remainingMinutes > 0
+    ? `${totalHours}h ${remainingMinutes}m`
+    : `${totalHours}h`;
+}
+
+function getRunAgeMs(refreshRun, nowMs = Date.now()) {
+  const startAtMs = Date.parse(refreshRun?.actualStartAt ?? '');
+  if (!Number.isFinite(startAtMs)) {
+    return null;
+  }
+  return Math.max(0, nowMs - startAtMs);
+}
+
+function formatInProgressRunDetail(refreshRun, nowMs = Date.now()) {
+  if (!refreshRun) {
+    return 'unknown-run';
+  }
+
+  const ageMs = getRunAgeMs(refreshRun, nowMs);
+  return `${refreshRun.refreshRunId} (${refreshRun.runStatus}, age=${formatDuration(ageMs)})`;
+}
+
+function isStaleInProgressRun(refreshRun, staleRunMs, nowMs = Date.now()) {
+  if (!refreshRun || staleRunMs <= 0) {
+    return false;
+  }
+
+  const ageMs = getRunAgeMs(refreshRun, nowMs);
+  return Number.isFinite(ageMs) && ageMs >= staleRunMs;
+}
+
+function recoverStaleInProgressRun({
+  datasetVersionRepository,
+  refreshRunRepository,
+  staleRun
+}) {
+  const currentDataset = datasetVersionRepository.getCurrentDatasetOrThrow();
+  return refreshRunRepository.updateRun(staleRun.refreshRunId, {
+    activeDatasetStateAfterRun: 'last_known_good',
+    activeDatasetVersionAfterRun: currentDataset.datasetVersionId,
+    completedAt: new Date().toISOString(),
+    failureReason: STALE_RUN_RECOVERY_REASON,
+    publicationChanged: false,
+    publicationOutcomeReason: STALE_RUN_RECOVERY_REASON,
+    runStatus: 'failed_fetch'
+  });
+}
+
 async function runWithProgress({ intervalMs = 15000, label, operation }) {
   const startedAt = Date.now();
   const ticker = setInterval(() => {
@@ -706,11 +783,15 @@ async function runWithProgress({ intervalMs = 15000, label, operation }) {
 }
 
 async function createRunWithRetry({
+  autoRecoverStaleRun,
   datePart,
+  datasetVersionRepository,
   refreshRunAuditService,
+  refreshRunRepository,
   scheduledStartAt,
   sourceCutoffAt,
   maxWaitAttempts,
+  staleRunMs,
   waitMs
 }) {
   for (let attempt = 1; attempt <= maxWaitAttempts; attempt += 1) {
@@ -722,12 +803,36 @@ async function createRunWithRetry({
       });
     } catch (error) {
       const isInProgress = error?.errorCode === 'dataset_refresh_run_in_progress';
+      const nowMs = Date.now();
+      const activeRun = isInProgress ? refreshRunAuditService.findInProgressRun() : null;
+
+      if (
+        isInProgress &&
+        autoRecoverStaleRun &&
+        isStaleInProgressRun(activeRun, staleRunMs, nowMs)
+      ) {
+        const staleRunDetail = formatInProgressRunDetail(activeRun, nowMs);
+        try {
+          recoverStaleInProgressRun({
+            datasetVersionRepository,
+            refreshRunRepository,
+            staleRun: activeRun
+          });
+          console.log(`[${datePart}] recovered stale in-progress refresh run ${staleRunDetail}.`);
+          continue;
+        } catch (recoveryError) {
+          if (attempt === 1 || attempt % 20 === 0) {
+            const detail = recoveryError instanceof Error ? recoveryError.message : String(recoveryError);
+            console.log(
+              `[${datePart}] stale-run recovery failed for ${staleRunDetail}: ${detail}`
+            );
+          }
+        }
+      }
+
       if (!isInProgress || attempt >= maxWaitAttempts) {
         if (isInProgress) {
-          const activeRun = refreshRunAuditService.findInProgressRun();
-          const activeDetail = activeRun
-            ? `${activeRun.refreshRunId} (${activeRun.runStatus})`
-            : 'unknown-run';
+          const activeDetail = formatInProgressRunDetail(activeRun, nowMs);
           throw new Error(
             `Timed out waiting for active refresh run to finish after ${maxWaitAttempts} attempts: ${activeDetail}.`
           );
@@ -736,10 +841,7 @@ async function createRunWithRetry({
       }
 
       if (attempt === 1 || attempt % 20 === 0) {
-        const activeRun = refreshRunAuditService.findInProgressRun();
-        const activeDetail = activeRun
-          ? `${activeRun.refreshRunId} (${activeRun.runStatus})`
-          : 'unknown-run';
+        const activeDetail = formatInProgressRunDetail(activeRun, nowMs);
         console.log(
           `[${datePart}] waiting for in-progress refresh run ${activeDetail} ` +
           `(attempt ${attempt}/${maxWaitAttempts}, retry in ${waitMs}ms)`
@@ -754,13 +856,16 @@ async function createRunWithRetry({
 }
 
 async function runOneDate({
+  autoRecoverStaleRun,
   datePart,
   datasetVersionRepository,
+  refreshRunRepository,
   resolvePlayerFullName,
   resolveFullNames,
   services,
   refreshRunAuditService,
   maxWaitAttempts,
+  staleRunMs,
   waitMs
 }) {
   const sourceWindowStartAt = formatStartOfDayIso(datePart);
@@ -770,11 +875,15 @@ async function runOneDate({
 
   console.log(`[${datePart}] creating refresh run...`);
   const refreshRun = await createRunWithRetry({
+    autoRecoverStaleRun,
     datePart,
+    datasetVersionRepository,
     maxWaitAttempts,
     refreshRunAuditService,
+    refreshRunRepository,
     scheduledStartAt,
     sourceCutoffAt,
+    staleRunMs,
     waitMs
   });
 
@@ -963,6 +1072,8 @@ async function run() {
 
   const waitMs = parsePositiveInteger(args.get('wait-ms'), 1000);
   const maxWaitAttempts = parsePositiveInteger(args.get('max-wait'), 60);
+  const staleRunMs = parseNonNegativeInteger(args.get('stale-run-ms'), DEFAULT_STALE_RUN_MS);
+  const staleRunRecoveryEnabled = parseBooleanOption(args.get('auto-recover-stale-run'), true);
   const resolveFullNames = parseBooleanOption(args.get('resolve-full-names'), false);
   const allDays = [...iterateUtcDatePartsInclusive(startDate, endDate)];
 
@@ -973,6 +1084,10 @@ async function run() {
   console.log(
     `Backend refresh after publish: ${restartBackendEnabled ? `enabled (${backendServiceName})` : 'disabled'}`
   );
+  const staleRecoveryText = staleRunRecoveryEnabled && staleRunMs > 0
+    ? `enabled (threshold=${formatDuration(staleRunMs)})`
+    : 'disabled';
+  console.log(`Stale run recovery: ${staleRecoveryText}`);
   console.log('Mode: historical backfill (date-window ingestion independent of active cutoff)');
   console.log(`Extra full-name enrichment: ${resolveFullNames ? 'enabled' : 'disabled'}`);
 
@@ -980,6 +1095,7 @@ async function run() {
   const services = app.locals.datasetRefreshContext.services;
   const datasetRefreshConfig = app.locals.datasetRefreshContext.config;
   const datasetVersionRepository = app.locals.datasetRefreshContext.repositories.datasetVersionRepository;
+  const refreshRunRepository = app.locals.datasetRefreshContext.repositories.refreshRunRepository;
   const resolvePlayerFullName = resolveFullNames
     ? createPlayerFullNameResolver({
       requestTimeoutMs: datasetRefreshConfig.apiRequestTimeoutMs,
@@ -996,13 +1112,16 @@ async function run() {
     for (const datePart of allDays) {
       process.stdout.write(`\n[${datePart}] processing ... `);
       const result = await runOneDate({
+        autoRecoverStaleRun: staleRunRecoveryEnabled && staleRunMs > 0,
         datePart,
         datasetVersionRepository,
         maxWaitAttempts,
+        refreshRunRepository,
         resolveFullNames,
         refreshRunAuditService,
         resolvePlayerFullName,
         services,
+        staleRunMs,
         waitMs
       });
 
