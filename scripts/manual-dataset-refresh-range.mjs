@@ -25,6 +25,7 @@ function printUsage() {
     '  --neo4j-uri <uri>   Override Neo4j URI used by this host-run script',
     '  --wait-ms <ms>      Wait time when another refresh is in progress (default: 1000)',
     '  --max-wait <count>  Max retries while waiting for active refresh to finish (default: 60)',
+    '  --resolve-full-names <true|false> Enable extra landing-name enrichment + candidate repair (default: false)',
     `  --compose-file <p>  Docker compose file path (default: ${DEFAULT_COMPOSE_FILE_NAME})`,
     `  --backend-service <name> Docker compose backend service name (default: ${DEFAULT_BACKEND_SERVICE_NAME})`,
     '  --restart-backend <true|false> Restart backend after published changes (default: true)',
@@ -719,6 +720,7 @@ async function runOneDate({
   datePart,
   datasetVersionRepository,
   resolvePlayerFullName,
+  resolveFullNames,
   services,
   refreshRunAuditService,
   maxWaitAttempts,
@@ -760,14 +762,17 @@ async function runOneDate({
     }
 
     refreshRunAuditService.markRunStatus(refreshRunId, 'validating');
-    const {
-      resolvedNameCount,
-      sourceChanges: sourceChangesWithFullNames
-    } = await enrichSourceChangesWithFullNames({
-      resolvePlayerFullName,
-      sourceChanges
-    });
-    const normalizedRecords = services.sourceNormalizationService.normalizeRecords(sourceChangesWithFullNames);
+    let resolvedNameCount = 0;
+    let recordsForNormalization = sourceChanges;
+    if (resolveFullNames) {
+      const enriched = await enrichSourceChangesWithFullNames({
+        resolvePlayerFullName,
+        sourceChanges
+      });
+      resolvedNameCount = enriched.resolvedNameCount;
+      recordsForNormalization = enriched.sourceChanges;
+    }
+    const normalizedRecords = services.sourceNormalizationService.normalizeRecords(recordsForNormalization);
 
     refreshRunAuditService.markRunStatus(refreshRunId, 'applying_updates');
     const candidateDataset = services.candidateDatasetService.createCandidateDataset({
@@ -776,17 +781,20 @@ async function runOneDate({
       sourceWindowEndAt: sourceCutoffAt,
       sourceWindowStartAt
     });
-    const {
-      candidateDataset: candidateWithRepairedNames,
-      repairedNameCount
-    } = repairCandidateDisplayNames({
-      candidateDataset,
-      datasetVersionRepository
-    });
+    let candidateForPublication = candidateDataset;
+    let repairedNameCount = 0;
+    if (resolveFullNames) {
+      const repaired = repairCandidateDisplayNames({
+        candidateDataset,
+        datasetVersionRepository
+      });
+      candidateForPublication = repaired.candidateDataset;
+      repairedNameCount = repaired.repairedNameCount;
+    }
 
     refreshRunAuditService.markRunStatus(refreshRunId, 'quality_checking');
     const publishedDataset = await services.datasetPublicationService.publishCandidate({
-      candidateVersion: candidateWithRepairedNames,
+      candidateVersion: candidateForPublication,
       refreshRunId,
       sourceCutoffAt
     });
@@ -897,6 +905,7 @@ async function run() {
 
   const waitMs = parsePositiveInteger(args.get('wait-ms'), 1000);
   const maxWaitAttempts = parsePositiveInteger(args.get('max-wait'), 60);
+  const resolveFullNames = parseBooleanOption(args.get('resolve-full-names'), false);
   const allDays = [...iterateUtcDatePartsInclusive(startDate, endDate)];
 
   console.log(`Starting manual ingestion for ${allDays.length} day(s): ${startRaw} -> ${endRaw}`);
@@ -907,15 +916,18 @@ async function run() {
     `Backend refresh after publish: ${restartBackendEnabled ? `enabled (${backendServiceName})` : 'disabled'}`
   );
   console.log('Mode: historical backfill (date-window ingestion independent of active cutoff)');
+  console.log(`Extra full-name enrichment: ${resolveFullNames ? 'enabled' : 'disabled'}`);
 
   const app = createApp();
   const services = app.locals.datasetRefreshContext.services;
   const datasetRefreshConfig = app.locals.datasetRefreshContext.config;
   const datasetVersionRepository = app.locals.datasetRefreshContext.repositories.datasetVersionRepository;
-  const resolvePlayerFullName = createPlayerFullNameResolver({
-    requestTimeoutMs: datasetRefreshConfig.apiRequestTimeoutMs,
-    webApiBaseUrl: datasetRefreshConfig.webApiBaseUrl
-  });
+  const resolvePlayerFullName = resolveFullNames
+    ? createPlayerFullNameResolver({
+      requestTimeoutMs: datasetRefreshConfig.apiRequestTimeoutMs,
+      webApiBaseUrl: datasetRefreshConfig.webApiBaseUrl
+    })
+    : null;
   const refreshRunAuditService = services.refreshRunAuditService;
 
   let publishedCount = 0;
@@ -929,6 +941,7 @@ async function run() {
         datePart,
         datasetVersionRepository,
         maxWaitAttempts,
+        resolveFullNames,
         refreshRunAuditService,
         resolvePlayerFullName,
         services,
