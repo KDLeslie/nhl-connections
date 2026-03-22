@@ -53,7 +53,7 @@ test('failed fetch status exposes fallback visibility and alert state', async ()
   }
 });
 
-test('unknown refresh runs return 404 and unprivileged callers are rejected', async () => {
+test('unknown refresh runs return 404, backend_service calls need the internal secret, and unprivileged callers are rejected', async () => {
   const { app } = createTestApp();
   const server = await startTestServer(app);
 
@@ -70,13 +70,21 @@ test('unknown refresh runs return 404 and unprivileged callers are rejected', as
         'x-player-role': 'guest_user'
       }
     );
+    const backendWithoutSecret = await postDatasetRefreshRun(
+      server.baseUrl,
+      createScheduledRefreshPayload(),
+      {
+        'x-player-role': 'backend_service'
+      }
+    );
 
     assert.equal(missing.status, 404);
     assert.equal(missing.body.errorCode, 'dataset_refresh_run_not_found');
     assert.equal(forbidden.status, 403);
     assert.equal(forbidden.body.errorCode, 'dataset_refresh_forbidden');
+    assert.equal(backendWithoutSecret.status, 403);
+    assert.equal(backendWithoutSecret.body.errorCode, 'dataset_refresh_forbidden');
   } finally {
     await server.close();
   }
 });
-

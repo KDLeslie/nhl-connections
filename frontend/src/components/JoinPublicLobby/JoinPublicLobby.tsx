@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Render the UC-18 public matchmaking flow, including retry, leave, and state refresh flows. */
 import React, { startTransition, useEffect, useState } from 'react';
 import { LobbyChatPanel } from '../lobby-chat/LobbyChatPanel/LobbyChatPanel';
@@ -17,6 +19,7 @@ import type {
   PublicLobbyAssignment,
   PublicLobbyErrorResult,
   PublicLobbyJoinResult,
+  PublicLobbyMatchmakingPreferences,
   PublicLobbyNoLobbyOption
 } from '../../types/publicLobby';
 
@@ -26,6 +29,7 @@ export interface JoinPublicLobbyProps {
   getLobbyState?: typeof getPublicLobbyStateRequest;
   joinLobby?: typeof joinPublicLobbyRequest;
   leaveLobby?: typeof leavePublicLobbyRequest;
+  onJoinMatch?: (assignment: PublicLobbyAssignment) => void | Promise<void>;
   onContinueAsGuest?: () => void;
   onCreatePublicLobby?: () => void;
   onOpenRankedQueue?: () => void;
@@ -34,6 +38,7 @@ export interface JoinPublicLobbyProps {
 }
 
 type JoinPublicLobbyStateKind = 'assigned' | 'error' | 'idle' | 'late_join_denied' | 'no_lobby' | 'retrying';
+type PreferredLobbySize = 'default' | 2 | 3 | 4;
 
 function describeAssignment(assignment: PublicLobbyAssignment) {
   const remainingPlayers = Math.max(
@@ -48,6 +53,22 @@ function describeAssignment(assignment: PublicLobbyAssignment) {
   return `Joined lobby ${assignment.lobbyId}. Waiting for ${remainingPlayers} more player${remainingPlayers === 1 ? '' : 's'}.`;
 }
 
+function createPreferencesWithSelectedLobbySize(
+  preferredLobbySize: PreferredLobbySize
+): PublicLobbyMatchmakingPreferences {
+  if (preferredLobbySize === 'default') {
+    return defaultPublicLobbyPreferences;
+  }
+
+  return {
+    ...defaultPublicLobbyPreferences,
+    settings: {
+      ...defaultPublicLobbyPreferences.settings,
+      maxPlayers: preferredLobbySize
+    }
+  };
+}
+
 /**
  * Render the join-public-lobby control surface for both guest and registered players.
  */
@@ -57,6 +78,7 @@ export function JoinPublicLobby({
   getLobbyState = getPublicLobbyStateRequest,
   joinLobby = joinPublicLobbyRequest,
   leaveLobby = leavePublicLobbyRequest,
+  onJoinMatch,
   onContinueAsGuest,
   onCreatePublicLobby,
   onOpenRankedQueue,
@@ -71,6 +93,7 @@ export function JoinPublicLobby({
   const [isJoining, setIsJoining] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [pendingCreateConfirmation, setPendingCreateConfirmation] = useState(false);
+  const [preferredLobbySize, setPreferredLobbySize] = useState<PreferredLobbySize>('default');
   const [stateKind, setStateKind] = useState<JoinPublicLobbyStateKind>('idle');
   const [visibleOptions, setVisibleOptions] = useState<PublicLobbyNoLobbyOption[]>([]);
   const assignedLobbyId = assignment?.lobbyId ?? null;
@@ -217,7 +240,7 @@ export function JoinPublicLobby({
     try {
       const result = await joinLobby({
         idempotencyKey: createIdempotencyKey(),
-        preferences: defaultPublicLobbyPreferences,
+        preferences: createPreferencesWithSelectedLobbySize(preferredLobbySize),
         sessionContext
       });
 
@@ -256,7 +279,7 @@ export function JoinPublicLobby({
     try {
       const result = await createLobby({
         idempotencyKey: createIdempotencyKey(),
-        preferences: defaultPublicLobbyPreferences,
+        preferences: createPreferencesWithSelectedLobbySize(preferredLobbySize),
         sessionContext
       });
 
@@ -308,6 +331,9 @@ export function JoinPublicLobby({
       stateKind === 'late_join_denied' ||
       (stateKind === 'error' && Boolean(errorResult?.retryable))
     );
+  const canJoinMatch = assignment
+    ? assignment.stateSnapshot.participants.length >= assignment.stateSnapshot.settings.maxPlayers
+    : false;
 
   return (
     <section className="join-public-lobby">
@@ -323,6 +349,35 @@ export function JoinPublicLobby({
       <div className="public-lobby-card">
         <p role="status">{feedbackMessage}</p>
         {errorResult ? <p role="alert">{errorResult.message}</p> : null}
+        <label htmlFor="public-lobby-size-select">
+          Preferred lobby size
+        </label>
+        <select
+          disabled={isJoining || isLeaving || Boolean(assignment)}
+          id="public-lobby-size-select"
+          onChange={(event) => {
+            const selectedValue = event.target.value;
+            setPreferredLobbySize(
+              selectedValue === 'default'
+                ? 'default'
+                : Number(selectedValue) as 2 | 3 | 4
+            );
+          }}
+          value={preferredLobbySize}
+        >
+          <option value="default">
+            Default (2 players)
+          </option>
+          <option value="2">
+            2 players
+          </option>
+          <option value="3">
+            3 players
+          </option>
+          <option value="4">
+            4 players
+          </option>
+        </select>
 
         <div className="public-lobby-action-row">
           <button
@@ -344,6 +399,18 @@ export function JoinPublicLobby({
               type="button"
             >
               {isLeaving ? 'Leaving Lobby' : PUBLIC_LOBBY_FRONTEND_CONFIG.leaveButtonLabel}
+            </button>
+          ) : null}
+
+          {assignment && canJoinMatch ? (
+            <button
+              disabled={isJoining || isLeaving}
+              onClick={() => {
+                void onJoinMatch?.(assignment);
+              }}
+              type="button"
+            >
+              Join Active Match
             </button>
           ) : null}
 

@@ -43,12 +43,16 @@ test('supporting-record retrieval returns additional records for multi-record ac
         supportingSeasonLabel: '2025-2026',
         supportingTeamId: '22'
       }
-    ]);
+    ], {
+      currentPlayerId: '8477934',
+      submittedCanonicalPlayerId: '8475786'
+    });
     await postMatchSubmission(
       harness.app,
       harness.matchId,
       createSubmissionPayload({
         submissionId: 'submission-supporting-empty',
+        submittedPlayerText: 'Zach Hyman',
         turnId: 'turn-2'
       }),
       harness.opponentHeaders

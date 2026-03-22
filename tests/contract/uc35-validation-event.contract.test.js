@@ -32,6 +32,7 @@ test('authoritative validation-result events expose the documented unavailable p
     assert.deepEqual(eventPayload, {
       participantId: 'participant-submitter',
       retryContext: {
+        reasonCode: 'nhl_validation_temporarily_unavailable',
         retryMode: 'auto_retry_then_manual',
         stateExpectation: 'match_progress_unchanged'
       },

@@ -1,4 +1,4 @@
-/* Purpose: Persist UC-38 candidate and published dataset versions plus the authoritative active version. */
+/* Purpose: Persist UC-38 candidate and published dataset versions with SQLite-backed active dataset continuity. */
 
 import { ApiError } from '../../api/error-handler.js';
 import {
@@ -9,6 +9,19 @@ import {
 
 function cloneRecord(record) {
   return record ? structuredClone(record) : null;
+}
+
+function serializeSnapshot(snapshot) {
+  return JSON.stringify(Array.isArray(snapshot) ? snapshot : []);
+}
+
+function deserializeSnapshot(snapshot) {
+  try {
+    const parsed = JSON.parse(snapshot ?? '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 function createInitialDataset(clock, maxDatasetStalenessHours) {
@@ -30,14 +43,398 @@ function createInitialDataset(clock, maxDatasetStalenessHours) {
   };
 }
 
-/**
- * Create the dataset-version repository abstraction.
- * @param {{
- *   clock: { now: () => Date },
- *   maxDatasetStalenessHours: number
- * }} options
- */
-export function createDatasetVersionRepository({ clock, maxDatasetStalenessHours }) {
+function mapCandidateRowToRecord(row) {
+  if (!row) {
+    return null;
+  }
+
+  return {
+    ...createCandidateDatasetVersion({
+      appliedAt: row.applied_at,
+      candidateVersionId: row.candidate_version_id,
+      changeRecordCount: row.change_record_count,
+      integrityStatus: row.integrity_status,
+      refreshRunId: row.refresh_run_id,
+      sourceWindowEndAt: row.source_window_end_at,
+      sourceWindowStartAt: row.source_window_start_at,
+      validationStatus: row.validation_status
+    }),
+    relationshipSnapshot: deserializeSnapshot(row.relationship_snapshot)
+  };
+}
+
+function mapPublishedRowToRecord(row) {
+  if (!row) {
+    return null;
+  }
+
+  return {
+    ...createPublishedDatasetVersion({
+      datasetVersionId: row.dataset_version_id,
+      publicationStatus: row.publication_status,
+      publishedAt: row.published_at,
+      publishedFromRefreshRunId: row.published_from_refresh_run_id,
+      sourceCutoffAt: row.source_cutoff_at,
+      stalenessDeadlineAt: row.staleness_deadline_at
+    }),
+    relationshipSnapshot: deserializeSnapshot(row.relationship_snapshot)
+  };
+}
+
+function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStalenessHours }) {
+  const selectPublishedByIdStatement = db.prepare(`
+    SELECT
+      dataset_version_id,
+      publication_status,
+      published_at,
+      published_from_refresh_run_id,
+      source_cutoff_at,
+      staleness_deadline_at,
+      relationship_snapshot,
+      is_current
+    FROM dataset_refresh_published_versions
+    WHERE dataset_version_id = ?
+  `);
+
+  const selectCurrentDatasetStatement = db.prepare(`
+    SELECT
+      dataset_version_id,
+      publication_status,
+      published_at,
+      published_from_refresh_run_id,
+      source_cutoff_at,
+      staleness_deadline_at,
+      relationship_snapshot,
+      is_current
+    FROM dataset_refresh_published_versions
+    WHERE is_current = 1
+    LIMIT 1
+  `);
+
+  function getPublishedDatasetOrThrow(datasetVersionId) {
+    const publishedDataset = mapPublishedRowToRecord(
+      selectPublishedByIdStatement.get(datasetVersionId)
+    );
+    if (!publishedDataset) {
+      throw new ApiError({
+        errorCode: 'active_validation_dataset_not_found',
+        message: `No published validation dataset exists for ${datasetVersionId}.`,
+        status: 404
+      });
+    }
+
+    return publishedDataset;
+  }
+
+  function getCurrentPublishedRowOrThrow() {
+    const row = selectCurrentDatasetStatement.get();
+    if (!row) {
+      throw new ApiError({
+        errorCode: 'active_validation_dataset_not_found',
+        message: 'No published validation dataset exists for the current active slot.',
+        status: 404
+      });
+    }
+    return row;
+  }
+
+  function insertOrUpdatePublishedDataset({ isCurrent, publishedDataset }) {
+    db.prepare(`
+      INSERT INTO dataset_refresh_published_versions (
+        dataset_version_id,
+        publication_status,
+        published_at,
+        published_from_refresh_run_id,
+        source_cutoff_at,
+        staleness_deadline_at,
+        relationship_snapshot,
+        is_current
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(dataset_version_id) DO UPDATE SET
+        publication_status = excluded.publication_status,
+        published_at = excluded.published_at,
+        published_from_refresh_run_id = excluded.published_from_refresh_run_id,
+        source_cutoff_at = excluded.source_cutoff_at,
+        staleness_deadline_at = excluded.staleness_deadline_at,
+        relationship_snapshot = excluded.relationship_snapshot,
+        is_current = excluded.is_current
+    `).run(
+      publishedDataset.datasetVersionId,
+      publishedDataset.publicationStatus,
+      publishedDataset.publishedAt,
+      publishedDataset.publishedFromRefreshRunId,
+      publishedDataset.sourceCutoffAt,
+      publishedDataset.stalenessDeadlineAt,
+      serializeSnapshot(publishedDataset.relationshipSnapshot),
+      isCurrent ? 1 : 0
+    );
+  }
+
+  if (!selectCurrentDatasetStatement.get()) {
+    const initialDataset = createInitialDataset(clock, maxDatasetStalenessHours);
+    insertOrUpdatePublishedDataset({
+      isCurrent: true,
+      publishedDataset: initialDataset
+    });
+  }
+
+  return {
+    createCandidateVersion(input) {
+      const candidateVersion = createCandidateDatasetVersion(input);
+      db.prepare(`
+        INSERT INTO dataset_refresh_candidate_versions (
+          candidate_version_id,
+          applied_at,
+          change_record_count,
+          integrity_status,
+          refresh_run_id,
+          source_window_end_at,
+          source_window_start_at,
+          validation_status,
+          relationship_snapshot
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        candidateVersion.candidateVersionId,
+        candidateVersion.appliedAt,
+        candidateVersion.changeRecordCount,
+        candidateVersion.integrityStatus,
+        candidateVersion.refreshRunId,
+        candidateVersion.sourceWindowEndAt,
+        candidateVersion.sourceWindowStartAt,
+        candidateVersion.validationStatus,
+        serializeSnapshot(input.relationshipSnapshot ?? [])
+      );
+      return cloneRecord(this.getCandidateVersion(candidateVersion.candidateVersionId));
+    },
+    getCandidateVersion(candidateVersionId) {
+      return cloneRecord(
+        mapCandidateRowToRecord(
+          db
+            .prepare(`
+              SELECT
+                candidate_version_id,
+                applied_at,
+                change_record_count,
+                integrity_status,
+                refresh_run_id,
+                source_window_end_at,
+                source_window_start_at,
+                validation_status,
+                relationship_snapshot
+              FROM dataset_refresh_candidate_versions
+              WHERE candidate_version_id = ?
+            `)
+            .get(candidateVersionId)
+        )
+      );
+    },
+    getCurrentDataset() {
+      return cloneRecord(mapPublishedRowToRecord(getCurrentPublishedRowOrThrow()));
+    },
+    getCurrentDatasetOrThrow() {
+      return cloneRecord(mapPublishedRowToRecord(getCurrentPublishedRowOrThrow()));
+    },
+    getDatasetById(datasetVersionId) {
+      return cloneRecord(getPublishedDatasetOrThrow(datasetVersionId));
+    },
+    listPublishedDatasets() {
+      return db
+        .prepare(`
+          SELECT
+            dataset_version_id,
+            publication_status,
+            published_at,
+            published_from_refresh_run_id,
+            source_cutoff_at,
+            staleness_deadline_at,
+            relationship_snapshot,
+            is_current
+          FROM dataset_refresh_published_versions
+          ORDER BY published_at DESC
+        `)
+        .all()
+        .map(mapPublishedRowToRecord)
+        .map(cloneRecord);
+    },
+    markCurrentDatasetAsLastKnownGood() {
+      const currentRow = getCurrentPublishedRowOrThrow();
+
+      db.transaction(() => {
+        db.prepare(`
+          UPDATE dataset_refresh_published_versions
+          SET publication_status = ?
+          WHERE dataset_version_id != ?
+        `).run(PUBLISHED_DATASET_STATUSES.SUPERSEDED, currentRow.dataset_version_id);
+
+        db.prepare(`
+          UPDATE dataset_refresh_published_versions
+          SET publication_status = ?, is_current = 1
+          WHERE dataset_version_id = ?
+        `).run(PUBLISHED_DATASET_STATUSES.LAST_KNOWN_GOOD, currentRow.dataset_version_id);
+      })();
+
+      return this.getCurrentDatasetOrThrow();
+    },
+    publishCandidate({
+      candidateVersionId,
+      datasetVersionId,
+      publishedAt,
+      publishedFromRefreshRunId,
+      sourceCutoffAt
+    }) {
+      const candidateVersion = this.getCandidateVersion(candidateVersionId);
+      if (!candidateVersion) {
+        throw new ApiError({
+          errorCode: 'candidate_dataset_not_found',
+          message: `No candidate dataset exists for ${candidateVersionId}.`,
+          status: 404
+        });
+      }
+
+      const publishedDataset = {
+        ...createPublishedDatasetVersion({
+          datasetVersionId,
+          publicationStatus: PUBLISHED_DATASET_STATUSES.ACTIVE,
+          publishedAt,
+          publishedFromRefreshRunId,
+          sourceCutoffAt,
+          stalenessDeadlineAt: new Date(
+            Date.parse(publishedAt) + (maxDatasetStalenessHours * 60 * 60 * 1000)
+          ).toISOString()
+        }),
+        relationshipSnapshot: structuredClone(candidateVersion.relationshipSnapshot)
+      };
+
+      db.transaction(() => {
+        db.prepare(`
+          UPDATE dataset_refresh_published_versions
+          SET publication_status = ?, is_current = 0
+        `).run(PUBLISHED_DATASET_STATUSES.SUPERSEDED);
+
+        insertOrUpdatePublishedDataset({
+          isCurrent: true,
+          publishedDataset
+        });
+      })();
+
+      return cloneRecord(this.getDatasetById(datasetVersionId));
+    },
+    seedPublishedDataset(input) {
+      const publishedDataset = {
+        ...createPublishedDatasetVersion({
+          ...input,
+          publicationStatus: input.publicationStatus ?? PUBLISHED_DATASET_STATUSES.ACTIVE
+        }),
+        relationshipSnapshot: structuredClone(input.relationshipSnapshot ?? [])
+      };
+
+      db.transaction(() => {
+        if (publishedDataset.publicationStatus === PUBLISHED_DATASET_STATUSES.ACTIVE) {
+          db.prepare(`
+            UPDATE dataset_refresh_published_versions
+            SET publication_status = ?, is_current = 0
+          `).run(PUBLISHED_DATASET_STATUSES.SUPERSEDED);
+        }
+
+        insertOrUpdatePublishedDataset({
+          isCurrent: publishedDataset.publicationStatus === PUBLISHED_DATASET_STATUSES.ACTIVE,
+          publishedDataset
+        });
+      })();
+
+      return cloneRecord(this.getDatasetById(publishedDataset.datasetVersionId));
+    },
+    updateCandidateVersion(candidateVersionId, changes) {
+      const current = this.getCandidateVersion(candidateVersionId);
+      if (!current) {
+        throw new ApiError({
+          errorCode: 'candidate_dataset_not_found',
+          message: `No candidate dataset exists for ${candidateVersionId}.`,
+          status: 404
+        });
+      }
+
+      const relationshipSnapshot = structuredClone(
+        changes.relationshipSnapshot ?? current.relationshipSnapshot
+      );
+      const next = createCandidateDatasetVersion({
+        ...current,
+        ...changes,
+        candidateVersionId
+      });
+
+      db.prepare(`
+        UPDATE dataset_refresh_candidate_versions
+        SET
+          applied_at = ?,
+          change_record_count = ?,
+          integrity_status = ?,
+          refresh_run_id = ?,
+          source_window_end_at = ?,
+          source_window_start_at = ?,
+          validation_status = ?,
+          relationship_snapshot = ?
+        WHERE candidate_version_id = ?
+      `).run(
+        next.appliedAt,
+        next.changeRecordCount,
+        next.integrityStatus,
+        next.refreshRunId,
+        next.sourceWindowEndAt,
+        next.sourceWindowStartAt,
+        next.validationStatus,
+        serializeSnapshot(relationshipSnapshot),
+        candidateVersionId
+      );
+
+      return cloneRecord(this.getCandidateVersion(candidateVersionId));
+    },
+    updatePublishedDataset(datasetVersionId, changes) {
+      const currentRow = selectPublishedByIdStatement.get(datasetVersionId);
+      if (!currentRow) {
+        throw new ApiError({
+          errorCode: 'active_validation_dataset_not_found',
+          message: `No published validation dataset exists for ${datasetVersionId}.`,
+          status: 404
+        });
+      }
+
+      const current = mapPublishedRowToRecord(currentRow);
+      const relationshipSnapshot = structuredClone(
+        changes.relationshipSnapshot ?? current.relationshipSnapshot
+      );
+      const next = createPublishedDatasetVersion({
+        ...current,
+        ...changes,
+        datasetVersionId
+      });
+      let isCurrent = currentRow.is_current === 1;
+
+      db.transaction(() => {
+        if (next.publicationStatus === PUBLISHED_DATASET_STATUSES.ACTIVE) {
+          db.prepare(`
+            UPDATE dataset_refresh_published_versions
+            SET publication_status = ?, is_current = 0
+            WHERE dataset_version_id != ?
+          `).run(PUBLISHED_DATASET_STATUSES.SUPERSEDED, datasetVersionId);
+          isCurrent = true;
+        }
+
+        insertOrUpdatePublishedDataset({
+          isCurrent,
+          publishedDataset: {
+            ...next,
+            relationshipSnapshot
+          }
+        });
+      })();
+
+      return cloneRecord(this.getDatasetById(datasetVersionId));
+    }
+  };
+}
+
+function createInMemoryDatasetVersionRepository({ clock, maxDatasetStalenessHours }) {
   const candidateVersions = new Map();
   const publishedDatasets = new Map();
   let activeDatasetVersionId = null;
@@ -202,4 +599,27 @@ export function createDatasetVersionRepository({ clock, maxDatasetStalenessHours
       return cloneRecord(next);
     }
   };
+}
+
+/**
+ * Create the dataset-version repository abstraction.
+ * @param {{
+ *   clock: { now: () => Date },
+ *   db?: import('better-sqlite3').Database,
+ *   maxDatasetStalenessHours: number
+ * }} options
+ */
+export function createDatasetVersionRepository({ clock, db, maxDatasetStalenessHours }) {
+  if (db) {
+    return createSqliteBackedDatasetVersionRepository({
+      clock,
+      db,
+      maxDatasetStalenessHours
+    });
+  }
+
+  return createInMemoryDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours
+  });
 }

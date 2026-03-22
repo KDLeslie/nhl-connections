@@ -50,7 +50,7 @@ jobs:
 
       - name: Run guest backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           backend/tests/unit/guest-services.test.js
           backend/tests/contract/guest/*.test.js
           backend/tests/integration/guest/*.test.js

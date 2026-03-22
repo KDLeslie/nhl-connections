@@ -102,7 +102,7 @@
 ## 7. Verification Notes
 
 - Focused guest backend suites passed on `2026-03-14` with:
-  - `node --test --test-concurrency=1 backend/tests/unit/guest-services.test.js backend/tests/contract/guest/*.test.js backend/tests/integration/guest/*.test.js backend/tests/acceptance/guest.at-02.acceptance.test.js`
+  - `node --test backend/tests/unit/guest-services.test.js backend/tests/contract/guest/*.test.js backend/tests/integration/guest/*.test.js backend/tests/acceptance/guest.at-02.acceptance.test.js`
 - Focused guest frontend suites passed on `2026-03-14` with:
   - `npm run test -w frontend -- src/services/apiClient.test.ts src/services/guest/guestSessionApiClient.test.ts src/pages/guest/GuestEntryPage/GuestEntryPage.test.tsx tests/guest/guestEntryPage.integration.test.tsx src/App.test.tsx`
 - Full repository lint and full workspace coverage remain available for local execution before merge.

@@ -16,6 +16,7 @@ Define the externally visible backend behavior for scheduling or approving daily
 - `registered_user`: no direct access to refresh controls; receives gameplay behavior that depends on authoritative published dataset versions.
 - `guest_user`: no direct access to refresh controls; receives gameplay behavior that depends on authoritative published dataset versions.
 - `backend_service`: approved internal caller for scheduled refresh initiation and validation-dataset inspection.
+  - Backend-service refresh calls must include `x-internal-caller-secret` matching server configuration.
 
 ## Interfaces
 

@@ -618,6 +618,62 @@ export async function postMatchSubmission(baseUrl, matchId, payload, headers = {
 }
 
 /**
+ * Resolve an ambiguous submission by selecting one candidate identity.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {{ candidateId: string }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchSubmissionResolveAmbiguity(
+  baseUrl,
+  matchId,
+  submissionId,
+  payload,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/resolve-ambiguity`
+  });
+}
+
+/**
+ * Fetch the presentation-ready turn state for an authorized match participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ recentLimit?: number }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchTurnState(baseUrl, matchId, query = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/turn-state${createQueryString(query)}`
+  });
+}
+
+/**
+ * Search match-eligible player suggestions for the turn-submission UI.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ limit?: number, q: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchPlayerSearch(baseUrl, matchId, query, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/player-search${createQueryString(query)}`
+  });
+}
+
+/**
  * Fetch an accepted submission's evidence reference.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId
@@ -903,6 +959,21 @@ export async function postPrivateLobbyConnect(baseUrl, lobbyId, headers = {}) {
     headers,
     method: 'POST',
     url: `/api/lobbies/private/${lobbyId}/connect`
+  });
+}
+
+/**
+ * Start a private lobby match as the host.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, string>} headers
+ */
+export async function postPrivateLobbyStartMatch(baseUrl, lobbyId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'POST',
+    url: `/api/lobbies/private/${lobbyId}/start-match`
   });
 }
 

@@ -17,6 +17,7 @@ on:
       - 'specs/039-explain-valid-connection/**'
       - 'specs/037-player-relationship-graph/**'
       - 'specs/005-join-realtime-match/**'
+      - 'specs/006-name-valid-teammate/**'
       - '.github/workflows/ci.yml'
   push:
     branches:
@@ -123,17 +124,17 @@ jobs:
 
       - name: Run UC-25 competitive-rating contract suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           tests/contract/competitive-rating/*.test.js
 
       - name: Run UC-25 competitive-rating integration suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           tests/integration/competitive-rating/*.test.js
 
       - name: Run UC-29 competitive-leaderboard backend suites
         run: >
-          node --test --test-concurrency=1
+          node --test
           tests/contract/leaderboards/*.test.js
           tests/integration/leaderboards/*.test.js
 
@@ -241,6 +242,30 @@ jobs:
           src/components/gameplay/ValidationFeedback/ValidationFeedback.unavailable.test.tsx
           src/components/gameplay/ValidationFeedback/ValidationFeedback.test.tsx
           src/components/gameplay/ValidationFeedback/ValidationEvidencePanel.test.tsx
+
+      - name: Run UC-06 turn-submission backend suites
+        run: >
+          node --test
+          backend/tests/unit/turn-submission-services.test.js
+          backend/tests/contract/turnSubmission.openapi.test.js
+          backend/tests/contract/turnDisambiguate.openapi.test.js
+          backend/tests/contract/turnRealtimeEvents.test.js
+          backend/tests/integration/turnSubmitValid.test.js
+          backend/tests/integration/turnSubmitAmbiguous.test.js
+          backend/tests/integration/turnSubmitInvalid.test.js
+          backend/tests/integration/turnSubmitDuplicate.test.js
+          backend/tests/integration/turnSubmitUnavailable.test.js
+          backend/tests/integration/turnAdvanceDisconnect.test.js
+          backend/tests/integration/turnPerformance.test.js
+          backend/tests/acceptance/turn-submission.at-06.acceptance.test.js
+
+      - name: Run UC-06 turn-submission frontend suites
+        run: >
+          npm run test -w frontend --
+          src/constants/turnCopy.test.ts
+          src/services/turnSubmission.test.ts
+          src/services/turnRealtimeSync.test.ts
+          src/components/TurnSubmissionPanel/TurnSubmissionPanel.test.tsx
 
       - name: Run UC-39 explanation backend suites
         run: >

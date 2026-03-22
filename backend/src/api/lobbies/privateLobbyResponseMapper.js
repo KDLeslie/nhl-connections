@@ -30,6 +30,7 @@ export function toPrivateLobbyCreatedResponse(lobby) {
     inviteExpiresAt: lobby.inviteExpiresAt,
     inviteLink: lobby.inviteLink,
     lobbyId: lobby.lobbyId,
+    matchStartedAt: lobby.matchStartedAt,
     participants: getActiveParticipants(lobby),
     settings: lobby.settings,
     status: lobby.status,
@@ -68,6 +69,7 @@ export function toPrivateLobbyConnectResponse(lobby) {
     connectedAt: lobby.connectedAt,
     hostParticipantId: lobby.hostParticipantId,
     lobbyId: lobby.lobbyId,
+    matchStartedAt: lobby.matchStartedAt,
     participants: getActiveParticipants(lobby),
     recoverable: true,
     status: lobby.status
@@ -84,6 +86,7 @@ export function toPrivateLobbyJoinResponse(lobby, { participantId }) {
     connectedAt: lobby.connectedAt,
     hostParticipantId: lobby.hostParticipantId,
     lobbyId: lobby.lobbyId,
+    matchStartedAt: lobby.matchStartedAt,
     participantId,
     participants: getActiveParticipants(lobby),
     settings: lobby.settings,

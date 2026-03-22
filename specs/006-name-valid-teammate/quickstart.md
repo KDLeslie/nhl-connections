@@ -24,3 +24,13 @@ Verify that a player can submit a valid teammate name on their turn, with correc
 8. Submit a duplicate name and verify duplicate rejection with priorChainEntryId and priorOrderIndex.
 9. Simulate validation-unavailable and verify submissions are blocked while you remain on turn and recovery guidance is shown.
 10. Simulate next-player disconnect and verify disconnected players are skipped in seating order and the match pauses only if no connected players remain.
+
+## Validation Notes
+
+- Date: 2026-03-17 (America/Edmonton)
+- Backend UC-06 suites executed and passed:
+  - `node --test backend/tests/unit/turn-submission-services.test.js backend/tests/contract/turnSubmission.openapi.test.js backend/tests/contract/turnDisambiguate.openapi.test.js backend/tests/contract/turnRealtimeEvents.test.js backend/tests/integration/turnSubmitValid.test.js backend/tests/integration/turnSubmitAmbiguous.test.js backend/tests/integration/turnSubmitInvalid.test.js backend/tests/integration/turnSubmitDuplicate.test.js backend/tests/integration/turnSubmitUnavailable.test.js backend/tests/integration/turnAdvanceDisconnect.test.js backend/tests/integration/turnPerformance.test.js backend/tests/acceptance/turn-submission.at-06.acceptance.test.js`
+- Frontend UC-06 suites executed and passed:
+  - `npm run test -w frontend -- src/constants/turnCopy.test.ts src/services/turnSubmission.test.ts src/services/turnRealtimeSync.test.ts src/components/TurnSubmissionPanel/TurnSubmissionPanel.test.tsx`
+- Result summary:
+  - All targeted UC-06 test files passed with no failures.

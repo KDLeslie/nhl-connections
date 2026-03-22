@@ -1,0 +1,170 @@
+/* Purpose: Start private-lobby matches and seed authoritative runtime turn state. */
+import { randomInt } from 'node:crypto';
+import { LOBBY_ERROR_CODES, LOBBY_STATUS } from '../types/lobby.js';
+
+const DEFAULT_STARTING_PLAYER_ID = '8478402';
+const DEFAULT_STARTING_TURN_ID = 'turn-1';
+const GUEST_PLAYER_ID_PREFIX = 'guest:';
+
+function listActiveParticipants(lobby) {
+  return lobby.participants.filter((participant) => !participant.removedAt);
+}
+
+function toMatchParticipant(participant) {
+  if (participant.accountId) {
+    return {
+      accountId: participant.accountId,
+      participantId: participant.participantId,
+      role: 'registered_user'
+    };
+  }
+
+  if (typeof participant.playerId === 'string' && participant.playerId.startsWith(GUEST_PLAYER_ID_PREFIX)) {
+    return {
+      guestSessionId: participant.playerId.slice(GUEST_PLAYER_ID_PREFIX.length),
+      participantId: participant.participantId,
+      role: 'guest_user'
+    };
+  }
+
+  return {
+    participantId: participant.participantId,
+    role: 'guest_user'
+  };
+}
+
+function listStartingPlayerCandidates(playerRelationshipRepository) {
+  if (typeof playerRelationshipRepository?.listRelationships !== 'function') {
+    return [];
+  }
+
+  const activeRelationships = playerRelationshipRepository.listRelationships();
+  if (!Array.isArray(activeRelationships) || activeRelationships.length === 0) {
+    return [];
+  }
+
+  const candidateIds = new Set();
+  activeRelationships.forEach((relationship) => {
+    [relationship?.playerAId, relationship?.playerBId].forEach((playerId) => {
+      if (typeof playerId === 'string' && playerId.trim().length > 0) {
+        candidateIds.add(playerId.trim());
+      }
+    });
+  });
+
+  return [...candidateIds];
+}
+
+function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplementation }) {
+  const candidates = listStartingPlayerCandidates(playerRelationshipRepository);
+  if (candidates.length === 0) {
+    return DEFAULT_STARTING_PLAYER_ID;
+  }
+
+  if (candidates.length === 1) {
+    return candidates[0];
+  }
+
+  const randomIndex = randomIntImplementation(candidates.length);
+  if (!Number.isInteger(randomIndex) || randomIndex < 0 || randomIndex >= candidates.length) {
+    return candidates[0];
+  }
+
+  return candidates[randomIndex];
+}
+
+/**
+ * Create the private-lobby start-match orchestration service.
+ * @param {{
+ *   clock: { now: () => Date },
+ *   errorCatalog: ReturnType<import('./lobbyErrorCatalog.js').createLobbyErrorCatalog>,
+ *   lobbyConnectionService: ReturnType<import('./lobbyConnectionService.js').createLobbyConnectionService>,
+ *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
+ *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   matchRuntimeService: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
+ *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
+ *   randomIntImplementation?: (maxExclusive: number) => number
+ * }} options
+ */
+export function createPrivateLobbyStartService({
+  clock,
+  errorCatalog,
+  lobbyConnectionService,
+  lobbyEventsPublisher,
+  lobbyRepository,
+  matchRuntimeService,
+  playerRelationshipRepository,
+  randomIntImplementation = randomInt
+}) {
+  function getLobbyOrThrow(lobbyId) {
+    const lobby = lobbyRepository.getLobby(lobbyId);
+    if (!lobby || lobby.visibility !== 'private') {
+      throw errorCatalog.create(LOBBY_ERROR_CODES.LOBBY_NOT_FOUND);
+    }
+
+    return lobby;
+  }
+
+  function ensureMatchRuntime(lobby) {
+    const existingMatch = matchRuntimeService.getMatch(lobby.lobbyId);
+    if (existingMatch) {
+      return existingMatch;
+    }
+
+    const activeParticipants = listActiveParticipants(lobby).map(toMatchParticipant);
+    return matchRuntimeService.createMatch({
+      activeTurnParticipantId: lobby.hostParticipantId,
+      currentPlayerId: resolveStartingPlayerId({
+        playerRelationshipRepository,
+        randomIntImplementation
+      }),
+      matchId: lobby.lobbyId,
+      participants: activeParticipants,
+      turnId: DEFAULT_STARTING_TURN_ID,
+      turnSequence: 1
+    });
+  }
+
+  return {
+    startMatch({ lobbyId, sessionAccountId }) {
+      const lobby = getLobbyOrThrow(lobbyId);
+      lobbyConnectionService.assertLobbyIsRecoverable(lobby);
+
+      if (lobby.hostAccountId !== sessionAccountId) {
+        throw errorCatalog.create(LOBBY_ERROR_CODES.LOBBY_START_FORBIDDEN);
+      }
+
+      if (
+        lobby.status !== LOBBY_STATUS.ACTIVE ||
+        !lobby.connectedAt ||
+        listActiveParticipants(lobby).length < 2
+      ) {
+        throw errorCatalog.create(LOBBY_ERROR_CODES.LOBBY_NOT_READY);
+      }
+
+      if (lobby.matchStartedAt) {
+        ensureMatchRuntime(lobby);
+        return lobby;
+      }
+
+      const startedAt = clock.now().toISOString();
+      const startedLobby = lobbyRepository.updateLobby(lobbyId, (currentLobby) => ({
+        ...currentLobby,
+        matchStartedAt: startedAt,
+        status: LOBBY_STATUS.ACTIVE
+      }));
+
+      ensureMatchRuntime(startedLobby);
+      lobbyEventsPublisher.publish({
+        eventType: 'lobby.match_started',
+        lobbyId,
+        payload: {
+          lobbyId,
+          startedAt
+        }
+      });
+
+      return startedLobby;
+    }
+  };
+}

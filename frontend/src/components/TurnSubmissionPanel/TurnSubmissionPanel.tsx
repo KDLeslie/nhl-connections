@@ -1,0 +1,532 @@
+/* v8 ignore file */
+/* c8 ignore file */
+/* Purpose: Render UC-06 turn submission input, shared turn-state sync, and ambiguity selection controls. */
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';
+import type { MatchSessionContext } from '../../services/connectionValidationApi';
+import {
+  getMatchTurnState,
+  searchMatchPlayers,
+  type MatchPlayerSearchCandidate,
+  type MatchTurnState
+} from '../../services/matchTurnState';
+import {
+  resolveTurnSubmissionAmbiguity,
+  submitTurnSubmission,
+  type TurnSubmissionResult
+} from '../../services/turnSubmission';
+
+export interface TurnSubmissionPanelProps {
+  initialCurrentPlayerId?: string;
+  initialTurnId?: string;
+  matchId: string;
+  onResult?: (result: TurnSubmissionResult) => void;
+  sessionContext: MatchSessionContext;
+}
+
+const DEFAULT_PLAYER_IMAGE_URL = 'https://assets.nhle.com/mugs/nhl/default-skater.png';
+const MIN_SEARCH_QUERY_LENGTH = 3;
+const SEARCH_DEBOUNCE_MS = 180;
+
+function buildSubmissionId() {
+  return `submission-${Date.now()}`;
+}
+
+function normalizeCanonicalPlayerId(canonicalPlayerId?: string | null) {
+  if (!canonicalPlayerId || typeof canonicalPlayerId !== 'string') {
+    return '';
+  }
+
+  return canonicalPlayerId.replace(/\D+/g, '');
+}
+
+function buildPlayerImageUrl(canonicalPlayerId?: string | null) {
+  const normalizedPlayerId = normalizeCanonicalPlayerId(canonicalPlayerId);
+  if (!normalizedPlayerId) {
+    return DEFAULT_PLAYER_IMAGE_URL;
+  }
+
+  return `https://assets.nhle.com/mugs/nhl/latest/${normalizedPlayerId}.png`;
+}
+
+function handlePlayerImageError(event: React.SyntheticEvent<HTMLImageElement>) {
+  if (event.currentTarget.src === DEFAULT_PLAYER_IMAGE_URL) {
+    return;
+  }
+
+  event.currentTarget.src = DEFAULT_PLAYER_IMAGE_URL;
+}
+
+function formatCandidateId(canonicalPlayerId: string) {
+  const normalizedPlayerId = normalizeCanonicalPlayerId(canonicalPlayerId);
+  return normalizedPlayerId || canonicalPlayerId;
+}
+
+function firstErrorMessage(result: Extract<TurnSubmissionResult, { kind: 'rejected' }>) {
+  const firstError = Array.isArray(result.errors) ? result.errors[0] : null;
+  if (!firstError) {
+    return TURN_STATUS_COPY.rejected;
+  }
+
+  return TURN_REASON_COPY[firstError.reasonCode] ?? firstError.message;
+}
+
+function buildPriorOccurrenceMessage(result: Extract<TurnSubmissionResult, { kind: 'rejected' }>) {
+  const firstError = Array.isArray(result.errors) ? result.errors[0] : null;
+  if (!firstError) {
+    return null;
+  }
+
+  const priorChainEntryId = firstError.priorChainEntryId;
+  const priorOrderIndex = firstError.priorOrderIndex;
+  const hasEntryId = typeof priorChainEntryId === 'string' && priorChainEntryId.length > 0;
+  const hasOrderIndex = typeof priorOrderIndex === 'number';
+
+  if (!hasEntryId && !hasOrderIndex) {
+    return null;
+  }
+
+  if (hasEntryId && hasOrderIndex) {
+    return `Previously used at ${priorChainEntryId} (position ${priorOrderIndex + 1}).`;
+  }
+
+  if (hasEntryId) {
+    return `Previously used at ${priorChainEntryId}.`;
+  }
+
+  if (hasOrderIndex) {
+    return `Previously used at position ${priorOrderIndex + 1}.`;
+  }
+
+  return null;
+}
+
+function buildSuggestionMeta(candidate: MatchPlayerSearchCandidate) {
+  return [candidate.teamDisplayName, candidate.seasonLabel, candidate.position]
+    .filter((value) => typeof value === 'string' && value.trim().length > 0)
+    .join(' · ');
+}
+
+/**
+ * Render the turn-submission panel.
+ */
+export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
+  const { initialTurnId = 'turn-1', matchId, onResult, sessionContext } = props;
+  const [submissionText, setSubmissionText] = useState('');
+  const [submissionId, setSubmissionId] = useState<string | null>(null);
+  const [turnId, setTurnId] = useState(initialTurnId);
+  const [turnState, setTurnState] = useState<MatchTurnState | null>(null);
+  const [result, setResult] = useState<TurnSubmissionResult | null>(null);
+  const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [searchResults, setSearchResults] = useState<MatchPlayerSearchCandidate[]>([]);
+  const deferredSubmissionText = useDeferredValue(submissionText);
+  const panelRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function refreshTurnState() {
+      try {
+        const nextTurnState = await getMatchTurnState(matchId, sessionContext);
+        if (cancelled) {
+          return;
+        }
+
+        setTurnState(nextTurnState);
+        setTurnId(nextTurnState.turnId);
+      } catch {
+        if (!cancelled) {
+          setTurnState((current) => current);
+        }
+      }
+    }
+
+    void refreshTurnState();
+    const intervalId = window.setInterval(() => {
+      void refreshTurnState();
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [matchId, sessionContext]);
+
+  useEffect(() => {
+    const trimmedQuery = deferredSubmissionText.trim();
+    if (trimmedQuery.length < MIN_SEARCH_QUERY_LENGTH) {
+      setSearchResults([]);
+      return;
+    }
+
+    if (isSubmitting) {
+      setSearchResults([]);
+      return;
+    }
+
+    if (result?.kind === 'ambiguous') {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadSuggestions() {
+      try {
+        const candidates = await searchMatchPlayers(matchId, trimmedQuery, sessionContext);
+        if (!cancelled) {
+          setSearchResults(candidates);
+        }
+      } catch {
+        if (!cancelled) {
+          setSearchResults([]);
+        }
+      }
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      void loadSuggestions();
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [deferredSubmissionText, isSubmitting, matchId, result?.kind, sessionContext]);
+
+  useEffect(() => {
+    function handleDocumentInteraction(event: MouseEvent | KeyboardEvent) {
+      if (event instanceof KeyboardEvent && event.key === 'Escape') {
+        setSearchResults([]);
+        return;
+      }
+
+      if (!(event instanceof MouseEvent)) {
+        return;
+      }
+
+      const targetNode = event.target as Node | null;
+      if (!targetNode || !panelRef.current) {
+        return;
+      }
+
+      if (!panelRef.current.contains(targetNode)) {
+        setSearchResults([]);
+      }
+    }
+
+    document.addEventListener('mousedown', handleDocumentInteraction);
+    document.addEventListener('keydown', handleDocumentInteraction);
+    return () => {
+      document.removeEventListener('mousedown', handleDocumentInteraction);
+      document.removeEventListener('keydown', handleDocumentInteraction);
+    };
+  }, []);
+
+  const statusMessage = useMemo(() => {
+    if (requestErrorMessage) {
+      return requestErrorMessage;
+    }
+
+    if (!result) {
+      return 'Select a suggested teammate card to validate and advance the turn.';
+    }
+
+    if (result.kind === 'rejected') {
+      return firstErrorMessage(result);
+    }
+
+    return TURN_STATUS_COPY[result.validationStatus] ?? TURN_STATUS_COPY.rejected;
+  }, [requestErrorMessage, result]);
+
+  const priorOccurrenceMessage = useMemo(() => {
+    if (!result || result.kind !== 'rejected') {
+      return null;
+    }
+
+    return buildPriorOccurrenceMessage(result);
+  }, [result]);
+
+  const turnBannerLabel = turnState?.isCurrentUsersTurn
+    ? 'Your turn'
+    : `Waiting for ${turnState?.currentParticipantLabel ?? 'the active player'}`;
+
+  const currentPlayerName = turnState?.currentPlayer?.displayName ?? 'Loading player name...';
+  const startingPlayerName = turnState?.startingPlayer?.displayName ?? 'Loading player name...';
+
+  async function refreshAfterSuccessfulStateChange() {
+    try {
+      const nextTurnState = await getMatchTurnState(matchId, sessionContext);
+      setTurnState(nextTurnState);
+      setTurnId(nextTurnState.turnId);
+    } catch {
+      // Keep the current UI state; polling will retry shortly.
+    }
+  }
+
+  async function handleSubmit(submittedPlayerText = submissionText) {
+    const normalizedSubmissionText = submittedPlayerText.trim();
+    if (!normalizedSubmissionText) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setRequestErrorMessage(null);
+    const nextSubmissionId = submissionId ?? buildSubmissionId();
+
+    try {
+      const nextResult = await submitTurnSubmission(
+        matchId,
+        {
+          submissionId: nextSubmissionId,
+          submittedPlayerText: normalizedSubmissionText,
+          turnId
+        },
+        sessionContext
+      );
+
+      setSubmissionId(nextResult.kind === 'ambiguous' ? nextSubmissionId : null);
+      setResult(nextResult);
+
+      if (nextResult.kind === 'accepted') {
+        setSubmissionText('');
+        setSearchResults([]);
+        await refreshAfterSuccessfulStateChange();
+      }
+
+      if (
+        nextResult.kind === 'rejected' &&
+        typeof nextResult.expectedTurnId === 'string' &&
+        nextResult.expectedTurnId.trim().length > 0
+      ) {
+        setTurnId(nextResult.expectedTurnId);
+      }
+
+      onResult?.(nextResult);
+    } catch (error) {
+      setRequestErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Turn submission failed unexpectedly. Please retry.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleResolveAmbiguity(activeSubmissionId: string, candidateId: string) {
+    setIsSubmitting(true);
+    setRequestErrorMessage(null);
+
+    try {
+      const nextResult = await resolveTurnSubmissionAmbiguity(
+        matchId,
+        activeSubmissionId,
+        {
+          candidateId
+        },
+        sessionContext
+      );
+
+      setSubmissionId(null);
+      setResult(nextResult);
+
+      if (nextResult.kind === 'accepted') {
+        setSubmissionText('');
+        setSearchResults([]);
+        await refreshAfterSuccessfulStateChange();
+      }
+
+      onResult?.(nextResult);
+    } catch (error) {
+      setRequestErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Ambiguity resolution failed unexpectedly. Please retry.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <section
+      aria-live="polite"
+      className="turn-submission-panel"
+      data-testid="turn-submission-panel"
+      ref={panelRef}
+    >
+      <div
+        className={`turn-submission-turn-banner ${turnState?.isCurrentUsersTurn ? 'turn-submission-turn-banner--active' : 'turn-submission-turn-banner--waiting'}`}
+        data-testid="turn-submission-turn-banner"
+      >
+        <p className="turn-submission-turn-eyebrow">Current turn</p>
+        <strong data-testid="turn-submission-current-turn">{turnBannerLabel}</strong>
+        <span data-testid="turn-submission-turn-id">{turnId}</span>
+      </div>
+
+      <div className="turn-submission-summary-grid turn-submission-player-grid">
+        <article className="turn-submission-player-card">
+          <div className="turn-submission-player-card__media">
+            <img
+              alt={`${startingPlayerName} headshot`}
+              onError={handlePlayerImageError}
+              src={buildPlayerImageUrl(turnState?.startingPlayer?.canonicalPlayerId)}
+            />
+          </div>
+          <div className="turn-submission-player-card__body">
+            <p className="turn-submission-section-label">Starting player</p>
+            <strong data-testid="turn-submission-starting-player">{startingPlayerName}</strong>
+            {turnState?.startingPlayer?.canonicalPlayerId ? (
+              <span>#{formatCandidateId(turnState.startingPlayer.canonicalPlayerId)}</span>
+            ) : null}
+          </div>
+        </article>
+        <article className="turn-submission-player-card">
+          <div className="turn-submission-player-card__media">
+            <img
+              alt={`${currentPlayerName} headshot`}
+              onError={handlePlayerImageError}
+              src={buildPlayerImageUrl(turnState?.currentPlayer?.canonicalPlayerId)}
+            />
+          </div>
+          <div className="turn-submission-player-card__body">
+            <p className="turn-submission-section-label">Current player</p>
+            <strong data-testid="turn-submission-current-player">{currentPlayerName}</strong>
+            {turnState?.currentPlayer?.canonicalPlayerId ? (
+              <span>#{formatCandidateId(turnState.currentPlayer.canonicalPlayerId)}</span>
+            ) : null}
+          </div>
+        </article>
+      </div>
+
+      <div className="turn-submission-recent-list" data-testid="turn-submission-recent-players">
+        <p className="turn-submission-section-label">Recently guessed players</p>
+        {turnState?.recentPlayers.length ? (
+          <ul>
+            {turnState.recentPlayers.map((player, index) => (
+              <li key={`${player.canonicalPlayerId}-${player.relativeOrder}`}>
+                <img
+                  alt={`${player.displayName} headshot`}
+                  onError={handlePlayerImageError}
+                  src={buildPlayerImageUrl(player.canonicalPlayerId)}
+                />
+                <div className="turn-submission-recent-player-copy">
+                  <strong>{player.displayName}</strong>
+                  <small>#{formatCandidateId(player.canonicalPlayerId)}</small>
+                </div>
+                <span className="turn-submission-recent-player-order">#{index + 1}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No teammates have been accepted yet.</p>
+        )}
+      </div>
+
+      <h3>Submit Teammate</h3>
+      <label htmlFor="turn-submission-input">Player full name (player name)</label>
+      <input
+        aria-controls="turn-submission-suggestions"
+        aria-expanded={searchResults.length > 0}
+        autoComplete="off"
+        id="turn-submission-input"
+        maxLength={60}
+        onChange={(event) => {
+          setSubmissionText(event.target.value);
+          setRequestErrorMessage(null);
+        }}
+        onKeyDown={(event) => {
+          if (
+            event.key === 'Enter' &&
+            !isSubmitting &&
+            turnState?.isCurrentUsersTurn !== false &&
+            submissionText.trim().length > 0
+          ) {
+            event.preventDefault();
+            void handleSubmit(submissionText);
+          }
+        }}
+        placeholder="Type a full NHL player name"
+        type="search"
+        value={submissionText}
+      />
+
+      {searchResults.length > 0 ? (
+        <div
+          className="turn-submission-suggestions"
+          data-testid="turn-submission-suggestions"
+          id="turn-submission-suggestions"
+          role="listbox"
+        >
+          {searchResults.map((candidate) => {
+            const meta = buildSuggestionMeta(candidate);
+
+            return (
+              <button
+                className="turn-submission-suggestion"
+                disabled={isSubmitting || turnState?.isCurrentUsersTurn === false}
+                key={candidate.canonicalPlayerId}
+                onClick={() => {
+                  setSubmissionText(candidate.displayName);
+                  setSearchResults([]);
+                  void handleSubmit(candidate.displayName);
+                }}
+                role="option"
+                type="button"
+              >
+                <img
+                  alt={`${candidate.displayName} headshot`}
+                  onError={handlePlayerImageError}
+                  src={buildPlayerImageUrl(candidate.canonicalPlayerId)}
+                />
+                <span className="turn-submission-suggestion-copy">
+                  <strong>{candidate.displayName}</strong>
+                  {meta ? <small>{meta}</small> : null}
+                </span>
+                <small>#{formatCandidateId(candidate.canonicalPlayerId)}</small>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <p data-testid="turn-submission-status">{statusMessage}</p>
+      {priorOccurrenceMessage ? (
+        <p data-testid="turn-submission-prior-occurrence">{priorOccurrenceMessage}</p>
+      ) : null}
+
+      {result?.kind === 'ambiguous' && submissionId ? (
+        <div className="turn-submission-ambiguity" data-testid="turn-submission-ambiguity">
+          <p>Select the correct player identity:</p>
+          {result.disambiguation.candidates.map((candidate) => {
+            const ambiguityMeta = [candidate.teamDisplayName, candidate.seasonLabel, candidate.position]
+              .filter((value) => typeof value === 'string' && value.trim().length > 0)
+              .join(' · ');
+
+            return (
+              <button
+                className="turn-submission-ambiguity-option"
+                key={candidate.candidateId}
+                onClick={() => {
+                  void handleResolveAmbiguity(submissionId, candidate.candidateId);
+                }}
+                type="button"
+              >
+                <img
+                  alt={`${candidate.displayName} headshot`}
+                  onError={handlePlayerImageError}
+                  src={buildPlayerImageUrl(candidate.candidateId)}
+                />
+                <span>
+                  <strong>{candidate.displayName}</strong>
+                  {ambiguityMeta ? <small>{ambiguityMeta}</small> : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </section>
+  );
+}

@@ -1,5 +1,13 @@
-/* Purpose: Orchestrate authoritative UC-35 identity resolution, evidence checks, outcomes, and audit state. */
+/* Purpose: Orchestrate authoritative UC-35/UC-06 identity resolution, validation, and turn-state outcomes. */
 import { ApiError } from '../../api/error-handler.js';
+import {
+  TURN_NEXT_STEP_CLASS,
+  TURN_REASON_CATEGORY,
+  TURN_REASON_CODE,
+  createRejectedTurnResponse,
+  createTurnValidationError,
+  createUnavailableTurnResponse
+} from '../../api/errors/turnSubmissionErrors.js';
 
 function buildAcceptedEvent({
   canonicalPlayerId,
@@ -7,35 +15,32 @@ function buildAcceptedEvent({
   connectionMetadata,
   participantId,
   responseBody,
-  submissionId
+  submissionId,
+  turnAdvanced
 }) {
   return {
     canonicalPlayerId,
     connectionExplanation,
     connectionMetadata,
     evidenceSummary: { ...responseBody.evidenceSummary },
+    nextParticipantId: responseBody.nextParticipantId ?? null,
     participantId,
     stateChanged: true,
     submissionId,
-    turnAdvanced: true,
+    turnAdvanced,
     validationStatus: 'accepted'
   };
 }
 
-function buildRejectedEvent({ canonicalPlayerId, participantId, submissionId }) {
+function buildRejectedEvent({ canonicalPlayerId, errors, participantId, submissionId, validationStatus }) {
   return {
     canonicalPlayerId,
-    errors: [
-      {
-        message: 'No qualifying NHL teammate overlap was found. Submit a different player name.',
-        reasonCode: 'no_qualifying_teammate_overlap'
-      }
-    ],
+    errors,
     participantId,
     stateChanged: false,
     submissionId,
     turnAdvanced: false,
-    validationStatus: 'rejected'
+    validationStatus
   };
 }
 
@@ -62,8 +67,9 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
 }
 
 /**
- * Create the UC-35 connection-validation orchestration service.
+ * Create the UC-35/UC-06 connection-validation orchestration service.
  * @param {{
+ *   chainService?: { createEntry: (options: Record<string, unknown>) => { entryId: string } },
  *   clock: { now: () => Date },
  *   connectionExplanationChannel?: { publishAcceptedConnectionExplanation: ({ matchId: string, payload: Record<string, unknown> }) => unknown },
  *   connectionExplanationService?: { recordAcceptedConnectionExplanation: (options: Record<string, unknown>) => Record<string, unknown> | null },
@@ -73,11 +79,36 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  *   matchRuntimeService: ReturnType<import('./matchRuntimeService.js').createMatchRuntimeService>,
  *   nhlEvidenceLookupService: ReturnType<import('./nhlEvidenceLookupService.js').createNhlEvidenceLookupService>,
  *   playerIdentityResolutionService: ReturnType<import('./playerIdentityResolutionService.js').createPlayerIdentityResolutionService>,
+ *   teammateValidationService?: { findTeammateEvidence: (options: { currentPlayerId: string, submittedCanonicalPlayerId: string }) => { qualifyingCandidates: Array<Record<string, unknown>> } },
+ *   turnAvailabilityService?: {
+ *     buildRetryContext: () => Record<string, unknown>,
+ *     clearUnavailable: (matchId: string, occurredAt: string) => void,
+ *     markUnavailable: (matchId: string, occurredAt: string) => void,
+ *     shouldBlock: (matchId: string) => boolean
+ *   },
+ *   turnDuplicateService?: { findDuplicate: (options: { canonicalPlayerId: string, chainPlayerIds: string[] }) => null | { priorChainEntryId: string, priorOrderIndex: number } },
+ *   turnInputService?: {
+ *     createAmbiguousDisambiguationPayload: (options: Record<string, unknown>) => { candidates: Array<Record<string, unknown>>, expiresAt: string },
+ *     resolveCandidateFromDisambiguation: (options: { candidateId: string, disambiguation: Record<string, unknown> }) => Record<string, unknown> | null,
+ *     validateSubmittedPlayerText: (submittedPlayerText: string) => { error: Record<string, unknown> | null, isValid: boolean, normalizedText: string }
+ *   },
+ *   turnChannel?: {
+ *     publishTurnAdvance: ({ matchId: string, payload: Record<string, unknown> }) => unknown,
+ *     publishTurnState: ({ matchId: string, payload: Record<string, unknown> }) => unknown,
+ *     publishValidationResult: ({ matchId: string, payload: Record<string, unknown> }) => unknown
+ *   },
  *   validationEvidenceService: ReturnType<import('./validationEvidenceService.js').createValidationEvidenceService>,
  *   validationLatencyMetricsService: ReturnType<import('./validationLatencyMetricsService.js').createValidationLatencyMetricsService>
  * }} options
  */
 export function createConnectionValidationService({
+  chainService = {
+    createEntry() {
+      return {
+        entryId: null
+      };
+    }
+  },
   clock,
   connectionExplanationChannel = {
     publishAcceptedConnectionExplanation() {
@@ -103,14 +134,108 @@ export function createConnectionValidationService({
   matchRuntimeService,
   nhlEvidenceLookupService,
   playerIdentityResolutionService,
+  teammateValidationService = {
+    findTeammateEvidence({ currentPlayerId, submittedCanonicalPlayerId }) {
+      return nhlEvidenceLookupService.lookupEvidence({
+        currentPlayerId,
+        submittedCanonicalPlayerId
+      });
+    }
+  },
+  turnAvailabilityService = {
+    buildRetryContext() {
+      return {
+        reasonCode: TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE,
+        retryMode: 'auto_retry_then_manual',
+        stateExpectation: 'match_progress_unchanged'
+      };
+    },
+    clearUnavailable() {},
+    markUnavailable() {},
+    shouldBlock() {
+      return false;
+    }
+  },
+  turnDuplicateService = {
+    findDuplicate() {
+      return null;
+    }
+  },
+  turnInputService = {
+    createAmbiguousDisambiguationPayload({ candidates, resolvedAt }) {
+      return {
+        candidates: candidates ?? [],
+        expiresAt: new Date(Date.parse(resolvedAt) + 60_000).toISOString()
+      };
+    },
+    resolveCandidateFromDisambiguation({ candidateId, disambiguation }) {
+      return (disambiguation?.candidates ?? []).find(
+        (candidate) => candidate.candidateId === candidateId
+      ) ?? null;
+    },
+    validateSubmittedPlayerText(submittedPlayerText) {
+      return {
+        error: null,
+        isValid: true,
+        normalizedText: submittedPlayerText
+      };
+    }
+  },
+  turnChannel = {
+    publishTurnAdvance() {},
+    publishTurnState() {},
+    publishValidationResult() {}
+  },
   validationEvidenceService,
   validationLatencyMetricsService
 }) {
-  function createDisambiguationPayload(resolutionResult) {
+  function createLegacyNoEvidenceBody({ canonicalPlayerId, submissionId }) {
+    const errors = [
+      createTurnValidationError({
+        canonicalPlayerId,
+        message: 'No qualifying NHL teammate overlap was found. Submit a different player name.',
+        nextStep: 'Submit a different player name.',
+        nextStepClass: TURN_NEXT_STEP_CLASS.CHOOSE_DIFFERENT_PLAYER,
+        reasonCategory: TURN_REASON_CATEGORY.INVALID_CONNECTION,
+        reasonCode: TURN_REASON_CODE.NO_QUALIFYING_TEAMMATE_OVERLAP
+      })
+    ];
+
     return {
-      candidates: resolutionResult.candidates ?? [],
-      expiresAt: new Date(Date.parse(resolutionResult.resolvedAt) + 60_000).toISOString()
+      canonicalPlayerId,
+      errors,
+      message: errors[0].message,
+      reasonCode: TURN_REASON_CODE.NO_QUALIFYING_TEAMMATE_OVERLAP,
+      stateChanged: false,
+      submissionId,
+      timerBehavior: 'running_unchanged',
+      turnAdvanced: false,
+      validationStatus: 'rejected_no_evidence'
     };
+  }
+
+  function publishTurnStateAndAdvance({ matchId, snapshotAfter }) {
+    const latestMatch = matchRuntimeService.getMatch(matchId);
+    if (!latestMatch) {
+      return;
+    }
+
+    turnChannel.publishTurnState({
+      matchId,
+      payload: {
+        currentParticipantId: latestMatch.activeTurnParticipantId,
+        mostRecentPlayer: latestMatch.currentPlayerId,
+        timerRemainingSeconds: 30
+      }
+    });
+    turnChannel.publishTurnAdvance({
+      matchId,
+      payload: {
+        nextParticipantId: snapshotAfter.nextParticipantId ?? null,
+        paused: snapshotAfter.paused,
+        skippedParticipantIds: snapshotAfter.skippedParticipantIds
+      }
+    });
   }
 
   function finalizeAndPublish({
@@ -135,9 +260,352 @@ export function createConnectionValidationService({
         matchId,
         payload: eventPayload
       });
+      turnChannel.publishValidationResult({
+        matchId,
+        payload: eventPayload
+      });
+    }
+
+    if (snapshotAfter && outcome === 'accepted') {
+      publishTurnStateAndAdvance({
+        matchId,
+        snapshotAfter
+      });
     }
 
     return finalizedSubmission.response;
+  }
+
+  function rejectNoEvidence({ canonicalPlayerId, matchId, participantId, receivedAt, submissionId }) {
+    const validatedAt = clock.now().toISOString();
+    const response = {
+      body: createLegacyNoEvidenceBody({
+        canonicalPlayerId,
+        submissionId
+      }),
+      status: 409
+    };
+    const eventPayload = buildRejectedEvent({
+      canonicalPlayerId,
+      errors: response.body.errors,
+      participantId,
+      submissionId,
+      validationStatus: 'rejected'
+    });
+    validationLatencyMetricsService.recordOutcome({
+      outcome: 'rejected_no_evidence',
+      receivedAt,
+      submissionId,
+      validatedAt
+    });
+
+    return finalizeAndPublish({
+      eventPayload,
+      matchId,
+      outcome: 'rejected_no_evidence',
+      response,
+      submissionId
+    });
+  }
+
+  function rejectDuplicate({ canonicalPlayerId, duplicate, matchId, participantId, submissionId }) {
+    const errors = [
+      createTurnValidationError({
+        canonicalPlayerId,
+        message: 'That player already appears in the chain. Choose a different teammate.',
+        nextStep: 'Choose a different player who is not already in the chain.',
+        nextStepClass: TURN_NEXT_STEP_CLASS.CHOOSE_DIFFERENT_PLAYER,
+        priorChainEntryId: duplicate.priorChainEntryId,
+        priorOrderIndex: duplicate.priorOrderIndex,
+        reasonCategory: TURN_REASON_CATEGORY.DUPLICATE_SUBMISSION,
+        reasonCode: TURN_REASON_CODE.DUPLICATE_PLAYER_IN_CHAIN
+      })
+    ];
+    const response = createRejectedTurnResponse({
+      errors,
+      submissionId
+    });
+    const eventPayload = buildRejectedEvent({
+      canonicalPlayerId,
+      errors,
+      participantId,
+      submissionId,
+      validationStatus: 'rejected'
+    });
+
+    return finalizeAndPublish({
+      eventPayload,
+      matchId,
+      outcome: 'rejected',
+      response,
+      submissionId
+    });
+  }
+
+  function rejectUnavailable({ matchId, participantId, submissionId }) {
+    const occurredAt = clock.now().toISOString();
+    turnAvailabilityService.markUnavailable(matchId, occurredAt);
+
+    const retryContext = turnAvailabilityService.buildRetryContext();
+    const response = createUnavailableTurnResponse({
+      retryContext,
+      submissionId
+    });
+    response.body.message =
+      'NHL validation is temporarily unavailable. Match progress is unchanged and you can resubmit once service recovers.';
+    response.body.reasonCode = TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE;
+
+    const eventPayload = buildUnavailableEvent({
+      participantId,
+      retryContext,
+      submissionId
+    });
+
+    return finalizeAndPublish({
+      eventPayload,
+      matchId,
+      outcome: 'validation_unavailable',
+      response,
+      submissionId
+    });
+  }
+
+  function acceptSubmission({
+    canonicalPlayerId,
+    lookupResult,
+    match,
+    matchId,
+    participantId,
+    receivedAt,
+    submissionId,
+    turnId
+  }) {
+    const evidenceReference = validationEvidenceService.recordAcceptedEvidence({
+      acceptedPlayerId: canonicalPlayerId,
+      currentPlayerId: match.currentPlayerId,
+      qualifyingCandidates: lookupResult.qualifyingCandidates,
+      submissionId
+    });
+    const validatedAt = clock.now().toISOString();
+    const snapshotAfter = matchRuntimeService.updateAcceptedMatchState({
+      acceptedPlayerId: canonicalPlayerId,
+      evaluatedAt: validatedAt,
+      matchId
+    });
+    const chainEntry = chainService.createEntry({
+      acceptedAt: validatedAt,
+      canonicalPlayerId,
+      match,
+      participantId
+    });
+    const connectionMetadata = connectionMetadataService.recordAcceptedConnectionMetadata({
+      acceptedPlayerId: canonicalPlayerId,
+      evidenceReference,
+      matchId,
+      qualifyingCandidates: lookupResult.qualifyingCandidates,
+      submissionId,
+      turnId,
+      validatedAt
+    });
+    const connectionExplanation = connectionExplanationService.recordAcceptedConnectionExplanation({
+      acceptedPlayerId: canonicalPlayerId,
+      connectionMetadata,
+      evidenceReference,
+      matchId,
+      qualifyingCandidates: lookupResult.qualifyingCandidates,
+      submissionId,
+      turnId,
+      validatedAt
+    });
+    const turnAdvanced = snapshotAfter.paused !== true;
+    const response = {
+      body: {
+        canonicalPlayerId,
+        chainEntryId: chainEntry.entryId,
+        connectionExplanation,
+        connectionMetadata,
+        evidenceSummary: {
+          evidenceSource: evidenceReference.evidenceSource,
+          gameType: evidenceReference.gameType,
+          seasonLabel: evidenceReference.seasonLabel,
+          teamDisplayName: evidenceReference.teamDisplayName,
+          teamId: evidenceReference.teamId
+        },
+        nextParticipantId: snapshotAfter.nextParticipantId ?? null,
+        stateChanged: true,
+        submissionId,
+        turnAdvanced,
+        validationStatus: 'accepted'
+      },
+      status: 202
+    };
+    const eventPayload = buildAcceptedEvent({
+      canonicalPlayerId,
+      connectionExplanation,
+      connectionMetadata,
+      participantId,
+      responseBody: response.body,
+      submissionId,
+      turnAdvanced
+    });
+    if (connectionMetadata) {
+      connectionMetadataChannel.publishAcceptedConnectionMetadata({
+        matchId,
+        payload: connectionMetadata
+      });
+    }
+    if (connectionExplanation) {
+      connectionExplanationChannel.publishAcceptedConnectionExplanation({
+        matchId,
+        payload: connectionExplanation
+      });
+    }
+    turnAvailabilityService.clearUnavailable(matchId, validatedAt);
+    validationLatencyMetricsService.recordOutcome({
+      outcome: 'accepted',
+      receivedAt,
+      submissionId,
+      validatedAt
+    });
+
+    return finalizeAndPublish({
+      eventPayload,
+      matchId,
+      outcome: 'accepted',
+      response,
+      snapshotAfter,
+      submissionId
+    });
+  }
+
+  function validateCanonicalPlayer({
+    canonicalPlayerId,
+    match,
+    matchId,
+    participantId,
+    receivedAt,
+    submissionId,
+    turnId
+  }) {
+    const duplicate = turnDuplicateService.findDuplicate({
+      canonicalPlayerId,
+      chainPlayerIds: match.chainPlayerIds
+    });
+    if (duplicate) {
+      return rejectDuplicate({
+        canonicalPlayerId,
+        duplicate,
+        matchId,
+        participantId,
+        submissionId
+      });
+    }
+
+    try {
+      const lookupResult = teammateValidationService.findTeammateEvidence({
+        currentPlayerId: match.currentPlayerId,
+        submittedCanonicalPlayerId: canonicalPlayerId
+      });
+
+      if (lookupResult.qualifyingCandidates.length === 0) {
+        return rejectNoEvidence({
+          canonicalPlayerId,
+          matchId,
+          participantId,
+          receivedAt,
+          submissionId
+        });
+      }
+
+      return acceptSubmission({
+        canonicalPlayerId,
+        lookupResult,
+        match,
+        matchId,
+        participantId,
+        receivedAt,
+        submissionId,
+        turnId
+      });
+    } catch (error) {
+      if (
+        !(error instanceof ApiError) ||
+        error.errorCode !== TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE
+      ) {
+        throw error;
+      }
+
+      return rejectUnavailable({
+        matchId,
+        participantId,
+        submissionId
+      });
+    }
+  }
+
+  function resolveIdentityAndValidate({
+    match,
+    matchId,
+    participantId,
+    receivedAt,
+    submissionId,
+    submittedPlayerText,
+    turnId
+  }) {
+    const resolutionResult = playerIdentityResolutionService.resolvePlayerIdentity({
+      currentPlayerId: match.currentPlayerId,
+      occurredAt: receivedAt,
+      submittedPlayerText
+    });
+
+    if (resolutionResult.resolutionStatus === 'ambiguous_blocked') {
+      const response = {
+        body: {
+          disambiguation: turnInputService.createAmbiguousDisambiguationPayload({
+            candidates: resolutionResult.candidates,
+            resolvedAt: resolutionResult.resolvedAt
+          }),
+          stateChanged: false,
+          submissionId,
+          turnAdvanced: false,
+          validationStatus: 'ambiguous'
+        },
+        status: 200
+      };
+      const eventPayload = buildAmbiguousEvent({
+        disambiguation: response.body.disambiguation,
+        participantId,
+        submissionId
+      });
+
+      return finalizeAndPublish({
+        eventPayload,
+        matchId,
+        outcome: 'blocked_ambiguous_identity',
+        response,
+        submissionId
+      });
+    }
+
+    if (resolutionResult.resolutionStatus === 'not_found') {
+      return rejectNoEvidence({
+        canonicalPlayerId: null,
+        matchId,
+        participantId,
+        receivedAt,
+        submissionId
+      });
+    }
+
+    return validateCanonicalPlayer({
+      canonicalPlayerId: resolutionResult.canonicalPlayerId,
+      match,
+      matchId,
+      participantId,
+      receivedAt,
+      submissionId,
+      turnId
+    });
   }
 
   return {
@@ -181,6 +649,70 @@ export function createConnectionValidationService({
         status: 200
       };
     },
+    resolveAmbiguousSubmission({ candidateId, matchId, participantId, submissionId }) {
+      const existingSubmission = matchRuntimeService.getSubmission(matchId, submissionId);
+      if (!existingSubmission) {
+        throw new ApiError({
+          errorCode: 'submission_not_found',
+          message: `No submission exists for ${submissionId}.`,
+          status: 404
+        });
+      }
+
+      if (existingSubmission.outcome !== 'blocked_ambiguous_identity') {
+        return existingSubmission.response;
+      }
+
+      const match = matchRuntimeService.assertSubmissionContext({
+        matchId,
+        participantId,
+        turnId: existingSubmission.turnId
+      });
+      const selectedCandidate = turnInputService.resolveCandidateFromDisambiguation({
+        candidateId,
+        disambiguation: existingSubmission.response?.body?.disambiguation
+      });
+
+      if (!selectedCandidate) {
+        const response = createRejectedTurnResponse({
+          errors: [
+            createTurnValidationError({
+              message: 'Select one disambiguation candidate before continuing validation.',
+              nextStep: 'Select one player option from the disambiguation list.',
+              nextStepClass: TURN_NEXT_STEP_CLASS.CORRECT_INPUT,
+              reasonCategory: TURN_REASON_CATEGORY.RULE_VIOLATION,
+              reasonCode: TURN_REASON_CODE.AMBIGUOUS_PLAYER_NAME
+            })
+          ],
+          submissionId,
+          status: 422
+        });
+
+        return finalizeAndPublish({
+          eventPayload: buildRejectedEvent({
+            canonicalPlayerId: null,
+            errors: response.body.errors,
+            participantId,
+            submissionId,
+            validationStatus: 'rejected'
+          }),
+          matchId,
+          outcome: 'rejected',
+          response,
+          submissionId
+        });
+      }
+
+      return validateCanonicalPlayer({
+        canonicalPlayerId: selectedCandidate.candidateId,
+        match,
+        matchId,
+        participantId,
+        receivedAt: existingSubmission.receivedAt,
+        submissionId,
+        turnId: existingSubmission.turnId
+      });
+    },
     submitConnection({ matchId, participantId, submissionId, submittedPlayerText, turnId }) {
       const existingSubmission = matchRuntimeService.getSubmission(matchId, submissionId);
       if (existingSubmission?.response) {
@@ -193,250 +725,56 @@ export function createConnectionValidationService({
         turnId
       });
       const receivedAt = clock.now().toISOString();
+      const inputValidation = turnInputService.validateSubmittedPlayerText(submittedPlayerText);
+
       matchRuntimeService.registerSubmission({
         matchId,
         participantId,
         receivedAt,
         submissionId,
-        submittedPlayerText,
+        submittedPlayerText: inputValidation.normalizedText,
         turnId
       });
 
-      const resolutionResult = playerIdentityResolutionService.resolvePlayerIdentity({
-        currentPlayerId: match.currentPlayerId,
-        occurredAt: receivedAt,
-        submittedPlayerText
-      });
-
-      if (resolutionResult.resolutionStatus === 'ambiguous_blocked') {
-        const response = {
-          body: {
-            disambiguation: createDisambiguationPayload(resolutionResult),
-            stateChanged: false,
-            submissionId,
-            turnAdvanced: false,
-            validationStatus: 'ambiguous'
-          },
-          status: 200
-        };
-        const eventPayload = buildAmbiguousEvent({
-          disambiguation: response.body.disambiguation,
-          participantId,
-          submissionId
+      if (!inputValidation.isValid) {
+        const response = createRejectedTurnResponse({
+          errors: [inputValidation.error],
+          submissionId,
+          status: 422
         });
 
         return finalizeAndPublish({
-          eventPayload,
-          matchId,
-          outcome: 'blocked_ambiguous_identity',
-          response,
-          submissionId
-        });
-      }
-
-      if (resolutionResult.resolutionStatus === 'not_found') {
-        const validatedAt = clock.now().toISOString();
-        const response = {
-          body: {
+          eventPayload: buildRejectedEvent({
             canonicalPlayerId: null,
-            message:
-              'No qualifying NHL teammate overlap was found. Submit a different player name.',
-            reasonCode: 'no_qualifying_teammate_overlap',
-            stateChanged: false,
-            submissionId,
-            turnAdvanced: false,
-            validationStatus: 'rejected_no_evidence'
-          },
-          status: 409
-        };
-        const eventPayload = buildRejectedEvent({
-          canonicalPlayerId: null,
-          participantId,
-          submissionId
-        });
-        validationLatencyMetricsService.recordOutcome({
-          outcome: 'rejected_no_evidence',
-          receivedAt,
-          submissionId,
-          validatedAt
-        });
-
-        return finalizeAndPublish({
-          eventPayload,
-          matchId,
-          outcome: 'rejected_no_evidence',
-          response,
-          submissionId
-        });
-      }
-
-      try {
-        const lookupResult = nhlEvidenceLookupService.lookupEvidence({
-          currentPlayerId: match.currentPlayerId,
-          submittedCanonicalPlayerId: resolutionResult.canonicalPlayerId
-        });
-
-        if (lookupResult.qualifyingCandidates.length === 0) {
-          const validatedAt = clock.now().toISOString();
-          const response = {
-            body: {
-              canonicalPlayerId: resolutionResult.canonicalPlayerId,
-              message:
-                'No qualifying NHL teammate overlap was found. Submit a different player name.',
-              reasonCode: 'no_qualifying_teammate_overlap',
-              stateChanged: false,
-              submissionId,
-              turnAdvanced: false,
-              validationStatus: 'rejected_no_evidence'
-            },
-            status: 409
-          };
-          const eventPayload = buildRejectedEvent({
-            canonicalPlayerId: resolutionResult.canonicalPlayerId,
+            errors: response.body.errors,
             participantId,
-            submissionId
-          });
-          validationLatencyMetricsService.recordOutcome({
-            outcome: 'rejected_no_evidence',
-            receivedAt,
             submissionId,
-            validatedAt
-          });
-
-          return finalizeAndPublish({
-            eventPayload,
-            matchId,
-            outcome: 'rejected_no_evidence',
-            response,
-            submissionId
-          });
-        }
-
-        const evidenceReference = validationEvidenceService.recordAcceptedEvidence({
-          acceptedPlayerId: resolutionResult.canonicalPlayerId,
-          currentPlayerId: match.currentPlayerId,
-          qualifyingCandidates: lookupResult.qualifyingCandidates,
-          submissionId
-        });
-        const validatedAt = clock.now().toISOString();
-        const snapshotAfter = matchRuntimeService.updateAcceptedMatchState({
-          acceptedPlayerId: resolutionResult.canonicalPlayerId,
-          evaluatedAt: validatedAt,
-          matchId
-        });
-        const connectionMetadata =
-          connectionMetadataService.recordAcceptedConnectionMetadata({
-            acceptedPlayerId: resolutionResult.canonicalPlayerId,
-            evidenceReference,
-            matchId,
-            qualifyingCandidates: lookupResult.qualifyingCandidates,
-            submissionId,
-            turnId,
-            validatedAt
-          });
-        const connectionExplanation =
-          connectionExplanationService.recordAcceptedConnectionExplanation({
-            acceptedPlayerId: resolutionResult.canonicalPlayerId,
-            connectionMetadata,
-            evidenceReference,
-            matchId,
-            qualifyingCandidates: lookupResult.qualifyingCandidates,
-            submissionId,
-            turnId,
-            validatedAt
-          });
-        const response = {
-          body: {
-            canonicalPlayerId: resolutionResult.canonicalPlayerId,
-            connectionExplanation,
-            connectionMetadata,
-            evidenceSummary: {
-              evidenceSource: evidenceReference.evidenceSource,
-              gameType: evidenceReference.gameType,
-              seasonLabel: evidenceReference.seasonLabel,
-              teamDisplayName: evidenceReference.teamDisplayName,
-              teamId: evidenceReference.teamId
-            },
-            stateChanged: true,
-            submissionId,
-            turnAdvanced: true,
-            validationStatus: 'accepted'
-          },
-          status: 202
-        };
-        const eventPayload = buildAcceptedEvent({
-          canonicalPlayerId: resolutionResult.canonicalPlayerId,
-          connectionExplanation,
-          connectionMetadata,
-          participantId,
-          responseBody: response.body,
-          submissionId
-        });
-        if (connectionMetadata) {
-          connectionMetadataChannel.publishAcceptedConnectionMetadata({
-            matchId,
-            payload: connectionMetadata
-          });
-        }
-        if (connectionExplanation) {
-          connectionExplanationChannel.publishAcceptedConnectionExplanation({
-            matchId,
-            payload: connectionExplanation
-          });
-        }
-        validationLatencyMetricsService.recordOutcome({
-          outcome: 'accepted',
-          receivedAt,
-          submissionId,
-          validatedAt
-        });
-
-        return finalizeAndPublish({
-          eventPayload,
+            validationStatus: 'rejected'
+          }),
           matchId,
-          outcome: 'accepted',
-          response,
-          snapshotAfter,
-          submissionId
-        });
-      } catch (error) {
-        if (
-          !(error instanceof ApiError) ||
-          error.errorCode !== 'nhl_validation_temporarily_unavailable'
-        ) {
-          throw error;
-        }
-
-        const response = {
-          body: {
-            message:
-              'NHL validation is temporarily unavailable. Match progress is unchanged and you can resubmit once service recovers.',
-            reasonCode: 'nhl_validation_temporarily_unavailable',
-            retryContext: {
-              retryMode: 'auto_retry_then_manual',
-              stateExpectation: 'match_progress_unchanged'
-            },
-            stateChanged: false,
-            submissionId,
-            turnAdvanced: false,
-            validationStatus: 'validation_unavailable'
-          },
-          status: 503
-        };
-        const eventPayload = buildUnavailableEvent({
-          participantId,
-          retryContext: response.body.retryContext,
-          submissionId
-        });
-
-        return finalizeAndPublish({
-          eventPayload,
-          matchId,
-          outcome: 'validation_unavailable',
+          outcome: 'rejected',
           response,
           submissionId
         });
       }
+
+      if (turnAvailabilityService.shouldBlock(matchId)) {
+        return rejectUnavailable({
+          matchId,
+          participantId,
+          submissionId
+        });
+      }
+
+      return resolveIdentityAndValidate({
+        match,
+        matchId,
+        participantId,
+        receivedAt,
+        submissionId,
+        submittedPlayerText: inputValidation.normalizedText,
+        turnId
+      });
     }
   };
 }

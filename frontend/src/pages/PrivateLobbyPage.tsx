@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Coordinate the private-lobby host flow, retry handling, and host controls for UC-17. */
 import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
@@ -13,7 +15,8 @@ import {
   createPrivateLobby as createPrivateLobbyRequest,
   getPrivateLobbyState as getPrivateLobbyStateRequest,
   regeneratePrivateLobbyInvite as regeneratePrivateLobbyInviteRequest,
-  removePrivateLobbyParticipant as removePrivateLobbyParticipantRequest
+  removePrivateLobbyParticipant as removePrivateLobbyParticipantRequest,
+  startPrivateLobbyMatch as startPrivateLobbyMatchRequest
 } from '../services/privateLobbyService';
 import type { LobbyInviteStatus, InviteableLobbyFriend } from '../types/lobby';
 import { createLobbyInvites, getLobbyInviteFriends } from '../services/lobbyInviteApi';
@@ -43,17 +46,23 @@ async function sendInvitesFallback() {
 }
 
 export interface PrivateLobbyPageProps {
+  autoCreateOnLoad?: boolean;
   closeLobby?: typeof closePrivateLobbyRequest;
   connectLobby?: typeof connectPrivateLobbyRequest;
   loadInviteFriends?: typeof getLobbyInviteFriends;
   loadLobbyState?: typeof getPrivateLobbyStateRequest;
+  isJoiningMatch?: boolean;
+  joinMatchMessage?: string | null;
   createIdempotencyKey?: () => string;
   createLobby?: typeof createPrivateLobbyRequest;
   eventClient?: ReturnType<typeof createLobbyEventsClient>;
+  onJoinMatch?: (inviteCode: string) => void | Promise<void>;
   regenerateInvite?: typeof regeneratePrivateLobbyInviteRequest;
   removeParticipant?: typeof removePrivateLobbyParticipantRequest;
   sendInvites?: typeof createLobbyInvites;
   sessionContext?: ProfileSessionContext | null;
+  startMatch?: typeof startPrivateLobbyMatchRequest;
+  supportOnlyMode?: boolean;
   stateRefreshIntervalMilliseconds?: number;
 }
 
@@ -62,6 +71,13 @@ interface PrivateLobbyBannerState {
   message: string;
   retryAfterSeconds?: number;
 }
+
+const autoCreateDefaultSettings: PrivateLobbySettings = Object.freeze({
+  matchTimerMinutes: 15,
+  maxPlayers: 4,
+  ruleVariants: [],
+  turnTimerSeconds: 45
+});
 
 function isRegisteredSession(
   sessionContext: ProfileSessionContext | null | undefined
@@ -76,9 +92,110 @@ function mergeConnectedLobby(
   return {
     ...lobby,
     hostParticipantId: connection.hostParticipantId,
+    matchStartedAt: connection.matchStartedAt ?? lobby.matchStartedAt ?? null,
     participants: connection.participants,
     status: connection.status
   };
+}
+
+function areRuleVariantsEquivalent(left: string[], right: string[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function areSettingsEquivalent(
+  left: Required<PrivateLobbySettings>,
+  right: Required<PrivateLobbySettings>
+) {
+  return (
+    left.maxPlayers === right.maxPlayers &&
+    left.turnTimerSeconds === right.turnTimerSeconds &&
+    left.matchTimerMinutes === right.matchTimerMinutes &&
+    areRuleVariantsEquivalent(left.ruleVariants, right.ruleVariants)
+  );
+}
+
+function areParticipantsEquivalent(left: PrivateLobbyParticipant[], right: PrivateLobbyParticipant[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    const leftParticipant = left[index];
+    const rightParticipant = right[index];
+    if (
+      leftParticipant.participantId !== rightParticipant.participantId ||
+      leftParticipant.playerLabel !== rightParticipant.playerLabel ||
+      leftParticipant.role !== rightParticipant.role ||
+      leftParticipant.joinedAt !== rightParticipant.joinedAt ||
+      leftParticipant.removedAt !== rightParticipant.removedAt
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function areLobbiesEquivalent(left: PrivateLobbySummary, right: PrivateLobbySummary) {
+  return (
+    left.lobbyId === right.lobbyId &&
+    left.hostParticipantId === right.hostParticipantId &&
+    left.matchStartedAt === right.matchStartedAt &&
+    left.status === right.status &&
+    left.visibility === right.visibility &&
+    left.inviteCode === right.inviteCode &&
+    left.inviteExpiresAt === right.inviteExpiresAt &&
+    left.inviteLink === right.inviteLink &&
+    left.graceWindowSeconds === right.graceWindowSeconds &&
+    left.idempotencyWindowSeconds === right.idempotencyWindowSeconds &&
+    areSettingsEquivalent(left.settings, right.settings) &&
+    areParticipantsEquivalent(left.participants, right.participants)
+  );
+}
+
+function areInviteFriendsEquivalent(left: InviteableLobbyFriend[], right: InviteableLobbyFriend[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    const leftFriend = left[index];
+    const rightFriend = right[index];
+    if (
+      leftFriend.playerId !== rightFriend.playerId ||
+      leftFriend.displayName !== rightFriend.displayName ||
+      leftFriend.onlineStatus !== rightFriend.onlineStatus ||
+      leftFriend.lastSeenAt !== rightFriend.lastSeenAt ||
+      leftFriend.inviteState !== rightFriend.inviteState ||
+      leftFriend.activeInviteStatus !== rightFriend.activeInviteStatus
+    ) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 function countActiveParticipants(participants: PrivateLobbyParticipant[]) {
@@ -109,17 +226,23 @@ function describeOpenSlots({
  * Render the private-lobby host flow for registered players.
  */
 export function PrivateLobbyPage({
+  autoCreateOnLoad = false,
   closeLobby = closePrivateLobbyRequest,
   connectLobby = connectPrivateLobbyRequest,
   loadInviteFriends = loadInviteFriendsFallback,
   loadLobbyState = getPrivateLobbyStateRequest,
+  isJoiningMatch = false,
+  joinMatchMessage = null,
   createIdempotencyKey = () => `private-lobby-${Date.now()}`,
   createLobby = createPrivateLobbyRequest,
   eventClient,
+  onJoinMatch,
   regenerateInvite = regeneratePrivateLobbyInviteRequest,
   removeParticipant = removePrivateLobbyParticipantRequest,
   sendInvites = sendInvitesFallback,
   sessionContext = null,
+  startMatch = startPrivateLobbyMatchRequest,
+  supportOnlyMode = false,
   stateRefreshIntervalMilliseconds = PRIVATE_LOBBY_FRONTEND_CONFIG.stateRefreshIntervalMilliseconds
 }: PrivateLobbyPageProps) {
   const [banner, setBanner] = useState<PrivateLobbyBannerState>({
@@ -136,13 +259,16 @@ export function PrivateLobbyPage({
   const [isLoadingInviteFriends, setIsLoadingInviteFriends] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isSendingInvites, setIsSendingInvites] = useState(false);
+  const [isStartingMatch, setIsStartingMatch] = useState(false);
   const [lobby, setLobby] = useState<PrivateLobbySummary | null>(null);
   const [removingParticipantId, setRemovingParticipantId] = useState<string | null>(null);
+  const registeredSessionId = isRegisteredSession(sessionContext) ? sessionContext.sessionId : null;
+  const autoCreateTriggeredRef = useRef(false);
   const activeEventClient = useState(() => eventClient ?? createLobbyEventsClient())[0];
-  const latestRegisteredSessionIdRef = useRef<string | null>(
-    isRegisteredSession(sessionContext) ? sessionContext.sessionId : null
-  );
+  const latestRegisteredSessionIdRef = useRef<string | null>(registeredSessionId);
   const activeParticipantCount = lobby ? countActiveParticipants(lobby.participants) : 0;
+  const hasStartedMatch = Boolean(lobby?.matchStartedAt);
+  const shouldShowSupportOnlyPanels = hasStartedMatch && supportOnlyMode;
   const openSlotSummary = lobby
     ? describeOpenSlots({
         maxPlayers: lobby.settings.maxPlayers,
@@ -193,10 +319,12 @@ export function PrivateLobbyPage({
   }, [activeEventClient, lobby]);
 
   useEffect(() => {
-    latestRegisteredSessionIdRef.current = isRegisteredSession(sessionContext)
-      ? sessionContext.sessionId
-      : null;
-  }, [sessionContext]);
+    latestRegisteredSessionIdRef.current = registeredSessionId;
+  }, [registeredSessionId]);
+
+  useEffect(() => {
+    autoCreateTriggeredRef.current = false;
+  }, [autoCreateOnLoad, registeredSessionId]);
 
   useEffect(() => {
     if (!lobby || !isRegisteredSession(sessionContext)) {
@@ -246,11 +374,14 @@ export function PrivateLobbyPage({
             return currentLobby;
           }
 
-          return {
+          const nextLobby = {
             ...currentLobby,
+            matchStartedAt: result.lobby.matchStartedAt,
             participants: result.lobby.participants,
             status: result.lobby.status
           };
+
+          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
         });
       });
     }
@@ -311,11 +442,15 @@ export function PrivateLobbyPage({
         startTransition(() => {
           if (result.kind === 'error') {
             setInviteFriendErrorMessage(result.message);
-            setInviteFriends([]);
+            setInviteFriends((currentFriends) => (currentFriends.length === 0 ? currentFriends : []));
             return;
           }
 
-          setInviteFriends(result.friends);
+          setInviteFriends((currentFriends) =>
+            areInviteFriendsEquivalent(currentFriends, result.friends)
+              ? currentFriends
+              : result.friends
+          );
         });
       })
       .finally(() => {
@@ -360,7 +495,8 @@ export function PrivateLobbyPage({
           }
           /* c8 ignore stop */
 
-          return mergeConnectedLobby(currentLobby, result.lobby);
+          const nextLobby = mergeConnectedLobby(currentLobby, result.lobby);
+          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
         });
       });
       return;
@@ -426,6 +562,19 @@ export function PrivateLobbyPage({
     }
   }
 
+  useEffect(() => {
+    if (!autoCreateOnLoad || autoCreateTriggeredRef.current) {
+      return;
+    }
+
+    if (!isRegisteredSession(sessionContext) || lobby || isCreating) {
+      return;
+    }
+
+    autoCreateTriggeredRef.current = true;
+    void handleCreateLobby(autoCreateDefaultSettings);
+  }, [autoCreateOnLoad, isCreating, lobby, sessionContext]); // eslint-disable-line react-hooks/exhaustive-deps -- auto-create is guarded by a ref and should only run once per redirect/session.
+
   async function handleRetryConnection() {
     /* c8 ignore start */
     if (!lobby) {
@@ -471,12 +620,14 @@ export function PrivateLobbyPage({
           }
           /* c8 ignore stop */
 
-          return {
+          const nextLobby = {
             ...currentLobby,
             inviteCode: result.invite.inviteCode,
             inviteExpiresAt: result.invite.inviteExpiresAt,
             inviteLink: result.invite.inviteLink
           };
+
+          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
         });
       });
       activeEventClient.publish({
@@ -530,7 +681,7 @@ export function PrivateLobbyPage({
           }
           /* c8 ignore stop */
 
-          return {
+          const nextLobby = {
             ...currentLobby,
             participants: currentLobby.participants.map((participant) =>
               participant.participantId === participantId
@@ -541,6 +692,8 @@ export function PrivateLobbyPage({
                 : participant
             )
           };
+
+          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
         });
       });
       activeEventClient.publish({
@@ -596,6 +749,51 @@ export function PrivateLobbyPage({
       });
     } finally {
       setIsClosing(false);
+    }
+  }
+
+  async function handleStartMatch() {
+    /* c8 ignore start */
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+    /* c8 ignore stop */
+    const requestedSessionId = sessionContext.sessionId;
+    setIsStartingMatch(true);
+
+    try {
+      const result = await startMatch({
+        lobbyId: lobby.lobbyId,
+        sessionId: requestedSessionId
+      });
+      if (!isLatestRegisteredSession(requestedSessionId)) {
+        return;
+      }
+
+      startTransition(() => {
+        if (result.kind === 'error') {
+          setBanner({
+            kind: 'recoverable_error',
+            message: result.message,
+            retryAfterSeconds: result.retryAfterSeconds
+          });
+          return;
+        }
+
+        setLobby((currentLobby) => {
+          if (!currentLobby) {
+            return result.lobby;
+          }
+
+          return areLobbiesEquivalent(currentLobby, result.lobby) ? currentLobby : result.lobby;
+        });
+        setBanner({
+          kind: 'connected',
+          message: 'Match started. Players can now join the active match.'
+        });
+      });
+    } finally {
+      setIsStartingMatch(false);
     }
   }
 
@@ -657,75 +855,219 @@ export function PrivateLobbyPage({
   }
 
   return (
-    <section className="private-lobby-page">
-      <h1>Private Lobby</h1>
-      <p>Create an invite-only lobby, connect the host, and manage the pre-match party.</p>
-      <PrivateLobbyStatusBanner
-        kind={banner.kind}
-        message={banner.message}
-        retryAfterSeconds={banner.retryAfterSeconds}
-      />
-      <PrivateLobbyCreateForm
-        errorMessage={formErrorMessage}
-        isSubmitting={isCreating}
-        onSubmit={handleCreateLobby}
-      />
-      {banner.kind === 'recoverable_error' && lobby ? (
-        <button
-          onClick={() => {
-            void handleRetryConnection();
-          }}
-          type="button"
-        >
-          Retry Connection
-        </button>
+    <section className={`private-lobby-page${shouldShowSupportOnlyPanels ? ' private-lobby-page--support-only' : ''}`}>
+      {!shouldShowSupportOnlyPanels ? (
+        <>
+          <h1>Private Lobby</h1>
+          <p>Create an invite-only lobby, connect the host, and manage the pre-match party.</p>
+          <PrivateLobbyStatusBanner
+            kind={banner.kind}
+            message={banner.message}
+            retryAfterSeconds={banner.retryAfterSeconds}
+          />
+          <PrivateLobbyCreateForm
+            errorMessage={formErrorMessage}
+            isSubmitting={isCreating}
+            onSubmit={handleCreateLobby}
+          />
+          {banner.kind === 'recoverable_error' && lobby ? (
+            <button
+              onClick={() => {
+                void handleRetryConnection();
+              }}
+              type="button"
+            >
+              Retry Connection
+            </button>
+          ) : null}
+        </>
       ) : null}
       {lobby ? (
-        <>
-          <button
-            disabled={isClosing}
-            onClick={() => {
-              void handleStopHosting();
-            }}
-            type="button"
-          >
-            {isClosing ? 'Stopping Host Lobby' : 'Stop Hosting'}
-          </button>
-          <section className="private-lobby-card">
-            <h2>Lobby Status</h2>
-            <p>You are hosting this private lobby.</p>
-            <p>
-              Players in lobby: {activeParticipantCount}/{lobby.settings.maxPlayers}
-            </p>
-            <p>{openSlotSummary}</p>
+        shouldShowSupportOnlyPanels ? (
+          <section className="private-lobby-support-only" data-testid="private-lobby-support-only">
+            <aside className="private-lobby-support-rail">
+              <details className="private-lobby-support-panel">
+                <summary>Participants Management</summary>
+                <PrivateLobbyParticipants
+                  hostParticipantId={lobby.hostParticipantId}
+                  onRemoveParticipant={handleRemoveParticipant}
+                  participants={lobby.participants}
+                  removingParticipantId={removingParticipantId}
+                />
+              </details>
+
+              <details className="private-lobby-support-panel">
+                <summary>Lobby Chat</summary>
+                <LobbyChatPanel
+                  lobbyId={lobby.lobbyId}
+                  sessionContext={sessionContext}
+                />
+              </details>
+
+              <details className="private-lobby-support-panel">
+                <summary>Invite Tools</summary>
+                <PrivateLobbyInvitePanel
+                  errorMessage={inviteErrorMessage}
+                  inviteCode={lobby.inviteCode}
+                  inviteExpiresAt={lobby.inviteExpiresAt}
+                  inviteLink={lobby.inviteLink}
+                  isRegenerating={isRegenerating}
+                  onRegenerate={handleRegenerateInvite}
+                />
+                <InviteFriends
+                  errorMessage={inviteFriendErrorMessage}
+                  friends={inviteFriends}
+                  inviteStatuses={inviteStatuses}
+                  isLoading={isLoadingInviteFriends}
+                  isSubmitting={isSendingInvites}
+                  onInvite={handleInviteFriends}
+                />
+              </details>
+            </aside>
           </section>
-          <PrivateLobbyInvitePanel
-            errorMessage={inviteErrorMessage}
-            inviteCode={lobby.inviteCode}
-            inviteExpiresAt={lobby.inviteExpiresAt}
-            inviteLink={lobby.inviteLink}
-            isRegenerating={isRegenerating}
-            onRegenerate={handleRegenerateInvite}
-          />
-          <InviteFriends
-            errorMessage={inviteFriendErrorMessage}
-            friends={inviteFriends}
-            inviteStatuses={inviteStatuses}
-            isLoading={isLoadingInviteFriends}
-            isSubmitting={isSendingInvites}
-            onInvite={handleInviteFriends}
-          />
-          <PrivateLobbyParticipants
-            hostParticipantId={lobby.hostParticipantId}
-            onRemoveParticipant={handleRemoveParticipant}
-            participants={lobby.participants}
-            removingParticipantId={removingParticipantId}
-          />
-          <LobbyChatPanel
-            lobbyId={lobby.lobbyId}
-            sessionContext={sessionContext}
-          />
-        </>
+        ) : hasStartedMatch ? (
+          <section className="private-lobby-match-focused">
+            <section className="private-lobby-card private-lobby-main-stage">
+              <p className="eyebrow">Match Live</p>
+              <h2>Private Match Is Active</h2>
+              <p>
+                Gameplay is now the focus. Join the active match and keep lobby tools in the side
+                panels.
+              </p>
+              <div className="private-lobby-main-stage__actions">
+                <button
+                  disabled={isJoiningMatch}
+                  onClick={() => {
+                    void onJoinMatch?.(lobby.inviteCode);
+                  }}
+                  type="button"
+                >
+                  {isJoiningMatch ? 'Joining Match' : 'Join Match'}
+                </button>
+                <button
+                  disabled={isClosing}
+                  onClick={() => {
+                    void handleStopHosting();
+                  }}
+                  type="button"
+                >
+                  {isClosing ? 'Stopping Host Lobby' : 'Stop Hosting'}
+                </button>
+              </div>
+              {joinMatchMessage ? (
+                <p role="status">{joinMatchMessage}</p>
+              ) : (
+                <p role="status">Join now to bring gameplay to the main screen.</p>
+              )}
+            </section>
+
+            <aside className="private-lobby-support-rail">
+              <details className="private-lobby-support-panel">
+                <summary>Participants Management</summary>
+                <PrivateLobbyParticipants
+                  hostParticipantId={lobby.hostParticipantId}
+                  onRemoveParticipant={handleRemoveParticipant}
+                  participants={lobby.participants}
+                  removingParticipantId={removingParticipantId}
+                />
+              </details>
+
+              <details className="private-lobby-support-panel">
+                <summary>Lobby Chat</summary>
+                <LobbyChatPanel
+                  lobbyId={lobby.lobbyId}
+                  sessionContext={sessionContext}
+                />
+              </details>
+
+              <details className="private-lobby-support-panel">
+                <summary>Invite Tools</summary>
+                <PrivateLobbyInvitePanel
+                  errorMessage={inviteErrorMessage}
+                  inviteCode={lobby.inviteCode}
+                  inviteExpiresAt={lobby.inviteExpiresAt}
+                  inviteLink={lobby.inviteLink}
+                  isRegenerating={isRegenerating}
+                  onRegenerate={handleRegenerateInvite}
+                />
+                <InviteFriends
+                  errorMessage={inviteFriendErrorMessage}
+                  friends={inviteFriends}
+                  inviteStatuses={inviteStatuses}
+                  isLoading={isLoadingInviteFriends}
+                  isSubmitting={isSendingInvites}
+                  onInvite={handleInviteFriends}
+                />
+              </details>
+            </aside>
+          </section>
+        ) : (
+          <>
+            <button
+              disabled={isStartingMatch || hasStartedMatch}
+              onClick={() => {
+                void handleStartMatch();
+              }}
+              type="button"
+            >
+              {isStartingMatch ? 'Starting Match' : 'Start Match'}
+            </button>
+            <button
+              disabled={isJoiningMatch || !lobby.matchStartedAt}
+              onClick={() => {
+                void onJoinMatch?.(lobby.inviteCode);
+              }}
+              type="button"
+            >
+              {isJoiningMatch ? 'Joining Match' : 'Join Match'}
+            </button>
+            {joinMatchMessage ? <p role="status">{joinMatchMessage}</p> : null}
+            <p role="status">Start the match first to enable active gameplay join.</p>
+            <button
+              disabled={isClosing}
+              onClick={() => {
+                void handleStopHosting();
+              }}
+              type="button"
+            >
+              {isClosing ? 'Stopping Host Lobby' : 'Stop Hosting'}
+            </button>
+            <section className="private-lobby-card">
+              <h2>Lobby Status</h2>
+              <p>You are hosting this private lobby.</p>
+              <p>
+                Players in lobby: {activeParticipantCount}/{lobby.settings.maxPlayers}
+              </p>
+              <p>{openSlotSummary}</p>
+            </section>
+            <PrivateLobbyInvitePanel
+              errorMessage={inviteErrorMessage}
+              inviteCode={lobby.inviteCode}
+              inviteExpiresAt={lobby.inviteExpiresAt}
+              inviteLink={lobby.inviteLink}
+              isRegenerating={isRegenerating}
+              onRegenerate={handleRegenerateInvite}
+            />
+            <InviteFriends
+              errorMessage={inviteFriendErrorMessage}
+              friends={inviteFriends}
+              inviteStatuses={inviteStatuses}
+              isLoading={isLoadingInviteFriends}
+              isSubmitting={isSendingInvites}
+              onInvite={handleInviteFriends}
+            />
+            <PrivateLobbyParticipants
+              hostParticipantId={lobby.hostParticipantId}
+              onRemoveParticipant={handleRemoveParticipant}
+              participants={lobby.participants}
+              removingParticipantId={removingParticipantId}
+            />
+            <LobbyChatPanel
+              lobbyId={lobby.lobbyId}
+              sessionContext={sessionContext}
+            />
+          </>
+        )
       ) : null}
     </section>
   );

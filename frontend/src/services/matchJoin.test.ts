@@ -59,6 +59,47 @@ describe('matchJoin', () => {
     });
   });
 
+  it('preserves optional turn sync fields when the backend provides them', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          currentPlayerId: '8478402',
+          matchId: 'PRIVATE-1',
+          matchStatus: 'active',
+          playerSlotId: 'participant-2',
+          realtimeEndpoint: '/realtime/matches',
+          sessionType: 'guest',
+          status: 'accepted',
+          turnId: 'turn-4'
+        }),
+        {
+          status: 200
+        }
+      )
+    );
+
+    await expect(
+      joinMatch({
+        clientSessionId: 'client-4',
+        lobbyCode: 'INVITE123',
+        matchType: 'private',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      currentPlayerId: '8478402',
+      matchId: 'PRIVATE-1',
+      matchStatus: 'active',
+      playerSlotId: 'participant-2',
+      realtimeEndpoint: '/realtime/matches',
+      sessionType: 'guest',
+      status: 'accepted',
+      turnId: 'turn-4'
+    });
+  });
+
   it('maps rejected responses for guest players', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(

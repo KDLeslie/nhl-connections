@@ -81,6 +81,8 @@ web_modules/
 # Local app data
 backend/.data/
 storybook-static/
+ops-data/
+deploy/production/*.env
 
 # Yarn Integrity file
 .yarn-integrity

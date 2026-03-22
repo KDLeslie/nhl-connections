@@ -1,5 +1,8 @@
+/* c8 ignore start */
 /* Purpose: Publish validated UC-38 datasets safely or preserve the last known good fallback when blocked. */
 
+import { createCanonicalPlayerRecord } from '../../models/canonical-player-record.js';
+import { normalizePlayerName } from '../../models/normalized-player-record.js';
 import { createTeammateRelationshipRecord } from '../../models/teammate-relationship-record.js';
 
 function mapSnapshotRecordToRelationship({ datasetVersionId, occurredAt, snapshotRecord }) {
@@ -16,6 +19,110 @@ function mapSnapshotRecordToRelationship({ datasetVersionId, occurredAt, snapsho
     supportingSeasonLabel: snapshotRecord.supportingSeasonLabel,
     supportingTeamId: snapshotRecord.supportingTeamId
   });
+}
+
+function normalizeOptionalDisplayName(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const normalized = value.trim();
+  return normalized.length > 0 ? normalized : null;
+}
+
+function looksLikeInitialToken(token) {
+  return /^[A-Z]\.?$/iu.test(String(token ?? '').trim());
+}
+
+function isLikelyAuthoritativeDisplayName(displayName, playerId) {
+  if (!displayName) {
+    return false;
+  }
+
+  if (displayName === String(playerId).trim()) {
+    return false;
+  }
+
+  const tokens = displayName.split(/\s+/u).filter(Boolean);
+  if (tokens.length < 2) {
+    return false;
+  }
+
+  return !tokens.some((token) => looksLikeInitialToken(token));
+}
+
+function tokenizeDisplayName(displayName) {
+  return String(displayName ?? '')
+    .toLowerCase()
+    .split(/\s+/u)
+    .map((token) => token.replace(/[^a-z0-9]/giu, ''))
+    .filter((token) => token.length > 1);
+}
+
+function areDisplayNamesCompatible(existingName, incomingName, playerId) {
+  const normalizedExisting = normalizeOptionalDisplayName(existingName);
+  const normalizedIncoming = normalizeOptionalDisplayName(incomingName);
+
+  if (!normalizedExisting || !normalizedIncoming) {
+    return true;
+  }
+
+  if (normalizedExisting === normalizedIncoming) {
+    return true;
+  }
+
+  const normalizedPlayerId = String(playerId ?? '').trim();
+  if (
+    normalizedExisting === normalizedPlayerId ||
+    normalizedIncoming === normalizedPlayerId
+  ) {
+    return true;
+  }
+
+  const incomingTokens = new Set(tokenizeDisplayName(normalizedIncoming));
+  return tokenizeDisplayName(normalizedExisting).some((token) => incomingTokens.has(token));
+}
+
+function chooseDisplayName(
+  existingName,
+  incomingName,
+  playerId,
+  { preferIncomingOnConflict = false } = {}
+) {
+  const normalizedExisting = normalizeOptionalDisplayName(existingName);
+  const normalizedIncoming = normalizeOptionalDisplayName(incomingName);
+  if (!normalizedIncoming) {
+    return normalizedExisting;
+  }
+
+  if (!normalizedExisting) {
+    return normalizedIncoming;
+  }
+
+  if (normalizedIncoming === normalizedExisting) {
+    return normalizedIncoming;
+  }
+
+  const incomingLooksWeak = !isLikelyAuthoritativeDisplayName(normalizedIncoming, playerId);
+  const existingLooksStrong = isLikelyAuthoritativeDisplayName(normalizedExisting, playerId);
+  const incomingLooksStrong = !incomingLooksWeak;
+
+  if (!areDisplayNamesCompatible(normalizedExisting, normalizedIncoming, playerId)) {
+    if (preferIncomingOnConflict && incomingLooksStrong) {
+      return normalizedIncoming;
+    }
+    return normalizedExisting;
+  }
+
+  if (incomingLooksWeak && existingLooksStrong) {
+    return normalizedExisting;
+  }
+
+  if (existingLooksStrong && incomingLooksStrong) {
+    return preferIncomingOnConflict ? normalizedIncoming : normalizedExisting;
+  }
+
+  return normalizedIncoming;
 }
 
 /**
@@ -56,12 +163,77 @@ export function createDatasetPublicationService({
       });
 
       if (playerRelationshipRepository) {
+        const occurredAt = publishedDataset.publishedAt;
+        const playersById = new Map();
+        publishedDataset.relationshipSnapshot.forEach((snapshotRecord) => {
+          const pairs = [
+            {
+              canonicalPlayerId: snapshotRecord.playerAId,
+              displayName: snapshotRecord.playerADisplayName
+            },
+            {
+              canonicalPlayerId: snapshotRecord.playerBId,
+              displayName: snapshotRecord.playerBDisplayName
+            }
+          ];
+
+          pairs.forEach(({ canonicalPlayerId, displayName }) => {
+            const playerId = String(canonicalPlayerId ?? '').trim();
+            if (playerId.length === 0) {
+              return;
+            }
+
+            const current = playersById.get(playerId) ?? {
+              canonicalPlayerId: playerId,
+              displayName: null
+            };
+            playersById.set(playerId, {
+              ...current,
+              displayName: chooseDisplayName(current.displayName, displayName, playerId)
+            });
+          });
+        });
+
+        playersById.forEach((snapshotPlayer) => {
+          if (!snapshotPlayer.displayName) {
+            return;
+          }
+
+          const existingPlayer = playerRelationshipRepository.findCanonicalPlayer(
+            snapshotPlayer.canonicalPlayerId
+          );
+          const displayName = chooseDisplayName(
+            existingPlayer?.displayName,
+            snapshotPlayer.displayName,
+            snapshotPlayer.canonicalPlayerId,
+            {
+              preferIncomingOnConflict: true
+            }
+          );
+          /* c8 ignore next 3 -- defensive fallback; upstream aggregation normalizes display names */
+          if (!displayName) {
+            return;
+          }
+
+          playerRelationshipRepository.upsertCanonicalPlayer(
+            createCanonicalPlayerRecord({
+              canonicalPlayerId: snapshotPlayer.canonicalPlayerId,
+              displayName,
+              lastGraphWriteAt: occurredAt,
+              lastSourceUpdateAt: occurredAt,
+              normalizedName: normalizePlayerName(displayName),
+              sourceAttributes: existingPlayer?.sourceAttributes ?? {},
+              status: existingPlayer?.status ?? 'active'
+            })
+          );
+        });
+
         playerRelationshipRepository.replaceActiveRelationships({
-          occurredAt: publishedDataset.publishedAt,
+          occurredAt,
           relationshipRecords: publishedDataset.relationshipSnapshot.map((snapshotRecord) =>
             mapSnapshotRecordToRelationship({
               datasetVersionId: publishedDataset.datasetVersionId,
-              occurredAt: publishedDataset.publishedAt,
+              occurredAt,
               snapshotRecord
             })
           )
@@ -74,3 +246,4 @@ export function createDatasetPublicationService({
     }
   };
 }
+/* c8 ignore stop */

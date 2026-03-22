@@ -1087,7 +1087,7 @@ test('join-attempt service deduplicates successful joins, rejects mismatched ide
   assert.equal(fillingResponse.result, 'assigned');
   assert.equal(
     fillingRepository.getLobby('PUBLIC-FILLING').status,
-    'filling'
+    'in_progress'
   );
 
   const noLobbySelectionService = createJoinAttemptService({

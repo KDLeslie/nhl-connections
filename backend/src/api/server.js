@@ -23,17 +23,20 @@ import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
 import { createJoinMatchController } from './controllers/joinMatchController.js';
+import { createMatchPlayerSearchController } from './controllers/matchPlayerSearchController.js';
+import { createMatchTurnStateController } from './controllers/matchTurnStateController.js';
+import { createTurnDisambiguateController } from './controllers/turnDisambiguateController.js';
+import { createTurnSubmissionController } from './controllers/turnSubmissionController.js';
 import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
 import { createConnectionExplanationSupportingRecordsApi } from './connectionExplanationSupportingRecordsApi.js';
 import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
 import { createConnectionMetadataHistoryApi } from './connectionMetadataHistoryApi.js';
 import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
-import { createSubmissionsController } from './matches/submissionsController.js';
 import { createSecurityEventLogger } from '../observability/security-events.js';
 import { createRegistrationMetrics } from '../observability/registration-metrics.js';
-import { createJoinFlowLogger } from '../observability/logger.js';
+import { createJoinFlowLogger, createTurnSubmissionLogger } from '../observability/logger.js';
 import { getAuthPolicy } from '../config/authPolicy.js';
-import { getDatasetRefreshEnv, getJoinMatchEnv } from '../config/env.js';
+import { getDatasetRefreshEnv, getJoinMatchEnv, getTurnSubmissionEnv } from '../config/env.js';
 import { getGraphMaintenanceConfig } from '../config/graph-maintenance-config.js';
 import { createSqliteConnection } from '../db/sqlite.js';
 import { errorHandler } from './error-handler.js';
@@ -97,6 +100,7 @@ import { createSourceNormalizationService } from '../services/datasetRefresh/sou
 import { createConnectionMetadataChannel } from '../realtime/connectionMetadataChannel.js';
 import { createConnectionExplanationChannel } from '../realtime/connectionExplanationChannel.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
+import { createTurnChannel } from '../realtime/turnChannel.js';
 import { createDirectMessageBroadcaster } from '../realtime/directMessages/directMessageBroadcaster.js';
 import { createDirectMessageChannel } from '../realtime/directMessages/directMessageChannel.js';
 import { createFriendPresenceService } from '../services/friendPresenceService.js';
@@ -111,6 +115,7 @@ import { createLobbyErrorCatalog } from '../services/lobbyErrorCatalog.js';
 import { createLobbyIdService } from '../services/lobbyIdService.js';
 import { createLobbyInviteService } from '../services/lobbyInviteService.js';
 import { createPrivateLobbyLifecycleService } from '../services/privateLobbyLifecycleService.js';
+import { createPrivateLobbyStartService } from '../services/privateLobbyStartService.js';
 import { createPrivateLobbyStateService } from '../services/privateLobbyStateService.js';
 import { createLobbyParticipantService } from '../services/lobbyParticipantService.js';
 import { createLobbyRepository } from '../services/lobbyRepository.js';
@@ -151,10 +156,17 @@ import {
 } from '../realtime/lobby/index.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
 import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
+import { createMatchTurnStateService } from '../services/validation/matchTurnStateService.js';
 import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
 import { createPlayerIdentityResolutionService } from '../services/validation/playerIdentityResolutionService.js';
 import { createValidationEvidenceService } from '../services/validation/validationEvidenceService.js';
 import { createValidationLatencyMetricsService } from '../services/validation/validationLatencyMetricsService.js';
+import { createChainService } from '../services/chainService.js';
+import { createTeammateValidationService } from '../services/teammateValidationService.js';
+import { createTurnAdvanceService } from '../services/turnAdvanceService.js';
+import { createTurnAvailabilityService } from '../services/turnAvailabilityService.js';
+import { createTurnDuplicateService } from '../services/turnDuplicateService.js';
+import { createTurnInputService } from '../services/turnInputService.js';
 import { createProfileDataAccessService } from '../services/profileDataAccessService.js';
 import { createProfileErrorStateService } from '../services/profileErrorStateService.js';
 import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
@@ -289,6 +301,7 @@ export function createApp(options = {}) {
   const authPolicy = getAuthPolicy();
   const datasetRefreshEnv = getDatasetRefreshEnv();
   const joinMatchEnv = getJoinMatchEnv();
+  const turnSubmissionEnv = getTurnSubmissionEnv();
   const graphMaintenanceConfig = getGraphMaintenanceConfig();
   const directMessagePolicy = createDirectMessageRetentionPolicy({
     dedupeWindowSeconds: parsePositiveInteger(
@@ -327,9 +340,10 @@ export function createApp(options = {}) {
   const graphMaintenanceRequestValidator = createGraphMaintenanceRequestValidator();
   const canonicalPlayerIdentityResolutionService =
     createCanonicalPlayerIdentityResolutionService();
-  const refreshRunRepository = createRefreshRunRepository();
+  const refreshRunRepository = createRefreshRunRepository({ db });
   const datasetVersionRepository = createDatasetVersionRepository({
     clock,
+    db,
     maxDatasetStalenessHours: datasetRefreshEnv.maxDatasetStalenessHours
   });
   const matchValidationBindingRepository = createMatchValidationBindingRepository();
@@ -620,6 +634,7 @@ export function createApp(options = {}) {
   });
   const matchChannel = createMatchChannel();
   const joinFlowLogger = createJoinFlowLogger();
+  const turnSubmissionLogger = createTurnSubmissionLogger();
   const chatPolicyService = createChatPolicyService({
     clock
   });
@@ -771,10 +786,17 @@ export function createApp(options = {}) {
     chatSendService,
     lobbyChatRealtimePublisher
   });
+  const turnAdvanceService = createTurnAdvanceService();
+  const matchRuntimeService = createMatchRuntimeService({
+    clock,
+    turnAdvanceService
+  });
   const joinAttemptService = createJoinAttemptService({
     clock,
     lobbyRepository,
+    matchRuntimeService,
     matchmakingService,
+    playerRelationshipRepository,
     publicLobbyEventsPublisher,
     testControls: options.testControls
   });
@@ -785,6 +807,7 @@ export function createApp(options = {}) {
     joinAttemptService,
     joinEnv: joinMatchEnv,
     lobbyRepository,
+    matchRuntimeService,
     privateLobbyJoinService
   });
   const joinMatchController = createJoinMatchController({
@@ -922,9 +945,6 @@ export function createApp(options = {}) {
     sourceIngestionClient,
     sourceNormalizationService
   });
-  const matchRuntimeService = createMatchRuntimeService({
-    clock
-  });
   const playerIdentityResolutionService = createPlayerIdentityResolutionService({
     playerRelationshipRepository
   });
@@ -958,8 +978,25 @@ export function createApp(options = {}) {
     connectionMetadataService
   });
   const connectionValidationPublisher = createConnectionValidationPublisher();
+  const turnChannel = createTurnChannel();
+  const turnInputService = createTurnInputService();
+  const teammateValidationService = createTeammateValidationService({
+    nhlEvidenceLookupService
+  });
+  const turnDuplicateService = createTurnDuplicateService();
+  const chainService = createChainService();
+  const turnAvailabilityService = createTurnAvailabilityService({
+    alertThresholdSeconds: turnSubmissionEnv.validationUnavailableAlertSeconds,
+    logger: turnSubmissionLogger
+  });
   const validationLatencyMetricsService = createValidationLatencyMetricsService();
+  const matchTurnStateService = createMatchTurnStateService({
+    lobbyRepository,
+    matchRuntimeService,
+    playerRelationshipRepository
+  });
   const connectionValidationService = createConnectionValidationService({
+    chainService,
     clock,
     connectionExplanationChannel,
     connectionExplanationService,
@@ -969,19 +1006,42 @@ export function createApp(options = {}) {
     matchRuntimeService,
     nhlEvidenceLookupService,
     playerIdentityResolutionService,
+    teammateValidationService,
+    turnAvailabilityService,
+    turnChannel,
+    turnDuplicateService,
+    turnInputService,
     validationEvidenceService,
     validationLatencyMetricsService
+  });
+  const privateLobbyStartService = createPrivateLobbyStartService({
+    clock,
+    errorCatalog: lobbyErrorCatalog,
+    lobbyConnectionService,
+    lobbyEventsPublisher,
+    lobbyRepository,
+    matchRuntimeService,
+    playerRelationshipRepository
   });
   const matchSubmissionAuthGuard = createMatchSubmissionAuthGuard({
     authenticatedSessionModel,
     guestSessionModel,
     matchRuntimeService
   });
-  const submissionsController = createSubmissionsController({
+  const turnSubmissionController = createTurnSubmissionController({
+    connectionValidationService
+  });
+  const turnDisambiguateController = createTurnDisambiguateController({
     connectionValidationService
   });
   const evidenceReferenceController = createEvidenceReferenceController({
     connectionValidationService
+  });
+  const matchTurnStateController = createMatchTurnStateController({
+    matchTurnStateService
+  });
+  const matchPlayerSearchController = createMatchPlayerSearchController({
+    matchTurnStateService
   });
   const connectionMetadataHistoryApi = createConnectionMetadataHistoryApi({
     connectionMetadataService
@@ -1091,6 +1151,7 @@ export function createApp(options = {}) {
     privateLobbyLifecycleService,
     privateLobbyAccessGuard,
     privateLobbyJoinService,
+    privateLobbyStartService,
     privateLobbyStateService,
     lobbyRateLimitMiddleware,
     requireRole
@@ -1113,8 +1174,11 @@ export function createApp(options = {}) {
     connectionMetadataContextsApi,
     connectionMetadataHistoryApi,
     evidenceReferenceController,
+    matchPlayerSearchController,
     matchSubmissionAuthGuard,
-    submissionsController
+    matchTurnStateController,
+    turnDisambiguateController,
+    turnSubmissionController
   }));
   app.use('/api/players', createRegistrationRouter({
     clock,
@@ -1285,6 +1349,7 @@ export function createApp(options = {}) {
       matchmakingService,
       lobbyParticipantService,
       privateLobbyLifecycleService,
+      privateLobbyStartService,
       privateLobbyStateService,
       lobbyRateLimitMiddleware,
       lobbyRepository,
@@ -1386,13 +1451,21 @@ export function createApp(options = {}) {
     }
   };
   app.locals.validationContext = {
+    config: {
+      turnSubmissionEnv
+    },
     clock,
+    observability: {
+      turnSubmissionLogger
+    },
     realtime: {
       connectionExplanationChannel,
       connectionMetadataChannel,
-      connectionValidationPublisher
+      connectionValidationPublisher,
+      turnChannel
     },
     services: {
+      chainService,
       connectionExplanationAccessService,
       connectionExplanationRepository,
       connectionExplanationService,
@@ -1400,10 +1473,16 @@ export function createApp(options = {}) {
       connectionMetadataRepository,
       connectionMetadataService,
       connectionValidationService,
+      matchTurnStateService,
       matchRuntimeService,
       matchSubmissionAuthGuard,
       nhlEvidenceLookupService,
       playerIdentityResolutionService,
+      teammateValidationService,
+      turnAdvanceService,
+      turnAvailabilityService,
+      turnDuplicateService,
+      turnInputService,
       validationEvidenceService,
       validationLatencyMetricsService
     }
@@ -1429,6 +1508,7 @@ export function startServer() {
   if (typeof server.on === 'function') {
     server.on('close', () => {
       app.locals.graphContext.repository.close().catch(() => {});
+      app.locals.registrationContext.db.close();
     });
   }
 

@@ -204,6 +204,61 @@ describe('PrivateLobbyPage', () => {
     });
   });
 
+  it('calls the join-match callback with the current invite code after lobby creation', async () => {
+    const user = userEvent.setup();
+    const onJoinMatch = vi.fn();
+    const startedLobby = {
+      ...createLobbySummary(),
+      connectedAt: '2026-03-15T18:00:05.000Z',
+      matchStartedAt: '2026-03-15T18:02:00.000Z',
+      status: 'active' as const
+    };
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+    const startMatch = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: startedLobby
+    });
+
+    render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        onJoinMatch={onJoinMatch}
+        startMatch={startMatch}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/host connected\. share the invite when ready\./i)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^start match$/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/match started\. players can now join the active match\./i)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^join match$/i }));
+
+    expect(startMatch).toHaveBeenCalledWith({
+      lobbyId: 'LOBBY123',
+      sessionId: 'session-1'
+    });
+    expect(onJoinMatch).toHaveBeenCalledWith('INVITE123');
+  });
+
   it('shows form validation errors without rendering retry UI when creation fails non-retryably', async () => {
     const user = userEvent.setup();
     const createLobby = vi.fn().mockResolvedValue({

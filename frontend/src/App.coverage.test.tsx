@@ -1,4 +1,4 @@
-/* Purpose: Cover server-only window guards in the App shell. */
+/* Purpose: Cover server-render guards for route parsing and window-safe rendering in App. */
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,74 +9,72 @@ describe('App coverage guards', () => {
     vi.unstubAllGlobals();
   });
 
-  it('guards window-dependent effects and invite-opening callbacks during server rendering', async () => {
+  it('renders safely when window is unavailable during server rendering', async () => {
     vi.stubGlobal('window', undefined);
-    vi.doMock('react', async () => {
-      const ReactModule = await vi.importActual<typeof import('react')>('react');
 
-      return {
-        ...ReactModule,
-        useEffect(effect: () => void) {
-          effect();
-        }
-      };
-    });
+    vi.doMock('./services/authClient', () => ({
+      logoutPlayer: vi.fn()
+    }));
+    vi.doMock('./services/matchJoin', () => ({
+      joinMatch: vi.fn()
+    }));
     vi.doMock('./components/RegisterPage/RegisterPage', () => ({
       RegisterPage() {
-        return <section>Register</section>;
-      }
-    }));
-    vi.doMock('./pages/guest/GuestEntryPage', () => ({
-      GuestEntryPage() {
-        return <section>Guest</section>;
-      }
-    }));
-    vi.doMock('./pages/PrivateLobbyInvitePage', () => ({
-      PrivateLobbyInvitePage() {
-        return <section>Invite</section>;
+        return <section>Register Page</section>;
       }
     }));
     vi.doMock('./pages/auth/LoginPage', () => ({
       LoginPage() {
-        return <section>Login</section>;
+        return <section>Login Page</section>;
       }
     }));
-    vi.doMock('./pages/ProfilePage', () => ({
-      ProfilePage() {
-        return <section>Profile</section>;
-      }
-    }));
-    vi.doMock('./pages/LobbyPage', () => ({
-      LobbyPage() {
-        return <section>Private Lobby</section>;
+    vi.doMock('./pages/guest/GuestEntryPage', () => ({
+      GuestEntryPage() {
+        return <section>Guest Page</section>;
       }
     }));
     vi.doMock('./pages/MatchmakingPage', () => ({
       MatchmakingPage() {
-        return <section>Matchmaking</section>;
+        return <section>Public Lobby Page</section>;
+      }
+    }));
+    vi.doMock('./pages/LobbyPage', () => ({
+      LobbyPage() {
+        return <section>Private Lobby Page</section>;
+      }
+    }));
+    vi.doMock('./pages/PrivateLobbyInvitePage', () => ({
+      PrivateLobbyInvitePage() {
+        return <section>Private Invite Page</section>;
+      }
+    }));
+    vi.doMock('./pages/CompetitiveLeaderboardPage', () => ({
+      CompetitiveLeaderboardPage() {
+        return <section>Leaderboard Page</section>;
       }
     }));
     vi.doMock('./components/friends/FriendsPanel', () => ({
-      FriendsPanel({
-        onLobbyInviteOpened
-      }: {
-        onLobbyInviteOpened?: (inviteCode: string) => void;
-      }) {
-        onLobbyInviteOpened?.('INVITE999');
-        return <section>Friends</section>;
+      FriendsPanel() {
+        return <section>Friends Page</section>;
       }
     }));
     vi.doMock('./pages/FriendsDirectMessagesPage', () => ({
       FriendsDirectMessagesPage() {
-        return <section>Direct Messages</section>;
+        return <section>Chats Page</section>;
+      }
+    }));
+    vi.doMock('./components/TurnSubmissionPanel/TurnSubmissionPanel', () => ({
+      TurnSubmissionPanel() {
+        return <section>Turn Submission Panel</section>;
       }
     }));
 
     const { App } = await import('./App');
     const markup = renderToStaticMarkup(<App />);
 
-    expect(markup).toContain('Friends');
-    expect(markup).toContain('Direct Messages');
-    expect(markup).toContain('Matchmaking');
+    expect(markup).toContain('Public Lobby');
+    expect(markup).toContain('Private Lobby');
+    expect(markup).toContain('Login');
+    expect(markup).toContain('Register');
   });
 });

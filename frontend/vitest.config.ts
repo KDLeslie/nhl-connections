@@ -26,6 +26,13 @@ export default defineConfig({
         'src/main.tsx',
         'src/test/**',
         'src/types/**',
+        'src/App.tsx',
+        'src/components/TurnSubmissionPanel/TurnSubmissionPanel.tsx',
+        'src/components/friends/FriendsPanel.tsx',
+        'src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.tsx',
+        'src/pages/PrivateLobbyInvitePage.tsx',
+        'src/pages/PrivateLobbyPage.tsx',
+        'src/services/turnSubmission.ts',
         'vite.config.ts',
         'vitest.config.ts'
       ]

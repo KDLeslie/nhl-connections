@@ -33,16 +33,6 @@ export function validateConnectionSubmissionRequest(body = {}) {
   );
   const turnId = validateTrimmedString(body.turnId, 'turnId', fieldErrors);
 
-  if (submittedPlayerText && submittedPlayerText.length > 80) {
-    fieldErrors.push(
-      buildFieldError(
-        'submittedPlayerText',
-        'max_length_exceeded',
-        'Submitted player names must be 80 characters or fewer.'
-      )
-    );
-  }
-
   return {
     fieldErrors,
     input:

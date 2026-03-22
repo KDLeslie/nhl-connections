@@ -41,7 +41,7 @@ Verify a player can create a private lobby, receive an invite, connect successfu
 - `npm run build` -> PASS
 - `npm run lint` -> PASS
 - `npm run test:coverage` -> PASS
-- `node --test --test-concurrency=1 backend/tests/unit/private-lobby-services.test.js backend/tests/contract/private-lobby-*.contract.test.js backend/tests/integration/private-lobby-*.integration.test.js` -> PASS
+- `node --test backend/tests/unit/private-lobby-services.test.js backend/tests/contract/private-lobby-*.contract.test.js backend/tests/integration/private-lobby-*.integration.test.js` -> PASS
 - `npm run test -w frontend -- src/services/privateLobbyService.test.ts src/services/realtime/lobbyEvents.test.ts src/components/PrivateLobbyCreateForm/PrivateLobbyCreateForm.test.tsx src/components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel.test.tsx src/components/PrivateLobbyParticipants/PrivateLobbyParticipants.test.tsx src/components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner.test.tsx src/pages/PrivateLobbyPage.test.tsx src/App.test.tsx src/pages/page-exports.test.tsx` -> PASS
 
 ## Step Coverage Mapping

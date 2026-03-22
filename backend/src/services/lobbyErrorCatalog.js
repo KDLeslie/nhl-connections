@@ -74,6 +74,16 @@ const DEFAULT_ERRORS = Object.freeze({
     retryable: false,
     status: 409
   },
+  [LOBBY_ERROR_CODES.LOBBY_NOT_READY]: {
+    message: 'This lobby must be connected and include at least two active players before starting a match.',
+    retryable: false,
+    status: 409
+  },
+  [LOBBY_ERROR_CODES.LOBBY_START_FORBIDDEN]: {
+    message: 'Only the host may start the match for this private lobby.',
+    retryable: false,
+    status: 403
+  },
   [LOBBY_ERROR_CODES.LOBBY_EXPIRED]: {
     message: 'The private lobby expired before the host reconnected.',
     retryable: false,

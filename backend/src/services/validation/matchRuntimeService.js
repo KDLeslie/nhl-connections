@@ -38,11 +38,56 @@ function buildNotFoundError(matchId) {
   });
 }
 
+function canTransitionSubmissionOutcome(previousOutcome, nextOutcome) {
+  if (!previousOutcome || previousOutcome === nextOutcome) {
+    return true;
+  }
+
+  if (previousOutcome === 'blocked_ambiguous_identity') {
+    return ['accepted', 'rejected', 'rejected_no_evidence', 'validation_unavailable'].includes(
+      nextOutcome
+    );
+  }
+
+  return false;
+}
+
 /**
  * Create the authoritative match runtime service.
- * @param {{ clock: { now: () => Date } }} options
+ * @param {{
+ *   clock: { now: () => Date },
+ *   turnAdvanceService?: { determineAdvance: (options: { currentParticipantId: string, participants: Array<Record<string, unknown>> }) => { nextParticipantId: string | null, paused: boolean, skippedParticipantIds: string[] } }
+ * }} options
  */
-export function createMatchRuntimeService({ clock }) {
+export function createMatchRuntimeService({
+  clock,
+  turnAdvanceService = {
+    determineAdvance({ currentParticipantId, participants }) {
+      const currentIndex = participants.findIndex(
+        (participant) => participant.participantId === currentParticipantId
+      );
+      const startIndex = currentIndex === -1 ? 0 : currentIndex;
+
+      for (let offset = 1; offset <= participants.length; offset += 1) {
+        const index = (startIndex + offset) % participants.length;
+        const participant = participants[index];
+        if (participant.isConnected !== false) {
+          return {
+            nextParticipantId: participant.participantId,
+            paused: false,
+            skippedParticipantIds: []
+          };
+        }
+      }
+
+      return {
+        nextParticipantId: null,
+        paused: true,
+        skippedParticipantIds: []
+      };
+    }
+  }
+}) {
   const matches = new Map();
 
   function assertMatch(matchId) {
@@ -70,19 +115,6 @@ export function createMatchRuntimeService({ clock }) {
     return participant;
   }
 
-  function rotateParticipant(match) {
-    const currentIndex = match.participants.findIndex(
-      (participant) => participant.participantId === match.activeTurnParticipantId
-    );
-
-    if (currentIndex === -1) {
-      return match.participants[0].participantId;
-    }
-
-    const nextIndex = (currentIndex + 1) % match.participants.length;
-    return match.participants[nextIndex].participantId;
-  }
-
   return {
     assertSubmissionContext({ matchId, participantId, turnId }) {
       const match = assertMatch(matchId);
@@ -106,6 +138,9 @@ export function createMatchRuntimeService({ clock }) {
 
       if (match.turnId !== turnId) {
         throw new ApiError({
+          details: {
+            expectedTurnId: match.turnId
+          },
           errorCode: 'stale_match_turn',
           message: 'The submission turn is no longer current for this match.',
           status: 409
@@ -147,6 +182,7 @@ export function createMatchRuntimeService({ clock }) {
         return {
           accountId: participant.accountId ?? null,
           guestSessionId: participant.guestSessionId ?? null,
+          isConnected: participant.isConnected !== false,
           participantId: participant.participantId,
           role: participant.role
         };
@@ -188,7 +224,7 @@ export function createMatchRuntimeService({ clock }) {
         });
       }
 
-      if (submission.outcome && submission.outcome !== outcome) {
+      if (!canTransitionSubmissionOutcome(submission.outcome, outcome)) {
         throw new ApiError({
           errorCode: 'submission_outcome_conflict',
           message: 'A submission cannot be finalized with contradictory validation outcomes.',
@@ -232,6 +268,12 @@ export function createMatchRuntimeService({ clock }) {
     setMatchStatus(matchId, status) {
       const match = assertMatch(matchId);
       match.status = status;
+      return cloneMatch(match);
+    },
+    setParticipantConnection({ isConnected, matchId, participantId }) {
+      const match = assertMatch(matchId);
+      const participant = assertParticipant(match, participantId);
+      participant.isConnected = Boolean(isConnected);
       return cloneMatch(match);
     },
     registerSubmission({
@@ -321,13 +363,29 @@ export function createMatchRuntimeService({ clock }) {
     },
     updateAcceptedMatchState({ acceptedPlayerId, evaluatedAt, matchId }) {
       const match = assertMatch(matchId);
+      const advanceDecision = turnAdvanceService.determineAdvance({
+        currentParticipantId: match.activeTurnParticipantId,
+        participants: match.participants
+      });
       match.chainPlayerIds = [...match.chainPlayerIds, acceptedPlayerId];
       match.currentPlayerId = acceptedPlayerId;
       match.turnSequence += 1;
       match.turnId = `turn-${match.turnSequence}`;
-      match.activeTurnParticipantId = rotateParticipant(match);
+      match.status = advanceDecision.paused ? 'paused' : 'active';
+      match.activeTurnParticipantId =
+        advanceDecision.nextParticipantId ?? match.activeTurnParticipantId;
+      match.lastTurnAdvance = {
+        nextParticipantId: advanceDecision.nextParticipantId,
+        paused: advanceDecision.paused,
+        skippedParticipantIds: [...advanceDecision.skippedParticipantIds]
+      };
 
-      return createSnapshot(match, evaluatedAt);
+      return {
+        ...createSnapshot(match, evaluatedAt),
+        nextParticipantId: advanceDecision.nextParticipantId,
+        paused: advanceDecision.paused,
+        skippedParticipantIds: [...advanceDecision.skippedParticipantIds]
+      };
     }
   };
 }

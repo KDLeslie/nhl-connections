@@ -98,6 +98,7 @@ function mapPublicMatchStatus(lobby) {
  *   joinEnv: ReturnType<import('../config/env.js').getJoinMatchEnv>,
  *   joinAttemptService: ReturnType<import('./joinAttemptService.js').createJoinAttemptService>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   matchRuntimeService?: { getMatch: (matchId: string) => null | { currentPlayerId?: string, turnId?: string } },
  *   privateLobbyJoinService: ReturnType<import('./privateLobbyJoinService.js').createPrivateLobbyJoinService>
  * }} options
  */
@@ -106,6 +107,11 @@ export function createJoinPlacementService({
   joinEnv,
   joinAttemptService,
   lobbyRepository,
+  matchRuntimeService = {
+    getMatch() {
+      return null;
+    }
+  },
   privateLobbyJoinService
 }) {
   function assertFreshSnapshot(snapshot) {
@@ -124,6 +130,7 @@ export function createJoinPlacementService({
   function buildPrivateSuccessResponse({ lobby, participantId, player }) {
     const activeParticipants = listActivePrivateParticipants(lobby);
     const matchStatus = mapPrivateMatchStatus(lobby);
+    const runtimeMatch = matchRuntimeService.getMatch(lobby.lobbyId);
     const serverTimestamp = clock.now().toISOString();
     const playerSlot = createPlayerSlot({
       assignedAt: serverTimestamp,
@@ -161,13 +168,15 @@ export function createJoinPlacementService({
     });
 
     return {
+      currentPlayerId: runtimeMatch?.currentPlayerId ?? null,
       lobby: joinLobby,
       matchSession,
       matchStatus,
       playerSlotId: participantId,
       realtimeEndpoint: joinEnv.realtimeEndpoint,
       sessionStateSnapshot,
-      sessionType: player.sessionType
+      sessionType: player.sessionType,
+      turnId: runtimeMatch?.turnId ?? 'turn-1'
     };
   }
 

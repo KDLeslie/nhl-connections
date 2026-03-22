@@ -8,7 +8,8 @@ import {
   joinPrivateLobby,
   leavePrivateLobby,
   regeneratePrivateLobbyInvite,
-  removePrivateLobbyParticipant
+  removePrivateLobbyParticipant,
+  startPrivateLobbyMatch
 } from './privateLobbyService';
 
 describe('privateLobbyService', () => {
@@ -244,6 +245,105 @@ describe('privateLobbyService', () => {
       retryAfterSeconds: 60,
       retryable: true
     });
+  });
+
+  it('maps start-match responses into success and error results', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            graceWindowSeconds: 600,
+            hostParticipantId: 'participant-host',
+            idempotencyWindowSeconds: 30,
+            inviteCode: 'INVITE123',
+            inviteExpiresAt: '2026-03-16T18:00:00.000Z',
+            inviteLink: 'https://example.test/lobbies/join/INVITE123',
+            lobbyId: 'LOBBY123',
+            matchStartedAt: '2026-03-15T18:02:00.000Z',
+            participants: [],
+            settings: {
+              matchTimerMinutes: 15,
+              maxPlayers: 4,
+              ruleVariants: ['captains_pick'],
+              turnTimerSeconds: 45
+            },
+            status: 'active',
+            visibility: 'private'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'LOBBY_NOT_READY',
+            message: 'Lobby is not ready.',
+            retryable: false
+          }),
+          {
+            status: 409
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'unexpected start'
+          }),
+          {
+            status: 418
+          }
+        )
+      );
+
+    await expect(
+      startPrivateLobbyMatch({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      kind: 'success',
+      lobby: {
+        graceWindowSeconds: 600,
+        hostParticipantId: 'participant-host',
+        idempotencyWindowSeconds: 30,
+        inviteCode: 'INVITE123',
+        inviteExpiresAt: '2026-03-16T18:00:00.000Z',
+        inviteLink: 'https://example.test/lobbies/join/INVITE123',
+        lobbyId: 'LOBBY123',
+        matchStartedAt: '2026-03-15T18:02:00.000Z',
+        participants: [],
+        settings: {
+          matchTimerMinutes: 15,
+          maxPlayers: 4,
+          ruleVariants: ['captains_pick'],
+          turnTimerSeconds: 45
+        },
+        status: 'active',
+        visibility: 'private'
+      }
+    });
+
+    await expect(
+      startPrivateLobbyMatch({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).resolves.toEqual({
+      errorCode: 'LOBBY_NOT_READY',
+      kind: 'error',
+      message: 'Lobby is not ready.',
+      retryable: false
+    });
+
+    await expect(
+      startPrivateLobbyMatch({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      })
+    ).rejects.toThrow(/unexpected private lobby start-match response/i);
   });
 
   it('maps invite-link joins for registered and guest sessions', async () => {

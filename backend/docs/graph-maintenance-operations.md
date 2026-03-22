@@ -1,5 +1,7 @@
 # Graph Maintenance Operations
 
+For UC-38 daily scheduler operations, see [dataset-refresh-scheduler-operations.md](/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/docs/dataset-refresh-scheduler-operations.md).
+
 ## Environment
 
 - `GRAPH_NEO4J_ENABLED=true` turns on the live Neo4j mirror for UC-37/UC-38 graph data.

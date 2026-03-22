@@ -30,6 +30,8 @@ export function adminHeaders() {
 
 export function backendServiceHeaders() {
   return {
+    'x-internal-caller-secret':
+      process.env.DATASET_REFRESH_INTERNAL_CALLER_SECRET ?? 'change_me',
     'x-player-role': 'backend_service'
   };
 }
@@ -95,4 +97,3 @@ export function seedPublishedDataset(context, overrides = {}) {
       new Date(Date.parse(publishedAt) + (24 * 60 * 60 * 1000)).toISOString()
   });
 }
-

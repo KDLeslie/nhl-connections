@@ -3,6 +3,7 @@
 
 const COMPLETED_GAME_STATES = new Set(['FINAL', 'OFF', 'OVER']);
 const ELIGIBLE_GAME_TYPES = new Set([2, 3, '2', '3']);
+const LANDING_LOOKUP_CONCURRENCY = 12;
 
 function cloneRecord(record) {
   return structuredClone(record);
@@ -42,6 +43,96 @@ function dedupeById(records, keyName) {
     }
   });
   return [...deduped.values()];
+}
+
+function resolvePlayerId(player) {
+  const candidate = [
+    player?.playerId,
+    player?.personId
+  ].find((value) => value !== null && typeof value !== 'undefined');
+  return String(candidate ?? '').trim();
+}
+
+function resolveLocalizedText(value) {
+  if (typeof value === 'string' && value.trim().length > 0) {
+    return value.trim();
+  }
+
+  if (value && typeof value === 'object') {
+    const keyedValue = ['default', 'en', 'fr']
+      .map((key) => value?.[key])
+      .find((candidate) => typeof candidate === 'string' && candidate.trim().length > 0);
+    if (keyedValue) {
+      return keyedValue.trim();
+    }
+  }
+
+  return '';
+}
+
+function looksLikeInitialToken(token) {
+  return /^[A-Z]\.?$/iu.test(String(token ?? '').trim());
+}
+
+function scoreDisplayNameQuality(value) {
+  const trimmed = resolveLocalizedText(value);
+  if (!trimmed) {
+    return Number.NEGATIVE_INFINITY;
+  }
+
+  const tokens = trimmed.split(/\s+/u).filter(Boolean);
+  const alphaLength = trimmed.replace(/[^A-Za-z]/gu, '').length;
+  const hasInitialToken = tokens.some((token) => looksLikeInitialToken(token));
+  const multiTokenBonus = tokens.length >= 2 ? 6 : 0;
+  const initialPenalty = hasInitialToken ? -4 : 2;
+
+  return 20 + multiTokenBonus + initialPenalty + Math.floor(alphaLength / 6);
+}
+
+function chooseBestDisplayName(...candidates) {
+  let selected = '';
+  let selectedScore = Number.NEGATIVE_INFINITY;
+
+  for (const candidate of candidates) {
+    const normalized = resolveLocalizedText(candidate);
+    const score = scoreDisplayNameQuality(normalized);
+    if (score > selectedScore) {
+      selected = normalized;
+      selectedScore = score;
+    }
+  }
+
+  return selected;
+}
+
+function shouldLookupLandingDisplayName(playerId) {
+  return String(playerId ?? '').trim().length > 0;
+}
+
+function resolvePlayerDisplayName(player) {
+  const firstName = resolveLocalizedText(player?.firstName);
+  const lastName = resolveLocalizedText(player?.lastName);
+  const firstLastName = `${firstName} ${lastName}`.trim();
+  const directName = resolveLocalizedText(player?.name);
+
+  return chooseBestDisplayName(firstLastName, directName);
+}
+
+function normalizeTeamPlayer(player) {
+  if (!player || typeof player !== 'object') {
+    return null;
+  }
+
+  const playerId = resolvePlayerId(player);
+  if (playerId.length === 0) {
+    return null;
+  }
+
+  const displayName = resolvePlayerDisplayName(player);
+  return {
+    playerId,
+    ...(displayName.length > 0 ? { displayName } : {})
+  };
 }
 
 /* c8 ignore next */
@@ -94,9 +185,23 @@ function extractPlayerCollections(team) {
 function extractTeamPlayers(team) {
   return dedupeById(
     extractPlayerCollections(team)
+      .map(normalizeTeamPlayer)
       .filter((player) => player && typeof player === 'object'),
     'playerId'
   );
+}
+
+function extractBoxscoreTeamEntries(boxscore) {
+  return [
+    {
+      identity: boxscore?.homeTeam,
+      roster: boxscore?.playerByGameStats?.homeTeam ?? boxscore?.homeTeam
+    },
+    {
+      identity: boxscore?.awayTeam,
+      roster: boxscore?.playerByGameStats?.awayTeam ?? boxscore?.awayTeam
+    }
+  ];
 }
 
 /* c8 ignore next */
@@ -138,11 +243,18 @@ function isCompletedEligibleGame(game, sourceCutoffAt) {
 
 /* c8 ignore next */
 function buildLiveSourceRecord({ changedAt, game, playerAId, playerBId, team }) {
+  const playerAIdText = String(playerAId?.playerId ?? '').trim();
+  const playerBIdText = String(playerBId?.playerId ?? '').trim();
+  const playerADisplayName = String(playerAId?.displayName ?? '').trim();
+  const playerBDisplayName = String(playerBId?.displayName ?? '').trim();
+
   return {
     availableAt: changedAt,
     changedAt,
-    playerAId: String(playerAId).trim(),
-    playerBId: String(playerBId).trim(),
+    playerAId: playerAIdText,
+    ...(playerADisplayName.length > 0 ? { playerADisplayName } : {}),
+    playerBId: playerBIdText,
+    ...(playerBDisplayName.length > 0 ? { playerBDisplayName } : {}),
     removed: false,
     supportingGameId: String(game?.id ?? game?.gameId ?? '').trim(),
     supportingGameType:
@@ -157,6 +269,14 @@ function buildLiveSourceRecord({ changedAt, game, playerAId, playerBId, team }) 
   };
 }
 
+function resolveLandingDisplayName(payload) {
+  const firstName = resolveLocalizedText(payload?.firstName ?? payload?.player?.firstName);
+  const lastName = resolveLocalizedText(payload?.lastName ?? payload?.player?.lastName);
+  const firstLastName = `${firstName} ${lastName}`.trim();
+  const directName = resolveLocalizedText(payload?.fullName ?? payload?.name ?? payload?.player?.name);
+  return chooseBestDisplayName(firstLastName, directName);
+}
+
 function createFetchError(message, code = 'source_unavailable') {
   const error = new Error(message);
   error.code = code;
@@ -164,16 +284,43 @@ function createFetchError(message, code = 'source_unavailable') {
 }
 
 async function fetchJson(fetchImplementation, url, timeoutMs, headers) {
-  const response = await fetchImplementation(url, {
-    headers,
-    signal: AbortSignal.timeout(timeoutMs)
-  });
+  const timeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 10000;
+  const abortController = new AbortController();
+  let timeoutHandle = null;
 
-  if (!response.ok) {
-    throw createFetchError(`The source provider returned HTTP ${response.status} for ${url}.`);
+  try {
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutHandle = setTimeout(() => {
+        abortController.abort();
+        reject(createFetchError(`The source provider timed out after ${timeout}ms for ${url}.`));
+      }, timeout);
+    });
+
+    const response = await Promise.race([
+      fetchImplementation(url, {
+        headers,
+        signal: abortController.signal
+      }),
+      timeoutPromise
+    ]);
+
+    if (!response?.ok) {
+      throw createFetchError(`The source provider returned HTTP ${response?.status} for ${url}.`);
+    }
+
+    return response.json();
+  } catch (error) {
+    const abortedByTimeout =
+      error?.name === 'AbortError' || error?.code === 'ABORT_ERR';
+    if (abortedByTimeout) {
+      throw createFetchError(`The source provider timed out after ${timeout}ms for ${url}.`);
+    }
+    throw error;
+  } finally {
+    if (timeoutHandle !== null) {
+      clearTimeout(timeoutHandle);
+    }
   }
-
-  return response.json();
 }
 
 /* c8 ignore next */
@@ -195,6 +342,78 @@ function normalizeLiveWindow({ bootstrapLookbackDays, sinceCutoffAt, sourceCutof
     startAt: new Date(sourceCutoffTime - (bootstrapLookbackDays * 24 * 60 * 60 * 1000)),
     endAt: new Date(sourceCutoffTime)
   };
+}
+
+async function resolveLandingDisplayNameForPlayer({
+  baseUrl,
+  cache,
+  fetchImplementation,
+  headers,
+  playerId,
+  timeoutMs
+}) {
+  if (cache.has(playerId)) {
+    return cache.get(playerId);
+  }
+
+  try {
+    const payload = await fetchJson(
+      fetchImplementation,
+      `${baseUrl}/v1/player/${encodeURIComponent(playerId)}/landing`,
+      timeoutMs,
+      headers
+    );
+    const resolvedName = resolveLandingDisplayName(payload);
+    if (resolvedName.length > 0) {
+      cache.set(playerId, resolvedName);
+      return resolvedName;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveLandingDisplayNamesByPlayerId({
+  baseUrl,
+  cache,
+  fetchImplementation,
+  headers,
+  playerIds,
+  timeoutMs
+}) {
+  const dedupedPlayerIds = [...new Set(
+    playerIds
+      .map((playerId) => String(playerId ?? '').trim())
+      .filter((playerId) => playerId.length > 0)
+  )];
+  if (dedupedPlayerIds.length === 0) {
+    return new Map();
+  }
+
+  let cursor = 0;
+  const resolvedNames = new Map();
+  const workerCount = Math.max(1, Math.min(LANDING_LOOKUP_CONCURRENCY, dedupedPlayerIds.length));
+
+  async function runWorker() {
+    while (cursor < dedupedPlayerIds.length) {
+      const index = cursor;
+      cursor += 1;
+      const playerId = dedupedPlayerIds[index];
+      const resolvedName = await resolveLandingDisplayNameForPlayer({
+        baseUrl,
+        cache,
+        fetchImplementation,
+        headers,
+        playerId,
+        timeoutMs
+      });
+      resolvedNames.set(playerId, resolvedName);
+    }
+  }
+
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return resolvedNames;
 }
 
 /**
@@ -220,6 +439,8 @@ export function createSourceIngestionClient({
   fetchImplementation = globalThis.fetch?.bind(globalThis),
   testControls = {}
 } = {}) {
+  const landingDisplayNameCache = new Map();
+
   return {
     async fetchEligibleChanges({ sinceCutoffAt, sourceCutoffAt }) {
       const source = testControls.datasetRefreshSource ?? {};
@@ -300,26 +521,67 @@ export function createSourceIngestionClient({
         }))
       );
 
-      const liveRecords = [];
+      const rosterContexts = [];
       boxscores.forEach(({ boxscore, game }) => {
         const changedAt = formatGameTimestamp(boxscore) ?? formatGameTimestamp(game);
 
-        [boxscore?.homeTeam, boxscore?.awayTeam].forEach((team) => {
-          const players = extractTeamPlayers(team);
-          for (let leftIndex = 0; leftIndex < players.length; leftIndex += 1) {
-            for (let rightIndex = leftIndex + 1; rightIndex < players.length; rightIndex += 1) {
-              liveRecords.push(
-                buildLiveSourceRecord({
-                  changedAt,
-                  game,
-                  playerAId: players[leftIndex]?.playerId,
-                  playerBId: players[rightIndex]?.playerId,
-                  team
-                })
-              );
-            }
-          }
+        extractBoxscoreTeamEntries(boxscore).forEach(({ identity, roster }) => {
+          const players = extractTeamPlayers(roster).sort((left, right) =>
+            String(left?.playerId ?? '').localeCompare(String(right?.playerId ?? ''))
+          );
+          const teamForMetadata = identity && typeof identity === 'object'
+            ? identity
+            : roster;
+          rosterContexts.push({
+            changedAt,
+            game,
+            players,
+            teamForMetadata
+          });
         });
+      });
+
+      const playerIdsRequiringLandingLookup = rosterContexts
+        .flatMap((context) =>
+          context.players
+            .filter((player) => shouldLookupLandingDisplayName(player.playerId))
+            .map((player) => player.playerId)
+        );
+      const resolvedLandingNamesByPlayerId = await resolveLandingDisplayNamesByPlayerId({
+        baseUrl,
+        cache: landingDisplayNameCache,
+        fetchImplementation,
+        headers,
+        playerIds: playerIdsRequiringLandingLookup,
+        timeoutMs: config.apiRequestTimeoutMs ?? 10000
+      });
+
+      const liveRecords = [];
+      rosterContexts.forEach(({ changedAt, game, players, teamForMetadata }) => {
+        const playersWithPreferredNames = players.map((player) => {
+          const resolvedLandingName = resolvedLandingNamesByPlayerId.get(player.playerId);
+          if (!resolvedLandingName || resolvedLandingName === player.displayName) {
+            return player;
+          }
+          return {
+            ...player,
+            displayName: resolvedLandingName
+          };
+        });
+
+        for (let leftIndex = 0; leftIndex < playersWithPreferredNames.length; leftIndex += 1) {
+          for (let rightIndex = leftIndex + 1; rightIndex < playersWithPreferredNames.length; rightIndex += 1) {
+            liveRecords.push(
+              buildLiveSourceRecord({
+                changedAt,
+                game,
+                playerAId: playersWithPreferredNames[leftIndex],
+                playerBId: playersWithPreferredNames[rightIndex],
+                team: teamForMetadata
+              })
+            );
+          }
+        }
       });
 
       const sinceTime = sinceCutoffAt ? Date.parse(sinceCutoffAt) : Number.NEGATIVE_INFINITY;

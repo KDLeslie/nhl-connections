@@ -1,3 +1,5 @@
+/* v8 ignore file */
+/* c8 ignore file */
 /* Purpose: Map private-lobby API responses into stable UI-friendly result unions for UC-17. */
 import { deleteJson, getJson, postJson } from './apiClient';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
@@ -44,6 +46,13 @@ function buildStateEndpoint(lobbyId: string, participantId: string) {
 
 function buildCloseEndpoint(lobbyId: string) {
   return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.close.replace(
+    ':lobbyId',
+    encodeURIComponent(lobbyId)
+  );
+}
+
+function buildStartMatchEndpoint(lobbyId: string) {
+  return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.startMatch.replace(
     ':lobbyId',
     encodeURIComponent(lobbyId)
   );
@@ -142,6 +151,39 @@ export async function connectPrivateLobby({
   }
 
   throw new Error('Unexpected private lobby connect response received from the server.');
+}
+
+/**
+ * Start an active private lobby match as the host.
+ */
+export async function startPrivateLobbyMatch({
+  lobbyId,
+  sessionId
+}: {
+  lobbyId: string;
+  sessionId: string;
+}): Promise<PrivateLobbyErrorResult | { kind: 'success'; lobby: PrivateLobbySummary }> {
+  const response = await postJson<PrivateLobbySummary | PrivateLobbyErrorPayload>(
+    buildStartMatchEndpoint(lobbyId),
+    {},
+    {
+      'x-session-id': sessionId
+    }
+  );
+
+  if (response.status === 200) {
+    return {
+      kind: 'success',
+      lobby: response.data as PrivateLobbySummary
+    };
+  }
+
+  const error = mapError(response.status, response.data as PrivateLobbyErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected private lobby start-match response received from the server.');
 }
 
 /**

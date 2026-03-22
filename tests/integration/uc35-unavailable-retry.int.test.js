@@ -31,6 +31,10 @@ test('temporary validation outages preserve match state and allow accepted retry
     );
 
     harness.context.validation.services.nhlEvidenceLookupService.clearOverrides();
+    harness.context.validation.services.turnAvailabilityService.clearUnavailable(
+      harness.matchId,
+      '2026-03-15T18:00:30.000Z'
+    );
 
     const acceptedResponse = await postMatchSubmission(
       harness.app,

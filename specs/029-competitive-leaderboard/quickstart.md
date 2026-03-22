@@ -115,7 +115,7 @@ Expected:
 
 ### 10) Verify UC-29 implementation suites directly
 1. Execute focused backend leaderboard suites:
-  - `node --test --test-concurrency=1 tests/contract/leaderboards/*.test.js tests/integration/leaderboards/*.test.js`
+  - `node --test tests/contract/leaderboards/*.test.js tests/integration/leaderboards/*.test.js`
 2. Execute focused frontend leaderboard suites:
   - `npm run test -w frontend -- src/services/competitiveLeaderboardApi.test.ts src/state/competitiveLeaderboardState.test.ts src/components/leaderboard/LeaderboardEntryRow/LeaderboardEntryRow.test.tsx src/components/leaderboard/LeaderboardFilterTabs/LeaderboardFilterTabs.test.tsx src/components/leaderboard/OwnRankSummary/OwnRankSummary.test.tsx src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.test.tsx src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.test.tsx src/pages/CompetitiveLeaderboardPage.test.tsx`
 

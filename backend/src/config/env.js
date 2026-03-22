@@ -4,10 +4,21 @@ const DEFAULTS = Object.freeze({
   apiRequestTimeoutMs: 10000,
   bootstrapLookbackDays: 7,
   webApiBaseUrl: 'https://api-web.nhle.com',
+  internalCallerSecret: 'change_me',
   maxFetchRetries: 3,
   maxDatasetStalenessHours: 24,
   publicationTargetMinutes: 30,
   retryDelayMilliseconds: 0
+});
+
+const SCHEDULER_DEFAULTS = Object.freeze({
+  alertEmailTo: 'jgilland@ualberta.ca',
+  maxTriggerRetries: 3,
+  pollIntervalMs: 60000,
+  requireProductionMode: true,
+  retryBaseDelayMs: 1000,
+  startupCatchupEnabled: true,
+  triggerHourUtc: 9
 });
 
 const JOIN_DEFAULTS = Object.freeze({
@@ -15,6 +26,11 @@ const JOIN_DEFAULTS = Object.freeze({
   randomMatchTimeoutSeconds: 60,
   realtimeEndpoint: '/realtime/matches',
   stateSnapshotMaxStalenessMilliseconds: 2000
+});
+
+const TURN_SUBMISSION_DEFAULTS = Object.freeze({
+  realtimeEndpoint: '/realtime/matches/submission-feedback',
+  validationUnavailableAlertSeconds: 30
 });
 
 function parsePositiveInteger(value, fallback) {
@@ -25,6 +41,22 @@ function parsePositiveInteger(value, fallback) {
 function parseNonNegativeInteger(value, fallback) {
   const parsed = Number.parseInt(value ?? '', 10);
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function parseBoolean(value, fallback) {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true') {
+    return true;
+  }
+  if (normalized === 'false') {
+    return false;
+  }
+
+  return fallback;
 }
 
 /**
@@ -42,6 +74,8 @@ export function getDatasetRefreshEnv() {
     ),
     webApiBaseUrl: process.env.DATASET_REFRESH_WEB_API_BASE_URL ?? DEFAULTS.webApiBaseUrl,
     alertChannel: process.env.DATASET_REFRESH_ALERT_CHANNEL ?? 'operations',
+    internalCallerSecret:
+      process.env.DATASET_REFRESH_INTERNAL_CALLER_SECRET ?? DEFAULTS.internalCallerSecret,
     maxDatasetStalenessHours: parsePositiveInteger(
       process.env.DATASET_REFRESH_MAX_STALENESS_HOURS,
       DEFAULTS.maxDatasetStalenessHours
@@ -63,6 +97,60 @@ export function getDatasetRefreshEnv() {
 }
 
 /**
+ * Return environment configuration for the external UC-38 scheduler process.
+ */
+export function getDatasetRefreshSchedulerEnv() {
+  const port = parsePositiveInteger(process.env.PORT, 3100);
+  return Object.freeze({
+    alertEmailTo:
+      process.env.DATASET_REFRESH_SCHEDULER_ALERT_EMAIL_TO ??
+      SCHEDULER_DEFAULTS.alertEmailTo,
+    baseUrl:
+      process.env.DATASET_REFRESH_SCHEDULER_BASE_URL ??
+      `http://127.0.0.1:${port}`,
+    enabled: parseBoolean(
+      process.env.DATASET_REFRESH_SCHEDULER_ENABLED,
+      false
+    ),
+    maxTriggerRetries: parsePositiveInteger(
+      process.env.DATASET_REFRESH_SCHEDULER_MAX_TRIGGER_RETRIES,
+      SCHEDULER_DEFAULTS.maxTriggerRetries
+    ),
+    pollIntervalMs: parsePositiveInteger(
+      process.env.DATASET_REFRESH_SCHEDULER_POLL_INTERVAL_MS,
+      SCHEDULER_DEFAULTS.pollIntervalMs
+    ),
+    requireProductionMode: parseBoolean(
+      process.env.DATASET_REFRESH_SCHEDULER_REQUIRE_PRODUCTION_MODE,
+      SCHEDULER_DEFAULTS.requireProductionMode
+    ),
+    retryBaseDelayMs: parsePositiveInteger(
+      process.env.DATASET_REFRESH_SCHEDULER_RETRY_BASE_DELAY_MS,
+      SCHEDULER_DEFAULTS.retryBaseDelayMs
+    ),
+    smtp: Object.freeze({
+      from: process.env.DATASET_REFRESH_SMTP_FROM ?? '',
+      host: process.env.DATASET_REFRESH_SMTP_HOST ?? '',
+      password: process.env.DATASET_REFRESH_SMTP_PASSWORD ?? '',
+      port: parsePositiveInteger(
+        process.env.DATASET_REFRESH_SMTP_PORT,
+        587
+      ),
+      secure: parseBoolean(process.env.DATASET_REFRESH_SMTP_SECURE, false),
+      user: process.env.DATASET_REFRESH_SMTP_USER ?? ''
+    }),
+    startupCatchupEnabled: parseBoolean(
+      process.env.DATASET_REFRESH_SCHEDULER_STARTUP_CATCHUP_ENABLED,
+      SCHEDULER_DEFAULTS.startupCatchupEnabled
+    ),
+    triggerHourUtc: parseNonNegativeInteger(
+      process.env.DATASET_REFRESH_SCHEDULER_TRIGGER_HOUR_UTC,
+      SCHEDULER_DEFAULTS.triggerHourUtc
+    )
+  });
+}
+
+/**
  * Return join-match environment configuration for realtime endpoint and timeout behavior.
  */
 export function getJoinMatchEnv() {
@@ -80,6 +168,21 @@ export function getJoinMatchEnv() {
     stateSnapshotMaxStalenessMilliseconds: parsePositiveInteger(
       process.env.JOIN_MATCH_STATE_STALE_LIMIT_MS,
       JOIN_DEFAULTS.stateSnapshotMaxStalenessMilliseconds
+    )
+  });
+}
+
+/**
+ * Return turn-submission environment configuration for realtime and outage alerting behavior.
+ */
+export function getTurnSubmissionEnv() {
+  return Object.freeze({
+    realtimeEndpoint:
+      process.env.TURN_SUBMISSION_REALTIME_ENDPOINT ??
+      TURN_SUBMISSION_DEFAULTS.realtimeEndpoint,
+    validationUnavailableAlertSeconds: parsePositiveInteger(
+      process.env.TURN_SUBMISSION_UNAVAILABLE_ALERT_SECONDS,
+      TURN_SUBMISSION_DEFAULTS.validationUnavailableAlertSeconds
     )
   });
 }

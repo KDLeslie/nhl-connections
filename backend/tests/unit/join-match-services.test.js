@@ -444,6 +444,65 @@ test('join placement service covers private placement success, mapped private er
   assert.equal(privateResult.matchStatus, 'paused');
   assert.equal(privateResult.playerSlotId, 'guest');
 
+  const privateRuntimeAware = createJoinPlacementService({
+    clock: stableClock,
+    joinAttemptService: {
+      joinPublicLobby() {
+        return null;
+      }
+    },
+    joinEnv,
+    lobbyRepository: {
+      getLobby() {
+        return null;
+      }
+    },
+    matchRuntimeService: {
+      getMatch(matchId) {
+        assert.equal(matchId, 'PRIVATE-RUNTIME');
+        return {
+          currentPlayerId: 'player-runtime-seed',
+          turnId: 'turn-3'
+        };
+      }
+    },
+    privateLobbyJoinService: {
+      joinLobby() {
+        return {
+          lobby: {
+            lobbyId: 'PRIVATE-RUNTIME',
+            matchStartedAt: '2026-03-16T11:59:59.000Z',
+            participants: [
+              {
+                participantId: 'host',
+                removedAt: null
+              },
+              {
+                participantId: 'guest',
+                removedAt: null
+              }
+            ],
+            settings: {
+              matchTimerMinutes: 15,
+              turnTimerSeconds: 45
+            },
+            status: 'active'
+          },
+          participantId: 'guest'
+        };
+      }
+    }
+  });
+  const privateRuntimeAwareResult = privateRuntimeAware.placePlayer({
+    joinRequest: createJoinRequest({
+      lobbyCode: 'ABCD1234',
+      matchType: 'private'
+    }),
+    player
+  });
+  assert.equal(privateRuntimeAwareResult.currentPlayerId, 'player-runtime-seed');
+  assert.equal(privateRuntimeAwareResult.turnId, 'turn-3');
+
   const privateNoParticipants = createJoinPlacementService({
     clock: stableClock,
     joinAttemptService: {
@@ -1323,7 +1382,9 @@ test('join match controller uses the default clock when one is not provided', as
   }, response);
 
   assert.equal(response.statusCode, 200);
+  assert.equal(response.body.currentPlayerId, null);
   assert.equal(response.body.status, 'accepted');
+  assert.equal(response.body.turnId, 'turn-1');
   assert.equal(loggedEvents[0].eventType, 'join.accepted');
   assert.equal(publishedEvents.length, 2);
 });
