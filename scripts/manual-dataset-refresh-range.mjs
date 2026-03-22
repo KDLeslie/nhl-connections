@@ -123,6 +123,38 @@ function isLikelyAuthoritativeDisplayName(displayName, playerId) {
   return !tokens.some((token) => looksLikeInitialToken(token));
 }
 
+function tokenizeDisplayName(displayName) {
+  return String(displayName ?? '')
+    .toLowerCase()
+    .split(/\s+/u)
+    .map((token) => token.replace(/[^a-z0-9]/giu, ''))
+    .filter((token) => token.length > 1);
+}
+
+function areDisplayNamesCompatible(existingName, incomingName, playerId) {
+  const normalizedExisting = normalizeOptionalDisplayName(existingName);
+  const normalizedIncoming = normalizeOptionalDisplayName(incomingName);
+
+  if (!normalizedExisting || !normalizedIncoming) {
+    return true;
+  }
+
+  if (normalizedExisting === normalizedIncoming) {
+    return true;
+  }
+
+  const normalizedPlayerId = String(playerId ?? '').trim();
+  if (
+    normalizedExisting === normalizedPlayerId ||
+    normalizedIncoming === normalizedPlayerId
+  ) {
+    return true;
+  }
+
+  const incomingTokens = new Set(tokenizeDisplayName(normalizedIncoming));
+  return tokenizeDisplayName(normalizedExisting).some((token) => incomingTokens.has(token));
+}
+
 function choosePreferredDisplayName(existingName, incomingName, playerId) {
   const normalizedExisting = normalizeOptionalDisplayName(existingName);
   const normalizedIncoming = normalizeOptionalDisplayName(incomingName);
@@ -138,9 +170,18 @@ function choosePreferredDisplayName(existingName, incomingName, playerId) {
     return normalizedIncoming;
   }
 
+  if (!areDisplayNamesCompatible(normalizedExisting, normalizedIncoming, playerId)) {
+    return normalizedExisting;
+  }
+
   const incomingLooksWeak = !isLikelyAuthoritativeDisplayName(normalizedIncoming, playerId);
   const existingLooksStrong = isLikelyAuthoritativeDisplayName(normalizedExisting, playerId);
+  const incomingLooksStrong = !incomingLooksWeak;
   if (incomingLooksWeak && existingLooksStrong) {
+    return normalizedExisting;
+  }
+
+  if (existingLooksStrong && incomingLooksStrong) {
     return normalizedExisting;
   }
 

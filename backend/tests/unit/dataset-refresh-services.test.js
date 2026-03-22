@@ -786,6 +786,105 @@ test('live NHL source ingestion prefers landing full names and falls back when l
   assert.equal(observedDisplayNamesByPlayerId.get('8477492'), 'Nathan MacKinnon');
 });
 
+test('live NHL source ingestion prefers personId over id and ignores id-only roster entries', async () => {
+  const requestedLandingUrls = [];
+  const client = createSourceIngestionClient({
+    config: {
+      apiRequestTimeoutMs: 100,
+      webApiBaseUrl: 'https://api-web.nhle.com'
+    },
+    fetchImplementation: async (url) => {
+      if (url.endsWith('/v1/schedule/2026-03-15')) {
+        return {
+          ok: true,
+          json: async () => ({
+            games: [
+              {
+                gameState: 'OFF',
+                gameType: 2,
+                id: 2025026666,
+                season: 20252026,
+                startTimeUTC: '2026-03-15T03:00:00.000Z'
+              }
+            ]
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/gamecenter/2025026666/boxscore')) {
+        return {
+          ok: true,
+          json: async () => ({
+            homeTeam: {
+              id: 22,
+              players: [
+                {
+                  id: 8475343,
+                  personId: 8477964,
+                  name: {
+                    default: 'Ivan Barbashev'
+                  }
+                },
+                {
+                  playerId: 8475913,
+                  name: {
+                    default: 'Ivan Barbashev'
+                  }
+                },
+                {
+                  id: 8476881,
+                  name: {
+                    default: 'Ivan Barbashev'
+                  }
+                }
+              ]
+            }
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/player/8477964/landing')) {
+        requestedLandingUrls.push(url);
+        return {
+          ok: true,
+          json: async () => ({
+            firstName: { default: 'Nic' },
+            lastName: { default: 'Dowd' }
+          })
+        };
+      }
+
+      if (url.endsWith('/v1/player/8475913/landing')) {
+        requestedLandingUrls.push(url);
+        return {
+          ok: true,
+          json: async () => ({
+            firstName: { default: 'Ivan' },
+            lastName: { default: 'Barbashev' }
+          })
+        };
+      }
+
+      throw new Error(`Unexpected URL: ${url}`);
+    }
+  });
+
+  const fetched = await client.fetchEligibleChanges({
+    sinceCutoffAt: '2026-03-15T00:00:00.000Z',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+  assert.equal(fetched.length, 1);
+  const ids = [fetched[0].playerAId, fetched[0].playerBId].sort();
+  assert.deepEqual(ids, ['8475913', '8477964']);
+  assert.deepEqual(
+    requestedLandingUrls.sort(),
+    [
+      'https://api-web.nhle.com/v1/player/8475913/landing',
+      'https://api-web.nhle.com/v1/player/8477964/landing'
+    ]
+  );
+});
+
 test('refresh retry policy retries operations and failure classifier maps all supported outcomes', async () => {
   const refreshRetryPolicy = createRefreshRetryPolicy({
     maxFetchRetries: 3
@@ -1158,6 +1257,64 @@ test('candidate dataset service preserves id-to-name mapping when record orienta
   assert.equal(candidate.relationshipSnapshot[0].playerADisplayName, 'Leon Draisaitl');
   assert.equal(candidate.relationshipSnapshot[0].playerBId, '8478402');
   assert.equal(candidate.relationshipSnapshot[0].playerBDisplayName, 'Connor McDavid');
+});
+
+test('candidate dataset service preserves existing display name when incompatible strong names conflict', () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+  datasetVersionRepository.seedPublishedDataset({
+    datasetVersionId: 'dataset-candidate-conflict-guard-base',
+    publishedAt: '2026-03-15T00:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-base',
+    relationshipSnapshot: [
+      {
+        changedAt: '2026-03-15T00:00:00.000Z',
+        playerAId: '8475343',
+        playerADisplayName: 'Nic Dowd',
+        playerBId: '8477934',
+        playerBDisplayName: 'Leon Draisaitl',
+        relationshipId: '8475343::8477934::22::2025-2026::regular_season',
+        supportingGameId: '2025021100',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ],
+    sourceCutoffAt: '2026-03-15T00:00:00.000Z',
+    stalenessDeadlineAt: '2026-03-16T00:00:00.000Z'
+  });
+
+  const candidateDatasetService = createCandidateDatasetService({
+    clock,
+    datasetVersionRepository
+  });
+
+  const candidate = candidateDatasetService.createCandidateDataset({
+    normalizedRecords: [
+      {
+        changedAt: '2026-03-15T11:55:00.000Z',
+        playerAId: '8475343',
+        playerADisplayName: 'Ivan Barbashev',
+        playerBId: '8477934',
+        playerBDisplayName: 'Leon Draisaitl',
+        relationshipId: '8475343::8477934::22::2025-2026::regular_season',
+        supportingGameId: '2025021101',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ],
+    refreshRunId: 'refresh-candidate-conflict-guard',
+    sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+    sourceWindowStartAt: '2026-03-15T00:00:00.000Z'
+  });
+
+  assert.equal(candidate.relationshipSnapshot.length, 1);
+  assert.equal(candidate.relationshipSnapshot[0].playerAId, '8475343');
+  assert.equal(candidate.relationshipSnapshot[0].playerADisplayName, 'Nic Dowd');
 });
 
 test('player relationship repository can replace the active snapshot with defaulted relationship metadata', () => {

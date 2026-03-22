@@ -515,6 +515,17 @@ test('dataset publication service updates canonical players, preserves better na
               supportingTeamId: '22'
             },
             {
+              playerAId: '8478402',
+              playerADisplayName: 'Ivan Barbashev',
+              playerBId: '8477934',
+              playerBDisplayName: 'Leon Draisaitl',
+              relationshipId: '8477934::8478402::31::2025-2026::regular_season',
+              supportingGameId: '2025021044-alt',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '31'
+            },
+            {
               playerAId: '9300001',
               playerADisplayName: '   ',
               playerBId: '9300002',
@@ -602,7 +613,7 @@ test('dataset publication service updates canonical players, preserves better na
   assert.equal(player8479344.status, 'retired_from_source');
 
   assert.equal(replacedRelationshipPayloads.length, 1);
-  assert.equal(replacedRelationshipPayloads[0].relationshipRecords.length, 4);
+  assert.equal(replacedRelationshipPayloads[0].relationshipRecords.length, 5);
   assert.equal(
     replacedRelationshipPayloads[0].relationshipRecords[0].sourceSnapshotId,
     'dataset-refresh-publish'
