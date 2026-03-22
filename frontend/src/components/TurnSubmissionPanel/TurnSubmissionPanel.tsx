@@ -120,7 +120,6 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchResults, setSearchResults] = useState<MatchPlayerSearchCandidate[]>([]);
-  const [isSuggestionPinned, setIsSuggestionPinned] = useState(false);
   const deferredSubmissionText = useDeferredValue(submissionText);
   const panelRef = useRef<HTMLElement | null>(null);
 
@@ -161,7 +160,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       return;
     }
 
-    if (isSuggestionPinned) {
+    if (isSubmitting) {
       setSearchResults([]);
       return;
     }
@@ -193,7 +192,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [deferredSubmissionText, isSuggestionPinned, matchId, result?.kind, sessionContext]);
+  }, [deferredSubmissionText, isSubmitting, matchId, result?.kind, sessionContext]);
 
   useEffect(() => {
     function handleDocumentInteraction(event: MouseEvent | KeyboardEvent) {
@@ -230,7 +229,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
 
     if (!result) {
-      return 'Submit a teammate full name to validate and advance the turn.';
+      return 'Select a suggested teammate card to validate and advance the turn.';
     }
 
     if (result.kind === 'rejected') {
@@ -265,7 +264,12 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(submittedPlayerText = submissionText) {
+    const normalizedSubmissionText = submittedPlayerText.trim();
+    if (!normalizedSubmissionText) {
+      return;
+    }
+
     setIsSubmitting(true);
     setRequestErrorMessage(null);
     const nextSubmissionId = submissionId ?? buildSubmissionId();
@@ -275,7 +279,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         matchId,
         {
           submissionId: nextSubmissionId,
-          submittedPlayerText: submissionText,
+          submittedPlayerText: normalizedSubmissionText,
           turnId
         },
         sessionContext
@@ -287,7 +291,6 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       if (nextResult.kind === 'accepted') {
         setSubmissionText('');
         setSearchResults([]);
-        setIsSuggestionPinned(false);
         await refreshAfterSuccessfulStateChange();
       }
 
@@ -331,7 +334,6 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       if (nextResult.kind === 'accepted') {
         setSubmissionText('');
         setSearchResults([]);
-        setIsSuggestionPinned(false);
         await refreshAfterSuccessfulStateChange();
       }
 
@@ -432,8 +434,18 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         maxLength={60}
         onChange={(event) => {
           setSubmissionText(event.target.value);
-          setIsSuggestionPinned(false);
           setRequestErrorMessage(null);
+        }}
+        onKeyDown={(event) => {
+          if (
+            event.key === 'Enter' &&
+            !isSubmitting &&
+            turnState?.isCurrentUsersTurn !== false &&
+            submissionText.trim().length > 0
+          ) {
+            event.preventDefault();
+            void handleSubmit(submissionText);
+          }
         }}
         placeholder="Type a full NHL player name"
         type="search"
@@ -453,11 +465,12 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
             return (
               <button
                 className="turn-submission-suggestion"
+                disabled={isSubmitting || turnState?.isCurrentUsersTurn === false}
                 key={candidate.canonicalPlayerId}
                 onClick={() => {
                   setSubmissionText(candidate.displayName);
                   setSearchResults([]);
-                  setIsSuggestionPinned(true);
+                  void handleSubmit(candidate.displayName);
                 }}
                 role="option"
                 type="button"
@@ -477,20 +490,6 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
           })}
         </div>
       ) : null}
-
-      <button
-        disabled={
-          isSubmitting ||
-          submissionText.trim().length === 0 ||
-          turnState?.isCurrentUsersTurn === false
-        }
-        onClick={() => {
-          void handleSubmit();
-        }}
-        type="button"
-      >
-        Submit
-      </button>
 
       <p data-testid="turn-submission-status">{statusMessage}</p>
       {priorOccurrenceMessage ? (

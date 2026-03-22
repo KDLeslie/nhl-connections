@@ -8,6 +8,12 @@ const registeredSession = {
   sessionId: 'session-1'
 };
 
+const guestSession = {
+  guestSessionId: 'guest-session-1',
+  participantId: 'guest-participant-1',
+  playerType: 'guest_user' as const
+};
+
 describe('matchTurnState', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -80,6 +86,56 @@ describe('matchTurnState', () => {
       })
     );
     expect(result[0]?.displayName).toBe('Zach Hyman');
+  });
+
+  it('returns an empty list when player-search returns a non-array candidates payload', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          candidates: {
+            canonicalPlayerId: '8475786',
+            displayName: 'Zach Hyman'
+          }
+        })
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await searchMatchPlayers('match-1', 'zac hymn', registeredSession);
+
+    expect(result).toEqual([]);
+  });
+
+  it('loads the current turn state with guest session headers', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          currentParticipantId: 'guest-participant-1',
+          currentParticipantLabel: 'Guest Player',
+          currentPlayer: null,
+          isCurrentUsersTurn: true,
+          participants: [],
+          recentPlayers: [],
+          startingPlayer: null,
+          turnId: 'turn-guest-1'
+        })
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await getMatchTurnState('match-guest-1', guestSession);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/matches/match-guest-1/turn-state',
+      expect.objectContaining({
+        headers: {
+          'x-guest-session-id': 'guest-session-1',
+          'x-match-participant-id': 'guest-participant-1',
+          'x-player-role': 'guest_user'
+        },
+        method: 'GET'
+      })
+    );
   });
 
   it('throws when turn-state or search endpoints return unexpected statuses', async () => {

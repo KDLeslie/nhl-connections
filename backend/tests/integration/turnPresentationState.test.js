@@ -91,6 +91,14 @@ test('player-search returns fuzzy full-name suggestions and excludes already use
       },
       harness.submitterHeaders
     );
+    const typoSurnameMatch = await getMatchPlayerSearch(
+      harness.app,
+      harness.matchId,
+      {
+        q: 'hymen'
+      },
+      harness.submitterHeaders
+    );
 
     assert.equal(fuzzyMatch.status, 200);
     assert.equal(fuzzyMatch.body.candidates[0].displayName, 'Zach Hyman');
@@ -101,6 +109,10 @@ test('player-search returns fuzzy full-name suggestions and excludes already use
 
     assert.equal(shortQuery.status, 200);
     assert.deepEqual(shortQuery.body.candidates, []);
+
+    assert.equal(typoSurnameMatch.status, 200);
+    assert.equal(typoSurnameMatch.body.candidates[0].displayName, 'Zach Hyman');
+    assert.equal(typoSurnameMatch.body.candidates[0].canonicalPlayerId, '8475786');
   } finally {
     await harness.close();
   }

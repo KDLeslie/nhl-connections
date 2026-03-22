@@ -70,6 +70,7 @@ export function createTestApp(options = {}) {
   const directMessagesContext = app.locals.directMessagesContext;
   const profileContext = app.locals.profileContext;
   const competitiveRatingContext = app.locals.competitiveRatingContext;
+  const rankedMatchmakingContext = app.locals.rankedMatchmakingContext;
   const competitiveLeaderboardContext = app.locals.competitiveLeaderboardContext;
   const graphContext = app.locals.graphContext;
   const datasetRefreshContext = app.locals.datasetRefreshContext;
@@ -94,6 +95,7 @@ export function createTestApp(options = {}) {
       friends: friendsContext,
       directMessages: directMessagesContext,
       lobby: lobbyContext,
+      rankedMatchmaking: rankedMatchmakingContext,
       competitiveLeaderboard: competitiveLeaderboardContext,
       datasetRefresh: {
         config: datasetRefreshContext.config,

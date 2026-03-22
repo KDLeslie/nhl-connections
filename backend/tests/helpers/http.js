@@ -238,6 +238,52 @@ export async function getCompetitiveRating(baseUrl, headers = {}) {
 }
 
 /**
+ * Enter the ranked matchmaking queue for UC-28.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postRankedMatchmakingRequest(baseUrl, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/matchmaking/ranked/requests'
+  });
+}
+
+/**
+ * Read one ranked matchmaking request status for UC-28.
+ * @param {import('express').Express} baseUrl
+ * @param {string} requestId
+ * @param {Record<string, string>} headers
+ */
+export async function getRankedMatchmakingRequest(baseUrl, requestId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matchmaking/ranked/requests/${requestId}`
+  });
+}
+
+/**
+ * Leave one ranked matchmaking request for UC-28.
+ * @param {import('express').Express} baseUrl
+ * @param {string} requestId
+ * @param {Record<string, string>} headers
+ */
+export async function deleteRankedMatchmakingRequest(baseUrl, requestId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'DELETE',
+    url: `/api/matchmaking/ranked/requests/${requestId}`
+  });
+}
+
+/**
  * Retrieve one competitive leaderboard view for UC-29 contract and integration tests.
  * @param {import('express').Express} baseUrl
  * @param {{

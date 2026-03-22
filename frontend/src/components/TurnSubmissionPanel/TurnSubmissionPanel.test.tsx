@@ -60,7 +60,7 @@ describe('TurnSubmissionPanel', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
-        /submit a teammate full name/i
+        /select a suggested teammate card/i
       );
     });
     expect(screen.getByTestId('turn-submission-current-turn')).toHaveTextContent(/your turn/i);
@@ -72,7 +72,7 @@ describe('TurnSubmissionPanel', () => {
     );
   });
 
-  it('shows a scrollable suggestion list and lets the player pick a full name', async () => {
+  it('shows a scrollable suggestion list and submits immediately when the player card is clicked', async () => {
     vi.spyOn(matchTurnStateService, 'searchMatchPlayers').mockResolvedValueOnce([
       {
         canonicalPlayerId: '8475786',
@@ -82,6 +82,15 @@ describe('TurnSubmissionPanel', () => {
         teamDisplayName: 'Edmonton Oilers'
       }
     ]);
+    const submitSpy = vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      canonicalPlayerId: '8475786',
+      kind: 'accepted',
+      nextParticipantId: 'participant-2',
+      stateChanged: true,
+      submissionId: 'submission-search-click',
+      turnAdvanced: true,
+      validationStatus: 'accepted'
+    });
 
     render(
       <TurnSubmissionPanel
@@ -101,7 +110,16 @@ describe('TurnSubmissionPanel', () => {
     });
     fireEvent.click(screen.getByRole('option', { name: /zach hyman/i }));
 
-    expect(screen.getByLabelText(/player full name/i)).toHaveValue('Zach Hyman');
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/accepted/i);
+    });
+    expect(submitSpy).toHaveBeenCalledWith(
+      'match-1',
+      expect.objectContaining({
+        submittedPlayerText: 'Zach Hyman'
+      }),
+      registeredSession
+    );
   });
 
   it('waits for at least three typed characters before requesting player suggestions', async () => {
@@ -165,7 +183,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Leon Draisaitl'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/accepted/i);
@@ -199,7 +219,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Invalid!'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
@@ -235,7 +257,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Invalid!'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
@@ -266,7 +290,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Invalid!'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/submission rejected/i);
@@ -302,7 +328,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Wayne Gretzky'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-prior-occurrence')).toHaveTextContent(
@@ -354,7 +382,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Wayne Gretzky'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-prior-occurrence')).toHaveTextContent(
@@ -362,7 +392,9 @@ describe('TurnSubmissionPanel', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-prior-occurrence')).toHaveTextContent(
@@ -396,7 +428,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Invalid!'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/submission rejected/i);
@@ -429,7 +463,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Leon Draisaitl'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/temporarily unavailable/i);
@@ -463,7 +499,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Leon Draisaitl'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/submission rejected/i);
@@ -515,7 +553,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'John Smith'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-ambiguity')).toBeInTheDocument();
@@ -567,7 +607,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Leon Draisaitl'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
@@ -575,7 +617,9 @@ describe('TurnSubmissionPanel', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/accepted/i);
@@ -607,7 +651,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'Leon Draisaitl'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
@@ -615,7 +661,9 @@ describe('TurnSubmissionPanel', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
         /turn submission failed unexpectedly\. please retry\./i
@@ -661,7 +709,9 @@ describe('TurnSubmissionPanel', () => {
         value: 'John Smith'
       }
     });
-    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-ambiguity')).toBeInTheDocument();

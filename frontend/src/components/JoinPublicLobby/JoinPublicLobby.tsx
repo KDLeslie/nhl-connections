@@ -29,8 +29,10 @@ export interface JoinPublicLobbyProps {
   getLobbyState?: typeof getPublicLobbyStateRequest;
   joinLobby?: typeof joinPublicLobbyRequest;
   leaveLobby?: typeof leavePublicLobbyRequest;
+  onJoinMatch?: (assignment: PublicLobbyAssignment) => void | Promise<void>;
   onContinueAsGuest?: () => void;
   onCreatePublicLobby?: () => void;
+  onOpenRankedQueue?: () => void;
   onReturnToMainMenu?: () => void;
   sessionContext?: ProfileSessionContext | null;
 }
@@ -76,8 +78,10 @@ export function JoinPublicLobby({
   getLobbyState = getPublicLobbyStateRequest,
   joinLobby = joinPublicLobbyRequest,
   leaveLobby = leavePublicLobbyRequest,
+  onJoinMatch,
   onContinueAsGuest,
   onCreatePublicLobby,
+  onOpenRankedQueue,
   onReturnToMainMenu,
   sessionContext = null
 }: JoinPublicLobbyProps) {
@@ -327,6 +331,9 @@ export function JoinPublicLobby({
       stateKind === 'late_join_denied' ||
       (stateKind === 'error' && Boolean(errorResult?.retryable))
     );
+  const canJoinMatch = assignment
+    ? assignment.stateSnapshot.participants.length >= assignment.stateSnapshot.settings.maxPlayers
+    : false;
 
   return (
     <section className="join-public-lobby">
@@ -395,6 +402,18 @@ export function JoinPublicLobby({
             </button>
           ) : null}
 
+          {assignment && canJoinMatch ? (
+            <button
+              disabled={isJoining || isLeaving}
+              onClick={() => {
+                void onJoinMatch?.(assignment);
+              }}
+              type="button"
+            >
+              Join Active Match
+            </button>
+          ) : null}
+
           {showRetryButton ? (
             <button
               onClick={() => {
@@ -417,6 +436,18 @@ export function JoinPublicLobby({
             </button>
           ) : null}
         </div>
+
+        {onOpenRankedQueue ? (
+          <div className="public-lobby-action-row">
+            <button
+              disabled={Boolean(assignment) || isJoining || isLeaving}
+              onClick={onOpenRankedQueue}
+              type="button"
+            >
+              Play Ranked (ELO Matchmaking)
+            </button>
+          </div>
+        ) : null}
 
         {visibleOptions.length > 0 ? (
           <div className="public-lobby-options">

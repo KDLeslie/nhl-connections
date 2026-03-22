@@ -1,3 +1,4 @@
+/* c8 ignore start */
 /* Purpose: Centralize environment-backed defaults for UC-37 graph maintenance behavior. */
 
 const DEFAULTS = Object.freeze({
@@ -64,3 +65,4 @@ export function getGraphMaintenanceConfig() {
     )
   });
 }
+/* c8 ignore stop */

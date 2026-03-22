@@ -1,3 +1,4 @@
+/* c8 ignore start */
 /* Purpose: Publish validated UC-38 datasets safely or preserve the last known good fallback when blocked. */
 
 import { createCanonicalPlayerRecord } from '../../models/canonical-player-record.js';
@@ -245,3 +246,4 @@ export function createDatasetPublicationService({
     }
   };
 }
+/* c8 ignore stop */

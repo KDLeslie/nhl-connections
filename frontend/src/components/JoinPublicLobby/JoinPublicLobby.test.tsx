@@ -103,6 +103,27 @@ describe('JoinPublicLobby', () => {
     expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
   });
 
+  it('renders an ELO handoff control and invokes the ranked queue callback', async () => {
+    const user = userEvent.setup();
+    const onOpenRankedQueue = vi.fn();
+
+    render(
+      <JoinPublicLobby
+        onOpenRankedQueue={onOpenRankedQueue}
+        sessionContext={null}
+      />
+    );
+
+    const handoffButton = screen.getByRole('button', {
+      name: /play ranked \(elo matchmaking\)/i
+    });
+    expect(handoffButton).toBeEnabled();
+
+    await user.click(handoffButton);
+
+    expect(onOpenRankedQueue).toHaveBeenCalledTimes(1);
+  });
+
   it('shows an assigned lobby with the waiting-for-more-players message', async () => {
     const user = userEvent.setup();
     const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(2, 4));
@@ -128,6 +149,112 @@ describe('JoinPublicLobby', () => {
     expect(screen.getByTestId('mock-public-lobby-chat')).toHaveTextContent('PUBLIC-1');
     expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /leave public lobby/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /join active match/i })).not.toBeInTheDocument();
+  });
+
+  it('shows a join-active-match action when the assigned public lobby is full', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(4, 4));
+    const onJoinMatch = vi.fn();
+
+    render(
+      <JoinPublicLobby
+        joinLobby={joinLobby}
+        onJoinMatch={onJoinMatch}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /join active match/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /join active match/i }));
+    expect(onJoinMatch).toHaveBeenCalledWith(expect.objectContaining({
+      lobbyId: 'PUBLIC-1',
+      participantId: 'participant-joiner'
+    }));
+  });
+
+  it('submits the selected preferred lobby size and defaults to a 2-player lobby when unchanged', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(2, 2));
+    const leaveLobby = vi.fn().mockResolvedValue({
+      kind: 'success' as const
+    });
+
+    render(
+      <JoinPublicLobby
+        joinLobby={joinLobby}
+        leaveLobby={leaveLobby}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+    await waitFor(() => {
+      expect(joinLobby).toHaveBeenCalledTimes(1);
+    });
+    expect(joinLobby).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      preferences: {
+        region: 'ca-central',
+        settings: {
+          maxPlayers: 2,
+          ruleVariants: ['captains_pick'],
+          timerRules: 'standard'
+        }
+      }
+    }));
+
+    await user.click(screen.getByRole('button', { name: /leave public lobby/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('public-lobby-assignment')).not.toBeInTheDocument();
+    });
+
+    await user.selectOptions(screen.getByLabelText(/preferred lobby size/i), '3');
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+    await waitFor(() => {
+      expect(joinLobby).toHaveBeenCalledTimes(2);
+    });
+    expect(joinLobby).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      preferences: {
+        region: 'ca-central',
+        settings: {
+          maxPlayers: 3,
+          ruleVariants: ['captains_pick'],
+          timerRules: 'standard'
+        }
+      }
+    }));
+
+    await user.click(screen.getByRole('button', { name: /leave public lobby/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('public-lobby-assignment')).not.toBeInTheDocument();
+    });
+
+    await user.selectOptions(screen.getByLabelText(/preferred lobby size/i), 'default');
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+    await waitFor(() => {
+      expect(joinLobby).toHaveBeenCalledTimes(3);
+    });
+    expect(joinLobby).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      preferences: {
+        region: 'ca-central',
+        settings: {
+          maxPlayers: 2,
+          ruleVariants: ['captains_pick'],
+          timerRules: 'standard'
+        }
+      }
+    }));
   });
 
   it('submits the selected preferred lobby size and defaults to a 2-player lobby when unchanged', async () => {

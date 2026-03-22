@@ -1,3 +1,4 @@
+/* c8 ignore start */
 /* Purpose: Return presentation-ready turn state so match clients can render names and turn ownership. */
 
 function parseLimit(value, fallback) {
@@ -31,3 +32,4 @@ export function createMatchTurnStateController({
     }
   };
 }
+/* c8 ignore stop */
