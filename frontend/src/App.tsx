@@ -7,6 +7,7 @@ import { FriendsPanel } from './components/friends/FriendsPanel';
 import { FriendsDirectMessagesPage } from './pages/FriendsDirectMessagesPage';
 import { LobbyPage } from './pages/LobbyPage';
 import { MatchmakingPage } from './pages/MatchmakingPage';
+import { RankedQueuePage } from './pages/RankedQueuePage';
 import { CompetitiveLeaderboardPage } from './pages/CompetitiveLeaderboardPage';
 import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -37,6 +38,7 @@ type AppRouteKind =
   | 'private_invite'
   | 'private_lobby'
   | 'public_lobby'
+  | 'ranked_queue'
   | 'register';
 
 interface AppRouteState {
@@ -206,6 +208,17 @@ function readRouteState(): AppRouteState {
       guestMode: 'private_lobby',
       inviteCode: null,
       kind: 'private_lobby',
+      message: params.get('message'),
+      redirectTo: null
+    };
+  }
+
+  if (/^\/matchmaking\/ranked$/i.test(normalizedPathname)) {
+    return {
+      autoCreatePrivateLobby: false,
+      guestMode: 'ranked',
+      inviteCode: null,
+      kind: 'ranked_queue',
       message: params.get('message'),
       redirectTo: null
     };
@@ -598,6 +611,19 @@ export function App() {
     });
   }
 
+  function handleOpenRankedQueue() {
+    setDashboardNotice(null);
+    if (isRegisteredSession) {
+      navigateTo('/matchmaking/ranked');
+      return;
+    }
+
+    openLoginRoute({
+      message: 'Log in to enter ranked matchmaking.',
+      redirectTo: '/matchmaking/ranked'
+    });
+  }
+
   function handlePrivateGuestFlow() {
     const sanitizedInviteCode = privateCodeInput.trim();
     const redirectTo = sanitizedInviteCode
@@ -783,6 +809,7 @@ export function App() {
             {renderPageToolbar()}
             <MatchmakingPage
               onJoinMatch={handleJoinPublicMatch}
+              onOpenRankedQueue={handleOpenRankedQueue}
               sessionContext={profileSessionContext}
             />
           </section>
@@ -821,6 +848,13 @@ export function App() {
           <section className="panel-card page-shell" data-testid="leaderboard-page-shell">
             {renderPageToolbar()}
             <CompetitiveLeaderboardPage sessionContext={profileSessionContext} />
+          </section>
+        );
+      case 'ranked_queue':
+        return (
+          <section className="panel-card page-shell" data-testid="ranked-queue-page-shell">
+            {renderPageToolbar()}
+            <RankedQueuePage sessionContext={profileSessionContext} />
           </section>
         );
       case 'friends':

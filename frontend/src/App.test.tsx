@@ -136,9 +136,11 @@ vi.mock('./pages/guest/GuestEntryPage', () => ({
 
 vi.mock('./pages/MatchmakingPage', () => ({
   MatchmakingPage({
+    onOpenRankedQueue,
     onJoinMatch,
     sessionContext
   }: {
+    onOpenRankedQueue?: () => void;
     onJoinMatch?: (assignment: {
       assignmentId: string;
       connectToken: string;
@@ -219,6 +221,14 @@ vi.mock('./pages/MatchmakingPage', () => ({
         >
           Mock Join Active Public Match
         </button>
+        <button
+          onClick={() => {
+            onOpenRankedQueue?.();
+          }}
+          type="button"
+        >
+          Open Ranked Queue from Public Matchmaking
+        </button>
       </section>
     );
   }
@@ -289,6 +299,32 @@ vi.mock('./pages/CompetitiveLeaderboardPage', () => ({
     return (
       <section data-testid="leaderboard-page">
         <h1>Leaderboard Page</h1>
+      </section>
+    );
+  }
+}));
+
+vi.mock('./pages/RankedQueuePage', () => ({
+  RankedQueuePage({
+    sessionContext
+  }: {
+    sessionContext?:
+      | {
+          guestSessionId: string;
+          playerType: 'guest_user';
+        }
+      | {
+          playerType: 'registered_user';
+          sessionId: string;
+        }
+      | null;
+  }) {
+    return (
+      <section data-testid="ranked-queue-page">
+        <h1>Ranked Queue Page</h1>
+        <p data-testid="ranked-queue-context">
+          {sessionContext ? JSON.stringify(sessionContext) : 'none'}
+        </p>
       </section>
     );
   }
@@ -478,5 +514,54 @@ describe('App', () => {
     expect(screen.getByTestId('active-public-match-shell')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /active public match/i })).toBeInTheDocument();
     expect(screen.getByTestId('turn-submission-panel')).toBeInTheDocument();
+  });
+
+  it('renders the ranked queue route from browser location', () => {
+    window.history.pushState({}, '', '/matchmaking/ranked');
+
+    render(<App />);
+
+    expect(screen.getByTestId('ranked-queue-page')).toBeInTheDocument();
+    expect(screen.getByTestId('ranked-queue-context')).toHaveTextContent('none');
+  });
+
+  it('sends unregistered users through login when opening ranked queue from public lobby', () => {
+    render(<App />);
+
+    const publicCard = screen.getByTestId('public-lobby-card');
+    fireEvent.click(within(publicCard).getByRole('button', { name: /play as guest/i }));
+    fireEvent.click(screen.getByRole('button', { name: /activate guest/i }));
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /open ranked queue from public matchmaking/i })
+    );
+
+    expect(screen.getByTestId('login-page')).toBeInTheDocument();
+    expect(screen.getByText(/log in to enter ranked matchmaking/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+
+    expect(screen.getByTestId('ranked-queue-page')).toBeInTheDocument();
+    expect(screen.getByTestId('ranked-queue-context')).toHaveTextContent(
+      '"playerType":"registered_user"'
+    );
+  });
+
+  it('opens ranked queue directly from public lobby for a registered session', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^login$/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+
+    const publicCard = screen.getByTestId('public-lobby-card');
+    fireEvent.click(within(publicCard).getByRole('button', { name: /^play$/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /open ranked queue from public matchmaking/i })
+    );
+
+    expect(screen.getByTestId('ranked-queue-page')).toBeInTheDocument();
+    expect(screen.getByTestId('ranked-queue-context')).toHaveTextContent(
+      '"playerType":"registered_user"'
+    );
   });
 });

@@ -103,6 +103,27 @@ describe('JoinPublicLobby', () => {
     expect(screen.getByRole('button', { name: /join public lobby/i })).toBeDisabled();
   });
 
+  it('renders an ELO handoff control and invokes the ranked queue callback', async () => {
+    const user = userEvent.setup();
+    const onOpenRankedQueue = vi.fn();
+
+    render(
+      <JoinPublicLobby
+        onOpenRankedQueue={onOpenRankedQueue}
+        sessionContext={null}
+      />
+    );
+
+    const handoffButton = screen.getByRole('button', {
+      name: /play ranked \(elo matchmaking\)/i
+    });
+    expect(handoffButton).toBeEnabled();
+
+    await user.click(handoffButton);
+
+    expect(onOpenRankedQueue).toHaveBeenCalledTimes(1);
+  });
+
   it('shows an assigned lobby with the waiting-for-more-players message', async () => {
     const user = userEvent.setup();
     const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(2, 4));

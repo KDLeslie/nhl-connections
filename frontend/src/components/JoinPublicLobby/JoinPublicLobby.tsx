@@ -32,6 +32,7 @@ export interface JoinPublicLobbyProps {
   onJoinMatch?: (assignment: PublicLobbyAssignment) => void | Promise<void>;
   onContinueAsGuest?: () => void;
   onCreatePublicLobby?: () => void;
+  onOpenRankedQueue?: () => void;
   onReturnToMainMenu?: () => void;
   sessionContext?: ProfileSessionContext | null;
 }
@@ -80,6 +81,7 @@ export function JoinPublicLobby({
   onJoinMatch,
   onContinueAsGuest,
   onCreatePublicLobby,
+  onOpenRankedQueue,
   onReturnToMainMenu,
   sessionContext = null
 }: JoinPublicLobbyProps) {
@@ -434,6 +436,18 @@ export function JoinPublicLobby({
             </button>
           ) : null}
         </div>
+
+        {onOpenRankedQueue ? (
+          <div className="public-lobby-action-row">
+            <button
+              disabled={Boolean(assignment) || isJoining || isLeaving}
+              onClick={onOpenRankedQueue}
+              type="button"
+            >
+              Play Ranked (ELO Matchmaking)
+            </button>
+          </div>
+        ) : null}
 
         {visibleOptions.length > 0 ? (
           <div className="public-lobby-options">
