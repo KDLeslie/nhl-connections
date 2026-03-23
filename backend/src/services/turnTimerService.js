@@ -1,0 +1,89 @@
+/* Purpose: Provide authoritative UC-07 timer creation and server-time ordering checks per active turn. */
+import { createTimerState } from '../models/timerState.js';
+
+function createScopeKey({ matchId, turnId }) {
+  return `${matchId}::${turnId}`;
+}
+
+function toMilliseconds(isoTimestamp) {
+  return Date.parse(isoTimestamp);
+}
+
+function cloneState(state) {
+  return state ? createTimerState(state) : null;
+}
+
+/**
+ * Create the turn-timer service.
+ * @param {{
+ *   clock: { now: () => Date },
+ *   defaultTurnDurationMilliseconds?: number
+ * }} options
+ */
+export function createTurnTimerService({ clock, defaultTurnDurationMilliseconds = 30000 }) {
+  const timersByScope = new Map();
+
+  function buildState({ expiresAt, matchId, startedAt, turnId }) {
+    const serverTimestamp = clock.now().toISOString();
+    const remainingMs = Math.max(0, toMilliseconds(expiresAt) - toMilliseconds(serverTimestamp));
+
+    return createTimerState({
+      expiresAt,
+      matchId,
+      remainingMs,
+      serverTimestamp,
+      startedAt,
+      turnId
+    });
+  }
+
+  return {
+    ensureTurnTimer({ matchId, startedAt = clock.now().toISOString(), turnId }) {
+      const scope = createScopeKey({ matchId, turnId });
+      const existing = timersByScope.get(scope);
+      if (existing) {
+        return buildState({
+          expiresAt: existing.expiresAt,
+          matchId,
+          startedAt: existing.startedAt,
+          turnId
+        });
+      }
+
+      const expiresAt = new Date(
+        toMilliseconds(startedAt) + defaultTurnDurationMilliseconds
+      ).toISOString();
+      const nextState = buildState({
+        expiresAt,
+        matchId,
+        startedAt,
+        turnId
+      });
+      timersByScope.set(scope, nextState);
+      return cloneState(nextState);
+    },
+    isSubmissionBeforeExpiry({ expiresAt, serverTimestamp }) {
+      return toMilliseconds(serverTimestamp) < toMilliseconds(expiresAt);
+    },
+    getTurnTimer({ matchId, turnId }) {
+      return cloneState(timersByScope.get(createScopeKey({ matchId, turnId })) ?? null);
+    },
+    listTimers() {
+      return [...timersByScope.values()].map(cloneState);
+    },
+    setTurnTimer({ durationMilliseconds = defaultTurnDurationMilliseconds, matchId, startedAt, turnId }) {
+      const normalizedStartedAt = startedAt ?? clock.now().toISOString();
+      const expiresAt = new Date(
+        toMilliseconds(normalizedStartedAt) + durationMilliseconds
+      ).toISOString();
+      const state = buildState({
+        expiresAt,
+        matchId,
+        startedAt: normalizedStartedAt,
+        turnId
+      });
+      timersByScope.set(createScopeKey({ matchId, turnId }), state);
+      return cloneState(state);
+    }
+  };
+}

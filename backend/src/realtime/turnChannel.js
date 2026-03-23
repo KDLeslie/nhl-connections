@@ -35,6 +35,9 @@ export function createTurnChannel() {
     listPublishedEvents(matchId) {
       return (eventsByMatchId.get(matchId) ?? []).map(cloneValue);
     },
+    publishTurnGuessEvent({ eventType, matchId, payload }) {
+      return publish(matchId, eventType, payload);
+    },
     publishTurnAdvance({ matchId, payload }) {
       return publish(matchId, 'match.turn.advance', payload);
     },

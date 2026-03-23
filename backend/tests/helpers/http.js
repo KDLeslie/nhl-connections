@@ -618,6 +618,24 @@ export async function postMatchSubmission(baseUrl, matchId, payload, headers = {
 }
 
 /**
+ * Submit one UC-07 turn guess for the active turn timer.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} turnId
+ * @param {{ inputText: string }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postTurnGuess(baseUrl, matchId, turnId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/turns/${turnId}/guesses`
+  });
+}
+
+/**
  * Resolve an ambiguous submission by selecting one candidate identity.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId
