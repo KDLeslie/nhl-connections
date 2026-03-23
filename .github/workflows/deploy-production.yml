@@ -61,6 +61,9 @@ jobs:
           if [ -n "${DEPLOY_DOCKER_CONTEXT:-}" ]; then
             DOCKER_CONTEXT_NAME="${DEPLOY_DOCKER_CONTEXT}"
             CONTEXT_SOURCE="DEPLOY_DOCKER_CONTEXT"
+          elif docker context inspect desktop-linux >/dev/null 2>&1; then
+            DOCKER_CONTEXT_NAME="desktop-linux"
+            CONTEXT_SOURCE="preferred desktop-linux"
           else
             DOCKER_CONTEXT_NAME="$(docker context show 2>/dev/null || true)"
             if [ -z "${DOCKER_CONTEXT_NAME}" ]; then
@@ -70,8 +73,12 @@ jobs:
           fi
 
           if ! docker context inspect "${DOCKER_CONTEXT_NAME}" >/dev/null 2>&1; then
-            if [ -z "${DEPLOY_DOCKER_CONTEXT:-}" ] && docker context inspect default >/dev/null 2>&1; then
-              echo "Discovered Docker context '${DOCKER_CONTEXT_NAME}' is unavailable; falling back to 'default'."
+            if [ -z "${DEPLOY_DOCKER_CONTEXT:-}" ] && docker context inspect desktop-linux >/dev/null 2>&1; then
+              echo "Configured Docker context '${DOCKER_CONTEXT_NAME}' is unavailable; falling back to 'desktop-linux'."
+              DOCKER_CONTEXT_NAME="desktop-linux"
+              CONTEXT_SOURCE="fallback desktop-linux"
+            elif [ -z "${DEPLOY_DOCKER_CONTEXT:-}" ] && docker context inspect default >/dev/null 2>&1; then
+              echo "Configured Docker context '${DOCKER_CONTEXT_NAME}' is unavailable; falling back to 'default'."
               DOCKER_CONTEXT_NAME="default"
               CONTEXT_SOURCE="fallback default"
             else
@@ -92,15 +99,13 @@ jobs:
           docker_compose down --remove-orphans
 
           DOCKER_PORT_CONFLICT_IDS="$(
-            docker --context "${DOCKER_CONTEXT_NAME}" ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
-              | awk '/0\.0\.0\.0:80->|0\.0\.0\.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->/ { print $1 }'
+            docker --context "${DOCKER_CONTEXT_NAME}" ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}'               | awk '/0\.0\.0\.0:80->|0\.0\.0\.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->/ { print $1 }'
           )"
 
           if [ -n "${DOCKER_PORT_CONFLICT_IDS}" ]; then
             echo "Docker containers outside this compose project are still publishing ports 80/443."
             echo
-            docker --context "${DOCKER_CONTEXT_NAME}" ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
-              | grep -E '0.0.0.0:80->|0.0.0.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->' || true
+            docker --context "${DOCKER_CONTEXT_NAME}" ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}'               | grep -E '0.0.0.0:80->|0.0.0.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->' || true
             echo
             echo "Stopping and removing conflicting Docker containers..."
             docker --context "${DOCKER_CONTEXT_NAME}" stop ${DOCKER_PORT_CONFLICT_IDS} || true
