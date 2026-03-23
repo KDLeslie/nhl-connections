@@ -18,6 +18,7 @@ jobs:
     runs-on: [self-hosted, linux]
     env:
       LOCAL_DEPLOY_PATH: ${{ vars.LOCAL_DEPLOY_PATH }}
+      DOCKER_CONTEXT: desktop-linux
 
     steps:
       - name: Validate deploy path
@@ -56,6 +57,10 @@ jobs:
           export DOCKER_CONFIG="$(mktemp -d)"
           trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
           printf '{ "auths": {} }\n' > "${DOCKER_CONFIG}/config.json"
+
+          echo "Using Docker context: ${DOCKER_CONTEXT}"
+          docker context inspect "${DOCKER_CONTEXT}" >/dev/null 2>&1
+          docker context show || true
 
           docker_compose() {
             docker compose -f docker-compose.production.yml "$@"
