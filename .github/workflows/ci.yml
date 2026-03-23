@@ -19,6 +19,7 @@ on:
       - 'specs/005-join-realtime-match/**'
       - 'specs/006-name-valid-teammate/**'
       - 'specs/008-show-current-turn/**'
+      - 'specs/009-view-chain-history/**'
       - '.github/workflows/ci.yml'
   push:
     branches:
@@ -292,6 +293,29 @@ jobs:
           src/components/ResyncBanner/ResyncBanner.test.tsx
           src/components/SpectatorInputOverlay/SpectatorInputOverlay.test.tsx
           src/components/TurnSubmissionPanel/TurnSubmissionPanel.test.tsx
+
+      - name: Run UC-09 chain-history backend suites
+        run: >
+          node --test
+          backend/tests/unit/uc09-chain-services.test.js
+          backend/tests/contract/chain-snapshot.contract.test.js
+          backend/tests/contract/chain-realtime.contract.test.js
+          backend/tests/integration/chain-snapshot.test.js
+          backend/tests/integration/chain-realtime.test.js
+          backend/tests/acceptance/chain-history.at-09.acceptance.test.js
+
+      - name: Run UC-09 chain-history frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/chain/chainViewState.test.ts
+          src/services/chain/chainApi.test.ts
+          src/services/chain/chainRealtime.test.ts
+          src/services/chain/chainResync.test.ts
+          src/components/chain-panel/ChainEntryRow.test.tsx
+          src/components/chain-panel/ChainEntryList.test.tsx
+          src/components/chain-panel/ChainValidationDetail.test.tsx
+          src/components/chain-panel/ChainPanel.test.tsx
+          tests/integration/chain-panel-realtime.test.tsx
 
       - name: Run UC-39 explanation backend suites
         run: >

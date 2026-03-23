@@ -1,0 +1,249 @@
+/* Purpose: Verify ChainPanel snapshot loading, realtime updates, resync retry errors, and spectator read-only behavior. */
+import React from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { createChainRealtimeClient } from '../../services/chain/chainRealtime';
+import { ChainPanel } from './ChainPanel';
+
+function createSnapshot(version: number, entryCount = 1) {
+  return {
+    entries: Array.from({ length: entryCount }, (_, orderIndex) => ({
+      displayName: `Player ${orderIndex}`,
+      entryId: `chain-entry-${orderIndex}`,
+      orderIndex,
+      playerId: `player-${orderIndex}`,
+      submittedAt: '2026-03-20T18:00:00.000Z',
+      submittedByParticipantId: `participant-${orderIndex}`,
+      validationDetail: orderIndex === entryCount - 1
+        ? {
+            gameType: 'regular_season' as const,
+            seasonRange: '2025-2026',
+            source: 'connection_metadata',
+            teamName: 'Edmonton Oilers'
+          }
+        : null,
+      validationDetailId: orderIndex === entryCount - 1 ? `detail-${orderIndex}` : null
+    })),
+    lastUpdatedAt: '2026-03-20T18:00:00.000Z',
+    matchId: 'match-09',
+    version
+  };
+}
+
+describe('ChainPanel', () => {
+  it('loads snapshots, renders spectator read-only text, and opens validation detail', async () => {
+    const user = userEvent.setup();
+    const snapshotLoader = vi.fn().mockResolvedValue({
+      chain: createSnapshot(1, 2),
+      kind: 'success' as const
+    });
+
+    render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        participantRole="spectator"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    expect(screen.getByText(/loading chain history/i)).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chain-panel-read-only')).toHaveTextContent(/read-only/i);
+    });
+    expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(2);
+
+    await user.click(screen.getAllByRole('button', { name: /view details/i })[1]);
+    expect(screen.getByTestId('chain-validation-detail')).toHaveTextContent('Edmonton Oilers');
+  });
+
+  it('shows error and allows retry after initial load failure', async () => {
+    const user = userEvent.setup();
+    const snapshotLoader = vi.fn()
+      .mockResolvedValueOnce({
+        errorCode: 'chain_snapshot_not_found' as const,
+        kind: 'not_found' as const,
+        message: 'No chain snapshot exists for this match.'
+      })
+      .mockResolvedValueOnce({
+        chain: createSnapshot(2, 1),
+        kind: 'success' as const
+      });
+
+    render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chain-panel-error')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^retry$/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('chain-panel-error')).not.toBeInTheDocument();
+    });
+    expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(1);
+  });
+
+  it('shows a generic error when the initial snapshot request throws', async () => {
+    const snapshotLoader = vi.fn().mockRejectedValue(new Error('network offline'));
+
+    render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chain-panel-error')).toHaveTextContent('Unable to load chain history.');
+    });
+  });
+
+  it('ignores stale initial snapshot results after unmount', async () => {
+    let resolveSnapshot: ((value: unknown) => void) | null = null;
+    const snapshotLoader = vi.fn().mockImplementation(
+      () => new Promise((resolve) => {
+        resolveSnapshot = resolve;
+      })
+    );
+
+    const { unmount } = render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    unmount();
+
+    await act(async () => {
+      resolveSnapshot?.({
+        chain: createSnapshot(2, 1),
+        kind: 'success'
+      });
+    });
+
+    expect(snapshotLoader).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores initial snapshot failures that arrive after unmount', async () => {
+    let rejectSnapshot: ((reason?: unknown) => void) | null = null;
+    const snapshotLoader = vi.fn().mockImplementation(
+      () => new Promise((_resolve, reject) => {
+        rejectSnapshot = reject;
+      })
+    );
+
+    const { unmount } = render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    unmount();
+
+    await act(async () => {
+      rejectSnapshot?.(new Error('late failure'));
+    });
+
+    expect(snapshotLoader).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles realtime updates, mismatch-triggered resync, and realtime failure messaging', async () => {
+    const realtimeClient = createChainRealtimeClient();
+    const snapshotLoader = vi.fn()
+      .mockResolvedValueOnce({
+        chain: createSnapshot(1, 1),
+        kind: 'success' as const
+      })
+      .mockResolvedValueOnce({
+        chain: createSnapshot(4, 4),
+        kind: 'success' as const
+      });
+
+    render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        realtimeClient={realtimeClient}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(1);
+    });
+
+    await act(async () => {
+      realtimeClient.publish({
+        eventType: 'chain.updated',
+        payload: createSnapshot(3, 3)
+      });
+    });
+
+    await waitFor(() => {
+      expect(snapshotLoader).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(4);
+
+    await act(async () => {
+      realtimeClient.publish({
+        eventType: 'chain.resync_failed',
+        payload: {
+          error: 'Snapshot request timed out.',
+          matchId: 'match-09'
+        }
+      });
+    });
+
+    expect(screen.getByTestId('chain-panel-error')).toHaveTextContent(/timed out/i);
+
+    await act(async () => {
+      realtimeClient.publish({
+        eventType: 'chain.updated',
+        payload: {
+          ...createSnapshot(9, 5),
+          matchId: 'other-match'
+        }
+      });
+    });
+
+    expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(4);
+  });
+});

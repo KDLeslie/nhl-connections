@@ -70,6 +70,9 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  * Create the UC-35/UC-06 connection-validation orchestration service.
  * @param {{
  *   chainService?: { createEntry: (options: Record<string, unknown>) => { entryId: string } },
+ *   chainRealtimeService?: {
+ *     publishChainUpdated: (options: { matchId: string }) => unknown
+ *   },
  *   clock: { now: () => Date },
  *   connectionExplanationChannel?: { publishAcceptedConnectionExplanation: ({ matchId: string, payload: Record<string, unknown> }) => unknown },
  *   connectionExplanationService?: { recordAcceptedConnectionExplanation: (options: Record<string, unknown>) => Record<string, unknown> | null },
@@ -107,6 +110,11 @@ export function createConnectionValidationService({
       return {
         entryId: null
       };
+    }
+  },
+  chainRealtimeService = {
+    publishChainUpdated() {
+      return null;
     }
   },
   clock,
@@ -490,7 +498,7 @@ export function createConnectionValidationService({
       validatedAt
     });
 
-    return finalizeAndPublish({
+    const acceptedResponse = finalizeAndPublish({
       eventPayload,
       matchId,
       outcome: 'accepted',
@@ -498,6 +506,12 @@ export function createConnectionValidationService({
       snapshotAfter,
       submissionId
     });
+
+    chainRealtimeService.publishChainUpdated({
+      matchId
+    });
+
+    return acceptedResponse;
   }
 
   function validateCanonicalPlayer({

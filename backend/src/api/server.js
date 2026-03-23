@@ -157,6 +157,10 @@ import {
   createLobbyChatSocket
 } from '../realtime/lobby/index.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
+import { createChainEventMapper } from '../services/chain/chainEventMapper.js';
+import { createChainRealtimeService } from '../services/chain/chainRealtimeService.js';
+import { createChainResyncService } from '../services/chain/chainResyncService.js';
+import { createChainSnapshotService } from '../services/chain/chainSnapshotService.js';
 import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
 import { createMatchTurnStateService } from '../services/validation/matchTurnStateService.js';
 import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
@@ -1004,6 +1008,21 @@ export function createApp(options = {}) {
   });
   const turnDuplicateService = createTurnDuplicateService();
   const chainService = createChainService();
+  const chainSnapshotService = createChainSnapshotService({
+    clock,
+    matchRuntimeService,
+    playerRelationshipRepository
+  });
+  const chainEventMapper = createChainEventMapper();
+  const chainRealtimeService = createChainRealtimeService({
+    chainEventMapper,
+    chainSnapshotService,
+    turnChannel
+  });
+  const chainResyncService = createChainResyncService({
+    chainRealtimeService,
+    chainSnapshotService
+  });
   const turnAvailabilityService = createTurnAvailabilityService({
     alertThresholdSeconds: turnSubmissionEnv.validationUnavailableAlertSeconds,
     logger: turnSubmissionLogger
@@ -1019,6 +1038,7 @@ export function createApp(options = {}) {
   });
   const connectionValidationService = createConnectionValidationService({
     chainService,
+    chainRealtimeService,
     clock,
     connectionExplanationChannel,
     connectionExplanationService,
@@ -1208,6 +1228,7 @@ export function createApp(options = {}) {
     refreshResponseMapper
   }));
   app.use('/api/matches', createMatchRouter({
+    chainResyncService,
     connectionExplanationHistoryApi,
     connectionExplanationSupportingRecordsApi,
     connectionMetadataContextsApi,
@@ -1500,6 +1521,7 @@ export function createApp(options = {}) {
       turnSubmissionLogger
     },
     realtime: {
+      chainRealtimeService,
       connectionExplanationChannel,
       connectionMetadataChannel,
       connectionValidationPublisher,
@@ -1508,6 +1530,9 @@ export function createApp(options = {}) {
       turnStateEventsPublisher
     },
     services: {
+      chainEventMapper,
+      chainResyncService,
+      chainSnapshotService,
       chainService,
       connectionExplanationAccessService,
       connectionExplanationRepository,

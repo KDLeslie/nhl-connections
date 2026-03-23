@@ -676,6 +676,22 @@ export async function getMatchTurnState(baseUrl, matchId, query = {}, headers = 
 }
 
 /**
+ * Fetch the authoritative chain snapshot for one active match participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ reason?: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchChainSnapshot(baseUrl, matchId, query = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/chain${createQueryString(query)}`
+  });
+}
+
+/**
  * Search match-eligible player suggestions for the turn-submission UI.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

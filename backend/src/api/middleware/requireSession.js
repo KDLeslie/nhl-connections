@@ -8,6 +8,9 @@
  */
 export function createRequireSession({ matchSubmissionAuthGuard }) {
   return {
+    forChainHistoryRead() {
+      return matchSubmissionAuthGuard.requireActiveParticipant();
+    },
     forTurnStateRead() {
       return matchSubmissionAuthGuard.requireActiveParticipant();
     },

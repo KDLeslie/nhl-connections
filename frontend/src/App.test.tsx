@@ -410,8 +410,11 @@ describe('App', () => {
     await waitFor(() => {
       expect(logoutPlayerMock).toHaveBeenCalledWith('session-1');
     });
-    expect(screen.getAllByRole('button', { name: /^login$/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /^register$/i }).length).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /^logout$/i })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^login$/i }).length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('button', { name: /^register$/i }).length).toBeGreaterThan(0);
+    });
   });
 
   it('routes private code joins to the invite page', async () => {

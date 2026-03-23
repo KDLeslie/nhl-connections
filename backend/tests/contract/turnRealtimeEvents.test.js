@@ -26,11 +26,12 @@ test('accepted submissions publish validation, turn state, and turn advance real
     );
     assert.deepEqual(
       events.map((event) => event.eventType),
-      ['submission_validation_result', 'match.turn.state', 'match.turn.advance']
+      ['submission_validation_result', 'match.turn.state', 'match.turn.advance', 'chain.updated']
     );
     assert.equal(events[0].payload.validationStatus, 'accepted');
     assert.equal(typeof events[1].payload.currentParticipantId, 'string');
     assert.equal(typeof events[2].payload.paused, 'boolean');
+    assert.equal(events[3].payload.matchId, harness.matchId);
   } finally {
     await harness.close();
   }

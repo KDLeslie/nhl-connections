@@ -29,6 +29,28 @@ function createClock(iso = '2026-03-15T18:00:00.000Z') {
   };
 }
 
+test('match runtime createMatch preserves a provided createdAt timestamp', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock('2026-03-16T00:00:00.000Z')
+  });
+
+  const created = runtime.createMatch({
+    createdAt: '2026-03-15T23:59:00.000Z',
+    currentPlayerId: '8478402',
+    matchId: 'match-created-at-explicit',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'player'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  assert.equal(created.createdAt, '2026-03-15T23:59:00.000Z');
+});
+
 function seedRepository(repository) {
   const occurredAt = '2026-03-15T18:00:00.000Z';
   repository.upsertCanonicalPlayer(

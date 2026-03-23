@@ -1,10 +1,12 @@
 /* Purpose: Wire match submission, UC-07 turn-guess, and evidence endpoints into the backend match API. */
 import express from 'express';
+import { createChainRoutes } from '../chainRoutes.js';
 import { createTurnRoutes } from '../routes/turnRoutes.js';
 
 /**
  * Create the UC-35 match router.
  * @param {{
+ *   chainResyncService: ReturnType<import('../../services/chain/chainResyncService.js').createChainResyncService>,
  *   connectionExplanationHistoryApi: ReturnType<import('../connectionExplanationHistoryApi.js').createConnectionExplanationHistoryApi>,
  *   connectionExplanationSupportingRecordsApi: ReturnType<import('../connectionExplanationSupportingRecordsApi.js').createConnectionExplanationSupportingRecordsApi>,
  *   connectionMetadataContextsApi: ReturnType<import('../connectionMetadataContextsApi.js').createConnectionMetadataContextsApi>,
@@ -20,6 +22,7 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  * }} options
  */
 export function createMatchRouter({
+  chainResyncService,
   connectionExplanationHistoryApi,
   connectionExplanationSupportingRecordsApi,
   connectionMetadataContextsApi,
@@ -35,6 +38,10 @@ export function createMatchRouter({
 }) {
   const router = express.Router();
 
+  router.use(createChainRoutes({
+    chainResyncService,
+    requireSession
+  }));
   router.use(createTurnRoutes({
     requireSession,
     matchSubmissionAuthGuard,

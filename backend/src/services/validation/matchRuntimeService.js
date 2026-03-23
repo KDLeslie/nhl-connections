@@ -201,6 +201,10 @@ export function createMatchRuntimeService({
       const match = {
         activeTurnParticipantId,
         chainPlayerIds: [...(matchInput.chainPlayerIds ?? [matchInput.currentPlayerId])],
+        createdAt:
+          typeof matchInput.createdAt === 'string' && matchInput.createdAt.trim().length > 0
+            ? matchInput.createdAt
+            : clock.now().toISOString(),
         currentPlayerId: matchInput.currentPlayerId,
         matchId: matchInput.matchId,
         participants,
