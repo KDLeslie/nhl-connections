@@ -64,19 +64,19 @@ jobs:
           docker_compose down --remove-orphans
 
           DOCKER_PORT_CONFLICT_IDS="$(
-            docker compose ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
+            docker ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
               | awk '/0\.0\.0\.0:80->|0\.0\.0\.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->/ { print $1 }'
           )"
 
           if [ -n "${DOCKER_PORT_CONFLICT_IDS}" ]; then
             echo "Docker containers outside this compose project are still publishing ports 80/443."
             echo
-            docker compose ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
+            docker ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
               | grep -E '0.0.0.0:80->|0.0.0.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->' || true
             echo
             echo "Stopping and removing conflicting Docker containers..."
-            docker compose stop ${DOCKER_PORT_CONFLICT_IDS} || true
-            docker compose rm -f ${DOCKER_PORT_CONFLICT_IDS} || true
+            docker stop ${DOCKER_PORT_CONFLICT_IDS} || true
+            docker rm -f ${DOCKER_PORT_CONFLICT_IDS} || true
             echo
           fi
 
@@ -108,7 +108,8 @@ jobs:
 
             echo
             echo "Docker containers publishing ports 80/443:"
-            docker compose ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
+            docker ps --format 'table {{.Names}}\t{{.Ports}}' \
+              | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
             echo
             echo "HTTP response headers from localhost:"
             curl -I --max-time 5 http://127.0.0.1/ || true
