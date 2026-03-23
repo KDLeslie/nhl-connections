@@ -28,10 +28,11 @@ export function createTurnSubmissionPayload(overrides = {}) {
 }
 
 export async function createTurnSubmissionHarness({
+  createAppOptions = {},
   includeDisconnectedParticipant = false,
   useGuestSubmitter = false
 } = {}) {
-  const { app, context } = createTestApp();
+  const { app, context } = createTestApp(createAppOptions);
   const server = await startTestServer(app);
 
   context.services.graphIngestionService.submitBatch(

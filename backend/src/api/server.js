@@ -20,12 +20,14 @@ import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
 import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.js';
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
+import { createRequireSession } from './middleware/requireSession.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
 import { createJoinMatchController } from './controllers/joinMatchController.js';
 import { createMatchPlayerSearchController } from './controllers/matchPlayerSearchController.js';
 import { createMatchTurnStateController } from './controllers/matchTurnStateController.js';
 import { createTurnDisambiguateController } from './controllers/turnDisambiguateController.js';
+import { createTurnGuessesController } from './controllers/turnGuessesController.js';
 import { createTurnSubmissionController } from './controllers/turnSubmissionController.js';
 import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
 import { createConnectionExplanationSupportingRecordsApi } from './connectionExplanationSupportingRecordsApi.js';
@@ -166,7 +168,11 @@ import { createTeammateValidationService } from '../services/teammateValidationS
 import { createTurnAdvanceService } from '../services/turnAdvanceService.js';
 import { createTurnAvailabilityService } from '../services/turnAvailabilityService.js';
 import { createTurnDuplicateService } from '../services/turnDuplicateService.js';
+import { createTurnGuessService } from '../services/turnGuessService.js';
 import { createTurnInputService } from '../services/turnInputService.js';
+import { createTurnTimerService } from '../services/turnTimerService.js';
+import { createValidationFeedbackService } from '../services/validationFeedbackService.js';
+import { createRateLimitService } from '../services/rateLimitService.js';
 import { createProfileDataAccessService } from '../services/profileDataAccessService.js';
 import { createProfileErrorStateService } from '../services/profileErrorStateService.js';
 import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
@@ -223,6 +229,7 @@ import { createDatasetBindingService } from '../validation/datasetVersion/datase
 import { createGetActiveValidationDatasetService } from '../validation/datasetVersion/getActiveValidationDatasetService.js';
 import { createMatchValidationBindingRepository } from '../validation/datasetVersion/matchValidationBindingRepository.js';
 import { verifyPassword } from '../security/password-hasher.js';
+import { createTurnEventsPublisher } from '../events/turnEventsPublisher.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -979,7 +986,15 @@ export function createApp(options = {}) {
   });
   const connectionValidationPublisher = createConnectionValidationPublisher();
   const turnChannel = createTurnChannel();
+  const turnEventsPublisher = createTurnEventsPublisher({
+    turnChannel
+  });
   const turnInputService = createTurnInputService();
+  const turnTimerService = createTurnTimerService({
+    clock
+  });
+  const rateLimitService = createRateLimitService();
+  const validationFeedbackService = createValidationFeedbackService();
   const teammateValidationService = createTeammateValidationService({
     nhlEvidenceLookupService
   });
@@ -1014,6 +1029,17 @@ export function createApp(options = {}) {
     validationEvidenceService,
     validationLatencyMetricsService
   });
+  const turnGuessService = createTurnGuessService({
+    clock,
+    connectionValidationService,
+    observabilityLogger: turnSubmissionLogger,
+    rateLimitService,
+    turnEventsPublisher,
+    turnTimerService,
+    validationDelayMillisecondsResolver: () =>
+      Number(options.testControls?.turnGuessValidationDelayMilliseconds ?? 0),
+    validationFeedbackService
+  });
   const privateLobbyStartService = createPrivateLobbyStartService({
     clock,
     errorCatalog: lobbyErrorCatalog,
@@ -1028,8 +1054,14 @@ export function createApp(options = {}) {
     guestSessionModel,
     matchRuntimeService
   });
+  const requireSession = createRequireSession({
+    matchSubmissionAuthGuard
+  });
   const turnSubmissionController = createTurnSubmissionController({
     connectionValidationService
+  });
+  const turnGuessesController = createTurnGuessesController({
+    turnGuessService
   });
   const turnDisambiguateController = createTurnDisambiguateController({
     connectionValidationService
@@ -1174,9 +1206,11 @@ export function createApp(options = {}) {
     connectionMetadataContextsApi,
     connectionMetadataHistoryApi,
     evidenceReferenceController,
+    requireSession,
     matchPlayerSearchController,
     matchSubmissionAuthGuard,
     matchTurnStateController,
+    turnGuessesController,
     turnDisambiguateController,
     turnSubmissionController
   }));
@@ -1462,7 +1496,8 @@ export function createApp(options = {}) {
       connectionExplanationChannel,
       connectionMetadataChannel,
       connectionValidationPublisher,
-      turnChannel
+      turnChannel,
+      turnEventsPublisher
     },
     services: {
       chainService,
@@ -1478,12 +1513,17 @@ export function createApp(options = {}) {
       matchSubmissionAuthGuard,
       nhlEvidenceLookupService,
       playerIdentityResolutionService,
+      rateLimitService,
+      requireSession,
       teammateValidationService,
       turnAdvanceService,
       turnAvailabilityService,
       turnDuplicateService,
+      turnGuessService,
       turnInputService,
+      turnTimerService,
       validationEvidenceService,
+      validationFeedbackService,
       validationLatencyMetricsService
     }
   };

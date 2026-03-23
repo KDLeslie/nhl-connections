@@ -1,4 +1,4 @@
-/* Purpose: Wire the UC-35 submission and evidence endpoints into the backend match API. */
+/* Purpose: Wire match submission, UC-07 turn-guess, and evidence endpoints into the backend match API. */
 import express from 'express';
 import { createTurnRoutes } from '../routes/turnRoutes.js';
 
@@ -10,9 +10,11 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   connectionMetadataContextsApi: ReturnType<import('../connectionMetadataContextsApi.js').createConnectionMetadataContextsApi>,
  *   connectionMetadataHistoryApi: ReturnType<import('../connectionMetadataHistoryApi.js').createConnectionMetadataHistoryApi>,
  *   evidenceReferenceController: ReturnType<import('./evidenceReferenceController.js').createEvidenceReferenceController>,
+ *   requireSession: ReturnType<import('../middleware/requireSession.js').createRequireSession>,
  *   matchPlayerSearchController: ReturnType<import('../controllers/matchPlayerSearchController.js').createMatchPlayerSearchController>,
  *   matchSubmissionAuthGuard: ReturnType<import('../middleware/matchSubmissionAuthGuard.js').createMatchSubmissionAuthGuard>,
  *   matchTurnStateController: ReturnType<import('../controllers/matchTurnStateController.js').createMatchTurnStateController>,
+ *   turnGuessesController: ReturnType<import('../controllers/turnGuessesController.js').createTurnGuessesController>,
  *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
  *   turnSubmissionController: ReturnType<import('../controllers/turnSubmissionController.js').createTurnSubmissionController>
  * }} options
@@ -23,16 +25,20 @@ export function createMatchRouter({
   connectionMetadataContextsApi,
   connectionMetadataHistoryApi,
   evidenceReferenceController,
+  requireSession,
   matchPlayerSearchController,
   matchSubmissionAuthGuard,
   matchTurnStateController,
+  turnGuessesController,
   turnDisambiguateController,
   turnSubmissionController
 }) {
   const router = express.Router();
 
   router.use(createTurnRoutes({
+    requireSession,
     matchSubmissionAuthGuard,
+    turnGuessesController,
     turnDisambiguateController,
     turnSubmissionController
   }));

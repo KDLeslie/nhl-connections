@@ -28,9 +28,9 @@ description: "Task list for Unlimited Guesses Within Turn Timer"
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Confirm backend/frontend folders exist per plan in `backend/` and `frontend/`
-- [ ] T002 [P] Sync lint/test commands in `package.json` with `npm test && npm run lint`
-- [ ] T003 [P] Add baseline test utilities for integration/contract tests in `backend/tests/helpers/testSetup.ts`
+- [X] T001 Confirm backend/frontend folders exist per plan in `backend/` and `frontend/`
+- [X] T002 [P] Sync lint/test commands in `package.json` with `npm test && npm run lint`
+- [X] T003 [P] Add baseline test utilities for integration/contract tests in `backend/tests/helpers/testSetup.ts`
 
 ---
 
@@ -40,19 +40,19 @@ description: "Task list for Unlimited Guesses Within Turn Timer"
 
 **?? CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 [P] Add turn-attempt model types in `backend/src/models/turnAttempt.ts`
-- [ ] T005 [P] Add rate-limit state model in `backend/src/models/rateLimitState.ts`
-- [ ] T006 [P] Add validation feedback model in `backend/src/models/validationFeedback.ts`
-- [ ] T007 [P] Add timer state model in `backend/src/models/timerState.ts`
-- [ ] T008 [P] Implement rate-limit utility with window/cooldown config in `backend/src/services/rateLimitService.ts`
-- [ ] T009 [P] Add server-time ordering helper for expiry decisions in `backend/src/services/turnTimerService.ts`
-- [ ] T010 [P] Add validation feedback formatter (full vs compact) in `backend/src/services/validationFeedbackService.ts`
-- [ ] T011 [P] Add auth guard middleware for turn submissions in `backend/src/api/middleware/requireSession.ts`
-- [ ] T012 [P] Define realtime event payload types in `backend/src/events/turnEvents.ts`
-- [ ] T013 [P] Define API client wrapper in `frontend/src/services/turnGuessApi.ts`
-- [ ] T014 [P] Define realtime event handler utilities in `frontend/src/services/turnEvents.ts`
-- [ ] T015 [P] Define traceability map references in `specs/007-unlimited-turn-guesses/traceability.md`
-- [ ] T016 [P] Verify data-ownership boundaries (SQLite/Neo4j unchanged; session runtime only) in `specs/007-unlimited-turn-guesses/data-boundary-checklist.md`
+- [X] T004 [P] Add turn-attempt model types in `backend/src/models/turnAttempt.ts`
+- [X] T005 [P] Add rate-limit state model in `backend/src/models/rateLimitState.ts`
+- [X] T006 [P] Add validation feedback model in `backend/src/models/validationFeedback.ts`
+- [X] T007 [P] Add timer state model in `backend/src/models/timerState.ts`
+- [X] T008 [P] Implement rate-limit utility with window/cooldown config in `backend/src/services/rateLimitService.ts`
+- [X] T009 [P] Add server-time ordering helper for expiry decisions in `backend/src/services/turnTimerService.ts`
+- [X] T010 [P] Add validation feedback formatter (full vs compact) in `backend/src/services/validationFeedbackService.ts`
+- [X] T011 [P] Add auth guard middleware for turn submissions in `backend/src/api/middleware/requireSession.ts`
+- [X] T012 [P] Define realtime event payload types in `backend/src/events/turnEvents.ts`
+- [X] T013 [P] Define API client wrapper in `frontend/src/services/turnGuessApi.ts`
+- [X] T014 [P] Define realtime event handler utilities in `frontend/src/services/turnEvents.ts`
+- [X] T015 [P] Define traceability map references in `specs/007-unlimited-turn-guesses/traceability.md`
+- [X] T016 [P] Verify data-ownership boundaries (SQLite/Neo4j unchanged; session runtime only) in `specs/007-unlimited-turn-guesses/data-boundary-checklist.md`
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
 ---
@@ -67,34 +67,34 @@ description: "Task list for Unlimited Guesses Within Turn Timer"
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T017 [P] [US1] Contract test for POST `/matches/{matchId}/turns/{turnId}/guesses` in `backend/tests/contract/turnGuesses.contract.test.ts`
-- [ ] T018 [P] [US1] Contract test for realtime events in `backend/tests/contract/turnEvents.contract.test.ts`
-- [ ] T019 [P] [US1] Integration test for multiple invalid guesses with timer continuity in `backend/tests/integration/turnGuesses.invalid.test.ts`
-- [ ] T020 [P] [US1] Integration test for valid guess ending turn in `backend/tests/integration/turnGuesses.valid.test.ts`
-- [ ] T021 [P] [US1] Integration test for validating indicator delay in `backend/tests/integration/turnGuesses.validating.test.ts`
-- [ ] T022 [P] [US1] Integration test for rate limiting cooldown behavior in `backend/tests/integration/turnGuesses.rateLimit.test.ts`
-- [ ] T023 [P] [US1] Integration test for near-expiry ordering in `backend/tests/integration/turnGuesses.expiry.test.ts`
-- [ ] T024 [P] [US1] Frontend component test for validation feedback rendering in `frontend/src/components/TurnValidationFeedback/TurnValidationFeedback.test.tsx`
-- [ ] T025 [P] [US1] Frontend component test for rate-limit messaging in `frontend/src/components/TurnRateLimitNotice/TurnRateLimitNotice.test.tsx`
+- [X] T017 [P] [US1] Contract test for POST `/matches/{matchId}/turns/{turnId}/guesses` in `backend/tests/contract/turnGuesses.contract.test.ts`
+- [X] T018 [P] [US1] Contract test for realtime events in `backend/tests/contract/turnEvents.contract.test.ts`
+- [X] T019 [P] [US1] Integration test for multiple invalid guesses with timer continuity in `backend/tests/integration/turnGuesses.invalid.test.ts`
+- [X] T020 [P] [US1] Integration test for valid guess ending turn in `backend/tests/integration/turnGuesses.valid.test.ts`
+- [X] T021 [P] [US1] Integration test for validating indicator delay in `backend/tests/integration/turnGuesses.validating.test.ts`
+- [X] T022 [P] [US1] Integration test for rate limiting cooldown behavior in `backend/tests/integration/turnGuesses.rateLimit.test.ts`
+- [X] T023 [P] [US1] Integration test for near-expiry ordering in `backend/tests/integration/turnGuesses.expiry.test.ts`
+- [X] T024 [P] [US1] Frontend component test for validation feedback rendering in `frontend/src/components/TurnValidationFeedback/TurnValidationFeedback.test.tsx`
+- [X] T025 [P] [US1] Frontend component test for rate-limit messaging in `frontend/src/components/TurnRateLimitNotice/TurnRateLimitNotice.test.tsx`
 
 ### Implementation for User Story 1
 
-- [ ] T026 [P] [US1] Implement turn guess service (validate, accept/reject, expiry ordering) in `backend/src/services/turnGuessService.ts`
-- [ ] T027 [P] [US1] Implement rate-limit enforcement in `backend/src/services/rateLimitService.ts`
-- [ ] T028 [P] [US1] Implement realtime event publishing for validation/accept/reject in `backend/src/events/turnEventsPublisher.ts`
-- [ ] T029 [US1] Wire POST handler for guesses in `backend/src/api/turnGuesses.ts`
-- [ ] T030 [US1] Integrate timer-authoritative checks in `backend/src/services/turnTimerService.ts`
-- [ ] T031 [US1] Add validation feedback mapping (full vs compact) in `backend/src/services/validationFeedbackService.ts`
-- [ ] T032 [P] [US1] Add frontend validating indicator component in `frontend/src/components/TurnValidationFeedback/TurnValidationFeedback.tsx`
-- [ ] T033 [P] [US1] Add frontend rate-limit notice component in `frontend/src/components/TurnRateLimitNotice/TurnRateLimitNotice.tsx`
-- [ ] T034 [P] [US1] Update guess input flow to allow repeated submissions in `frontend/src/components/TurnGuessInput/TurnGuessInput.tsx`
-- [ ] T035 [US1] Integrate realtime events into turn UI state in `frontend/src/services/turnEvents.ts`
-- [ ] T036 [US1] Hook turn guess API into UI submission flow in `frontend/src/services/turnGuessApi.ts`
-- [ ] T037 [P] [US1] Add Storybook stories for validation feedback in `frontend/src/components/TurnValidationFeedback/TurnValidationFeedback.stories.tsx`
-- [ ] T038 [P] [US1] Add Storybook stories for rate-limit notice in `frontend/src/components/TurnRateLimitNotice/TurnRateLimitNotice.stories.tsx`
-- [ ] T039 [US1] Update user-facing messaging copy in `frontend/src/components/TurnValidationFeedback/messages.ts`
-- [ ] T040 [US1] Update API route registration in `backend/src/api/index.ts`
-- [ ] T041 [US1] Update realtime event wiring in `backend/src/events/index.ts`
+- [X] T026 [P] [US1] Implement turn guess service (validate, accept/reject, expiry ordering) in `backend/src/services/turnGuessService.ts`
+- [X] T027 [P] [US1] Implement rate-limit enforcement in `backend/src/services/rateLimitService.ts`
+- [X] T028 [P] [US1] Implement realtime event publishing for validation/accept/reject in `backend/src/events/turnEventsPublisher.ts`
+- [X] T029 [US1] Wire POST handler for guesses in `backend/src/api/turnGuesses.ts`
+- [X] T030 [US1] Integrate timer-authoritative checks in `backend/src/services/turnTimerService.ts`
+- [X] T031 [US1] Add validation feedback mapping (full vs compact) in `backend/src/services/validationFeedbackService.ts`
+- [X] T032 [P] [US1] Add frontend validating indicator component in `frontend/src/components/TurnValidationFeedback/TurnValidationFeedback.tsx`
+- [X] T033 [P] [US1] Add frontend rate-limit notice component in `frontend/src/components/TurnRateLimitNotice/TurnRateLimitNotice.tsx`
+- [X] T034 [P] [US1] Update guess input flow to allow repeated submissions in `frontend/src/components/TurnGuessInput/TurnGuessInput.tsx`
+- [X] T035 [US1] Integrate realtime events into turn UI state in `frontend/src/services/turnEvents.ts`
+- [X] T036 [US1] Hook turn guess API into UI submission flow in `frontend/src/services/turnGuessApi.ts`
+- [X] T037 [P] [US1] Add Storybook stories for validation feedback in `frontend/src/components/TurnValidationFeedback/TurnValidationFeedback.stories.tsx`
+- [X] T038 [P] [US1] Add Storybook stories for rate-limit notice in `frontend/src/components/TurnRateLimitNotice/TurnRateLimitNotice.stories.tsx`
+- [X] T039 [US1] Update user-facing messaging copy in `frontend/src/components/TurnValidationFeedback/messages.ts`
+- [X] T040 [US1] Update API route registration in `backend/src/api/index.ts`
+- [X] T041 [US1] Update realtime event wiring in `backend/src/events/index.ts`
 
 **Checkpoint**: User Story 1 should be fully functional and testable independently
 
@@ -104,10 +104,10 @@ description: "Task list for Unlimited Guesses Within Turn Timer"
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T042 [P] Add observability notes for rate limiting and validation delay in `docs/observability.md`
-- [ ] T043 [P] Add documentation note for user-facing timer/validation messaging in `docs/ui-messaging.md`
-- [ ] T044 [P] Ensure CI runs contract + integration tests in `.github/workflows/ci.yml`
-- [ ] T045 Run quickstart verification from `specs/007-unlimited-turn-guesses/quickstart.md`
+- [X] T042 [P] Add observability notes for rate limiting and validation delay in `docs/observability.md`
+- [X] T043 [P] Add documentation note for user-facing timer/validation messaging in `docs/ui-messaging.md`
+- [X] T044 [P] Ensure CI runs contract + integration tests in `.github/workflows/ci.yml`
+- [X] T045 Run quickstart verification from `specs/007-unlimited-turn-guesses/quickstart.md`
 
 ---
 
@@ -115,9 +115,9 @@ description: "Task list for Unlimited Guesses Within Turn Timer"
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T046 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
-- [ ] T047 [P] Validate the feature's success-criteria thresholds and record results in `specs/007-unlimited-turn-guesses/quickstart.md`
-- [ ] T048 [P] Add component-level test coverage for TurnGuessInput in `frontend/src/components/TurnGuessInput/TurnGuessInput.test.tsx`
+- [X] T046 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [X] T047 [P] Validate the feature's success-criteria thresholds and record results in `specs/007-unlimited-turn-guesses/quickstart.md`
+- [X] T048 [P] Add component-level test coverage for TurnGuessInput in `frontend/src/components/TurnGuessInput/TurnGuessInput.test.tsx`
 
 ## Dependencies & Execution Order
 
