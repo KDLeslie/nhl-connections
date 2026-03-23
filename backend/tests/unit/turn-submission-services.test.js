@@ -398,11 +398,35 @@ test('chain service and turn channel create stable entries and realtime event fe
       skippedParticipantIds: []
     }
   });
+  channel.publishTurnDesync({
+    matchId: 'match-1',
+    payload: {
+      participantId: 'participant-2',
+      resyncRequestedAt: '2026-03-15T18:00:01.000Z'
+    }
+  });
+  channel.publishTurnResyncFailed({
+    matchId: 'match-1',
+    payload: {
+      errorMessage: 'snapshot timeout',
+      participantId: 'participant-2',
+      serverTimestamp: '2026-03-15T18:00:02.000Z'
+    }
+  });
+  channel.publishTurnPause({
+    matchId: 'match-1',
+    payload: {
+      activePlayerId: 'participant-2',
+      serverTimestamp: '2026-03-15T18:00:03.000Z',
+      statusMessage: 'Waiting for reconnect.',
+      turnId: 'turn-2'
+    }
+  });
   unsubscribe();
 
   assert.equal(entry.entryId, 'chain-entry-1');
-  assert.equal(channel.listPublishedEvents('match-1').length, 3);
-  assert.equal(observedEvents.length, 3);
+  assert.equal(channel.listPublishedEvents('match-1').length, 6);
+  assert.equal(observedEvents.length, 6);
   channel.clear();
   assert.equal(channel.listPublishedEvents('match-1').length, 0);
 });

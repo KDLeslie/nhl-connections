@@ -8,6 +8,9 @@
  */
 export function createRequireSession({ matchSubmissionAuthGuard }) {
   return {
+    forTurnStateRead() {
+      return matchSubmissionAuthGuard.requireActiveParticipant();
+    },
     forTurnGuessSubmission() {
       return matchSubmissionAuthGuard.requireActiveParticipant();
     }

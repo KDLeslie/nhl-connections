@@ -18,6 +18,7 @@ on:
       - 'specs/037-player-relationship-graph/**'
       - 'specs/005-join-realtime-match/**'
       - 'specs/006-name-valid-teammate/**'
+      - 'specs/008-show-current-turn/**'
       - '.github/workflows/ci.yml'
   push:
     branches:
@@ -265,6 +266,31 @@ jobs:
           src/constants/turnCopy.test.ts
           src/services/turnSubmission.test.ts
           src/services/turnRealtimeSync.test.ts
+          src/components/TurnSubmissionPanel/TurnSubmissionPanel.test.tsx
+
+      - name: Run UC-08 turn-indicator backend suites
+        run: >
+          node --test
+          backend/tests/contract/turnStateSnapshot.contract.test.js
+          backend/tests/contract/turnStateEvents.contract.test.js
+          backend/tests/integration/turnIndicator.display.test.js
+          backend/tests/integration/turnIndicator.advance.test.js
+          backend/tests/integration/turnIndicator.reconnect.test.js
+          backend/tests/integration/turnIndicator.resync.test.js
+          backend/tests/integration/turnIndicator.disconnect.test.js
+          backend/tests/integration/turnIndicator.spectator.test.js
+          backend/tests/acceptance/turn-state.at-08.acceptance.test.js
+
+      - name: Run UC-08 turn-indicator frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/turnStateApi.test.ts
+          src/services/turnStateEvents.test.ts
+          src/components/TurnIndicator/TurnIndicator.test.tsx
+          src/components/TurnIndicator/TurnIndicator.resync.test.tsx
+          src/components/ParticipantList/ParticipantList.test.tsx
+          src/components/ResyncBanner/ResyncBanner.test.tsx
+          src/components/SpectatorInputOverlay/SpectatorInputOverlay.test.tsx
           src/components/TurnSubmissionPanel/TurnSubmissionPanel.test.tsx
 
       - name: Run UC-39 explanation backend suites

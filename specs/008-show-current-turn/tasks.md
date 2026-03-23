@@ -28,9 +28,9 @@ description: "Task list for See Whose Turn It Is"
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Confirm backend/frontend folders exist per plan in `backend/` and `frontend/`
-- [ ] T002 [P] Sync lint/test commands in `package.json` with `npm test && npm run lint`
-- [ ] T003 [P] Add baseline test utilities for integration/contract tests in `backend/tests/helpers/testSetup.ts`
+- [X] T001 Confirm backend/frontend folders exist per plan in `backend/` and `frontend/`
+- [X] T002 [P] Sync lint/test commands in `package.json` with `npm test && npm run lint`
+- [X] T003 [P] Add baseline test utilities for integration/contract tests in `backend/tests/helpers/testSetup.ts`
 
 ---
 
@@ -40,15 +40,15 @@ description: "Task list for See Whose Turn It Is"
 
 **?? CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T004 [P] Add turn state model in `backend/src/models/turnState.ts`
-- [ ] T005 [P] Add participant presence model in `backend/src/models/participantPresence.ts`
-- [ ] T006 [P] Add resync status model in `backend/src/models/resyncStatus.ts`
-- [ ] T007 [P] Define turn indicator UI state type in `frontend/src/types/turnIndicator.ts`
-- [ ] T008 [P] Add server-authoritative snapshot client in `frontend/src/services/turnStateApi.ts`
-- [ ] T009 [P] Add realtime event type definitions in `backend/src/events/turnStateEvents.ts`
-- [ ] T010 [P] Add turn state event handler utilities in `frontend/src/services/turnStateEvents.ts`
-- [ ] T011 [P] Add auth guard middleware for turn-state access in `backend/src/api/middleware/requireSession.ts`
-- [ ] T012 [P] Define traceability references in `specs/008-show-current-turn/traceability.md`
+- [X] T004 [P] Add turn state model in `backend/src/models/turnState.ts`
+- [X] T005 [P] Add participant presence model in `backend/src/models/participantPresence.ts`
+- [X] T006 [P] Add resync status model in `backend/src/models/resyncStatus.ts`
+- [X] T007 [P] Define turn indicator UI state type in `frontend/src/types/turnIndicator.ts`
+- [X] T008 [P] Add server-authoritative snapshot client in `frontend/src/services/turnStateApi.ts`
+- [X] T009 [P] Add realtime event type definitions in `backend/src/events/turnStateEvents.ts`
+- [X] T010 [P] Add turn state event handler utilities in `frontend/src/services/turnStateEvents.ts`
+- [X] T011 [P] Add auth guard middleware for turn-state access in `backend/src/api/middleware/requireSession.ts`
+- [X] T012 [P] Define traceability references in `specs/008-show-current-turn/traceability.md`
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -64,36 +64,36 @@ description: "Task list for See Whose Turn It Is"
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T013 [P] [US1] Contract test for GET `/matches/{matchId}/turn-state` in `backend/tests/contract/turnStateSnapshot.contract.test.ts`
-- [ ] T014 [P] [US1] Contract test for turn-state realtime events in `backend/tests/contract/turnStateEvents.contract.test.ts`
-- [ ] T015 [P] [US1] Integration test for indicator + timer display in `backend/tests/integration/turnIndicator.display.test.ts`
-- [ ] T016 [P] [US1] Integration test for turn-advance updates in `backend/tests/integration/turnIndicator.advance.test.ts`
-- [ ] T017 [P] [US1] Integration test for reconnect snapshot sync in `backend/tests/integration/turnIndicator.reconnect.test.ts`
-- [ ] T018 [P] [US1] Integration test for desync resyncing state in `backend/tests/integration/turnIndicator.resync.test.ts`
-- [ ] T019 [P] [US1] Integration test for disconnect pause UI state in `backend/tests/integration/turnIndicator.disconnect.test.ts`
-- [ ] T020 [P] [US1] Integration test for spectator mode input disablement in `backend/tests/integration/turnIndicator.spectator.test.ts`
-- [ ] T021 [P] [US1] Frontend component test for turn indicator rendering in `frontend/src/components/TurnIndicator/TurnIndicator.test.tsx`
-- [ ] T022 [P] [US1] Frontend component test for participant highlight in `frontend/src/components/ParticipantList/ParticipantList.test.tsx`
-- [ ] T023 [P] [US1] Frontend component test for resyncing state in `frontend/src/components/TurnIndicator/TurnIndicator.resync.test.tsx`
+- [X] T013 [P] [US1] Contract test for GET `/matches/{matchId}/turn-state` in `backend/tests/contract/turnStateSnapshot.contract.test.ts`
+- [X] T014 [P] [US1] Contract test for turn-state realtime events in `backend/tests/contract/turnStateEvents.contract.test.ts`
+- [X] T015 [P] [US1] Integration test for indicator + timer display in `backend/tests/integration/turnIndicator.display.test.ts`
+- [X] T016 [P] [US1] Integration test for turn-advance updates in `backend/tests/integration/turnIndicator.advance.test.ts`
+- [X] T017 [P] [US1] Integration test for reconnect snapshot sync in `backend/tests/integration/turnIndicator.reconnect.test.ts`
+- [X] T018 [P] [US1] Integration test for desync resyncing state in `backend/tests/integration/turnIndicator.resync.test.ts`
+- [X] T019 [P] [US1] Integration test for disconnect pause UI state in `backend/tests/integration/turnIndicator.disconnect.test.ts`
+- [X] T020 [P] [US1] Integration test for spectator mode input disablement in `backend/tests/integration/turnIndicator.spectator.test.ts`
+- [X] T021 [P] [US1] Frontend component test for turn indicator rendering in `frontend/src/components/TurnIndicator/TurnIndicator.test.tsx`
+- [X] T022 [P] [US1] Frontend component test for participant highlight in `frontend/src/components/ParticipantList/ParticipantList.test.tsx`
+- [X] T023 [P] [US1] Frontend component test for resyncing state in `frontend/src/components/TurnIndicator/TurnIndicator.resync.test.tsx`
 
 ### Implementation for User Story 1
 
-- [ ] T024 [P] [US1] Implement snapshot endpoint handler in `backend/src/api/turnState.ts`
-- [ ] T025 [P] [US1] Implement turn state event publisher in `backend/src/events/turnStateEventsPublisher.ts`
-- [ ] T026 [P] [US1] Implement turn indicator selector in `backend/src/services/turnIndicatorService.ts`
-- [ ] T027 [US1] Wire turn-state routes in `backend/src/api/index.ts`
-- [ ] T028 [P] [US1] Add TurnIndicator component in `frontend/src/components/TurnIndicator/TurnIndicator.tsx`
-- [ ] T029 [P] [US1] Add ParticipantList highlight styling in `frontend/src/components/ParticipantList/ParticipantList.tsx`
-- [ ] T030 [P] [US1] Add ResyncBanner component in `frontend/src/components/ResyncBanner/ResyncBanner.tsx`
-- [ ] T031 [P] [US1] Add SpectatorInputOverlay to disable inputs in `frontend/src/components/SpectatorInputOverlay/SpectatorInputOverlay.tsx`
-- [ ] T032 [US1] Integrate realtime turn state events in `frontend/src/services/turnStateEvents.ts`
-- [ ] T033 [US1] Integrate snapshot fetch in `frontend/src/services/turnStateApi.ts`
-- [ ] T034 [P] [US1] Add Storybook stories for TurnIndicator in `frontend/src/components/TurnIndicator/TurnIndicator.stories.tsx`
-- [ ] T035 [P] [US1] Add Storybook stories for ParticipantList in `frontend/src/components/ParticipantList/ParticipantList.stories.tsx`
-- [ ] T036 [P] [US1] Add Storybook stories for ResyncBanner in `frontend/src/components/ResyncBanner/ResyncBanner.stories.tsx`
-- [ ] T037 [P] [US1] Add Storybook stories for SpectatorInputOverlay in `frontend/src/components/SpectatorInputOverlay/SpectatorInputOverlay.stories.tsx`
-- [ ] T038 [US1] Update user-facing messaging copy in `frontend/src/components/TurnIndicator/messages.ts`
-- [ ] T039 [US1] Update event wiring in `backend/src/events/index.ts`
+- [X] T024 [P] [US1] Implement snapshot endpoint handler in `backend/src/api/turnState.ts`
+- [X] T025 [P] [US1] Implement turn state event publisher in `backend/src/events/turnStateEventsPublisher.ts`
+- [X] T026 [P] [US1] Implement turn indicator selector in `backend/src/services/turnIndicatorService.ts`
+- [X] T027 [US1] Wire turn-state routes in `backend/src/api/index.ts`
+- [X] T028 [P] [US1] Add TurnIndicator component in `frontend/src/components/TurnIndicator/TurnIndicator.tsx`
+- [X] T029 [P] [US1] Add ParticipantList highlight styling in `frontend/src/components/ParticipantList/ParticipantList.tsx`
+- [X] T030 [P] [US1] Add ResyncBanner component in `frontend/src/components/ResyncBanner/ResyncBanner.tsx`
+- [X] T031 [P] [US1] Add SpectatorInputOverlay to disable inputs in `frontend/src/components/SpectatorInputOverlay/SpectatorInputOverlay.tsx`
+- [X] T032 [US1] Integrate realtime turn state events in `frontend/src/services/turnStateEvents.ts`
+- [X] T033 [US1] Integrate snapshot fetch in `frontend/src/services/turnStateApi.ts`
+- [X] T034 [P] [US1] Add Storybook stories for TurnIndicator in `frontend/src/components/TurnIndicator/TurnIndicator.stories.tsx`
+- [X] T035 [P] [US1] Add Storybook stories for ParticipantList in `frontend/src/components/ParticipantList/ParticipantList.stories.tsx`
+- [X] T036 [P] [US1] Add Storybook stories for ResyncBanner in `frontend/src/components/ResyncBanner/ResyncBanner.stories.tsx`
+- [X] T037 [P] [US1] Add Storybook stories for SpectatorInputOverlay in `frontend/src/components/SpectatorInputOverlay/SpectatorInputOverlay.stories.tsx`
+- [X] T038 [US1] Update user-facing messaging copy in `frontend/src/components/TurnIndicator/messages.ts`
+- [X] T039 [US1] Update event wiring in `backend/src/events/index.ts`
 
 **Checkpoint**: User Story 1 should be fully functional and testable independently
 
@@ -103,10 +103,10 @@ description: "Task list for See Whose Turn It Is"
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T040 [P] Add observability note for resync failures in `docs/observability.md`
-- [ ] T041 [P] Add documentation note for turn indicator UX in `docs/ui-messaging.md`
-- [ ] T042 [P] Ensure CI runs contract + integration tests in `.github/workflows/ci.yml`
-- [ ] T043 Run quickstart verification from `specs/008-show-current-turn/quickstart.md`
+- [X] T040 [P] Add observability note for resync failures in `docs/observability.md`
+- [X] T041 [P] Add documentation note for turn indicator UX in `docs/ui-messaging.md`
+- [X] T042 [P] Ensure CI runs contract + integration tests in `.github/workflows/ci.yml`
+- [X] T043 Run quickstart verification from `specs/008-show-current-turn/quickstart.md`
 
 ---
 
@@ -114,9 +114,9 @@ description: "Task list for See Whose Turn It Is"
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T044 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
-- [ ] T045 [P] Validate the feature's success-criteria thresholds and record results in `specs/008-show-current-turn/quickstart.md`
-- [ ] T046 [P] Add component-level test coverage for ResyncBanner, SpectatorInputOverlay in `frontend/src/components/ResyncBanner/ResyncBanner.test.tsx` and `frontend/src/components/SpectatorInputOverlay/SpectatorInputOverlay.test.tsx`
+- [X] T044 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [X] T045 [P] Validate the feature's success-criteria thresholds and record results in `specs/008-show-current-turn/quickstart.md`
+- [X] T046 [P] Add component-level test coverage for ResyncBanner, SpectatorInputOverlay in `frontend/src/components/ResyncBanner/ResyncBanner.test.tsx` and `frontend/src/components/SpectatorInputOverlay/SpectatorInputOverlay.test.tsx`
 
 ## Dependencies & Execution Order
 

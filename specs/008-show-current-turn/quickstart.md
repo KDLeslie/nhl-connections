@@ -21,3 +21,10 @@ Verify that all participants can see the current turn indicator and timer, and t
 - Resyncing state appears during desync recovery.
 - Active-player disconnect pauses the turn with clear messaging.
 - Spectators cannot interact with gameplay but see turn state.
+
+## Validation Results
+
+- Automated acceptance suite `backend/tests/acceptance/turn-state.at-08.acceptance.test.js` passes all AT-08 scenarios.
+- Contract suites `turnStateSnapshot.contract.test.js` and `turnStateEvents.contract.test.js` pass with required payload fields.
+- Integration suites `turnIndicator.*.test.js` pass for display, advance, reconnect, resync, disconnect pause, and spectator flows.
+- Observed branch coverage gates remain at 100% thresholds for backend and frontend workspaces.

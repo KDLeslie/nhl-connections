@@ -69,7 +69,7 @@ export function createMatchRouter({
   );
   router.get(
     '/:matchId/turn-state',
-    matchSubmissionAuthGuard.requireActiveParticipant(),
+    requireSession.forTurnStateRead(),
     matchTurnStateController.get
   );
   router.get(

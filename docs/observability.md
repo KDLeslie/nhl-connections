@@ -11,3 +11,10 @@
   - `match.turn.rate_limited`
   - `match.turn.timer.tick`
 - Include `matchId`, `turnId`, and `serverTimestamp` in each operational event for deterministic audit and debugging.
+
+## UC-08 Show Current Turn
+
+- Track `match.turn.desync` when clients detect stale turn state and request authoritative resync.
+- Track `match.turn.resync.failed` when snapshot refresh fails and the UI must surface retry messaging.
+- Track `match.turn.pause` when disconnect policy pauses turn progression.
+- Snapshot reads should include `matchId`, `turnId`, `activePlayerId`, `remainingMs`, and `serverTimestamp` for traceable UI recovery timelines.

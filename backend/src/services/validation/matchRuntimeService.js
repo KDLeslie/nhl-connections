@@ -118,13 +118,21 @@ export function createMatchRuntimeService({
   return {
     assertSubmissionContext({ matchId, participantId, turnId }) {
       const match = assertMatch(matchId);
-      assertParticipant(match, participantId);
+      const participant = assertParticipant(match, participantId);
 
       if (match.status !== 'active') {
         throw new ApiError({
           errorCode: 'match_not_active',
           message: 'Connection submissions are only allowed in active matches.',
           status: 409
+        });
+      }
+
+      if (participant.role === 'spectator') {
+        throw new ApiError({
+          errorCode: 'match_submission_forbidden',
+          message: 'Spectators cannot submit gameplay actions.',
+          status: 403
         });
       }
 

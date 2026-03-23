@@ -1415,6 +1415,74 @@ test('validation service accepted path covers default metadata no-ops without ch
   assert.equal(responseWithDefaultMetadataService.body.connectionMetadata, null);
 });
 
+test('validation service default turn channel tolerates paused accepted outcomes without explicit pause publisher injection', () => {
+  const clock = createClock();
+  const runtime = createMatchRuntimeService({ clock });
+  const evidenceService = createValidationEvidenceService({ clock });
+  const metrics = createValidationLatencyMetricsService();
+
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-default-channel-paused',
+    participants: [
+      {
+        accountId: 'account-1',
+        isConnected: false,
+        participantId: 'participant-1',
+        role: 'registered_user'
+      },
+      {
+        accountId: 'account-2',
+        isConnected: false,
+        participantId: 'participant-2',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const service = createConnectionValidationService({
+    clock,
+    connectionValidationPublisher: createConnectionValidationPublisher(),
+    matchRuntimeService: runtime,
+    nhlEvidenceLookupService: {
+      lookupEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ]
+        };
+      }
+    },
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    validationEvidenceService: evidenceService,
+    validationLatencyMetricsService: metrics
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-default-channel-paused',
+    participantId: 'participant-1',
+    submissionId: 'submission-default-channel-paused',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 202);
+  assert.equal(response.body.turnAdvanced, false);
+});
+
 test('match runtime default advance pauses when all participants are disconnected', () => {
   const runtime = createMatchRuntimeService({
     clock: createClock()

@@ -3,6 +3,10 @@
 /* Purpose: Render UC-06 turn submission input, shared turn-state sync, and ambiguity selection controls. */
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';
+import { ParticipantList } from '../ParticipantList/ParticipantList';
+import { ResyncBanner } from '../ResyncBanner/ResyncBanner';
+import { SpectatorInputOverlay } from '../SpectatorInputOverlay/SpectatorInputOverlay';
+import { TurnIndicator } from '../TurnIndicator/TurnIndicator';
 import type { MatchSessionContext } from '../../services/connectionValidationApi';
 import {
   getMatchTurnState,
@@ -10,6 +14,7 @@ import {
   type MatchPlayerSearchCandidate,
   type MatchTurnState
 } from '../../services/matchTurnState';
+import type { TurnIndicatorState } from '../../types/turnIndicator';
 import {
   resolveTurnSubmissionAmbiguity,
   submitTurnSubmission,
@@ -120,6 +125,8 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchResults, setSearchResults] = useState<MatchPlayerSearchCandidate[]>([]);
+  const [turnStateSyncError, setTurnStateSyncError] = useState<string | null>(null);
+  const [turnStateSyncState, setTurnStateSyncState] = useState<'failed' | 'idle' | 'resyncing'>('idle');
   const deferredSubmissionText = useDeferredValue(submissionText);
   const panelRef = useRef<HTMLElement | null>(null);
 
@@ -128,6 +135,9 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
     async function refreshTurnState() {
       try {
+        if (turnStateSyncState === 'failed' && !cancelled) {
+          setTurnStateSyncState('resyncing');
+        }
         const nextTurnState = await getMatchTurnState(matchId, sessionContext);
         if (cancelled) {
           return;
@@ -135,9 +145,13 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
         setTurnState(nextTurnState);
         setTurnId(nextTurnState.turnId);
+        setTurnStateSyncError(null);
+        setTurnStateSyncState('idle');
       } catch {
         if (!cancelled) {
           setTurnState((current) => current);
+          setTurnStateSyncError('Unable to refresh turn state snapshot.');
+          setTurnStateSyncState('failed');
         }
       }
     }
@@ -151,7 +165,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [matchId, sessionContext]);
+  }, [matchId, sessionContext, turnStateSyncState]);
 
   useEffect(() => {
     const trimmedQuery = deferredSubmissionText.trim();
@@ -253,13 +267,44 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
   const currentPlayerName = turnState?.currentPlayer?.displayName ?? 'Loading player name...';
   const startingPlayerName = turnState?.startingPlayer?.displayName ?? 'Loading player name...';
+  const isSpectator =
+    turnState?.isSpectator === true ||
+    (turnState?.participants ?? []).some(
+      (participant) =>
+        participant.participantId === sessionContext.participantId && participant.role === 'spectator'
+    );
+  const effectiveResyncState = turnState?.resyncState ?? turnStateSyncState;
+  const effectiveResyncError = turnState?.errorMessage ?? turnStateSyncError;
+  const turnIndicatorState: TurnIndicatorState = {
+    activePlayerAvatar: turnState?.activePlayerAvatar ?? null,
+    activePlayerId: turnState?.activePlayerId ?? turnState?.currentPlayer?.canonicalPlayerId ?? '',
+    activePlayerName: turnState?.activePlayerName ?? currentPlayerName,
+    errorMessage: effectiveResyncError,
+    expiresAt: turnState?.expiresAt,
+    isPaused: turnState?.isPaused === true,
+    isSpectator,
+    matchId: turnState?.matchId ?? matchId,
+    participants: turnState?.participants ?? [],
+    remainingMs: turnState?.remainingMs ?? 0,
+    resyncState: effectiveResyncState,
+    serverTimestamp: turnState?.serverTimestamp ?? new Date().toISOString(),
+    statusMessage: turnState?.statusMessage ?? null,
+    turnId
+  };
 
   async function refreshAfterSuccessfulStateChange() {
     try {
+      if (turnStateSyncState === 'failed') {
+        setTurnStateSyncState('resyncing');
+      }
       const nextTurnState = await getMatchTurnState(matchId, sessionContext);
       setTurnState(nextTurnState);
       setTurnId(nextTurnState.turnId);
+      setTurnStateSyncError(null);
+      setTurnStateSyncState('idle');
     } catch {
+      setTurnStateSyncError('Unable to refresh turn state snapshot.');
+      setTurnStateSyncState('failed');
       // Keep the current UI state; polling will retry shortly.
     }
   }
@@ -364,6 +409,21 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         <strong data-testid="turn-submission-current-turn">{turnBannerLabel}</strong>
         <span data-testid="turn-submission-turn-id">{turnId}</span>
       </div>
+      <ResyncBanner
+        errorMessage={effectiveResyncError}
+        onRetry={() => {
+          void refreshAfterSuccessfulStateChange();
+        }}
+        resyncState={effectiveResyncState}
+      />
+      <TurnIndicator
+        onRetryResync={() => {
+          void refreshAfterSuccessfulStateChange();
+        }}
+        state={turnIndicatorState}
+      />
+      <ParticipantList participants={turnIndicatorState.participants} />
+      <SpectatorInputOverlay isSpectator={isSpectator} />
 
       <div className="turn-submission-summary-grid turn-submission-player-grid">
         <article className="turn-submission-player-card">
@@ -430,6 +490,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         aria-controls="turn-submission-suggestions"
         aria-expanded={searchResults.length > 0}
         autoComplete="off"
+        disabled={isSubmitting || turnState?.isCurrentUsersTurn === false || isSpectator}
         id="turn-submission-input"
         maxLength={60}
         onChange={(event) => {
@@ -440,6 +501,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
           if (
             event.key === 'Enter' &&
             !isSubmitting &&
+            !isSpectator &&
             turnState?.isCurrentUsersTurn !== false &&
             submissionText.trim().length > 0
           ) {
@@ -465,7 +527,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
             return (
               <button
                 className="turn-submission-suggestion"
-                disabled={isSubmitting || turnState?.isCurrentUsersTurn === false}
+                disabled={isSubmitting || turnState?.isCurrentUsersTurn === false || isSpectator}
                 key={candidate.canonicalPlayerId}
                 onClick={() => {
                   setSubmissionText(candidate.displayName);

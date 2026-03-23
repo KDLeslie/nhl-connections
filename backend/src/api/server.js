@@ -230,6 +230,7 @@ import { createGetActiveValidationDatasetService } from '../validation/datasetVe
 import { createMatchValidationBindingRepository } from '../validation/datasetVersion/matchValidationBindingRepository.js';
 import { verifyPassword } from '../security/password-hasher.js';
 import { createTurnEventsPublisher } from '../events/turnEventsPublisher.js';
+import { createTurnStateEventsPublisher } from '../events/turnStateEventsPublisher.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -989,6 +990,9 @@ export function createApp(options = {}) {
   const turnEventsPublisher = createTurnEventsPublisher({
     turnChannel
   });
+  const turnStateEventsPublisher = createTurnStateEventsPublisher({
+    turnChannel
+  });
   const turnInputService = createTurnInputService();
   const turnTimerService = createTurnTimerService({
     clock
@@ -1006,9 +1010,12 @@ export function createApp(options = {}) {
   });
   const validationLatencyMetricsService = createValidationLatencyMetricsService();
   const matchTurnStateService = createMatchTurnStateService({
+    clock,
     lobbyRepository,
     matchRuntimeService,
-    playerRelationshipRepository
+    playerRelationshipRepository,
+    turnStateEventsPublisher,
+    turnTimerService
   });
   const connectionValidationService = createConnectionValidationService({
     chainService,
@@ -1497,7 +1504,8 @@ export function createApp(options = {}) {
       connectionMetadataChannel,
       connectionValidationPublisher,
       turnChannel,
-      turnEventsPublisher
+      turnEventsPublisher,
+      turnStateEventsPublisher
     },
     services: {
       chainService,

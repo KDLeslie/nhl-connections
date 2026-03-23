@@ -44,6 +44,15 @@ export function createTurnChannel() {
     publishTurnState({ matchId, payload }) {
       return publish(matchId, 'match.turn.state', payload);
     },
+    publishTurnDesync({ matchId, payload }) {
+      return publish(matchId, 'match.turn.desync', payload);
+    },
+    publishTurnResyncFailed({ matchId, payload }) {
+      return publish(matchId, 'match.turn.resync.failed', payload);
+    },
+    publishTurnPause({ matchId, payload }) {
+      return publish(matchId, 'match.turn.pause', payload);
+    },
     publishValidationResult({ matchId, payload }) {
       return publish(matchId, 'submission_validation_result', payload);
     },

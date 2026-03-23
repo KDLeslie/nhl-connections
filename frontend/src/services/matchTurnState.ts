@@ -8,19 +8,40 @@ export interface MatchTurnStatePlayer {
 }
 
 export interface MatchTurnParticipantState {
+  connectionStatus?: 'connected' | 'disconnected';
   isCurrentTurn: boolean;
   participantId: string;
   playerLabel: string;
+  role?: string;
 }
 
 export interface MatchTurnState {
+  activePlayerAvatar?: string | null;
+  activePlayerId?: string;
+  activePlayerName?: string;
   currentParticipantId: string;
   currentParticipantLabel: string;
   currentPlayer: MatchTurnStatePlayer | null;
+  errorMessage?: string | null;
+  expiresAt?: string;
+  isPaused?: boolean;
+  isSpectator?: boolean;
   isCurrentUsersTurn: boolean;
+  lastSnapshotAt?: string | null;
+  matchId?: string;
+  participantPresence?: Array<{
+    connectionStatus: 'connected' | 'disconnected';
+    participantId: string;
+    role: string;
+  }>;
   participants: MatchTurnParticipantState[];
   recentPlayers: Array<MatchTurnStatePlayer & { relativeOrder: number }>;
+  remainingMs?: number;
+  resyncRequestedAt?: string | null;
+  resyncState?: 'failed' | 'idle' | 'resyncing';
+  serverTimestamp?: string;
   startingPlayer: MatchTurnStatePlayer | null;
+  statusMessage?: string | null;
   turnId: string;
 }
 

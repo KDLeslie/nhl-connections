@@ -183,6 +183,7 @@ export function createConnectionValidationService({
   },
   turnChannel = {
     publishTurnAdvance() {},
+    publishTurnPause() {},
     publishTurnState() {},
     publishValidationResult() {}
   },
@@ -220,12 +221,20 @@ export function createConnectionValidationService({
       return;
     }
 
+    const serverTimestamp = clock.now().toISOString();
+
     turnChannel.publishTurnState({
       matchId,
       payload: {
+        activePlayerId: latestMatch.currentPlayerId,
+        activePlayerName: latestMatch.currentPlayerId,
         currentParticipantId: latestMatch.activeTurnParticipantId,
+        matchId,
         mostRecentPlayer: latestMatch.currentPlayerId,
-        timerRemainingSeconds: 30
+        remainingMs: 30_000,
+        serverTimestamp,
+        timerRemainingSeconds: 30,
+        turnId: latestMatch.turnId
       }
     });
     turnChannel.publishTurnAdvance({
@@ -236,6 +245,19 @@ export function createConnectionValidationService({
         skippedParticipantIds: snapshotAfter.skippedParticipantIds
       }
     });
+
+    if (snapshotAfter.paused) {
+      turnChannel.publishTurnPause({
+        matchId,
+        payload: {
+          activePlayerId: latestMatch.currentPlayerId,
+          matchId,
+          serverTimestamp,
+          statusMessage: 'Waiting for the active player to reconnect.',
+          turnId: latestMatch.turnId
+        }
+      });
+    }
   }
 
   function finalizeAndPublish({

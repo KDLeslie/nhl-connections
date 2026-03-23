@@ -1,7 +1,10 @@
 /* c8 ignore start */
 /* Purpose: Expose presentation-ready turn state and fuzzy player suggestions for active-match clients. */
 import { ApiError } from '../../api/error-handler.js';
+import { createParticipantPresence } from '../../models/participantPresence.js';
+import { createResyncStatus, RESYNC_STATE } from '../../models/resyncStatus.js';
 import { VALIDATION_READ_MODES } from '../../models/relationship-update-batch.js';
+import { createTurnState } from '../../models/turnState.js';
 
 const MIN_SEARCH_QUERY_LENGTH = 3;
 const SUBSTRING_MATCH_MIN_QUERY_LENGTH = 4;
@@ -234,14 +237,73 @@ function scoreCompactFuzzyMatch(compactCandidate, compactQuery) {
  * }} options
  */
 export function createMatchTurnStateService({
+  clock = {
+    now: () => new Date()
+  },
   lobbyRepository = {
     getLobby() {
       return null;
     }
   },
   matchRuntimeService,
-  playerRelationshipRepository
+  playerRelationshipRepository,
+  turnStateEventsPublisher = {
+    publishDesync() {
+      return null;
+    },
+    publishResyncFailed() {
+      return null;
+    }
+  },
+  turnTimerService = {
+    ensureTurnTimer({ matchId, turnId }) {
+      const serverTimestamp = clock.now().toISOString();
+      return {
+        expiresAt: serverTimestamp,
+        matchId,
+        remainingMs: 0,
+        serverTimestamp,
+        startedAt: serverTimestamp,
+        turnId
+      };
+    }
+  }
 }) {
+  const snapshotAvailabilityByMatchId = new Map();
+  const resyncStatusByScope = new Map();
+
+  function toResyncScope(matchId, participantId) {
+    return `${matchId}::${participantId}`;
+  }
+
+  function readResyncStatus(matchId, participantId) {
+    return (
+      resyncStatusByScope.get(toResyncScope(matchId, participantId)) ??
+      createResyncStatus({
+        lastSnapshotAt: null,
+        resyncRequestedAt: null,
+        resyncState: RESYNC_STATE.IDLE
+      })
+    );
+  }
+
+  function writeResyncStatus(matchId, participantId, status) {
+    const normalized = createResyncStatus(status);
+    resyncStatusByScope.set(toResyncScope(matchId, participantId), normalized);
+    return normalized;
+  }
+
+  function resolveStatusMessage(match) {
+    const activeParticipant = match.participants.find(
+      (participant) => participant.participantId === match.activeTurnParticipantId
+    );
+    if (match.status === 'paused' || activeParticipant?.isConnected === false) {
+      return 'Waiting for the active player to reconnect.';
+    }
+
+    return null;
+  }
+
   function assertAuthorizedMatch({ actor, matchId, participantId }) {
     matchRuntimeService.authorizeParticipantActor({
       actor,
@@ -393,6 +455,17 @@ export function createMatchTurnStateService({
 
   return {
     getTurnState({ actor, matchId, participantId, recentLimit = 5 }) {
+      if (snapshotAvailabilityByMatchId.get(matchId) === false) {
+        throw new ApiError({
+          details: {
+            status: 'unavailable'
+          },
+          errorCode: 'turn_state_snapshot_unavailable',
+          message: 'Turn state snapshot is temporarily unavailable.',
+          status: 503
+        });
+      }
+
       const match = assertAuthorizedMatch({
         actor,
         matchId,
@@ -402,19 +475,57 @@ export function createMatchTurnStateService({
       const startingPlayerId = match.chainPlayerIds[0] ?? match.currentPlayerId ?? null;
       const acceptedPlayers = match.chainPlayerIds.slice(1);
       const normalizedRecentLimit = clampLimit(recentLimit, 5, 10);
+      const currentPlayer = resolvePlayerSummary(match.currentPlayerId);
+      const timerState = turnTimerService.ensureTurnTimer({
+        matchId,
+        turnId: match.turnId
+      });
+      const participantPresence = match.participants.map((matchParticipant) =>
+        createParticipantPresence({
+          connectionStatus: matchParticipant.isConnected === false ? 'disconnected' : 'connected',
+          participantId: matchParticipant.participantId,
+          role: matchParticipant.role ?? 'registered_user'
+        })
+      );
+      const participantResyncStatus = readResyncStatus(matchId, participantId);
+      const statusMessage = resolveStatusMessage(match);
+      const nextResyncStatus = writeResyncStatus(matchId, participantId, {
+        ...participantResyncStatus,
+        lastSnapshotAt: timerState.serverTimestamp
+      });
+      const activePlayerName = currentPlayer?.displayName ?? match.currentPlayerId;
 
       return {
+        ...createTurnState({
+          activePlayerAvatar: null,
+          activePlayerId: match.currentPlayerId,
+          activePlayerName,
+          expiresAt: timerState.expiresAt,
+          matchId,
+          remainingMs: timerState.remainingMs,
+          serverTimestamp: timerState.serverTimestamp,
+          turnId: match.turnId
+        }),
         currentParticipantId: match.activeTurnParticipantId,
         currentParticipantLabel:
           participantLabels.get(match.activeTurnParticipantId) ?? match.activeTurnParticipantId,
-        currentPlayer: resolvePlayerSummary(match.currentPlayerId),
+        currentPlayer,
+        errorMessage: nextResyncStatus.errorMessage,
         isCurrentUsersTurn: match.activeTurnParticipantId === participantId,
+        isPaused: match.status === 'paused',
+        isSpectator:
+          match.participants.find((candidate) => candidate.participantId === participantId)?.role ===
+          'spectator',
+        lastSnapshotAt: nextResyncStatus.lastSnapshotAt,
         participants: match.participants.map((matchParticipant) => ({
+          connectionStatus: matchParticipant.isConnected === false ? 'disconnected' : 'connected',
           isCurrentTurn: matchParticipant.participantId === match.activeTurnParticipantId,
           participantId: matchParticipant.participantId,
           playerLabel:
-            participantLabels.get(matchParticipant.participantId) ?? matchParticipant.participantId
+            participantLabels.get(matchParticipant.participantId) ?? matchParticipant.participantId,
+          role: matchParticipant.role ?? 'registered_user'
         })),
+        participantPresence,
         recentPlayers: acceptedPlayers
           .slice(-normalizedRecentLimit)
           .reverse()
@@ -422,9 +533,55 @@ export function createMatchTurnStateService({
             ...resolvePlayerSummary(canonicalPlayerId),
             relativeOrder: acceptedPlayers.length - index
           })),
+        resyncRequestedAt: nextResyncStatus.resyncRequestedAt,
+        resyncState: nextResyncStatus.resyncState,
         startingPlayer: resolvePlayerSummary(startingPlayerId),
+        statusMessage,
         turnId: match.turnId
       };
+    },
+    clearResyncStatus({ matchId, participantId }) {
+      return writeResyncStatus(matchId, participantId, {
+        errorMessage: null,
+        lastSnapshotAt: clock.now().toISOString(),
+        resyncRequestedAt: null,
+        resyncState: RESYNC_STATE.IDLE
+      });
+    },
+    listResyncStatus() {
+      return [...resyncStatusByScope.entries()].map(([scope, status]) => ({
+        scope,
+        ...status
+      }));
+    },
+    markResyncFailed({ errorMessage, matchId, participantId, serverTimestamp = clock.now().toISOString() }) {
+      const status = writeResyncStatus(matchId, participantId, {
+        errorMessage: errorMessage ?? 'Unable to refresh turn state.',
+        lastSnapshotAt: null,
+        resyncRequestedAt: serverTimestamp,
+        resyncState: RESYNC_STATE.FAILED
+      });
+      turnStateEventsPublisher.publishResyncFailed({
+        errorMessage: status.errorMessage ?? 'Unable to refresh turn state.',
+        matchId,
+        participantId,
+        serverTimestamp
+      });
+      return status;
+    },
+    markResyncing({ matchId, participantId, resyncRequestedAt = clock.now().toISOString() }) {
+      const status = writeResyncStatus(matchId, participantId, {
+        errorMessage: null,
+        lastSnapshotAt: null,
+        resyncRequestedAt,
+        resyncState: RESYNC_STATE.RESYNCING
+      });
+      turnStateEventsPublisher.publishDesync({
+        matchId,
+        participantId,
+        resyncRequestedAt
+      });
+      return status;
     },
     searchPlayers({ actor, limit = 8, matchId, participantId, query }) {
       const match = assertAuthorizedMatch({
@@ -513,6 +670,10 @@ export function createMatchTurnStateService({
       return {
         candidates
       };
+    },
+    setSnapshotAvailability({ isAvailable, matchId }) {
+      snapshotAvailabilityByMatchId.set(matchId, Boolean(isAvailable));
+      return snapshotAvailabilityByMatchId.get(matchId);
     }
   };
 }

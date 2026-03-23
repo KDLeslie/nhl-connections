@@ -18,6 +18,7 @@ const DEFAULT_MATCH_ID = 'match-uc06';
 const SUBMITTER_PARTICIPANT_ID = 'participant-submitter';
 const OPPONENT_PARTICIPANT_ID = 'participant-opponent';
 const DISCONNECTED_PARTICIPANT_ID = 'participant-disconnected';
+const SPECTATOR_PARTICIPANT_ID = 'participant-spectator';
 
 export function createTurnSubmissionPayload(overrides = {}) {
   return {
@@ -30,6 +31,7 @@ export function createTurnSubmissionPayload(overrides = {}) {
 export async function createTurnSubmissionHarness({
   createAppOptions = {},
   includeDisconnectedParticipant = false,
+  includeSpectatorParticipant = false,
   useGuestSubmitter = false
 } = {}) {
   const { app, context } = createTestApp(createAppOptions);
@@ -112,6 +114,22 @@ export async function createTurnSubmissionHarness({
     });
   }
 
+  let spectatorSession = null;
+  if (includeSpectatorParticipant) {
+    const spectatorAccount = await seedRegisteredAccount(context, {
+      suffix: 'uc06-spectator'
+    });
+    spectatorSession = seedSession(context, {
+      accountId: spectatorAccount.accountId,
+      sessionId: 'session-uc06-spectator'
+    });
+    participants.push({
+      accountId: spectatorAccount.accountId,
+      participantId: SPECTATOR_PARTICIPANT_ID,
+      role: 'spectator'
+    });
+  }
+
   seedValidationMatch(context, {
     currentPlayerId: '8478402',
     matchId: DEFAULT_MATCH_ID,
@@ -124,6 +142,12 @@ export async function createTurnSubmissionHarness({
     close: async () => server.close(),
     context,
     disconnectedParticipantId: DISCONNECTED_PARTICIPANT_ID,
+    disconnectedHeaders: disconnectedSession
+      ? registeredMatchHeaders({
+          participantId: DISCONNECTED_PARTICIPANT_ID,
+          sessionId: disconnectedSession.sessionId
+        })
+      : null,
     disconnectedSession,
     matchId: DEFAULT_MATCH_ID,
     opponentHeaders: registeredMatchHeaders({
@@ -131,6 +155,14 @@ export async function createTurnSubmissionHarness({
       sessionId: opponentSession.sessionId
     }),
     opponentParticipantId: OPPONENT_PARTICIPANT_ID,
+    spectatorHeaders: spectatorSession
+      ? registeredMatchHeaders({
+          participantId: SPECTATOR_PARTICIPANT_ID,
+          sessionId: spectatorSession.sessionId
+        })
+      : null,
+    spectatorParticipantId: SPECTATOR_PARTICIPANT_ID,
+    spectatorSession,
     submitterHeaders: submitter.headers,
     submitterParticipantId: SUBMITTER_PARTICIPANT_ID
   };
