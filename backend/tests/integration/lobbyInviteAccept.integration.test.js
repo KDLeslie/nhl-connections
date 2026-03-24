@@ -94,13 +94,46 @@ test('invite acceptance is rejected when the lobby is already full', async () =>
   }
 });
 
-test('invite acceptance enforces late-join denial until the lobby policy explicitly allows it', async () => {
+test('invite acceptance opens spectator mode when a live lobby no longer accepts additional players', async () => {
   const harness = await createLobbyInviteHarness();
 
   try {
     const lobby = await harness.createLobby({
+      additionalParticipants: [
+        harness.seedLobbyParticipant({
+          accountId: harness.teammateAccount.accountId,
+          playerLabel: harness.teammateAccount.username
+        })
+      ],
       allowLateJoin: false,
-      matchStartedAt: '2026-03-15T18:05:00.000Z'
+      matchStartedAt: '2026-03-15T18:05:00.000Z',
+      settings: {
+        matchTimerMinutes: 15,
+        maxPlayers: 2,
+        ruleVariants: ['captains_pick'],
+        turnTimerSeconds: 45
+      }
+    });
+    harness.context.validation.services.matchRuntimeService.createMatch({
+      activeTurnParticipantId: lobby.hostParticipantId,
+      currentPlayerId: '8478402',
+      matchId: lobby.lobbyId,
+      participants: [
+        {
+          accountId: harness.hostAccount.accountId,
+          participantId: lobby.hostParticipantId,
+          role: 'registered_user'
+        },
+        {
+          accountId: harness.teammateAccount.accountId,
+          participantId: lobby.participants.find(
+            (participant) => participant.accountId === harness.teammateAccount.accountId
+          ).participantId,
+          role: 'registered_user'
+        }
+      ],
+      turnId: 'turn-5',
+      turnSequence: 5
     });
     const inviteResponse = await postLobbyInvites(
       harness.server.baseUrl,
@@ -111,30 +144,24 @@ test('invite acceptance enforces late-join denial until the lobby policy explici
       harness.hostHeaders
     );
 
-    const deniedAccept = await postLobbyInviteAccept(
+    const spectatorAccept = await postLobbyInviteAccept(
       harness.server.baseUrl,
       lobby.lobbyId,
       inviteResponse.body.invites[0].inviteId,
       harness.onlineFriendHeaders
     );
 
-    assert.equal(deniedAccept.status, 409);
-    assert.equal(deniedAccept.body.errorCode, 'LATE_JOIN_DENIED');
-
-    harness.context.lobby.services.lobbyRepository.updateLobby(lobby.lobbyId, (currentLobby) => ({
-      ...currentLobby,
-      allowLateJoin: true
-    }));
-
-    const allowedAccept = await postLobbyInviteAccept(
-      harness.server.baseUrl,
-      lobby.lobbyId,
-      inviteResponse.body.invites[0].inviteId,
-      harness.onlineFriendHeaders
+    assert.equal(spectatorAccept.status, 200);
+    assert.equal(spectatorAccept.body.joinStatus, 'spectating');
+    assert.equal(spectatorAccept.body.matchId, lobby.lobbyId);
+    assert.equal(spectatorAccept.body.spectatorState.turnId, 'turn-5');
+    assert.equal(spectatorAccept.body.spectatorState.participants.length, 2);
+    assert.equal(
+      harness.context.lobby.services.lobbyRepository
+        .getLobby(lobby.lobbyId)
+        .participants.filter((participant) => !participant.removedAt).length,
+      2
     );
-
-    assert.equal(allowedAccept.status, 200);
-    assert.equal(allowedAccept.body.joinStatus, 'joined');
   } finally {
     await harness.close();
   }

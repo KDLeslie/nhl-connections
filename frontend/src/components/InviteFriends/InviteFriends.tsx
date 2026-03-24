@@ -1,7 +1,9 @@
-/* Purpose: Render the inviteable friend roster, selection controls, and delivery feedback for UC-19. */
+/* Purpose: Render player-invite and spectator-invite friend rosters with mode-specific copy and delivery feedback. */
 import React, { useEffect, useState } from 'react';
 import { lobbyInviteConfig } from '../../config/inviteConfig';
 import type { InviteableLobbyFriend, LobbyInviteStatus } from '../../types/lobby';
+
+type InviteFriendsMode = 'player' | 'spectator';
 
 export interface InviteFriendsProps {
   errorMessage?: string | null;
@@ -9,34 +11,67 @@ export interface InviteFriendsProps {
   inviteStatuses?: LobbyInviteStatus[];
   isLoading?: boolean;
   isSubmitting?: boolean;
+  mode?: InviteFriendsMode;
   onInvite?: (friendIds: string[]) => void | Promise<void>;
 }
 
-function getFriendStateMessage(friend: InviteableLobbyFriend) {
+function getPanelCopy(mode: InviteFriendsMode) {
+  if (mode === 'spectator') {
+    return {
+      emptyStateCopy: 'No friends are currently available to invite as spectators.',
+      loadingCopy: 'Loading spectator friend presence...',
+      primaryActionLabel: 'Send spectator invites',
+      subtitle:
+        'Invite friends to watch the live match in read-only spectator mode. Spectators do not take player slots.',
+      title: 'Invite Spectators'
+    };
+  }
+
+  return {
+    emptyStateCopy: lobbyInviteConfig.emptyStateCopy,
+    loadingCopy: lobbyInviteConfig.loadingCopy,
+    primaryActionLabel: lobbyInviteConfig.primaryActionLabel,
+    subtitle:
+      'Invite friends to join this private lobby as players. Once the live match can no longer take another player, later accepts switch to spectator mode instead of bypassing the cap.',
+    title: 'Invite Players'
+  };
+}
+
+function getFriendStateMessage(friend: InviteableLobbyFriend, mode: InviteFriendsMode) {
   switch (friend.inviteState) {
     case 'already_in_lobby':
-      return 'Already in this lobby.';
+      return mode === 'spectator' ? 'Already playing in this match.' : 'Already in this lobby.';
     case 'already_invited':
-      return 'Invite already sent.';
+      return mode === 'spectator'
+        ? 'Invite already sent. Opening it will watch the live match.'
+        : 'Invite already sent.';
     case 'retry_available':
       return 'Last delivery failed. Retry is available.';
     default:
-      return friend.onlineStatus === 'online' ? 'Online now.' : 'Offline, invite will queue.';
+      if (friend.onlineStatus === 'online') {
+        return mode === 'spectator' ? 'Online now. They can start watching right away.' : 'Online now.';
+      }
+
+      return mode === 'spectator'
+        ? 'Offline, spectator invite will queue.'
+        : 'Offline, invite will queue.';
   }
 }
 
-function getInviteStatusMessage(status?: LobbyInviteStatus) {
+function getInviteStatusMessage(status: LobbyInviteStatus | undefined, mode: InviteFriendsMode) {
   if (!status) {
     return null;
   }
 
   switch (status.status) {
     case 'delivered':
-      return 'Invite delivered.';
+      return mode === 'spectator' ? 'Spectator invite delivered.' : 'Invite delivered.';
     case 'failed':
       return 'Delivery failed. Retry available.';
     default:
-      return 'Queued until the friend logs back in.';
+      return mode === 'spectator'
+        ? 'Queued until the friend logs back in to spectate.'
+        : 'Queued until the friend logs back in.';
   }
 }
 
@@ -53,9 +88,11 @@ export function InviteFriends({
   inviteStatuses = [],
   isLoading = false,
   isSubmitting = false,
+  mode = 'player',
   onInvite
 }: InviteFriendsProps) {
   const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
+  const panelCopy = getPanelCopy(mode);
   const inviteStatusesByFriendId = new Map(
     inviteStatuses.map((status) => [status.friendId, status])
   );
@@ -77,8 +114,8 @@ export function InviteFriends({
   if (isLoading) {
     return (
       <section className="private-lobby-card invite-friends-card">
-        <h2>Invite Friends</h2>
-        <p>{lobbyInviteConfig.loadingCopy}</p>
+        <h2>{panelCopy.title}</h2>
+        <p>{panelCopy.loadingCopy}</p>
         {errorMessage ? <p role="alert">{errorMessage}</p> : null}
       </section>
     );
@@ -87,8 +124,8 @@ export function InviteFriends({
   if (friends.length === 0) {
     return (
       <section className="private-lobby-card invite-friends-card">
-        <h2>Invite Friends</h2>
-        <p>{lobbyInviteConfig.emptyStateCopy}</p>
+        <h2>{panelCopy.title}</h2>
+        <p>{panelCopy.emptyStateCopy}</p>
         {errorMessage ? <p role="alert">{errorMessage}</p> : null}
       </section>
     );
@@ -96,15 +133,16 @@ export function InviteFriends({
 
   return (
     <section className="private-lobby-card invite-friends-card">
-      <h2>Invite Friends</h2>
-      <p>{lobbyInviteConfig.subtitle}</p>
+      <h2>{panelCopy.title}</h2>
+      <p>{panelCopy.subtitle}</p>
       <p className="invite-friends-meta">
         Delivery channels: {lobbyInviteConfig.deliveryChannels.join(' + ')}
       </p>
       <ul className="invite-friends-list">
         {friends.map((friend) => {
           const inviteStatusMessage = getInviteStatusMessage(
-            inviteStatusesByFriendId.get(friend.playerId)
+            inviteStatusesByFriendId.get(friend.playerId),
+            mode
           );
           const isSelected = selectedFriendIds.includes(friend.playerId);
           const selectable = canSelectFriend(friend);
@@ -127,7 +165,7 @@ export function InviteFriends({
                 <span className={`invite-presence invite-presence--${friend.onlineStatus}`}>
                   {friend.onlineStatus === 'online' ? 'Online' : 'Offline'}
                 </span>
-                <span>{inviteStatusMessage ?? getFriendStateMessage(friend)}</span>
+                <span>{inviteStatusMessage ?? getFriendStateMessage(friend, mode)}</span>
               </div>
             </li>
           );
@@ -140,7 +178,7 @@ export function InviteFriends({
         }}
         type="button"
       >
-        {isSubmitting ? 'Sending invites...' : lobbyInviteConfig.primaryActionLabel}
+        {isSubmitting ? 'Sending invites...' : panelCopy.primaryActionLabel}
       </button>
       {errorMessage ? <p role="alert">{errorMessage}</p> : null}
     </section>

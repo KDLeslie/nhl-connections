@@ -418,24 +418,20 @@ export function App() {
   }
 
   function clearRegisteredSession() {
-    startTransition(() => {
-      setProfileSessionContext((currentSessionContext) =>
-        currentSessionContext?.playerType === 'registered_user' ? null : currentSessionContext
-      );
-      setRegisteredGreetingName(null);
-      setActivePublicMatch(null);
-      setPrivateMatchJoinResult(null);
-    });
+    setProfileSessionContext((currentSessionContext) =>
+      currentSessionContext?.playerType === 'registered_user' ? null : currentSessionContext
+    );
+    setRegisteredGreetingName(null);
+    setActivePublicMatch(null);
+    setPrivateMatchJoinResult(null);
   }
 
   function clearGuestSession() {
-    startTransition(() => {
-      setProfileSessionContext((currentSessionContext) =>
-        currentSessionContext?.playerType === 'guest_user' ? null : currentSessionContext
-      );
-      setActivePublicMatch(null);
-      setPrivateMatchJoinResult(null);
-    });
+    setProfileSessionContext((currentSessionContext) =>
+      currentSessionContext?.playerType === 'guest_user' ? null : currentSessionContext
+    );
+    setActivePublicMatch(null);
+    setPrivateMatchJoinResult(null);
   }
 
   async function handleRegisteredLogout() {

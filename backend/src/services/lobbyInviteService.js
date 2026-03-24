@@ -1,4 +1,4 @@
-/* Purpose: Handle UC-17 invite regeneration, invalidation, and host-only access checks. */
+/* Purpose: Handle UC-17 lobby invites, including live-match spectator fallback when player slots are unavailable. */
 import { randomUUID } from 'node:crypto';
 import { LOBBY_INVITE_CONFIG } from '../config/lobbyInviteConfig.js';
 import { createInviteCredentialRecord } from '../models/lobby.js';
@@ -22,7 +22,8 @@ import { createLobbyInviteStreamId } from './realtime/lobbyInviteEvents.js';
  *   inviteDeliveryService?: ReturnType<import('./inviteDeliveryService.js').createInviteDeliveryService>,
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
  *   lobbyInviteEventsPublisher?: ReturnType<import('./realtime/lobbyInviteEvents.js').createLobbyInviteEventsPublisher>,
- *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>
+ *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   spectateRealtimeJoinService?: ReturnType<import('./spectate/spectateRealtimeJoinService.js').createSpectateRealtimeJoinService> | null,
  *   testControls?: { lobbyInviteRealtimeFailuresRemaining?: number }
  * }} options
  */
@@ -35,6 +36,7 @@ export function createLobbyInviteService({
   lobbyEventsPublisher,
   lobbyInviteEventsPublisher = null,
   lobbyRepository,
+  spectateRealtimeJoinService = null,
   testControls = {}
 }) {
   function assertInviteDependencies() {
@@ -225,6 +227,33 @@ export function createLobbyInviteService({
       }).length;
   }
 
+  function shouldOpenAsSpectator({ inviteId, lobby }) {
+    if (!spectateRealtimeJoinService || !lobby.matchStartedAt) {
+      return false;
+    }
+
+    if (!lobby.allowLateJoin) {
+      return true;
+    }
+
+    const activeParticipants = getActiveParticipants(lobby).length;
+    const reservedSlots = getReservedSlotCount(lobby.lobbyId, inviteId);
+    return activeParticipants + reservedSlots >= lobby.settings.maxPlayers;
+  }
+
+  function buildSpectatorAcceptResponse({ invite, lobby, synchronizedState }) {
+    return {
+      inviteCode: lobby.inviteCode,
+      inviteId: invite.inviteId,
+      inviteLink: lobby.inviteLink,
+      joinStatus: 'spectating',
+      lobbyId: lobby.lobbyId,
+      matchId: lobby.lobbyId,
+      reservationExpiresAt: null,
+      spectatorState: synchronizedState
+    };
+  }
+
   function shouldFailRealtimeJoin() {
     if (Number(testControls.lobbyInviteRealtimeFailuresRemaining ?? 0) <= 0) {
       return false;
@@ -263,6 +292,51 @@ export function createLobbyInviteService({
           reservationExpiresAt:
             invite.reservationExpiresAt ?? createReservationExpiry(clock.now().toISOString())
         };
+      }
+
+      if (
+        shouldOpenAsSpectator({
+          inviteId: invite.inviteId,
+          lobby
+        })
+      ) {
+        let spectatorJoinResult;
+
+        try {
+          spectatorJoinResult = spectateRealtimeJoinService.joinSpectator({
+            matchId: lobby.lobbyId,
+            spectatorUserId: sessionAccountId
+          });
+        } catch (error) {
+          publishInviteRealtimeEvent(invite, 'lobby_invite.join_failed', {
+            friendId: invite.friendPlayerId,
+            inviteId: invite.inviteId,
+            reason: error?.errorCode ?? LOBBY_ERROR_CODES.REALTIME_CONNECT_FAILED,
+            retryable: Boolean(error?.retryable)
+          });
+          throw error;
+        }
+
+        const acceptedAt = clock.now().toISOString();
+        const acceptedInvite = lobbyRepository.updateInvite(invite.inviteId, (currentInvite) => ({
+          ...currentInvite,
+          acceptedAt,
+          reservationExpiresAt: null,
+          status: LOBBY_INVITE_STATUS.ACCEPTED
+        }));
+
+        publishInviteRealtimeEvent(acceptedInvite, 'lobby_invite.accepted', {
+          friendId: acceptedInvite.friendPlayerId,
+          inviteId: acceptedInvite.inviteId,
+          joinStatus: 'spectating',
+          lobbyId
+        });
+
+        return buildSpectatorAcceptResponse({
+          invite: acceptedInvite,
+          lobby,
+          synchronizedState: spectatorJoinResult.synchronizedState
+        });
       }
 
       let acceptedInvite = invite;
@@ -464,6 +538,10 @@ export function createLobbyInviteService({
             inviterDisplayName: resolveDisplayName(invite.senderPlayerId),
             lobbyId: invite.lobbyId,
             message: invite.message,
+            opensAsSpectator: shouldOpenAsSpectator({
+              inviteId: invite.inviteId,
+              lobby
+            }),
             reservationExpiresAt: invite.reservationExpiresAt,
             sentAt: invite.createdAt,
             status: invite.status

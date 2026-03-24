@@ -933,6 +933,21 @@ export async function getLobbyInviteFriends(baseUrl, lobbyId, headers = {}) {
 }
 
 /**
+ * Fetch the inviteable friends list for one active match spectate flow.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectateInviteFriends(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectate-friends`
+  });
+}
+
+/**
  * Create one or more lobby-friend invites.
  * @param {import('express').Express} baseUrl
  * @param {string} lobbyId
@@ -962,6 +977,39 @@ export async function postLobbyInviteAccept(baseUrl, lobbyId, inviteId, headers 
     headers,
     method: 'POST',
     url: `/api/lobbies/${lobbyId}/invites/${inviteId}/accept`
+  });
+}
+
+/**
+ * Create one or more spectate invites for an active match.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postSpectateInvites(baseUrl, matchId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/spectate-invites`
+  });
+}
+
+/**
+ * Accept one existing spectate invite.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} inviteId
+ * @param {Record<string, string>} headers
+ */
+export async function postSpectateInviteAccept(baseUrl, matchId, inviteId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/spectate-invites/${inviteId}/accept`
   });
 }
 
