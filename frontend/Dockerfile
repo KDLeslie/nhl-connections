@@ -1,20 +1,17 @@
 FROM node:20.20.1-bookworm-slim AS build
 
-WORKDIR /app/frontend
+WORKDIR /app
 
-COPY frontend/package.json ./package.json
-COPY frontend/package-lock.json ./package-lock.json
+COPY package.json package-lock.json ./
+COPY backend/package.json ./backend/package.json
+COPY frontend/package.json ./frontend/package.json
+COPY scripts/install-git-hooks.mjs ./scripts/install-git-hooks.mjs
 
-RUN npm config set fetch-retries 5 \
- && npm config set fetch-retry-maxtimeout 120000 \
- && npm config set fetch-retry-mintimeout 20000 \
- && npm config set audit false \
- && npm config set fund false \
- && npm ci --include=dev
+RUN npm ci --workspace frontend --include-workspace-root=false
 
-COPY frontend/ ./
+COPY frontend ./frontend
 
-RUN npm run build
+RUN npm run build -w frontend
 
 FROM nginx:1.27-alpine
 

@@ -18,6 +18,7 @@ jobs:
     runs-on: [self-hosted, linux]
     env:
       LOCAL_DEPLOY_PATH: ${{ vars.LOCAL_DEPLOY_PATH }}
+      DEPLOY_DOCKER_CONTEXT: ${{ vars.DEPLOY_DOCKER_CONTEXT }}
 
     steps:
       - name: Validate deploy path
@@ -53,49 +54,57 @@ jobs:
             echo "Created deploy/production/neo4j.env from example. Update credentials on server before first prod run."
           fi
 
-          export DOCKER_CONFIG="$(mktemp -d)"
-          trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
+          # export DOCKER_CONFIG="$(mktemp -d)"
+          # trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
           printf '{ "auths": {} }\n' > "${DOCKER_CONFIG}/config.json"
 
-          if docker context inspect desktop-linux >/dev/null 2>&1; then
-            export DOCKER_CONTEXT=desktop-linux
-            echo "Using Docker context: ${DOCKER_CONTEXT}"
+          if [ -n "${DEPLOY_DOCKER_CONTEXT:-}" ]; then
+            DOCKER_CONTEXT_NAME="${DEPLOY_DOCKER_CONTEXT}"
+            CONTEXT_SOURCE="DEPLOY_DOCKER_CONTEXT"
           else
-            CURRENT_CONTEXT="$(docker context show 2>/dev/null || true)"
-            if [ -n "${CURRENT_CONTEXT}" ]; then
-              export DOCKER_CONTEXT="${CURRENT_CONTEXT}"
-              echo "desktop-linux not available to runner; using current Docker context: ${DOCKER_CONTEXT}"
+            DOCKER_CONTEXT_NAME="$(docker context show 2>/dev/null || true)"
+            if [ -z "${DOCKER_CONTEXT_NAME}" ]; then
+              DOCKER_CONTEXT_NAME="default"
+            fi
+            CONTEXT_SOURCE="docker context show"
+          fi
+
+          if ! docker context inspect "${DOCKER_CONTEXT_NAME}" >/dev/null 2>&1; then
+            if [ -z "${DEPLOY_DOCKER_CONTEXT:-}" ] && docker context inspect default >/dev/null 2>&1; then
+              echo "Discovered Docker context '${DOCKER_CONTEXT_NAME}' is unavailable; falling back to 'default'."
+              DOCKER_CONTEXT_NAME="default"
+              CONTEXT_SOURCE="fallback default"
             else
-              echo "desktop-linux not available and no current Docker context found."
+              echo "Configured Docker context '${DOCKER_CONTEXT_NAME}' was not found."
               echo "Available Docker contexts:"
               docker context ls || true
               exit 1
             fi
           fi
 
-          docker context ls || true
-          docker context show || true
+          echo "Using Docker context (${CONTEXT_SOURCE}): ${DOCKER_CONTEXT_NAME}"
+          docker --context "${DOCKER_CONTEXT_NAME}" context show || true
 
           docker_compose() {
-            docker compose -f docker-compose.production.yml "$@"
+            docker --context "${DOCKER_CONTEXT_NAME}" compose -f docker-compose.production.yml "$@"
           }
 
           docker_compose down --remove-orphans
 
           DOCKER_PORT_CONFLICT_IDS="$(
-            docker ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
+            docker --context "${DOCKER_CONTEXT_NAME}" ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
               | awk '/0\.0\.0\.0:80->|0\.0\.0\.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->/ { print $1 }'
           )"
 
           if [ -n "${DOCKER_PORT_CONFLICT_IDS}" ]; then
             echo "Docker containers outside this compose project are still publishing ports 80/443."
             echo
-            docker ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
+            docker --context "${DOCKER_CONTEXT_NAME}" ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
               | grep -E '0.0.0.0:80->|0.0.0.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->' || true
             echo
             echo "Stopping and removing conflicting Docker containers..."
-            docker stop ${DOCKER_PORT_CONFLICT_IDS} || true
-            docker rm -f ${DOCKER_PORT_CONFLICT_IDS} || true
+            docker --context "${DOCKER_CONTEXT_NAME}" stop ${DOCKER_PORT_CONFLICT_IDS} || true
+            docker --context "${DOCKER_CONTEXT_NAME}" rm -f ${DOCKER_PORT_CONFLICT_IDS} || true
             echo
           fi
 
@@ -127,8 +136,7 @@ jobs:
 
             echo
             echo "Docker containers publishing ports 80/443:"
-            docker ps --format 'table {{.Names}}\t{{.Ports}}' \
-              | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
+            docker --context "${DOCKER_CONTEXT_NAME}" ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
             echo
             echo "HTTP response headers from localhost:"
             curl -I --max-time 5 http://127.0.0.1/ || true
