@@ -148,8 +148,15 @@ describe('spectate invite UI integration', () => {
       expect(loadFriends).toHaveBeenCalledTimes(1);
     });
 
-    await user.click(screen.getByRole('checkbox', { name: /select online friend/i }));
-    await user.click(screen.getByRole('checkbox', { name: /select offline friend/i }));
+    const onlineFriendCheckbox = await screen.findByRole('checkbox', {
+      name: /select online friend/i
+    });
+    const offlineFriendCheckbox = screen.getByRole('checkbox', {
+      name: /select offline friend/i
+    });
+
+    await user.click(onlineFriendCheckbox);
+    await user.click(offlineFriendCheckbox);
     await user.click(screen.getByRole('button', { name: /send spectate invites/i }));
 
     expect(sendInvites).toHaveBeenCalledWith(['account-online', 'account-offline']);
