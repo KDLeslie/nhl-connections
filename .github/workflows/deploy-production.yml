@@ -18,7 +18,6 @@ jobs:
     runs-on: [self-hosted, linux]
     env:
       LOCAL_DEPLOY_PATH: ${{ vars.LOCAL_DEPLOY_PATH }}
-      DOCKER_CONTEXT: desktop-linux
 
     steps:
       - name: Validate deploy path
@@ -58,8 +57,23 @@ jobs:
           trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
           printf '{ "auths": {} }\n' > "${DOCKER_CONFIG}/config.json"
 
-          echo "Using Docker context: ${DOCKER_CONTEXT}"
-          docker context inspect "${DOCKER_CONTEXT}" >/dev/null 2>&1
+          if docker context inspect desktop-linux >/dev/null 2>&1; then
+            export DOCKER_CONTEXT=desktop-linux
+            echo "Using Docker context: ${DOCKER_CONTEXT}"
+          else
+            CURRENT_CONTEXT="$(docker context show 2>/dev/null || true)"
+            if [ -n "${CURRENT_CONTEXT}" ]; then
+              export DOCKER_CONTEXT="${CURRENT_CONTEXT}"
+              echo "desktop-linux not available to runner; using current Docker context: ${DOCKER_CONTEXT}"
+            else
+              echo "desktop-linux not available and no current Docker context found."
+              echo "Available Docker contexts:"
+              docker context ls || true
+              exit 1
+            fi
+          fi
+
+          docker context ls || true
           docker context show || true
 
           docker_compose() {
