@@ -80,6 +80,32 @@ describe('PrivateLobbyInvites', () => {
             inviterDisplayName: 'friend_delta',
             lobbyId: 'LOBBY999',
             message: null,
+            opensAsSpectator: true,
+            reservationExpiresAt: null,
+            sentAt: '2026-03-15T18:00:00.000Z',
+            status: 'pending'
+          },
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            inviteCode: 'INVITE555',
+            inviteId: 'invite-5',
+            inviteLink: 'https://example.test/lobbies/join/INVITE555',
+            inviterDisplayName: 'friend_epsilon',
+            lobbyId: 'LOBBY555',
+            message: null,
+            opensAsSpectator: true,
+            reservationExpiresAt: null,
+            sentAt: '2026-03-15T18:00:00.000Z',
+            status: 'accepted'
+          },
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            inviteCode: 'INVITE321',
+            inviteId: 'invite-6',
+            inviteLink: 'https://example.test/lobbies/join/INVITE321',
+            inviterDisplayName: 'friend_zeta',
+            lobbyId: 'LOBBY321',
+            message: null,
             reservationExpiresAt: null,
             sentAt: '2026-03-15T18:00:00.000Z',
             status: 'pending'
@@ -91,10 +117,18 @@ describe('PrivateLobbyInvites', () => {
 
     expect(screen.getAllByRole('button', { name: /accept & join/i })).toHaveLength(3);
     expect(screen.getByRole('button', { name: /retry join/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /watch live/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /resume spectating/i })).toBeInTheDocument();
     expect(screen.getByText(/message: join us/i)).toBeInTheDocument();
     expect(screen.getByText(/reservation held until/i)).toBeInTheDocument();
     expect(screen.getByText(/reservation expired\. accept again to retry joining\./i)).toBeInTheDocument();
     expect(screen.getByText(/queued while you were away and ready to open now\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /this match is already live\. opening this invite will watch as a spectator instead of taking a player slot\./i
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText(/already connected in read-only spectator mode\./i)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/invite sync delayed/i);
 
     await user.click(screen.getAllByRole('button', { name: /accept & join/i })[0]);

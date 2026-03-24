@@ -3,6 +3,7 @@ import React from 'react';
 
 export interface PrivateLobbyInvitePanelProps {
   errorMessage?: string | null;
+  helperMessage?: string | null;
   inviteCode: string;
   inviteExpiresAt: string;
   inviteLink: string;
@@ -15,6 +16,7 @@ export interface PrivateLobbyInvitePanelProps {
  */
 export function PrivateLobbyInvitePanel({
   errorMessage = null,
+  helperMessage = null,
   inviteCode,
   inviteExpiresAt,
   inviteLink,
@@ -29,6 +31,7 @@ export function PrivateLobbyInvitePanel({
         <a href={inviteLink}>{inviteLink}</a>
       </p>
       <p>Expires: {new Date(inviteExpiresAt).toLocaleString()}</p>
+      {helperMessage ? <p>{helperMessage}</p> : null}
       {errorMessage ? <p role="alert">{errorMessage}</p> : null}
       {onRegenerate ? (
         <button

@@ -10,6 +10,7 @@ on:
       - 'specs/017-private-lobby/**'
       - 'specs/018-join-public-lobby/**'
       - 'specs/019-invite-friends/**'
+      - 'specs/020-invite-spectate/**'
       - 'specs/021-friends-list/**'
       - 'specs/023-lobby-chat/**'
       - 'specs/025-maintain-player-elo/**'
@@ -166,6 +167,22 @@ jobs:
           src/pages/PrivateLobbyPage.test.tsx
           src/App.test.tsx
           src/pages/page-exports.test.tsx
+
+      - name: Run UC-20 spectate backend suites
+        run: >
+          node --test
+          backend/tests/unit/spectate-invite-routes.test.js
+          backend/tests/unit/spectate-invite-services.test.js
+          backend/tests/contract/spectate-invite-*.contract.test.js
+          backend/tests/integration/spectate-invite-*.test.js
+
+      - name: Run UC-20 spectate frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/spectateInviteClient.test.ts
+          src/components/spectateInvite/SpectateInvitePanel.test.tsx
+          src/components/spectateInvite/SpectatorModeBanner.test.tsx
+          tests/integration/spectate-invite-ui.test.tsx
 
       - name: Run UC-21 friends backend suites
         run: >

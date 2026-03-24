@@ -9,6 +9,7 @@ import { createLobbyChatRouter } from './lobby/index.js';
 import { createLobbyInviteRouter } from './lobbyInviteRoutes.js';
 import { createRankedMatchmakingRouter } from './matchmaking/rankedMatchmakingRoutes.js';
 import { createPublicLobbyRouter } from './publicLobbyRoutes.js';
+import { createSpectateInviteRouter } from './spectate/spectateInviteRoutes.js';
 import { createAuthRouter } from './auth/routes.js';
 import { createDatasetRefreshAdminRouter } from './admin/datasetRefresh/index.js';
 import { createGraphIngestionRouter } from './admin/graph-ingestion-routes.js';
@@ -49,6 +50,7 @@ import { createProfileRouter } from './profileRoutes.js';
 import { createJoinMatchRouter } from './routes/matchRoutes.js';
 import { createDirectMessageAccessGuard } from '../auth/directMessageAccessGuard.js';
 import { createRequireLobbyParticipant } from '../auth/requireLobbyParticipant.js';
+import { createRbacGuard } from '../middleware/rbac.js';
 import { createSessionAuthMiddleware } from '../middleware/sessionAuth.js';
 import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSession.js';
 import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
@@ -105,8 +107,11 @@ import { createConnectionValidationPublisher } from '../realtime/connectionValid
 import { createTurnChannel } from '../realtime/turnChannel.js';
 import { createDirectMessageBroadcaster } from '../realtime/directMessages/directMessageBroadcaster.js';
 import { createDirectMessageChannel } from '../realtime/directMessages/directMessageChannel.js';
+import { createSpectateInviteEventsPublisher } from '../realtime/spectateInviteEvents.js';
 import { createFriendPresenceService } from '../services/friendPresenceService.js';
+import { createFriendsPresenceService } from '../services/friends/friendsPresenceService.js';
 import { createFriendRequestNotifier } from '../notifications/friendRequestNotifier.js';
+import { createSpectateInviteNotifier } from '../notifications/spectateInviteNotifier.js';
 import { createInviteCodeService } from '../services/inviteCodeService.js';
 import { createInviteDeliveryService } from '../services/inviteDeliveryService.js';
 import { createJoinAttemptService } from '../services/joinAttemptService.js';
@@ -171,6 +176,15 @@ import { createTurnDuplicateService } from '../services/turnDuplicateService.js'
 import { createTurnGuessService } from '../services/turnGuessService.js';
 import { createTurnInputService } from '../services/turnInputService.js';
 import { createTurnTimerService } from '../services/turnTimerService.js';
+import { createSpectatorInputGuard } from '../services/match/spectatorInputGuard.js';
+import { createSpectateInviteAcceptanceService } from '../services/spectate/spectateInviteAcceptanceService.js';
+import { createSpectateInviteMetrics } from '../services/spectate/spectateInviteMetrics.js';
+import { createSpectateInviteQueueWorker } from '../services/spectate/spectateInviteQueueWorker.js';
+import { createSpectateInviteRepository } from '../services/spectate/spectateInviteRepository.js';
+import { createSpectateInviteRetryPolicy } from '../services/spectate/spectateInviteRetryPolicy.js';
+import { createSpectateInviteService } from '../services/spectate/spectateInviteService.js';
+import { createSpectateRealtimeJoinService } from '../services/spectate/spectateRealtimeJoinService.js';
+import { createSpectateStateFilter } from '../services/spectate/spectateStateFilter.js';
 import { createValidationFeedbackService } from '../services/validationFeedbackService.js';
 import { createRateLimitService } from '../services/rateLimitService.js';
 import { createProfileDataAccessService } from '../services/profileDataAccessService.js';
@@ -340,6 +354,7 @@ export function createApp(options = {}) {
     createCompetitiveLeaderboardOperationalEventModel();
   const competitiveRatingOperationalEventModel = createCompetitiveRatingOperationalEventModel();
   const lobbyRepository = createLobbyRepository();
+  const spectateInviteRepository = createSpectateInviteRepository();
   const playerRelationshipRepository = createPlayerRelationshipRepository({
     config: graphMaintenanceConfig
   });
@@ -555,6 +570,9 @@ export function createApp(options = {}) {
   const friendsEventsPublisher = createFriendsEventsPublisher();
   const lobbyChatRealtimePublisher = createLobbyChatRealtimePublisher();
   const friendRequestNotifier = createFriendRequestNotifier();
+  const spectateInviteNotifier = createSpectateInviteNotifier({
+    testControls: options.testControls
+  });
   const friendsMetrics = createFriendsMetrics();
   const friendsLimitPolicy = createFriendsLimitPolicy();
   const friendsIdempotencyService = createFriendsIdempotencyService({
@@ -616,6 +634,7 @@ export function createApp(options = {}) {
   const lobbyErrorCatalog = createLobbyErrorCatalog();
   const lobbyEventsPublisher = createLobbyEventsPublisher();
   const lobbyInviteEventsPublisher = createLobbyInviteEventsPublisher();
+  const spectateInviteEventsPublisher = createSpectateInviteEventsPublisher();
   const publicLobbyEventsPublisher = createPublicLobbyEventsPublisher();
   const rankedMatchmakingEventPublisher = createRankedMatchmakingEventPublisher();
   const rankedMatchmakingRecoveryService = createRankedMatchmakingRecoveryService({
@@ -642,6 +661,8 @@ export function createApp(options = {}) {
   const matchChannel = createMatchChannel();
   const joinFlowLogger = createJoinFlowLogger();
   const turnSubmissionLogger = createTurnSubmissionLogger();
+  const spectateInviteRetryPolicy = createSpectateInviteRetryPolicy();
+  const spectateInviteMetrics = createSpectateInviteMetrics();
   const chatPolicyService = createChatPolicyService({
     clock
   });
@@ -664,6 +685,9 @@ export function createApp(options = {}) {
     friendshipRepository,
     playerAccountModel,
     testControls: options.testControls
+  });
+  const friendsPresenceService = createFriendsPresenceService({
+    friendPresenceService
   });
   const friendRequestExpiryWorker = createFriendRequestExpiryWorker({
     clock,
@@ -741,17 +765,7 @@ export function createApp(options = {}) {
     lobbyIdService,
     lobbyRepository
   });
-  const lobbyInviteService = createLobbyInviteService({
-    friendPresenceService,
-    clock,
-    errorCatalog: lobbyErrorCatalog,
-    inviteCodeService,
-    inviteDeliveryService,
-    lobbyEventsPublisher,
-    lobbyInviteEventsPublisher,
-    lobbyRepository,
-    testControls: options.testControls
-  });
+  let lobbyInviteService;
   const lobbyParticipantService = createLobbyParticipantService({
     clock,
     errorCatalog: lobbyErrorCatalog,
@@ -797,6 +811,59 @@ export function createApp(options = {}) {
   const matchRuntimeService = createMatchRuntimeService({
     clock,
     turnAdvanceService
+  });
+  const spectateStateFilter = createSpectateStateFilter();
+  const spectateRealtimeJoinService = createSpectateRealtimeJoinService({
+    clock,
+    matchRuntimeService,
+    spectateInviteMetrics,
+    spectateInviteRepository,
+    spectateStateFilter,
+    testControls: options.testControls
+  });
+  lobbyInviteService = createLobbyInviteService({
+    friendPresenceService,
+    clock,
+    errorCatalog: lobbyErrorCatalog,
+    inviteCodeService,
+    inviteDeliveryService,
+    lobbyEventsPublisher,
+    lobbyInviteEventsPublisher,
+    lobbyRepository,
+    spectateRealtimeJoinService,
+    testControls: options.testControls
+  });
+  const liveMatchRbacGuard = createRbacGuard({
+    matchRuntimeService
+  });
+  const spectateInviteService = createSpectateInviteService({
+    clock,
+    friendsPresenceService,
+    rbacGuard: liveMatchRbacGuard,
+    spectateInviteEventsPublisher,
+    spectateInviteMetrics,
+    spectateInviteNotifier,
+    spectateInviteRepository,
+    spectateInviteRetryPolicy
+  });
+  const spectateInviteQueueWorker = createSpectateInviteQueueWorker({
+    clock,
+    friendsPresenceService,
+    spectateInviteEventsPublisher,
+    spectateInviteMetrics,
+    spectateInviteNotifier,
+    spectateInviteRepository
+  });
+  const spectateInviteAcceptanceService = createSpectateInviteAcceptanceService({
+    clock,
+    matchRuntimeService,
+    spectateInviteEventsPublisher,
+    spectateInviteMetrics,
+    spectateInviteRepository,
+    spectateRealtimeJoinService
+  });
+  const spectatorInputGuard = createSpectatorInputGuard({
+    spectateInviteRepository
   });
   const joinAttemptService = createJoinAttemptService({
     clock,
@@ -1052,7 +1119,8 @@ export function createApp(options = {}) {
   const matchSubmissionAuthGuard = createMatchSubmissionAuthGuard({
     authenticatedSessionModel,
     guestSessionModel,
-    matchRuntimeService
+    matchRuntimeService,
+    spectatorInputGuard
   });
   const requireSession = createRequireSession({
     matchSubmissionAuthGuard
@@ -1174,6 +1242,11 @@ export function createApp(options = {}) {
     lobbyInviteService,
     lobbyRateLimitMiddleware,
     requireRole
+  }));
+  app.use('/api', createSpectateInviteRouter({
+    requireRole,
+    spectateInviteAcceptanceService,
+    spectateInviteService
   }));
   app.use('/api', createPrivateLobbyRouter({
     idempotencyKeyMiddleware,
@@ -1395,6 +1468,32 @@ export function createApp(options = {}) {
       publicLobbyLeaveService,
       publicLobbyStateService,
       requireRole
+    }
+  };
+  app.locals.spectateContext = {
+    authorization: {
+      rbacGuard: liveMatchRbacGuard
+    },
+    clock,
+    notifications: {
+      spectateInviteNotifier
+    },
+    realtime: {
+      spectateInviteEventsPublisher
+    },
+    repositories: {
+      spectateInviteRepository
+    },
+    services: {
+      friendsPresenceService,
+      spectateInviteAcceptanceService,
+      spectateInviteMetrics,
+      spectateInviteQueueWorker,
+      spectateInviteRetryPolicy,
+      spectateInviteService,
+      spectateRealtimeJoinService,
+      spectateStateFilter,
+      spectatorInputGuard
     }
   };
   app.locals.friendsContext = {

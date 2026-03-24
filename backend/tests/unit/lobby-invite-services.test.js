@@ -774,7 +774,66 @@ test('lobby invite service lists actionable received invites with current invite
   assert.equal(invites[0].inviteCode, fixture.repository.getLobby(fixture.lobby.lobbyId).inviteCode);
   assert.equal(invites[0].inviterDisplayName, fixture.host.username);
   assert.equal(invites[0].message, 'Come play');
+  assert.equal(invites[0].opensAsSpectator, false);
   assert.equal(invites[0].status, 'delivered');
+});
+
+test('lobby invite service marks live-match inbox entries as spectator opens when late player joins are closed', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-spectator-open'
+  });
+
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      message: 'Watch the finish',
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  fixture.repository.updateLobby(fixture.lobby.lobbyId, (currentLobby) => ({
+    ...currentLobby,
+    matchStartedAt: fixture.clock.now().toISOString(),
+    status: 'active'
+  }));
+
+  const invites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.equal(invites.length, 1);
+  assert.equal(invites[0].opensAsSpectator, true);
+});
+
+test('lobby invite service keeps live-match inbox entries in player mode when late joins are allowed and space remains', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-received-late-join-player'
+  });
+
+  fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  fixture.repository.updateLobby(fixture.lobby.lobbyId, (currentLobby) => ({
+    ...currentLobby,
+    allowLateJoin: true,
+    matchStartedAt: fixture.clock.now().toISOString(),
+    status: 'active'
+  }));
+
+  const invites = fixture.inviteService.listReceivedInvites({
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+
+  assert.equal(invites.length, 1);
+  assert.equal(invites[0].opensAsSpectator, false);
 });
 
 test('lobby invite service keeps only the newest received invite for a lobby inbox entry', async () => {
@@ -1076,6 +1135,267 @@ test('lobby invite acceptance succeeds without invite realtime publishing and fa
 
   assert.equal(acceptResult.joinStatus, 'joined');
   assert.equal(joinedParticipant.playerLabel, fixture.onlineFriend.accountId);
+});
+
+test('lobby invite acceptance falls back to spectator mode when the live private match is already running', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-accept-spectator-fallback'
+  });
+  const teammateParticipantId = 'participant-teammate-spectator';
+  fixture.repository.addParticipant({
+    accountId: fixture.teammate.accountId,
+    joinedAt: fixture.clock.now().toISOString(),
+    lobbyId: fixture.lobby.lobbyId,
+    participantId: teammateParticipantId,
+    playerLabel: fixture.teammate.username,
+    role: 'invited'
+  });
+  fixture.repository.updateLobby(fixture.lobby.lobbyId, (currentLobby) => ({
+    ...currentLobby,
+    connectedAt: fixture.clock.now().toISOString(),
+    matchStartedAt: fixture.clock.now().toISOString(),
+    status: 'active'
+  }));
+  fixture.context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: fixture.lobby.hostParticipantId,
+    currentPlayerId: '8478402',
+    matchId: fixture.lobby.lobbyId,
+    participants: [
+      {
+        accountId: fixture.host.accountId,
+        participantId: fixture.lobby.hostParticipantId,
+        role: 'registered_user'
+      },
+      {
+        accountId: fixture.teammate.accountId,
+        participantId: teammateParticipantId,
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-4',
+    turnSequence: 4
+  });
+  const invite = fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+
+  const acceptResult = fixture.inviteService.acceptInvite({
+    inviteId: invite.inviteId,
+    lobbyId: fixture.lobby.lobbyId,
+    sessionAccountId: fixture.onlineFriend.accountId
+  });
+  const spectatorSession = fixture.context.spectate.repositories.spectateInviteRepository
+    .findActiveSpectatorSession({
+      matchId: fixture.lobby.lobbyId,
+      spectatorUserId: fixture.onlineFriend.accountId
+    });
+
+  assert.equal(acceptResult.joinStatus, 'spectating');
+  assert.equal(acceptResult.matchId, fixture.lobby.lobbyId);
+  assert.equal(acceptResult.spectatorState.turnId, 'turn-4');
+  assert.equal(acceptResult.spectatorState.participants.length, 2);
+  assert.equal(
+    fixture.repository
+      .getLobby(fixture.lobby.lobbyId)
+      .participants.some((participant) => participant.accountId === fixture.onlineFriend.accountId),
+    false
+  );
+  assert.equal(spectatorSession.spectatorUserId, fixture.onlineFriend.accountId);
+});
+
+test('lobby invite acceptance surfaces spectator realtime failures so the invitee can retry', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-accept-spectator-realtime-failure',
+    testControls: {
+      spectateInviteRealtimeFailuresRemaining: 1
+    }
+  });
+  const teammateParticipantId = 'participant-teammate-spectator-retry';
+  fixture.repository.addParticipant({
+    accountId: fixture.teammate.accountId,
+    joinedAt: fixture.clock.now().toISOString(),
+    lobbyId: fixture.lobby.lobbyId,
+    participantId: teammateParticipantId,
+    playerLabel: fixture.teammate.username,
+    role: 'invited'
+  });
+  fixture.repository.updateLobby(fixture.lobby.lobbyId, (currentLobby) => ({
+    ...currentLobby,
+    connectedAt: fixture.clock.now().toISOString(),
+    matchStartedAt: fixture.clock.now().toISOString(),
+    status: 'active'
+  }));
+  fixture.context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: fixture.lobby.hostParticipantId,
+    currentPlayerId: '8478402',
+    matchId: fixture.lobby.lobbyId,
+    participants: [
+      {
+        accountId: fixture.host.accountId,
+        participantId: fixture.lobby.hostParticipantId,
+        role: 'registered_user'
+      },
+      {
+        accountId: fixture.teammate.accountId,
+        participantId: teammateParticipantId,
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-6',
+    turnSequence: 6
+  });
+  const invite = fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+
+  assert.throws(
+    () => {
+      fixture.inviteService.acceptInvite({
+        inviteId: invite.inviteId,
+        lobbyId: fixture.lobby.lobbyId,
+        sessionAccountId: fixture.onlineFriend.accountId
+      });
+    },
+    (error) =>
+      error instanceof ApiError &&
+      error.status === 409 &&
+      error.errorCode === 'REALTIME_CONNECT_FAILED' &&
+      error.retryable === true
+  );
+  assert.equal(fixture.repository.getInvite(invite.inviteId).status, 'delivered');
+  assert.equal(
+    fixture.context.spectate.repositories.spectateInviteRepository
+      .listSpectatorSessions(fixture.lobby.lobbyId)
+      .filter((session) => session.status === 'failed').length,
+    1
+  );
+});
+
+test('lobby invite acceptance falls back to the default realtime failure code when spectator join throws a generic error', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-accept-spectator-generic-error'
+  });
+  const teammateParticipantId = 'participant-teammate-spectator-generic-error';
+  fixture.repository.addParticipant({
+    accountId: fixture.teammate.accountId,
+    joinedAt: fixture.clock.now().toISOString(),
+    lobbyId: fixture.lobby.lobbyId,
+    participantId: teammateParticipantId,
+    playerLabel: fixture.teammate.username,
+    role: 'invited'
+  });
+  fixture.repository.updateLobby(fixture.lobby.lobbyId, (currentLobby) => ({
+    ...currentLobby,
+    connectedAt: fixture.clock.now().toISOString(),
+    matchStartedAt: fixture.clock.now().toISOString(),
+    status: 'active'
+  }));
+  const invite = fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  const service = createLobbyInviteService({
+    friendPresenceService: fixture.context.lobby.services.friendPresenceService,
+    clock: {
+      now: () => fixture.clock.now()
+    },
+    errorCatalog: fixture.context.lobby.services.lobbyErrorCatalog,
+    inviteCodeService: fixture.context.lobby.services.inviteCodeService,
+    inviteDeliveryService: fixture.context.lobby.services.inviteDeliveryService,
+    lobbyEventsPublisher: fixture.context.lobby.realtime.lobbyEventsPublisher,
+    lobbyInviteEventsPublisher: fixture.context.lobby.realtime.lobbyInviteEventsPublisher,
+    lobbyRepository: fixture.repository,
+    spectateRealtimeJoinService: {
+      joinSpectator() {
+        throw new Error('spectator transport unavailable');
+      }
+    }
+  });
+  const friendStreamId = createLobbyInviteStreamId({
+    accountId: fixture.onlineFriend.accountId
+  });
+
+  assert.throws(
+    () => {
+      service.acceptInvite({
+        inviteId: invite.inviteId,
+        lobbyId: fixture.lobby.lobbyId,
+        sessionAccountId: fixture.onlineFriend.accountId
+      });
+    },
+    /spectator transport unavailable/
+  );
+  assert.equal(
+    fixture.context.lobby.realtime.lobbyInviteEventsPublisher
+      .listPublishedEvents(friendStreamId)
+      .at(-1).payload.reason,
+    'REALTIME_CONNECT_FAILED'
+  );
+});
+
+test('lobby invite acceptance still rejects late joins when spectator services are unavailable', async () => {
+  const fixture = await createInviteServiceFixture({
+    suffix: 'uc19-accept-late-join-denied-no-spectate'
+  });
+  fixture.repository.updateLobby(fixture.lobby.lobbyId, (currentLobby) => ({
+    ...currentLobby,
+    allowLateJoin: false,
+    matchStartedAt: fixture.clock.now().toISOString(),
+    status: 'active'
+  }));
+  const invite = fixture.repository.createInvite(
+    createLobbyInviteRecord({
+      createdAt: fixture.clock.now().toISOString(),
+      friendPlayerId: fixture.onlineFriend.accountId,
+      lobbyId: fixture.lobby.lobbyId,
+      senderPlayerId: fixture.host.accountId,
+      status: 'delivered'
+    })
+  );
+  const service = createLobbyInviteService({
+    friendPresenceService: fixture.context.lobby.services.friendPresenceService,
+    clock: {
+      now: () => fixture.clock.now()
+    },
+    errorCatalog: fixture.context.lobby.services.lobbyErrorCatalog,
+    inviteCodeService: fixture.context.lobby.services.inviteCodeService,
+    inviteDeliveryService: fixture.context.lobby.services.inviteDeliveryService,
+    lobbyEventsPublisher: fixture.context.lobby.realtime.lobbyEventsPublisher,
+    lobbyInviteEventsPublisher: fixture.context.lobby.realtime.lobbyInviteEventsPublisher,
+    lobbyRepository: fixture.repository,
+    spectateRealtimeJoinService: null
+  });
+
+  assert.throws(
+    () => {
+      service.acceptInvite({
+        inviteId: invite.inviteId,
+        lobbyId: fixture.lobby.lobbyId,
+        sessionAccountId: fixture.onlineFriend.accountId
+      });
+    },
+    (error) =>
+      error instanceof ApiError &&
+      error.status === 409 &&
+      error.errorCode === 'LATE_JOIN_DENIED'
+  );
 });
 
 test('expired invites are rejected before lobby join begins', async () => {

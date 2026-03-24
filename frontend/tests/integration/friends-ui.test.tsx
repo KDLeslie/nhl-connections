@@ -801,6 +801,88 @@ describe('FriendsPanel', () => {
     expect(onLobbyInviteOpened).toHaveBeenCalledWith('INVITE123');
   });
 
+  it('opens spectator mode instead of a player join when a live lobby invite is marked as spectator-only', async () => {
+    const user = userEvent.setup();
+    const loadSummary = vi.fn().mockResolvedValue(createSummary());
+    const loadLobbyInvites = vi.fn().mockResolvedValue({
+      invites: [
+        {
+          expiresAt: '2026-03-16T18:00:00.000Z',
+          inviteCode: 'INVITE123',
+          inviteId: 'invite-1',
+          inviteLink: 'https://example.test/lobbies/join/INVITE123',
+          inviterDisplayName: 'friend_alpha',
+          lobbyId: 'LOBBY123',
+          message: 'Watch the finish',
+          opensAsSpectator: true,
+          reservationExpiresAt: null,
+          sentAt: '2026-03-15T18:00:00.000Z',
+          status: 'delivered' as const
+        }
+      ],
+      kind: 'success'
+    });
+    const acceptLobbyInvite = vi.fn().mockResolvedValue({
+      invite: {
+        inviteCode: 'INVITE123',
+        inviteId: 'invite-1',
+        inviteLink: 'https://example.test/lobbies/join/INVITE123',
+        joinStatus: 'spectating' as const,
+        lobbyId: 'LOBBY123',
+        matchId: 'LOBBY123',
+        reservationExpiresAt: null,
+        spectatorState: {
+          activeTurnParticipantId: 'participant-host',
+          chainPlayerIds: ['8478402'],
+          currentPlayerId: '8478402',
+          matchId: 'LOBBY123',
+          participants: [
+            {
+              participantId: 'participant-host',
+              role: 'registered_user' as const
+            },
+            {
+              participantId: 'participant-friend',
+              role: 'registered_user' as const
+            }
+          ],
+          status: 'active',
+          turnId: 'turn-3',
+          turnSequence: 3
+        }
+      },
+      kind: 'success'
+    });
+    const onLobbyInviteOpened = vi.fn();
+
+    render(
+      <FriendsPanel
+        acceptLobbyInvite={acceptLobbyInvite}
+        loadLobbyInvites={loadLobbyInvites}
+        loadSummary={loadSummary}
+        onLobbyInviteOpened={onLobbyInviteOpened}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    expect(await screen.findByRole('button', { name: /watch live/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /watch live/i }));
+
+    expect(await screen.findByTestId('active-spectator-view')).toHaveTextContent(
+      "Watching friend_alpha's live private match."
+    );
+    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent('Match ID: LOBBY123');
+    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent('Turn token: turn-3');
+    expect(screen.getByTestId('spectator-mode-banner')).toHaveTextContent(
+      'Gameplay inputs are disabled while spectating.'
+    );
+    expect(onLobbyInviteOpened).not.toHaveBeenCalled();
+  });
+
   it('surfaces lobby-invite acceptance errors and thrown failures', async () => {
     const user = userEvent.setup();
     const loadSummary = vi.fn().mockResolvedValue(createSummary());

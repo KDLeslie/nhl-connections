@@ -1,4 +1,5 @@
 /* Purpose: Define shared private-lobby request, response, UI, and event types for UC-17. */
+import type { SpectatorMatchState } from './spectate';
 
 export const privateLobbyRuleVariants = [
   {
@@ -129,6 +130,7 @@ export interface ReceivedLobbyInvite {
   inviterDisplayName: string;
   lobbyId: string;
   message: string | null;
+  opensAsSpectator?: boolean;
   reservationExpiresAt: string | null;
   sentAt: string;
   status: 'accepted' | 'delivered' | 'pending';
@@ -138,9 +140,11 @@ export interface LobbyInviteAcceptPayload {
   inviteCode: string;
   inviteId: string;
   inviteLink: string;
-  joinStatus: 'connecting' | 'joined';
+  joinStatus: 'connecting' | 'joined' | 'spectating';
   lobbyId: string;
-  reservationExpiresAt: string;
+  matchId?: string;
+  reservationExpiresAt: string | null;
+  spectatorState?: SpectatorMatchState | null;
 }
 
 export interface PrivateLobbySuccessResult<TPayload> {

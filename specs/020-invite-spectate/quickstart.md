@@ -4,7 +4,7 @@
 
 - User is a participant in an active match.
 - User has `spectate_invite` permission.
-- Friend is in the player’s friends list.
+- Friend is in the player's friends list.
 
 ## 1. Send a spectate invite
 
@@ -56,3 +56,12 @@
 - UC: `UCs/UC-20.md`
 - SC: `SCs/SC-20.md`
 - AT: `ATs/AT-20.md`
+
+## Validation Results
+
+Validated on March 24, 2026.
+
+- `node --test backend/tests/unit/spectate-invite-services.test.js backend/tests/unit/spectate-invite-routes.test.js backend/tests/contract/spectate-invite-*.contract.test.js backend/tests/integration/spectate-invite-*.test.js` -> PASS
+- `npm run test -w frontend -- src/services/spectateInviteClient.test.ts src/components/spectateInvite/SpectateInvitePanel.test.tsx src/components/spectateInvite/SpectatorModeBanner.test.tsx tests/integration/spectate-invite-ui.test.tsx` -> PASS
+- `npm run lint` -> PASS
+- `npm run test:coverage` -> PASS, repository coverage gates remained at 100% including branch coverage
