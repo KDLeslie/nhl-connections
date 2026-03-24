@@ -72,6 +72,9 @@ services:
       start_period: 30s
     restart: unless-stopped
     volumes:
-      - ./ops-data/neo4j/data:/data
+      - neo4j_data:/data
       - ./ops-data/neo4j/logs:/logs
       - ./ops-data/neo4j/import:/import
+
+volumes:
+  neo4j_data:
