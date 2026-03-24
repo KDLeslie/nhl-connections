@@ -54,57 +54,45 @@ jobs:
             echo "Created deploy/production/neo4j.env from example. Update credentials on server before first prod run."
           fi
 
-          # export DOCKER_CONFIG="$(mktemp -d)"
-          # trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
-          # printf '{ "auths": {} }\n' > "${DOCKER_CONFIG}/config.json"
-
-          if [ -n "${DEPLOY_DOCKER_CONTEXT:-}" ]; then
-            DOCKER_CONTEXT_NAME="${DEPLOY_DOCKER_CONTEXT}"
-            CONTEXT_SOURCE="DEPLOY_DOCKER_CONTEXT"
-          else
-            DOCKER_CONTEXT_NAME="$(docker context show 2>/dev/null || true)"
-            if [ -z "${DOCKER_CONTEXT_NAME}" ]; then
-              DOCKER_CONTEXT_NAME="default"
-            fi
-            CONTEXT_SOURCE="docker context show"
+          ORIGINAL_DOCKER_CONFIG="${HOME}/.docker"
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "${DOCKER_CONFIG}"' EXIT
+          printf '{ "auths": {} }\n' > "${DOCKER_CONFIG}/config.json"
+          if [ -d "${ORIGINAL_DOCKER_CONFIG}/contexts" ]; then
+            cp -a "${ORIGINAL_DOCKER_CONFIG}/contexts" "${DOCKER_CONFIG}/contexts"
           fi
 
+          DOCKER_CONTEXT_NAME="${DEPLOY_DOCKER_CONTEXT:-desktop-linux}"
           if ! docker context inspect "${DOCKER_CONTEXT_NAME}" >/dev/null 2>&1; then
-            if [ -z "${DEPLOY_DOCKER_CONTEXT:-}" ] && docker context inspect default >/dev/null 2>&1; then
-              echo "Discovered Docker context '${DOCKER_CONTEXT_NAME}' is unavailable; falling back to 'default'."
-              DOCKER_CONTEXT_NAME="default"
-              CONTEXT_SOURCE="fallback default"
-            else
-              echo "Configured Docker context '${DOCKER_CONTEXT_NAME}' was not found."
-              echo "Available Docker contexts:"
-              docker context ls || true
-              exit 1
-            fi
+            echo "Requested Docker context '${DOCKER_CONTEXT_NAME}' not found; falling back to default."
+            DOCKER_CONTEXT_NAME="default"
           fi
-
-          echo "Using Docker context (${CONTEXT_SOURCE}): ${DOCKER_CONTEXT_NAME}"
-          docker --context "${DOCKER_CONTEXT_NAME}" context show || true
+          echo "Using Docker context: ${DOCKER_CONTEXT_NAME}"
 
           docker_compose() {
             docker --context "${DOCKER_CONTEXT_NAME}" compose -f docker-compose.production.yml "$@"
           }
 
+          docker_cmd() {
+            docker --context "${DOCKER_CONTEXT_NAME}" "$@"
+          }
+
           docker_compose down --remove-orphans
 
           DOCKER_PORT_CONFLICT_IDS="$(
-            docker --context "${DOCKER_CONTEXT_NAME}" ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
+            docker_cmd ps --format '{{.ID}}\t{{.Names}}\t{{.Ports}}' \
               | awk '/0\.0\.0\.0:80->|0\.0\.0\.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->/ { print $1 }'
           )"
 
           if [ -n "${DOCKER_PORT_CONFLICT_IDS}" ]; then
             echo "Docker containers outside this compose project are still publishing ports 80/443."
             echo
-            docker --context "${DOCKER_CONTEXT_NAME}" ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
+            docker_cmd ps --format 'table {{.ID}}\t{{.Names}}\t{{.Ports}}' \
               | grep -E '0.0.0.0:80->|0.0.0.0:443->|\[::\]:80->|\[::\]:443->|:::80->|:::443->' || true
             echo
             echo "Stopping and removing conflicting Docker containers..."
-            docker --context "${DOCKER_CONTEXT_NAME}" stop ${DOCKER_PORT_CONFLICT_IDS} || true
-            docker --context "${DOCKER_CONTEXT_NAME}" rm -f ${DOCKER_PORT_CONFLICT_IDS} || true
+            docker_cmd stop ${DOCKER_PORT_CONFLICT_IDS} || true
+            docker_cmd rm -f ${DOCKER_PORT_CONFLICT_IDS} || true
             echo
           fi
 
@@ -136,7 +124,7 @@ jobs:
 
             echo
             echo "Docker containers publishing ports 80/443:"
-            docker --context "${DOCKER_CONTEXT_NAME}" ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
+            docker_cmd ps --format 'table {{.Names}}\t{{.Ports}}' | grep -E '(:80->|:443->|0.0.0.0:80|0.0.0.0:443|\[::\]:80|\[::\]:443)' || true
             echo
             echo "HTTP response headers from localhost:"
             curl -I --max-time 5 http://127.0.0.1/ || true
