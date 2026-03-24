@@ -17,6 +17,10 @@ import {
 import { createDatasetBindingService } from '../../src/validation/datasetVersion/datasetBindingService.js';
 import { createMatchValidationBindingRepository } from '../../src/validation/datasetVersion/matchValidationBindingRepository.js';
 import {
+  createMatchValidationBinding,
+  MATCH_VALIDATION_BINDING_STATUSES
+} from '../../src/models/datasetRefresh/index.js';
+import {
   createScheduledRefreshPayload,
   createSourceRecord
 } from '../helpers/dataset-refresh-fixtures.js';
@@ -1013,6 +1017,29 @@ test('dataset repositories and binding service cover not-found, fallback, and bi
   assert.equal(datasetVersionRepository.getCurrentDatasetOrThrow().datasetVersionId, 'dataset-unit');
   assert.equal(datasetVersionRepository.getCurrentDataset().datasetVersionId, 'dataset-unit');
   assert.equal(datasetVersionRepository.getDatasetById('dataset-unit').datasetVersionId, 'dataset-unit');
+
+  const fastPathSnapshot = [
+    {
+      playerAId: '8477934',
+      playerBId: '8478402',
+      relationshipId: '8477934::8478402::22::2025-2026::regular_season',
+      supportingGameId: '2025021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    }
+  ];
+  const fastPathPublished = datasetVersionRepository.publishCandidate({
+    candidateRelationshipSnapshot: fastPathSnapshot,
+    candidateVersionId: 'candidate-unit',
+    datasetVersionId: 'dataset-fast-path',
+    publishedAt: '2026-03-15T12:01:00.000Z',
+    publishedFromRefreshRunId: 'refresh-unit',
+    sourceCutoffAt: '2026-03-15T12:01:00.000Z'
+  });
+  assert.equal(fastPathPublished.datasetVersionId, 'dataset-fast-path');
+  assert.deepEqual(fastPathPublished.relationshipSnapshot, fastPathSnapshot);
+
   assert.throws(
     () => datasetVersionRepository.getDatasetById('missing-dataset'),
     /No published validation dataset exists/
@@ -1080,6 +1107,89 @@ test('dataset repositories and binding service cover not-found, fallback, and bi
   datasetBindingService.releaseBinding('match-unit');
   assert.equal(matchValidationBindingRepository.listBindings().length >= 2, true);
   assert.throws(() => matchValidationBindingRepository.getBinding('missing-match'), /No match-validation binding exists/);
+});
+
+test('in-memory dataset repository and binding models cover release and active-update branches', () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+
+  datasetVersionRepository.createCandidateVersion({
+    appliedAt: '2026-03-15T12:00:00.000Z',
+    candidateVersionId: 'candidate-branch-coverage',
+    changeRecordCount: 1,
+    integrityStatus: 'passed',
+    refreshRunId: 'refresh-branch-coverage',
+    relationshipSnapshot: [createSourceRecord()],
+    sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+    sourceWindowStartAt: '2026-03-15T00:00:00.000Z',
+    validationStatus: 'validated'
+  });
+
+  datasetVersionRepository.publishCandidate({
+    candidateVersionId: 'candidate-branch-coverage',
+    datasetVersionId: 'dataset-branch-coverage',
+    publishedAt: '2026-03-15T12:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-branch-coverage',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+
+  const lastKnownGood = datasetVersionRepository.markCurrentDatasetAsLastKnownGood();
+  assert.equal(lastKnownGood.publicationStatus, 'last_known_good');
+
+  const updated = datasetVersionRepository.updatePublishedDataset('dataset-branch-coverage', {
+    publicationStatus: 'active'
+  });
+  assert.equal(updated.publicationStatus, 'active');
+  assert.equal(
+    datasetVersionRepository.getCurrentDatasetOrThrow().datasetVersionId,
+    'dataset-branch-coverage'
+  );
+
+  const releasedBinding = createMatchValidationBinding({
+    bindingStatus: MATCH_VALIDATION_BINDING_STATUSES.RELEASED,
+    boundAt: '2026-03-15T12:00:00.000Z',
+    datasetVersionId: 'dataset-branch-coverage',
+    matchId: 'match-branch-coverage',
+    matchValidationBindingId: 'binding-branch-coverage',
+    releasedAt: '2026-03-15T12:05:00.000Z'
+  });
+  assert.equal(releasedBinding.bindingStatus, MATCH_VALIDATION_BINDING_STATUSES.RELEASED);
+  assert.equal(releasedBinding.releasedAt, '2026-03-15T12:05:00.000Z');
+});
+
+test('dataset binding service and repository cover active-match creation and released-binding lookup paths', () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+  const matchValidationBindingRepository = createMatchValidationBindingRepository();
+  const datasetBindingService = createDatasetBindingService({
+    clock,
+    datasetVersionRepository,
+    matchValidationBindingRepository
+  });
+
+  const createdFromActiveMatch = datasetBindingService.getDatasetForRequest({
+    matchId: 'active-match-create-branch',
+    requestContext: 'active_match'
+  });
+  assert.equal(createdFromActiveMatch.bindingPreserved, false);
+  assert.equal(createdFromActiveMatch.boundMatchId, 'active-match-create-branch');
+  assert.equal(
+    matchValidationBindingRepository.getBinding('active-match-create-branch').matchId,
+    'active-match-create-branch'
+  );
+
+  const released = datasetBindingService.releaseBinding('active-match-create-branch');
+  assert.equal(released.bindingStatus, 'released');
+  assert.equal(
+    matchValidationBindingRepository.findActiveBinding('active-match-create-branch'),
+    null
+  );
 });
 
 test('dataset refresh metrics report completed and in-progress run timing correctly', () => {

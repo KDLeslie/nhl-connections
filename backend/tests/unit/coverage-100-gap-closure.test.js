@@ -697,3 +697,81 @@ test('dataset publication service ignores blank canonical ids in relationship sn
     /stop-before-replace/
   );
 });
+
+test('dataset publication service uses candidate changed-player hints to avoid full snapshot player scans', async () => {
+  const scannedPlayerIds = [];
+  let capturedCandidateSnapshot = null;
+
+  const datasetPublicationService = createDatasetPublicationService({
+    clock: {
+      now: () => new Date('2026-03-15T12:00:00.000Z')
+    },
+    datasetVersionRepository: {
+      publishCandidate(input) {
+        capturedCandidateSnapshot = input.candidateRelationshipSnapshot;
+        return {
+          datasetVersionId: input.datasetVersionId,
+          publishedAt: input.publishedAt,
+          relationshipSnapshot: [
+            {
+              playerAId: '8478402',
+              playerADisplayName: 'Connor McDavid',
+              playerBId: '8477934',
+              playerBDisplayName: 'Leon Draisaitl',
+              relationshipId: '8477934::8478402::22::2025-2026::regular_season',
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ]
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer(canonicalPlayerId) {
+        scannedPlayerIds.push(canonicalPlayerId);
+        return null;
+      },
+      replaceActiveRelationships() {},
+      upsertCanonicalPlayer() {},
+      async waitForIdle() {}
+    },
+    refreshFailureAlertService: {
+      resolveOpenAlerts() {}
+    }
+  });
+
+  const candidateRelationshipSnapshot = [
+    {
+      playerAId: '8478402',
+      playerADisplayName: 'Connor McDavid',
+      playerBId: '8477934',
+      playerBDisplayName: 'Leon Draisaitl',
+      relationshipId: '8477934::8478402::22::2025-2026::regular_season',
+      supportingGameId: '2025021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    }
+  ];
+
+  await datasetPublicationService.publishCandidate({
+    candidateVersion: {
+      candidateVersionId: 'candidate-optimized-player-scan',
+      changedCanonicalPlayers: [
+        {
+          canonicalPlayerId: '8478402',
+          displayName: 'Connor McDavid'
+        }
+      ],
+      integrityStatus: 'passed',
+      relationshipSnapshot: candidateRelationshipSnapshot
+    },
+    refreshRunId: 'refresh-optimized-player-scan',
+    sourceCutoffAt: '2026-03-15T11:59:00.000Z'
+  });
+
+  assert.equal(capturedCandidateSnapshot, candidateRelationshipSnapshot);
+  assert.deepEqual(scannedPlayerIds, ['8478402']);
+});

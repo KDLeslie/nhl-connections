@@ -255,6 +255,7 @@ export function createCandidateDatasetService({
     }) {
       const activeDataset = datasetVersionRepository.getCurrentDatasetOrThrow();
       const relationshipMap = new Map();
+      const changedPlayerDisplayNamesById = new Map();
       activeDataset.relationshipSnapshot.forEach((relationship) => {
         const canonicalRecord = canonicalizeRelationshipRecord(relationship);
         relationshipMap.set(
@@ -271,6 +272,30 @@ export function createCandidateDatasetService({
 
       normalizedRecords.forEach((record) => {
         const canonicalRecord = canonicalizeRelationshipRecord(record);
+
+        if (canonicalRecord.playerAId.length > 0) {
+          changedPlayerDisplayNamesById.set(
+            canonicalRecord.playerAId,
+            choosePreferredDisplayName({
+              existingName: changedPlayerDisplayNamesById.get(canonicalRecord.playerAId),
+              incomingName: canonicalRecord.playerADisplayName,
+              playerId: canonicalRecord.playerAId,
+              preferIncomingOnConflict: true
+            })
+          );
+        }
+        if (canonicalRecord.playerBId.length > 0) {
+          changedPlayerDisplayNamesById.set(
+            canonicalRecord.playerBId,
+            choosePreferredDisplayName({
+              existingName: changedPlayerDisplayNamesById.get(canonicalRecord.playerBId),
+              incomingName: canonicalRecord.playerBDisplayName,
+              playerId: canonicalRecord.playerBId,
+              preferIncomingOnConflict: true
+            })
+          );
+        }
+
         if (record.removed) {
           relationshipMap.delete(canonicalRecord.relationshipId);
           return;
@@ -293,7 +318,7 @@ export function createCandidateDatasetService({
           ? CANDIDATE_DATASET_INTEGRITY_STATUSES.FAILED
           : CANDIDATE_DATASET_INTEGRITY_STATUSES.PASSED;
 
-      return datasetVersionRepository.createCandidateVersion({
+      const candidateVersion = datasetVersionRepository.createCandidateVersion({
         appliedAt: clock.now().toISOString(),
         candidateVersionId: `candidate-${refreshRunId}`,
         changeRecordCount: normalizedRecords.length,
@@ -306,6 +331,15 @@ export function createCandidateDatasetService({
         sourceWindowStartAt,
         validationStatus: CANDIDATE_DATASET_VALIDATION_STATUSES.VALIDATED
       });
+
+      candidateVersion.changedCanonicalPlayers = Array.from(changedPlayerDisplayNamesById.entries())
+        .filter(([, displayName]) => typeof displayName === 'string' && displayName.trim().length > 0)
+        .map(([canonicalPlayerId, displayName]) => ({
+          canonicalPlayerId,
+          displayName
+        }));
+
+      return candidateVersion;
     }
   };
 }

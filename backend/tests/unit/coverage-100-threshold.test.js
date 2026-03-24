@@ -1328,6 +1328,21 @@ test('sqlite-backed dataset-version repository covers missing rows, candidate up
       sourceCutoffAt: '2026-03-15T12:00:00.000Z'
     });
 
+    const fallbackSnapshotPublished = repository.publishCandidate({
+      candidateRelationshipSnapshot: {
+        unsupported: true
+      },
+      candidateVersionId: 'candidate-1',
+      datasetVersionId: 'dataset-1b',
+      publishedAt: '2026-03-15T12:11:00.000Z',
+      publishedFromRefreshRunId: 'refresh-1',
+      sourceCutoffAt: '2026-03-15T12:01:00.000Z'
+    });
+    assert.deepEqual(
+      fallbackSnapshotPublished.relationshipSnapshot,
+      repository.getCandidateVersion('candidate-1').relationshipSnapshot
+    );
+
     repository.updatePublishedDataset('dataset-1', {
       publicationStatus: 'active'
     });
@@ -1375,6 +1390,77 @@ test('sqlite-backed dataset-version repository covers missing rows, candidate up
       () => repository.getCurrentDatasetOrThrow(),
       /No published validation dataset exists for the current active slot/
     );
+  } finally {
+    db.close();
+  }
+});
+
+test('sqlite-backed dataset-version repository publishCandidate falls back to empty snapshot when candidate lookup returns null at publish time', () => {
+  const db = createSqliteConnection({
+    databasePath: ':memory:'
+  });
+
+  try {
+    const clock = {
+      now: () => new Date('2026-03-15T12:00:00.000Z')
+    };
+
+    const repository = createDatasetVersionRepository({
+      clock,
+      db,
+      maxDatasetStalenessHours: 24
+    });
+    const refreshRunRepository = createRefreshRunRepository({ db });
+
+    refreshRunRepository.createRun({
+      activeDatasetStateAfterRun: 'last_known_good',
+      activeDatasetVersionAfterRun: repository.getCurrentDatasetOrThrow().datasetVersionId,
+      actualStartAt: '2026-03-15T12:00:00.000Z',
+      refreshRunId: 'refresh-nullish-fallback',
+      runStatus: DAILY_REFRESH_RUN_STATUSES.SCHEDULED,
+      scheduledStartAt: '2026-03-15T12:00:00.000Z',
+      sourceCutoffAt: '2026-03-15T12:00:00.000Z',
+      triggerType: 'scheduled_daily'
+    });
+
+    repository.createCandidateVersion({
+      appliedAt: '2026-03-15T12:00:00.000Z',
+      candidateVersionId: 'candidate-nullish-fallback',
+      changeRecordCount: 1,
+      integrityStatus: 'passed',
+      refreshRunId: 'refresh-nullish-fallback',
+      relationshipSnapshot: [
+        {
+          playerAId: '8478402',
+          playerBId: '8477934',
+          relationshipId: '8478402::8477934::22::2025-2026::2025021001::regular_season',
+          supportingGameId: '2025021001',
+          supportingGameType: 'regular_season',
+          supportingSeasonLabel: '2025-2026',
+          supportingTeamId: '22'
+        }
+      ],
+      sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+      sourceWindowStartAt: '2026-03-15T00:00:00.000Z',
+      validationStatus: 'validated'
+    });
+
+    const originalGetCandidateVersion = repository.getCandidateVersion;
+    repository.getCandidateVersion = () => null;
+
+    try {
+      const published = repository.publishCandidate({
+        candidateVersionId: 'candidate-nullish-fallback',
+        datasetVersionId: 'dataset-nullish-fallback',
+        publishedAt: '2026-03-15T12:05:00.000Z',
+        publishedFromRefreshRunId: 'refresh-nullish-fallback',
+        sourceCutoffAt: '2026-03-15T12:05:00.000Z'
+      });
+
+      assert.deepEqual(published.relationshipSnapshot, []);
+    } finally {
+      repository.getCandidateVersion = originalGetCandidateVersion;
+    }
   } finally {
     db.close();
   }
