@@ -33,6 +33,35 @@ function buildQueryReadySnapshot(relationships, occurredAt) {
   );
 }
 
+export function areEquivalentForReplacementPersistence(previousRecord, nextRecord) {
+  if (!previousRecord || !nextRecord) {
+    return false;
+  }
+
+  return (
+    previousRecord.relationshipId === nextRecord.relationshipId &&
+    previousRecord.playerAId === nextRecord.playerAId &&
+    previousRecord.playerBId === nextRecord.playerBId &&
+    previousRecord.relationshipStatus === nextRecord.relationshipStatus &&
+    previousRecord.supportingGameId === nextRecord.supportingGameId &&
+    previousRecord.supportingGameType === nextRecord.supportingGameType &&
+    previousRecord.supportingSeasonLabel === nextRecord.supportingSeasonLabel &&
+    previousRecord.supportingTeamId === nextRecord.supportingTeamId
+  );
+}
+
+export function chunkRecords(records, chunkSize = 1000) {
+  if (!Array.isArray(records) || records.length === 0) {
+    return [];
+  }
+
+  const chunks = [];
+  for (let offset = 0; offset < records.length; offset += chunkSize) {
+    chunks.push(records.slice(offset, offset + chunkSize));
+  }
+  return chunks;
+}
+
 /* c8 ignore start */
 function createHydratePersistentState({ canonicalPlayers, state }) {
   return function hydratePersistentState({
@@ -592,49 +621,60 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
         );
       });
     },
-    writeRelationshipReplacement({ occurredAt, relationshipRecords }) {
+    writeRelationshipReplacement({ occurredAt, relationshipRecords, removedRelationshipIds = [] }) {
       queueWrite('replaceActiveRelationships', async () => {
         await withSession(neo4j.session.WRITE, async (session) => {
-          await session.run('MATCH ()-[relationship:TEAMMATE]->() DELETE relationship');
+          for (const relationshipIdChunk of chunkRecords(removedRelationshipIds)) {
+            await session.run(
+              `MATCH ()-[relationship:TEAMMATE]->()
+               WHERE relationship.relationshipId IN $relationshipIds
+               DELETE relationship`,
+              {
+                relationshipIds: relationshipIdChunk
+              }
+            );
+          }
 
           if (relationshipRecords.length === 0) {
             return;
           }
 
-          await session.run(
-            `UNWIND $relationshipRecords AS row
-             MERGE (playerA:CanonicalPlayer {canonicalPlayerId: row.playerAId})
-             ON CREATE SET playerA.displayName = row.playerAId,
-                           playerA.lastGraphWriteAt = $occurredAt,
-                           playerA.lastSourceUpdateAt = $occurredAt,
-                           playerA.normalizedName = toLower(row.playerAId),
-                           playerA.sourceAttributesJson = '{}',
-                           playerA.status = 'active'
-             SET playerA.lastGraphWriteAt = $occurredAt
-             MERGE (playerB:CanonicalPlayer {canonicalPlayerId: row.playerBId})
-             ON CREATE SET playerB.displayName = row.playerBId,
-                           playerB.lastGraphWriteAt = $occurredAt,
-                           playerB.lastSourceUpdateAt = $occurredAt,
-                           playerB.normalizedName = toLower(row.playerBId),
-                           playerB.sourceAttributesJson = '{}',
-                           playerB.status = 'active'
-             SET playerB.lastGraphWriteAt = $occurredAt
-             MERGE (playerA)-[relationship:TEAMMATE {relationshipId: row.relationshipId}]->(playerB)
-             SET relationship.batchId = row.batchId,
-                 relationship.isInQueryReadySnapshot = true,
-                 relationship.lastQueryReadyAt = row.lastQueryReadyAt,
-                 relationship.lastValidatedFromSourceAt = row.lastValidatedFromSourceAt,
-                 relationship.relationshipStatus = row.relationshipStatus,
-                 relationship.sourceSnapshotId = row.sourceSnapshotId,
-                 relationship.supportingGameId = row.supportingGameId,
-                 relationship.supportingGameType = row.supportingGameType,
-                 relationship.supportingSeasonLabel = row.supportingSeasonLabel,
-                 relationship.supportingTeamId = row.supportingTeamId`,
-            {
-              occurredAt,
-              relationshipRecords
-            }
-          );
+          for (const relationshipRecordChunk of chunkRecords(relationshipRecords)) {
+            await session.run(
+              `UNWIND $relationshipRecords AS row
+               MERGE (playerA:CanonicalPlayer {canonicalPlayerId: row.playerAId})
+               ON CREATE SET playerA.displayName = row.playerAId,
+                             playerA.lastGraphWriteAt = $occurredAt,
+                             playerA.lastSourceUpdateAt = $occurredAt,
+                             playerA.normalizedName = toLower(row.playerAId),
+                             playerA.sourceAttributesJson = '{}',
+                             playerA.status = 'active'
+               SET playerA.lastGraphWriteAt = $occurredAt
+               MERGE (playerB:CanonicalPlayer {canonicalPlayerId: row.playerBId})
+               ON CREATE SET playerB.displayName = row.playerBId,
+                             playerB.lastGraphWriteAt = $occurredAt,
+                             playerB.lastSourceUpdateAt = $occurredAt,
+                             playerB.normalizedName = toLower(row.playerBId),
+                             playerB.sourceAttributesJson = '{}',
+                             playerB.status = 'active'
+               SET playerB.lastGraphWriteAt = $occurredAt
+               MERGE (playerA)-[relationship:TEAMMATE {relationshipId: row.relationshipId}]->(playerB)
+               SET relationship.batchId = row.batchId,
+                   relationship.isInQueryReadySnapshot = true,
+                   relationship.lastQueryReadyAt = row.lastQueryReadyAt,
+                   relationship.lastValidatedFromSourceAt = row.lastValidatedFromSourceAt,
+                   relationship.relationshipStatus = row.relationshipStatus,
+                   relationship.sourceSnapshotId = row.sourceSnapshotId,
+                   relationship.supportingGameId = row.supportingGameId,
+                   relationship.supportingGameType = row.supportingGameType,
+                   relationship.supportingSeasonLabel = row.supportingSeasonLabel,
+                   relationship.supportingTeamId = row.supportingTeamId`,
+              {
+                occurredAt,
+                relationshipRecords: relationshipRecordChunk
+              }
+            );
+          }
         });
       });
     },
@@ -742,13 +782,41 @@ export function createPlayerRelationshipRepository({ config = {}, logger = conso
       });
     },
     replaceActiveRelationships({ occurredAt, relationshipRecords }) {
+      const previousByRelationshipId = new Map(
+        memoryRepository
+          .listRelationships()
+          .map((relationshipRecord) => [relationshipRecord.relationshipId, relationshipRecord])
+      );
+
       const replaced = memoryRepository.replaceActiveRelationships({
         occurredAt,
         relationshipRecords
       });
+
+      const nextByRelationshipId = new Map(
+        replaced.map((relationshipRecord) => [relationshipRecord.relationshipId, relationshipRecord])
+      );
+
+      const removedRelationshipIds = [];
+      previousByRelationshipId.forEach((_, relationshipId) => {
+        if (!nextByRelationshipId.has(relationshipId)) {
+          removedRelationshipIds.push(relationshipId);
+        }
+      });
+
+      const upsertRelationshipRecords = [];
+      replaced.forEach((relationshipRecord) => {
+        const previousRecord = previousByRelationshipId.get(relationshipRecord.relationshipId);
+        if (!previousRecord ||
+          !areEquivalentForReplacementPersistence(previousRecord, relationshipRecord)) {
+          upsertRelationshipRecords.push(relationshipRecord);
+        }
+      });
+
       neo4jPersistence.writeRelationshipReplacement({
         occurredAt,
-        relationshipRecords: cloneRecords(replaced)
+        relationshipRecords: cloneRecords(upsertRelationshipRecords),
+        removedRelationshipIds
       });
       return replaced;
     },

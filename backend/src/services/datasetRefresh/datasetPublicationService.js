@@ -215,6 +215,10 @@ export function createDatasetPublicationService({
             return;
           }
 
+          if (existingPlayer?.displayName === displayName) {
+            return;
+          }
+
           playerRelationshipRepository.upsertCanonicalPlayer(
             createCanonicalPlayerRecord({
               canonicalPlayerId: snapshotPlayer.canonicalPlayerId,

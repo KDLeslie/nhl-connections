@@ -9,7 +9,11 @@ import { createRefreshRunRepository } from '../../src/services/datasetRefresh/re
 import { createSourceFailureClassifier } from '../../src/services/datasetRefresh/sourceFailureClassifier.js';
 import { createSourceIngestionClient } from '../../src/services/datasetRefresh/sourceIngestionClient.js';
 import { createSourceNormalizationService } from '../../src/services/datasetRefresh/sourceNormalizationService.js';
-import { createPlayerRelationshipRepository } from '../../src/graph/player-relationship-repository.js';
+import {
+  areEquivalentForReplacementPersistence,
+  chunkRecords,
+  createPlayerRelationshipRepository
+} from '../../src/graph/player-relationship-repository.js';
 import { createDatasetBindingService } from '../../src/validation/datasetVersion/datasetBindingService.js';
 import { createMatchValidationBindingRepository } from '../../src/validation/datasetVersion/matchValidationBindingRepository.js';
 import {
@@ -1343,5 +1347,93 @@ test('player relationship repository can replace the active snapshot with defaul
       readMode: 'last_query_ready_state'
     }).length,
     1
+  );
+});
+
+test('player relationship repository helper utilities cover equivalence and chunking branches', () => {
+  const baseline = {
+    playerAId: '8477934',
+    playerBId: '8478402',
+    relationshipId: '8477934::8478402::22::2025-2026::2025021042::regular_season',
+    relationshipStatus: 'active',
+    supportingGameId: '2025021042',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: '22'
+  };
+
+  assert.equal(areEquivalentForReplacementPersistence(null, baseline), false);
+  assert.equal(
+    areEquivalentForReplacementPersistence(
+      baseline,
+      {
+        ...baseline
+      }
+    ),
+    true
+  );
+  assert.equal(
+    areEquivalentForReplacementPersistence(
+      baseline,
+      {
+        ...baseline,
+        supportingTeamId: '31'
+      }
+    ),
+    false
+  );
+
+  assert.deepEqual(chunkRecords(undefined), []);
+  assert.deepEqual(chunkRecords([], 2), []);
+  assert.deepEqual(chunkRecords([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+});
+
+test('player relationship repository replacement handles removed relationship ids during diffing', () => {
+  const repository = createPlayerRelationshipRepository();
+  const occurredAt = '2026-03-15T12:00:00.000Z';
+
+  repository.replaceActiveRelationships({
+    occurredAt,
+    relationshipRecords: [
+      {
+        playerAId: '8477934',
+        playerBId: '8478402',
+        relationshipId: '8477934::8478402::22::2025-2026::2025021042::regular_season',
+        supportingGameId: '2025021042',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      },
+      {
+        playerAId: '8479344',
+        playerBId: '8480012',
+        relationshipId: '8479344::8480012::31::2025-2026::2025021049::regular_season',
+        supportingGameId: '2025021049',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '31'
+      }
+    ]
+  });
+
+  const replaced = repository.replaceActiveRelationships({
+    occurredAt,
+    relationshipRecords: [
+      {
+        playerAId: '8477934',
+        playerBId: '8478402',
+        relationshipId: '8477934::8478402::22::2025-2026::2025021042::regular_season',
+        supportingGameId: '2025021042',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ]
+  });
+
+  assert.equal(replaced.length, 1);
+  assert.equal(
+    replaced[0].relationshipId,
+    '8477934::8478402::22::2025-2026::2025021042::regular_season'
   );
 });

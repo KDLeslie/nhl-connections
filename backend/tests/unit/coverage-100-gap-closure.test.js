@@ -614,7 +614,7 @@ test('dataset publication service updates canonical players, preserves better na
   assert.equal(published.datasetVersionId, 'dataset-refresh-publish');
   assert.equal(waitForIdleCalls, 1);
   assert.equal(resolveOpenAlertsCalls, 1);
-  assert.equal(upsertedPlayers.length, 4);
+  assert.equal(upsertedPlayers.length, 3);
 
   const player8477934 = upsertedPlayers.find((player) => player.canonicalPlayerId === '8477934');
   assert.equal(player8477934.displayName, 'Leon Draisaitl');
@@ -627,11 +627,7 @@ test('dataset publication service updates canonical players, preserves better na
   assert.equal(player8478402.status, 'merged');
 
   const player8479344 = upsertedPlayers.find((player) => player.canonicalPlayerId === '8479344');
-  assert.equal(player8479344.displayName, 'Depth Forward');
-  assert.deepEqual(player8479344.sourceAttributes, {
-    source: 'existing-depth'
-  });
-  assert.equal(player8479344.status, 'retired_from_source');
+  assert.equal(player8479344, undefined);
 
   const player8475343 = upsertedPlayers.find((player) => player.canonicalPlayerId === '8475343');
   assert.equal(player8475343.displayName, 'Nic Dowd');
