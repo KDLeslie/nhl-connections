@@ -19,6 +19,7 @@ import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createMatchParticipantRatingsController } from './matches/matchParticipantRatingsController.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
 import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
+import { createMatchSessionGuard } from './middleware/matchSessionGuard.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
 import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.js';
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
@@ -37,8 +38,12 @@ import { createConnectionExplanationSupportingRecordsApi } from './connectionExp
 import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
 import { createConnectionMetadataHistoryApi } from './connectionMetadataHistoryApi.js';
 import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
+import { createGetOperationalSignalsController } from './matches/getOperationalSignals.js';
+import { createGetReliabilitySummaryController } from './matches/getReliabilitySummary.js';
+import { createJoinMatchSessionController } from './matches/joinMatchSession.js';
 import { createSpectatorChainEvidenceController } from './spectatorChainEvidence.js';
 import { createSpectatorChainHttpController } from './spectatorChainHttp.js';
+import { createPostMatchActionController } from './matches/postMatchAction.js';
 import { createSecurityEventLogger } from '../observability/security-events.js';
 import { createRegistrationMetrics } from '../observability/registration-metrics.js';
 import { createJoinFlowLogger, createTurnSubmissionLogger } from '../observability/logger.js';
@@ -216,6 +221,19 @@ import { createProfileSessionValidationService } from '../services/profileSessio
 import { createProfileSummaryService } from '../services/profileSummaryService.js';
 import { createMatchOutcomeProfileSyncService } from '../services/matchOutcomeProfileSyncService.js';
 import { createRetryWindowPolicy } from '../services/guest/retryWindowPolicy.js';
+import { createOperationalSignalRepository } from '../services/realtime/operationalSignalRepository.js';
+import { createOperationalSignalEmitter } from '../services/realtime/operationalSignalEmitter.js';
+import { createRealtimeMatchService } from '../services/realtime/realtimeMatchService.js';
+import { createMatchStateOrderingService } from '../services/realtime/matchStateOrderingService.js';
+import { createMatchStateBroadcastService } from '../services/realtime/matchStateBroadcastService.js';
+import { createRapidUpdateBatchDispatcher } from '../services/realtime/rapidUpdateBatchDispatcher.js';
+import { createSubscribeMatchUpdates } from './matches/subscribeMatchUpdates.js';
+import { createRejoinResyncService } from '../services/realtime/rejoinResyncService.js';
+import { createOutageActionRejectionService } from '../services/realtime/outageActionRejectionService.js';
+import { createReliabilitySummaryService } from '../services/realtime/reliabilitySummaryService.js';
+import { createActionValidityEvaluator } from '../services/realtime/actionValidityEvaluator.js';
+import { createConflictResolutionService } from '../services/realtime/conflictResolutionService.js';
+import { createDisconnectionTimerPolicyService } from '../services/realtime/disconnectionTimerPolicyService.js';
 import { createChatHistoryService } from '../lobby/chat/chatHistoryService.js';
 import { createChatIdempotencyStore } from '../lobby/chat/chatIdempotencyStore.js';
 import { createChatMetrics } from '../lobby/chat/chatMetrics.js';
@@ -694,6 +712,54 @@ export function createApp(options = {}) {
     rankedMatchmakingStatusMapper
   });
   const matchChannel = createMatchChannel();
+  const operationalSignalRepository = createOperationalSignalRepository({
+    clock
+  });
+  const operationalSignalEmitter = createOperationalSignalEmitter({
+    clock,
+    operationalSignalRepository
+  });
+  const matchStateOrderingService = createMatchStateOrderingService({
+    clock
+  });
+  const matchStateBroadcastService = createMatchStateBroadcastService();
+  const rapidUpdateBatchDispatcher = createRapidUpdateBatchDispatcher();
+  const rejoinResyncService = createRejoinResyncService();
+  const outageActionRejectionService = createOutageActionRejectionService();
+  const reliabilitySummaryService = createReliabilitySummaryService();
+  const actionValidityEvaluator = createActionValidityEvaluator({
+    canonicalRelationshipValidator: {
+      validateAction({ action }) {
+        return action?.canonicalRelationshipValid !== false;
+      }
+    },
+    gameplayRuleValidator: {
+      validateAction({ action }) {
+        return action?.gameplayRuleValid !== false;
+      }
+    }
+  });
+  const conflictResolutionService = createConflictResolutionService();
+  const disconnectionTimerPolicyService = createDisconnectionTimerPolicyService({
+    clock
+  });
+  const realtimeMatchService = createRealtimeMatchService({
+    actionValidityEvaluator,
+    broadcastService: matchStateBroadcastService,
+    clock,
+    conflictResolutionService,
+    disconnectionTimerPolicyService,
+    operationalSignalEmitter,
+    operationalSignalRepository,
+    orderingService: matchStateOrderingService,
+    outageActionRejectionService,
+    rapidUpdateBatchDispatcher,
+    rejoinResyncService,
+    reliabilitySummaryService
+  });
+  const subscribeMatchUpdates = createSubscribeMatchUpdates({
+    realtimeMatchService
+  });
   const joinFlowLogger = createJoinFlowLogger();
   const turnSubmissionLogger = createTurnSubmissionLogger();
   const spectateInviteRetryPolicy = createSpectateInviteRetryPolicy();
@@ -1326,6 +1392,11 @@ export function createApp(options = {}) {
   const requireSession = createRequireSession({
     matchSubmissionAuthGuard
   });
+  const matchSessionGuard = createMatchSessionGuard({
+    authenticatedSessionModel,
+    guestSessionModel,
+    realtimeMatchService
+  });
   const turnSubmissionController = createTurnSubmissionController({
     connectionValidationService,
     timeoutRealtimeService,
@@ -1355,6 +1426,18 @@ export function createApp(options = {}) {
   });
   const matchPlayerSearchController = createMatchPlayerSearchController({
     matchTurnStateService
+  });
+  const joinMatchSessionController = createJoinMatchSessionController({
+    realtimeMatchService
+  });
+  const postMatchActionController = createPostMatchActionController({
+    realtimeMatchService
+  });
+  const getOperationalSignalsController = createGetOperationalSignalsController({
+    operationalSignalRepository
+  });
+  const getReliabilitySummaryController = createGetReliabilitySummaryController({
+    realtimeMatchService
   });
   const connectionMetadataHistoryApi = createConnectionMetadataHistoryApi({
     connectionMetadataService
@@ -1494,9 +1577,14 @@ export function createApp(options = {}) {
     connectionMetadataContextsApi,
     connectionMetadataHistoryApi,
     evidenceReferenceController,
+    getOperationalSignalsController,
+    getReliabilitySummaryController,
+    joinMatchSessionController,
     matchParticipantRatingsController,
     requireSession,
+    matchSessionGuard,
     matchPlayerSearchController,
+    postMatchActionController,
     matchSubmissionAuthGuard,
     matchTurnStateController,
     spectatorAccessGuard,
@@ -1663,6 +1751,29 @@ export function createApp(options = {}) {
       joinPlacementService,
       joinValidationService,
       sessionAuthMiddleware
+    }
+  };
+  app.locals.realtimeMatchContext = {
+    clock,
+    realtime: {
+      matchStateBroadcastService,
+      subscribeMatchUpdates
+    },
+    repositories: {
+      operationalSignalRepository
+    },
+    services: {
+      actionValidityEvaluator,
+      conflictResolutionService,
+      disconnectionTimerPolicyService,
+      matchSessionGuard,
+      matchStateOrderingService,
+      operationalSignalEmitter,
+      outageActionRejectionService,
+      rapidUpdateBatchDispatcher,
+      realtimeMatchService,
+      rejoinResyncService,
+      reliabilitySummaryService
     }
   };
   app.locals.lobbyContext = {

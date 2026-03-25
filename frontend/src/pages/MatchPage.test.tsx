@@ -185,12 +185,12 @@ describe('MatchPage', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('match-participant-ratings-panel')).toBeInTheDocument();
+      expect(screen.getAllByText('Rating hidden')).toHaveLength(2);
     });
 
     expect(screen.queryByTestId('competitive-rating-warning')).not.toBeInTheDocument();
     expect(screen.queryByTestId('competitive-rating-badge')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /ranked match/i })).not.toBeInTheDocument();
-    expect(screen.getAllByText('Rating hidden')).toHaveLength(2);
   });
 
   it('loads in-match participant ratings, supports manual retry, and reloads after reconnect', async () => {

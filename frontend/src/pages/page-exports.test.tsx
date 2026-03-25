@@ -6,6 +6,8 @@ import { LobbyPage } from './LobbyPage';
 import { MatchmakingPage } from './MatchmakingPage';
 import { ProfilePage } from './ProfilePage';
 import { PrivateLobbyPage } from './PrivateLobbyPage';
+import { GameplayConflictAndRejoinFeedback } from './gameplay/conflictAndRejoinFeedback';
+import { GameplayLiveMatchView } from './gameplay/liveMatchView';
 import { GuestEntryPage } from './guest/GuestEntryPage';
 
 describe('page exports', () => {
@@ -79,5 +81,36 @@ describe('page exports', () => {
     );
 
     expect(screen.getByRole('button', { name: /join public lobby/i })).toBeInTheDocument();
+  });
+
+  it('renders the gameplay live match page wrapper from the page-level export', () => {
+    render(
+      <GameplayLiveMatchView
+        isLive={false}
+        matchId="match-export"
+        phase="paused"
+        stateVersion={7}
+        timerRemainingMs={1200}
+        turnOwnerLabel="Player Export"
+      />
+    );
+
+    expect(screen.getByTestId('live-match-view')).toBeInTheDocument();
+    expect(screen.getByTestId('live-match-view-status')).toHaveTextContent('Paused');
+  });
+
+  it('renders the gameplay conflict and rejoin page wrapper from the page-level export', () => {
+    render(
+      <GameplayConflictAndRejoinFeedback
+        canRejoin={false}
+        conflictMessage={null}
+        timerLossApplied={false}
+      />
+    );
+
+    expect(screen.getByTestId('conflict-and-rejoin-feedback')).toBeInTheDocument();
+    expect(screen.getByTestId('rejoin-feedback-status')).toHaveTextContent(
+      'Rejoin currently unavailable.'
+    );
   });
 });

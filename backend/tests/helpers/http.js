@@ -56,6 +56,21 @@ async function sendJsonRequest({
 }
 
 /**
+ * Send a GET request without a JSON body.
+ * @param {import('express').Express} baseUrl
+ * @param {string} url
+ * @param {Record<string, string>} headers
+ */
+export async function getJson(baseUrl, url, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url
+  });
+}
+
+/**
  * Submit a JSON request to the guest-session start endpoint.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, unknown>} payload
@@ -251,6 +266,82 @@ export async function postRankedMatchmakingRequest(baseUrl, payload = {}, header
     method: 'POST',
     url: '/api/matchmaking/ranked/requests'
   });
+}
+
+/**
+ * Submit a UC-40 realtime action.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postRealtimeMatchAction(baseUrl, matchId, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/actions`
+  });
+}
+
+/**
+ * Request UC-40 join-session bootstrap.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postJoinMatchSession(baseUrl, matchId, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/join-session`
+  });
+}
+
+/**
+ * Request UC-40 resync bootstrap.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postRealtimeMatchResync(baseUrl, matchId, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/resync`
+  });
+}
+
+/**
+ * Read UC-40 operational signals.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} queryString
+ * @param {Record<string, string>} headers
+ */
+export async function getOperationalSignals(baseUrl, matchId, queryString = '', headers = {}) {
+  return getJson(
+    baseUrl,
+    `/api/matches/${matchId}/operational-signals${queryString}`,
+    headers
+  );
+}
+
+/**
+ * Read the UC-40 reliability summary.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getReliabilitySummary(baseUrl, matchId, headers = {}) {
+  return getJson(baseUrl, `/api/matches/${matchId}/reliability-summary`, headers);
 }
 
 /**

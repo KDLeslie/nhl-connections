@@ -202,6 +202,7 @@ describe('JoinPublicLobby', () => {
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
     await waitFor(() => {
       expect(joinLobby).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: /leave public lobby/i })).toBeInTheDocument();
     });
     expect(joinLobby).toHaveBeenNthCalledWith(1, expect.objectContaining({
       preferences: {
@@ -223,6 +224,7 @@ describe('JoinPublicLobby', () => {
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
     await waitFor(() => {
       expect(joinLobby).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('button', { name: /leave public lobby/i })).toBeInTheDocument();
     });
     expect(joinLobby).toHaveBeenNthCalledWith(2, expect.objectContaining({
       preferences: {
@@ -244,6 +246,7 @@ describe('JoinPublicLobby', () => {
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
     await waitFor(() => {
       expect(joinLobby).toHaveBeenCalledTimes(3);
+      expect(screen.getByRole('button', { name: /leave public lobby/i })).toBeInTheDocument();
     });
     expect(joinLobby).toHaveBeenNthCalledWith(3, expect.objectContaining({
       preferences: {

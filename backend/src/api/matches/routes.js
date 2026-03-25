@@ -14,9 +14,14 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   connectionMetadataContextsApi: ReturnType<import('../connectionMetadataContextsApi.js').createConnectionMetadataContextsApi>,
  *   connectionMetadataHistoryApi: ReturnType<import('../connectionMetadataHistoryApi.js').createConnectionMetadataHistoryApi>,
  *   evidenceReferenceController: ReturnType<import('./evidenceReferenceController.js').createEvidenceReferenceController>,
+ *   getOperationalSignalsController: ReturnType<import('./getOperationalSignals.js').createGetOperationalSignalsController>,
+ *   getReliabilitySummaryController: ReturnType<import('./getReliabilitySummary.js').createGetReliabilitySummaryController>,
+ *   joinMatchSessionController: ReturnType<import('./joinMatchSession.js').createJoinMatchSessionController>,
  *   matchParticipantRatingsController: ReturnType<import('./matchParticipantRatingsController.js').createMatchParticipantRatingsController>,
  *   requireSession: ReturnType<import('../middleware/requireSession.js').createRequireSession>,
+ *   matchSessionGuard: ReturnType<import('../middleware/matchSessionGuard.js').createMatchSessionGuard>,
  *   matchPlayerSearchController: ReturnType<import('../controllers/matchPlayerSearchController.js').createMatchPlayerSearchController>,
+ *   postMatchActionController: ReturnType<import('./postMatchAction.js').createPostMatchActionController>,
  *   matchSubmissionAuthGuard: ReturnType<import('../middleware/matchSubmissionAuthGuard.js').createMatchSubmissionAuthGuard>,
  *   matchTurnStateController: ReturnType<import('../controllers/matchTurnStateController.js').createMatchTurnStateController>,
  *   spectatorAccessGuard: ReturnType<import('../../auth/spectatorAccess.js').createSpectatorAccessGuard>,
@@ -39,9 +44,14 @@ export function createMatchRouter({
   connectionMetadataContextsApi,
   connectionMetadataHistoryApi,
   evidenceReferenceController,
+  getOperationalSignalsController,
+  getReliabilitySummaryController,
+  joinMatchSessionController,
   matchParticipantRatingsController,
   requireSession,
+  matchSessionGuard,
   matchPlayerSearchController,
+  postMatchActionController,
   matchSubmissionAuthGuard,
   matchTurnStateController,
   spectatorAccessGuard,
@@ -127,6 +137,31 @@ export function createMatchRouter({
     '/:matchId/player-search',
     matchSubmissionAuthGuard.requireActiveParticipant(),
     matchPlayerSearchController.get
+  );
+  router.post(
+    '/:matchId/join-session',
+    matchSessionGuard.requireParticipant(),
+    joinMatchSessionController.join
+  );
+  router.post(
+    '/:matchId/resync',
+    matchSessionGuard.requireParticipant(),
+    joinMatchSessionController.resync
+  );
+  router.post(
+    '/:matchId/actions',
+    matchSessionGuard.requireParticipant(),
+    postMatchActionController.post
+  );
+  router.get(
+    '/:matchId/operational-signals',
+    matchSessionGuard.requireReviewAccess(),
+    getOperationalSignalsController.get
+  );
+  router.get(
+    '/:matchId/reliability-summary',
+    matchSessionGuard.requireReviewAccess(),
+    getReliabilitySummaryController.get
   );
 
   return router;

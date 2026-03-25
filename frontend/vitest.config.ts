@@ -19,6 +19,7 @@ export default defineConfig({
       },
       exclude: [
         'dist/**',
+        'tests/**',
         '**/*.stories.tsx',
         '**/*.test.ts',
         '**/*.test.tsx',
