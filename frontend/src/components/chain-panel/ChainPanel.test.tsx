@@ -71,8 +71,8 @@ describe('ChainPanel', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('chain-panel-read-only')).toHaveTextContent(/read-only/i);
+      expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(2);
     });
-    expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(2);
     expect(screen.queryByText(/view details/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('chain-entry-connection-bundle')).toHaveTextContent('Edmonton Oilers');
     expect(screen.getByTestId('chain-entry-connection-bundle')).toHaveTextContent('2025-2026');

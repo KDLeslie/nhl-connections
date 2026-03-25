@@ -172,10 +172,11 @@ describe('ChainEntryRow', () => {
   });
 
   it('does not apply async resolved team updates after unmount', async () => {
-    let resolveFetch: ((value: { teamDisplayName: string; teamLogoUrl: string }) => void) | null = null;
+    type ResolvedTeamConnection = Awaited<ReturnType<typeof teamLogo.resolveTeamConnection>>;
+    let resolveFetch!: (value: ResolvedTeamConnection) => void;
     vi.spyOn(teamLogo, 'resolveTeamConnection').mockImplementation(
       () =>
-        new Promise((resolve) => {
+        new Promise<ResolvedTeamConnection>((resolve) => {
           resolveFetch = resolve;
         })
     );
@@ -204,7 +205,7 @@ describe('ChainEntryRow', () => {
     );
 
     unmount();
-    resolveFetch?.({
+    resolveFetch({
       teamDisplayName: 'Late Team',
       teamLogoUrl: 'https://example.com/late.svg'
     });
