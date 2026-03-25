@@ -26,7 +26,7 @@ import { AddFriendForm } from './AddFriendForm';
 import { FriendRequests } from './FriendRequests';
 import { FriendsList } from './FriendsList';
 import { PrivateLobbyInvites } from './PrivateLobbyInvites';
-import { SpectatorModeBanner } from '../spectateInvite/SpectatorModeBanner';
+import { SpectatorMatchShell } from '../spectator/SpectatorMatchShell/SpectatorMatchShell';
 
 const emptySummary: FriendsSummaryPayload = {
   friends: [],
@@ -561,29 +561,12 @@ export function FriendsPanel({
           onAccept={handleAcceptLobbyInvite}
         />
         {activeSpectatorView ? (
-          <section className="friends-card" data-testid="active-spectator-view">
-            <h2>Active Spectator View</h2>
-            <p>Watching {activeSpectatorView.inviterDisplayName}&apos;s live private match.</p>
-            <SpectatorModeBanner />
-            <p>
-              Match ID: <strong>{activeSpectatorView.matchId}</strong>
-            </p>
-            {activeSpectatorView.spectatorState ? (
-              <>
-                <p>Status: {activeSpectatorView.spectatorState.status}</p>
-                <p>Turn token: {activeSpectatorView.spectatorState.turnId}</p>
-                <p>Current player: {activeSpectatorView.spectatorState.currentPlayerId}</p>
-                <p>
-                  Visible participants: {activeSpectatorView.spectatorState.participants.length}
-                </p>
-              </>
-            ) : (
-              <p>
-                Read-only match sync is active. Live turn details will appear as soon as they are
-                available.
-              </p>
-            )}
-          </section>
+          <SpectatorMatchShell
+            inviterDisplayName={activeSpectatorView.inviterDisplayName}
+            matchId={activeSpectatorView.matchId}
+            sessionContext={sessionContext}
+            spectatorState={activeSpectatorView.spectatorState}
+          />
         ) : null}
         <FriendsList
           errorMessage={summaryErrorMessage}

@@ -201,6 +201,14 @@ test('direct-message moderation, rate-limit, and retention services cover valida
     () =>
       moderationService.normalizeSubmission({
         clientMessageId: 'valid',
+        content: 123
+      }),
+    (error) => error.errorCode === 'DIRECT_MESSAGE_MESSAGE_EMPTY'
+  );
+  assert.throws(
+    () =>
+      moderationService.normalizeSubmission({
+        clientMessageId: 'valid',
         content: 'x'.repeat(501)
       }),
     (error) => error.errorCode === 'DIRECT_MESSAGE_MESSAGE_TOO_LONG'
@@ -549,11 +557,34 @@ test('direct-message controller, repositories, and service edge branches stay st
     });
     moderationRepository.create(moderationEvent);
     assert.equal(moderationRepository.listEvents().length, 1);
+    assert.equal(moderationRepository.findById('event-1')?.eventId, 'event-1');
     assert.equal(moderationRepository.findById('missing-event'), null);
 
     const directMessageRepository = createDirectMessageRepository({
       db
     });
+    const thread = directMessageRepository.getOrCreateThread({
+      createdAt: '2026-03-16T20:00:00.000Z',
+      participantAId: 'sender-1',
+      participantBId: 'friend-1'
+    });
+    const storedMessage = directMessageRepository.storeAcceptedMessage({
+      message: {
+        clientMessageId: 'client-1',
+        content: 'hello there',
+        createdAt: '2026-03-16T20:00:00.000Z',
+        deliveryState: 'delivered_online',
+        messageId: 'message-1',
+        moderationState: 'accepted',
+        recipientId: 'friend-1',
+        senderId: 'sender-1',
+        threadId: thread.threadId
+      },
+      retentionExpiresAt: '2026-03-17T20:00:00.000Z'
+    });
+    assert.equal(storedMessage?.messageId, 'message-1');
+    assert.equal(directMessageRepository.findMessageById('message-1')?.content, 'hello there');
+    assert.equal(directMessageRepository.listMessages({ threadId: thread.threadId }).length, 1);
     assert.equal(
       directMessageRepository.getThreadVisibility({
         playerId: 'missing-player',
@@ -658,6 +689,95 @@ test('direct-message controller, repositories, and service edge branches stay st
     (error) => error.errorCode === 'DIRECT_MESSAGE_MODERATION_BLOCKED'
   );
   assert.equal(blockedModerationEvents[0]?.threadId, 'thread-existing');
+
+  const blockedServiceWithoutThread = createDirectMessageService({
+    authenticatedSessionModel: {
+      findActiveByAccountId() {
+        return null;
+      }
+    },
+    db: {
+      transaction(callback) {
+        return (input) => callback(input);
+      }
+    },
+    directMessageModerationService: {
+      evaluateMessage() {
+        return {
+          allowed: false,
+          reasonCode: 'blocked_term'
+        };
+      },
+      normalizeSubmission({ clientMessageId, content }) {
+        return {
+          clientMessageId,
+          content
+        };
+      },
+      recordBlockedMessage(event) {
+        blockedModerationEvents.push(event);
+        return {
+          eventId: 'event-blocked-no-thread'
+        };
+      }
+    },
+    directMessagePermissionService: {
+      ensureConfirmedFriendAccess() {}
+    },
+    directMessageRateLimitService: {
+      consume() {
+        return {
+          allowed: true
+        };
+      }
+    },
+    directMessageRepository: {
+      findThreadByParticipants() {
+        return null;
+      },
+      getOrCreateThread() {
+        return {
+          threadId: 'thread-created'
+        };
+      },
+      listMessages() {
+        return [];
+      },
+      markMessagesPresentedAfterReconnect() {
+        return [];
+      },
+      setThreadVisibility() {
+        return null;
+      },
+      storeAcceptedMessage() {
+        throw new Error('blocked messages must not be stored');
+      }
+    },
+    directMessageRetentionService: {
+      calculateExpiresAt() {
+        return '2026-03-17T20:00:00.000Z';
+      }
+    },
+    policy,
+    sendIdempotencyRepository: {
+      deleteExpired() {},
+      findActiveRecord() {
+        return null;
+      },
+      saveAcceptedRecord() {}
+    }
+  });
+  assert.throws(
+    () =>
+      blockedServiceWithoutThread.sendMessage({
+        clientMessageId: 'dm-blocked-no-thread',
+        content: 'forbidden text',
+        friendId: 'friend-1',
+        requesterId: 'sender-1'
+      }),
+    (error) => error.errorCode === 'DIRECT_MESSAGE_MODERATION_BLOCKED'
+  );
+  assert.equal(blockedModerationEvents.at(-1)?.threadId, null);
 
   const service = createDirectMessageService({
     authenticatedSessionModel: {

@@ -676,6 +676,53 @@ export async function getMatchTurnState(baseUrl, matchId, query = {}, headers = 
 }
 
 /**
+ * Fetch the read-only turn state for an authorized spectator.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ recentLimit?: number }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectatorTurnState(baseUrl, matchId, query = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectator/turn-state${createQueryString(query)}`
+  });
+}
+
+/**
+ * Fetch the authoritative spectator chain snapshot.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectatorChain(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectator/chain`
+  });
+}
+
+/**
+ * Fetch on-demand evidence for one spectator chain entry.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {number} entryIndex
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectatorChainEvidence(baseUrl, matchId, entryIndex, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectator/chain/links/${entryIndex}/evidence`
+  });
+}
+
+/**
  * Search match-eligible player suggestions for the turn-submission UI.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId
