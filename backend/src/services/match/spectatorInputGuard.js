@@ -21,13 +21,14 @@ export function createSpectatorInputGuard({
 }) {
   return {
     assertNotSpectator({ actor, matchId }) {
-      if (!actor?.accountId) {
+      const spectatorUserId = actor?.accountId ?? actor?.guestSessionId ?? null;
+      if (!spectatorUserId) {
         return null;
       }
 
       const spectatorSession = spectateInviteRepository.findActiveSpectatorSession({
         matchId,
-        spectatorUserId: actor.accountId
+        spectatorUserId
       });
 
       if (!spectatorSession) {

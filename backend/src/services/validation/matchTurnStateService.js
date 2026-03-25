@@ -261,6 +261,19 @@ export function createMatchTurnStateService({
     return match;
   }
 
+  function assertMatch(matchId) {
+    const match = matchRuntimeService.getMatch(matchId);
+    if (!match) {
+      throw new ApiError({
+        errorCode: 'match_not_found',
+        message: `No active match exists for ${matchId}.`,
+        status: 404
+      });
+    }
+
+    return match;
+  }
+
   function findCanonicalPlayer(canonicalPlayerId) {
     if (typeof canonicalPlayerId !== 'string' || canonicalPlayerId.trim().length === 0) {
       return null;
@@ -323,6 +336,37 @@ export function createMatchTurnStateService({
   }
 
   const candidateSearchIndex = createCandidateSearchIndex();
+
+  function buildTurnState(match, { matchId, participantId, recentLimit = 5 }) {
+    const participantLabels = resolveParticipantLabels(matchId);
+    const startingPlayerId = match.chainPlayerIds[0] ?? match.currentPlayerId ?? null;
+    const acceptedPlayers = match.chainPlayerIds.slice(1);
+    const normalizedRecentLimit = clampLimit(recentLimit, 5, 10);
+
+    return {
+      currentParticipantId: match.activeTurnParticipantId,
+      currentParticipantLabel:
+        participantLabels.get(match.activeTurnParticipantId) ?? match.activeTurnParticipantId,
+      currentPlayer: resolvePlayerSummary(match.currentPlayerId),
+      isCurrentUsersTurn:
+        typeof participantId === 'string' && match.activeTurnParticipantId === participantId,
+      participants: match.participants.map((matchParticipant) => ({
+        isCurrentTurn: matchParticipant.participantId === match.activeTurnParticipantId,
+        participantId: matchParticipant.participantId,
+        playerLabel:
+          participantLabels.get(matchParticipant.participantId) ?? matchParticipant.participantId
+      })),
+      recentPlayers: acceptedPlayers
+        .slice(-normalizedRecentLimit)
+        .reverse()
+        .map((canonicalPlayerId, index) => ({
+          ...resolvePlayerSummary(canonicalPlayerId),
+          relativeOrder: acceptedPlayers.length - index
+        })),
+      startingPlayer: resolvePlayerSummary(startingPlayerId),
+      turnId: match.turnId
+    };
+  }
 
   function scoreCandidate({
     candidate,
@@ -398,33 +442,19 @@ export function createMatchTurnStateService({
         matchId,
         participantId
       });
-      const participantLabels = resolveParticipantLabels(matchId);
-      const startingPlayerId = match.chainPlayerIds[0] ?? match.currentPlayerId ?? null;
-      const acceptedPlayers = match.chainPlayerIds.slice(1);
-      const normalizedRecentLimit = clampLimit(recentLimit, 5, 10);
-
-      return {
-        currentParticipantId: match.activeTurnParticipantId,
-        currentParticipantLabel:
-          participantLabels.get(match.activeTurnParticipantId) ?? match.activeTurnParticipantId,
-        currentPlayer: resolvePlayerSummary(match.currentPlayerId),
-        isCurrentUsersTurn: match.activeTurnParticipantId === participantId,
-        participants: match.participants.map((matchParticipant) => ({
-          isCurrentTurn: matchParticipant.participantId === match.activeTurnParticipantId,
-          participantId: matchParticipant.participantId,
-          playerLabel:
-            participantLabels.get(matchParticipant.participantId) ?? matchParticipant.participantId
-        })),
-        recentPlayers: acceptedPlayers
-          .slice(-normalizedRecentLimit)
-          .reverse()
-          .map((canonicalPlayerId, index) => ({
-            ...resolvePlayerSummary(canonicalPlayerId),
-            relativeOrder: acceptedPlayers.length - index
-          })),
-        startingPlayer: resolvePlayerSummary(startingPlayerId),
-        turnId: match.turnId
-      };
+      return buildTurnState(match, {
+        matchId,
+        participantId,
+        recentLimit
+      });
+    },
+    getSpectatorTurnState({ matchId, recentLimit = 5 }) {
+      const match = assertMatch(matchId);
+      return buildTurnState(match, {
+        matchId,
+        participantId: null,
+        recentLimit
+      });
     },
     searchPlayers({ actor, limit = 8, matchId, participantId, query }) {
       const match = assertAuthorizedMatch({

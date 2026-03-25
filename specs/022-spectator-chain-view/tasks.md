@@ -11,9 +11,9 @@
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Create a repo structure map in specs/022-spectator-chain-view/repo-map.md (identify backend/ and frontend/ roots)
-- [ ] T002 [P] Confirm integration + contract test harness locations and document in specs/022-spectator-chain-view/repo-map.md
-- [ ] T003 [P] Identify existing real-time transport module and HTTP routing layer to extend; record file paths in specs/022-spectator-chain-view/repo-map.md
+- [X] T001 Create a repo structure map in specs/022-spectator-chain-view/repo-map.md (identify backend/ and frontend/ roots)
+- [X] T002 [P] Confirm integration + contract test harness locations and document in specs/022-spectator-chain-view/repo-map.md
+- [X] T003 [P] Identify existing real-time transport module and HTTP routing layer to extend; record file paths in specs/022-spectator-chain-view/repo-map.md
 
 ---
 
@@ -21,14 +21,14 @@
 
 **Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
 
-- [ ] T004 Define UC-22 traceability map in specs/022-spectator-chain-view/traceability.md (FR/SC/CR ? UCs/SCs/ATs)
-- [ ] T005 [P] Add spectator authorization guard for `guest_user` and `registered_user` in backend/src/auth/spectatorAccess.ts
-- [ ] T006 [P] Add restricted-mode visibility policy + message constant in backend/src/services/spectatorChainPolicy.ts
-- [ ] T007 [P] Add authoritative chain snapshot fetch helper in backend/src/services/spectatorChainSnapshot.ts
-- [ ] T008 [P] Add desync detection + resync helper in backend/src/services/spectatorChainResync.ts
-- [ ] T009 Add retry policy helper (3 retries, then manual) in backend/src/services/spectatorChainRetry.ts
-- [ ] T010 [P] Document CR-002 data-boundary verification in specs/022-spectator-chain-view/data-boundary-check.md
-- [ ] T011 [P] Add spectator chain metrics helper (load/update/resync timing) in backend/src/services/spectatorChainMetrics.ts
+- [X] T004 Define UC-22 traceability map in specs/022-spectator-chain-view/traceability.md (FR/SC/CR ? UCs/SCs/ATs)
+- [X] T005 [P] Add spectator authorization guard for `guest_user` and `registered_user` in backend/src/auth/spectatorAccess.ts
+- [X] T006 [P] Add restricted-mode visibility policy + message constant in backend/src/services/spectatorChainPolicy.ts
+- [X] T007 [P] Add authoritative chain snapshot fetch helper in backend/src/services/spectatorChainSnapshot.ts
+- [X] T008 [P] Add desync detection + resync helper in backend/src/services/spectatorChainResync.ts
+- [X] T009 Add retry policy helper (3 retries, then manual) in backend/src/services/spectatorChainRetry.ts
+- [X] T010 [P] Document CR-002 data-boundary verification in specs/022-spectator-chain-view/data-boundary-check.md
+- [X] T011 [P] Add spectator chain metrics helper (load/update/resync timing) in backend/src/services/spectatorChainMetrics.ts
 
 ---
 
@@ -40,35 +40,35 @@
 
 ### Tests for User Story 1 (REQUIRED) ??
 
-- [ ] T012 [P] [US1] Contract test for GET /matches/{matchId}/spectator/chain in tests/contract/spectatorChainHttp.test.ts
-- [ ] T013 [P] [US1] Contract test for chain.snapshot / chain.update / chain.restricted / chain.error in tests/contract/spectatorChainWs.test.ts
-- [ ] T014 [P] [US1] Integration test for spectator chain view (snapshot + updates + restricted mode) in tests/integration/spectatorChainView.test.ts
-- [ ] T015 [P] [US1] Integration test for desync detection and resync recovery in tests/integration/spectatorChainResync.test.ts
-- [ ] T016 [P] [US1] Integration test for retry policy (3 retries then manual retry) in tests/integration/spectatorChainRetry.test.ts
-- [ ] T017 [P] [US1] Integration test for long-chain pagination threshold in tests/integration/spectatorChainPagination.test.ts
-- [ ] T018 [P] [US1] Integration test for single-entry chain display in tests/integration/spectatorChainSingleEntry.test.ts
-- [ ] T019 [P] [US1] Integration test for read-only spectator actions (no match-state mutation) in tests/integration/spectatorChainReadOnly.test.ts
-- [ ] T020 [P] [US1] Performance test for SC-001/SC-002 timing thresholds in tests/integration/spectatorChainPerformance.test.ts
-- [ ] T021 [P] [US1] Reliability test for SC-003 resync success rate in tests/integration/spectatorChainResyncRate.test.ts
-- [ ] T022 [P] [US1] Define SC-004 usability validation method in specs/022-spectator-chain-view/usability-validation.md
+- [X] T012 [P] [US1] Contract test for GET /matches/{matchId}/spectator/chain in tests/contract/spectatorChainHttp.test.ts
+- [X] T013 [P] [US1] Contract test for chain.snapshot / chain.update / chain.restricted / chain.error in tests/contract/spectatorChainWs.test.ts
+- [X] T014 [P] [US1] Integration test for spectator chain view (snapshot + updates + restricted mode) in tests/integration/spectatorChainView.test.ts
+- [X] T015 [P] [US1] Integration test for desync detection and resync recovery in tests/integration/spectatorChainResync.test.ts
+- [X] T016 [P] [US1] Integration test for retry policy (3 retries then manual retry) in tests/integration/spectatorChainRetry.test.ts
+- [X] T017 [P] [US1] Integration test for long-chain pagination threshold in tests/integration/spectatorChainPagination.test.ts
+- [X] T018 [P] [US1] Integration test for single-entry chain display in tests/integration/spectatorChainSingleEntry.test.ts
+- [X] T019 [P] [US1] Integration test for read-only spectator actions (no match-state mutation) in tests/integration/spectatorChainReadOnly.test.ts
+- [X] T020 [P] [US1] Performance test for SC-001/SC-002 timing thresholds in tests/integration/spectatorChainPerformance.test.ts
+- [X] T021 [P] [US1] Reliability test for SC-003 resync success rate in tests/integration/spectatorChainResyncRate.test.ts
+- [X] T022 [P] [US1] Define SC-004 usability validation method in specs/022-spectator-chain-view/usability-validation.md
 
 ### Implementation for User Story 1
 
-- [ ] T023 [P] [US1] Implement spectator chain snapshot endpoint in backend/src/api/spectatorChainHttp.ts
-- [ ] T024 [P] [US1] Implement WebSocket events for chain snapshot/update/restricted/error in backend/src/realtime/spectatorChainWs.ts
-- [ ] T025 [P] [US1] Implement chain update ordering guard (ignore out-of-order, trigger resync) in backend/src/services/spectatorChainOrdering.ts
-- [ ] T026 [P] [US1] Implement evidence on-demand fetch endpoint in backend/src/api/spectatorChainEvidence.ts
-- [ ] T027 [P] [US1] Implement spectator chain view component in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
-- [ ] T028 [P] [US1] Implement highlight-most-recent entry UI in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
-- [ ] T029 [P] [US1] Implement 50-entry pagination/collapse behavior in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
-- [ ] T030 [P] [US1] Implement single-entry chain handling in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
-- [ ] T031 [P] [US1] Implement chain entry component with evidence expansion in frontend/src/components/spectator/SpectatorChainEntry/SpectatorChainEntry.tsx
-- [ ] T032 [US1] Wire UI to real-time updates and snapshot helpers in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
-- [ ] T033 [US1] Enforce restricted-mode message constant in backend policy and frontend UI in backend/src/services/spectatorChainPolicy.ts and frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
-- [ ] T034 [P] [US1] Add component tests for SpectatorChainView in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.test.tsx
-- [ ] T035 [P] [US1] Add component tests for SpectatorChainEntry in frontend/src/components/spectator/SpectatorChainEntry/SpectatorChainEntry.test.tsx
-- [ ] T036 [P] [US1] Add Storybook stories for SpectatorChainView and SpectatorChainEntry in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.stories.tsx and frontend/src/components/spectator/SpectatorChainEntry/SpectatorChainEntry.stories.tsx
-- [ ] T037 [US1] Add file header + function docs for new spectator chain modules in backend/src/api/, backend/src/services/, backend/src/realtime/, frontend/src/components/spectator/
+- [X] T023 [P] [US1] Implement spectator chain snapshot endpoint in backend/src/api/spectatorChainHttp.ts
+- [X] T024 [P] [US1] Implement WebSocket events for chain snapshot/update/restricted/error in backend/src/realtime/spectatorChainWs.ts
+- [X] T025 [P] [US1] Implement chain update ordering guard (ignore out-of-order, trigger resync) in backend/src/services/spectatorChainOrdering.ts
+- [X] T026 [P] [US1] Implement evidence on-demand fetch endpoint in backend/src/api/spectatorChainEvidence.ts
+- [X] T027 [P] [US1] Implement spectator chain view component in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
+- [X] T028 [P] [US1] Implement highlight-most-recent entry UI in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
+- [X] T029 [P] [US1] Implement 50-entry pagination/collapse behavior in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
+- [X] T030 [P] [US1] Implement single-entry chain handling in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
+- [X] T031 [P] [US1] Implement chain entry component with evidence expansion in frontend/src/components/spectator/SpectatorChainEntry/SpectatorChainEntry.tsx
+- [X] T032 [US1] Wire UI to real-time updates and snapshot helpers in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
+- [X] T033 [US1] Enforce restricted-mode message constant in backend policy and frontend UI in backend/src/services/spectatorChainPolicy.ts and frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.tsx
+- [X] T034 [P] [US1] Add component tests for SpectatorChainView in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.test.tsx
+- [X] T035 [P] [US1] Add component tests for SpectatorChainEntry in frontend/src/components/spectator/SpectatorChainEntry/SpectatorChainEntry.test.tsx
+- [X] T036 [P] [US1] Add Storybook stories for SpectatorChainView and SpectatorChainEntry in frontend/src/components/spectator/SpectatorChainView/SpectatorChainView.stories.tsx and frontend/src/components/spectator/SpectatorChainEntry/SpectatorChainEntry.stories.tsx
+- [X] T037 [US1] Add file header + function docs for new spectator chain modules in backend/src/api/, backend/src/services/, backend/src/realtime/, frontend/src/components/spectator/
 
 ---
 
@@ -76,8 +76,13 @@
 
 **Purpose**: Improvements that affect multiple tasks in the story
 
-- [ ] T038 [P] Update quickstart validation steps in specs/022-spectator-chain-view/quickstart.md if implementation details change
-- [ ] T039 [P] Run npm test and npm run lint (record results in specs/022-spectator-chain-view/tasks.md)
+- [X] T038 [P] Update quickstart validation steps in specs/022-spectator-chain-view/quickstart.md if implementation details change
+- [X] T039 [P] Run npm test and npm run lint (record results in specs/022-spectator-chain-view/tasks.md)
+  Validation recorded on 2026-03-24:
+  - `npm run coverage -w backend` -> PASS, 100% statements / branches / functions / lines
+  - `npm run coverage -w frontend` -> PASS, 100% statements / branches / functions / lines
+  - `npm run test:coverage` -> PASS
+  - `npm run lint` -> PASS
 
 ---
 
@@ -85,7 +90,7 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T040 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [X] T040 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
 
 ## Dependencies & Execution Order
 

@@ -254,3 +254,40 @@ test('resolveAmbiguousSubmission accepts a selected candidate and finalizes the 
   assert.equal(response.body.canonicalPlayerId, '8477934');
   assert.equal(response.body.chainEntryId, 'chain-entry-1');
 });
+
+test('submitConnection keeps accepted gameplay results even when spectator fan-out fails', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-spectator-fanout-failure',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  const service = createService(runtime, {
+    spectatorChainUpdatePublisher: {
+      publishAcceptedUpdate() {
+        throw new Error('spectator update unavailable');
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-spectator-fanout-failure',
+    participantId: 'participant-1',
+    submissionId: 'submission-accepted',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 202);
+  assert.equal(response.body.validationStatus, 'accepted');
+});
