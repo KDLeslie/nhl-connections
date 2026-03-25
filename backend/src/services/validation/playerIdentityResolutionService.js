@@ -1,4 +1,63 @@
 /* Purpose: Resolve submitted player names to one canonical NHL identity before evidence validation. */
+import { VALIDATION_READ_MODES } from '../../models/relationship-update-batch.js';
+import { getTeamDisplayNameById } from './nhlTeamDirectory.js';
+
+function normalizeOptionalString(value) {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
+function parseSeasonStart(seasonLabel) {
+  const normalizedSeasonLabel = normalizeOptionalString(seasonLabel);
+  if (!normalizedSeasonLabel) {
+    return Number.NEGATIVE_INFINITY;
+  }
+
+  const firstYearMatch = normalizedSeasonLabel.match(/\d{4}/u);
+  return firstYearMatch ? Number(firstYearMatch[0]) : Number.NEGATIVE_INFINITY;
+}
+
+function compareContextualEvidence(left, right) {
+  const seasonComparison = parseSeasonStart(right?.supportingSeasonLabel) - parseSeasonStart(left?.supportingSeasonLabel);
+  if (seasonComparison !== 0) {
+    return seasonComparison;
+  }
+
+  const leftTeamId = normalizeOptionalString(left?.supportingTeamId) ?? '';
+  const rightTeamId = normalizeOptionalString(right?.supportingTeamId) ?? '';
+  if (leftTeamId !== rightTeamId) {
+    return leftTeamId.localeCompare(rightTeamId);
+  }
+
+  const leftGameType = normalizeOptionalString(left?.supportingGameType) ?? '';
+  const rightGameType = normalizeOptionalString(right?.supportingGameType) ?? '';
+  if (leftGameType !== rightGameType) {
+    return leftGameType.localeCompare(rightGameType);
+  }
+
+  return (normalizeOptionalString(left?.supportingGameId) ?? '').localeCompare(
+    normalizeOptionalString(right?.supportingGameId) ?? ''
+  );
+}
+
+function resolveTeamDisplayNameFromEvidence(evidenceRecord) {
+  const teamId = normalizeOptionalString(evidenceRecord?.supportingTeamId);
+  const teamDisplayNameFromId = getTeamDisplayNameById(teamId);
+  if (teamDisplayNameFromId) {
+    return teamDisplayNameFromId;
+  }
+
+  const sourceTeamDisplayName = normalizeOptionalString(evidenceRecord?.sourceAttributes?.teamDisplayName);
+  if (sourceTeamDisplayName) {
+    return sourceTeamDisplayName;
+  }
+
+  const sourceTeamAbbrev = normalizeOptionalString(evidenceRecord?.sourceAttributes?.teamAbbrev);
+  if (sourceTeamAbbrev) {
+    return sourceTeamAbbrev;
+  }
+
+  return null;
+}
 
 function normalizePlayerSearchText(value) {
   return String(value ?? '')
@@ -19,21 +78,34 @@ function normalizePlayerSearchText(value) {
 export function createPlayerIdentityResolutionService({
   playerRelationshipRepository
 }) {
-  function hasRelationshipEvidence(currentPlayerId, candidatePlayerId) {
+  function resolveCandidateContext(currentPlayerId, candidatePlayerId) {
     const [playerAId, playerBId] = [currentPlayerId, candidatePlayerId].sort();
-    return (
-      playerRelationshipRepository.findRelationshipEvidence({
-        playerAId,
-        playerBId,
-        readMode: 'current_query_ready_state'
-      }).length > 0
-    );
+    const evidenceRecords = playerRelationshipRepository.findRelationshipEvidence({
+      playerAId,
+      playerBId,
+      readMode: VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE
+    });
+    if (evidenceRecords.length === 0) {
+      return {
+        hasRelationshipEvidence: false,
+        seasonLabel: undefined,
+        teamDisplayName: undefined
+      };
+    }
+
+    const strongestEvidence = [...evidenceRecords].sort(compareContextualEvidence)[0];
+    return {
+      hasRelationshipEvidence: true,
+      seasonLabel: normalizeOptionalString(strongestEvidence?.supportingSeasonLabel) ?? undefined,
+      teamDisplayName: resolveTeamDisplayNameFromEvidence(strongestEvidence) ?? undefined
+    };
   }
 
   return {
     normalizePlayerSearchText,
     resolvePlayerIdentity({ currentPlayerId, occurredAt, submittedPlayerText }) {
       const normalizedSubmittedText = normalizePlayerSearchText(submittedPlayerText);
+      const candidateContextByPlayerId = new Map();
       const candidates = playerRelationshipRepository
         .listCanonicalPlayers()
         .filter(
@@ -41,26 +113,31 @@ export function createPlayerIdentityResolutionService({
             player.normalizedName === normalizedSubmittedText ||
             normalizePlayerSearchText(player.displayName) === normalizedSubmittedText
         )
-        .map((player) => ({
-          canonicalPlayerId: player.canonicalPlayerId,
-          birthYear: Number.isInteger(player.sourceAttributes?.birthYear)
-            ? player.sourceAttributes.birthYear
-            : undefined,
-          displayName: player.displayName,
-          normalizedName: player.normalizedName,
-          position:
-            typeof player.sourceAttributes?.position === 'string'
-              ? player.sourceAttributes.position
+        .map((player) => {
+          const candidateContext = resolveCandidateContext(currentPlayerId, player.canonicalPlayerId);
+          candidateContextByPlayerId.set(player.canonicalPlayerId, candidateContext);
+
+          return {
+            canonicalPlayerId: player.canonicalPlayerId,
+            birthYear: Number.isInteger(player.sourceAttributes?.birthYear)
+              ? player.sourceAttributes.birthYear
               : undefined,
-          seasonLabel:
-            typeof player.sourceAttributes?.seasonLabel === 'string'
-              ? player.sourceAttributes.seasonLabel
-              : undefined,
-          teamDisplayName:
-            typeof player.sourceAttributes?.teamDisplayName === 'string'
-              ? player.sourceAttributes.teamDisplayName
-              : undefined
-        }));
+            displayName: player.displayName,
+            normalizedName: player.normalizedName,
+            position:
+              typeof player.sourceAttributes?.position === 'string'
+                ? player.sourceAttributes.position
+                : undefined,
+            seasonLabel:
+              (typeof player.sourceAttributes?.seasonLabel === 'string'
+                ? player.sourceAttributes.seasonLabel
+                : undefined) ?? candidateContext.seasonLabel,
+            teamDisplayName:
+              (typeof player.sourceAttributes?.teamDisplayName === 'string'
+                ? player.sourceAttributes.teamDisplayName
+                : undefined) ?? candidateContext.teamDisplayName
+          };
+        });
 
       if (candidates.length === 0) {
         return {
@@ -83,8 +160,9 @@ export function createPlayerIdentityResolutionService({
         };
       }
 
-      const contextualCandidates = candidates.filter((candidate) =>
-        hasRelationshipEvidence(currentPlayerId, candidate.canonicalPlayerId)
+      const contextualCandidates = candidates.filter(
+        (candidate) =>
+          candidateContextByPlayerId.get(candidate.canonicalPlayerId)?.hasRelationshipEvidence === true
       );
 
       if (contextualCandidates.length === 1) {

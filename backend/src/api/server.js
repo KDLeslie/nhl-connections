@@ -1010,6 +1010,8 @@ export function createApp(options = {}) {
   const chainService = createChainService();
   const chainSnapshotService = createChainSnapshotService({
     clock,
+    connectionExplanationService,
+    connectionMetadataService,
     matchRuntimeService,
     playerRelationshipRepository
   });

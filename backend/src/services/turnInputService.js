@@ -7,7 +7,7 @@ import {
 } from '../api/errors/turnSubmissionErrors.js';
 import { createDisambiguationCandidate } from '../models/DisambiguationCandidate.js';
 
-const VALID_SUBMITTED_PLAYER_TEXT_PATTERN = /^[A-Za-z' -]+$/u;
+const VALID_SUBMITTED_PLAYER_TEXT_PATTERN = /^[\p{L}\p{M}' -]+$/u;
 
 /**
  * Create the turn-input service.

@@ -11,9 +11,24 @@ export interface ChainValidationDetail {
   teamName: string | null;
 }
 
+export interface ChainSupportingExplanationRecord {
+  explanationText: string | null;
+  gameType: 'playoff' | 'regular_season' | null;
+  isPrimary: boolean;
+  seasonLabel: string | null;
+  teamDisplayName: string | null;
+  teamId: string | null;
+}
+
+export interface ChainExplanationDetail {
+  supportingRecords: ChainSupportingExplanationRecord[];
+  transparencyWarning: string | null;
+}
+
 export interface ChainEntryView {
   displayName: string;
   entryId: string;
+  explanationDetail: ChainExplanationDetail | null;
   orderIndex: number;
   playerId: string;
   submittedAt: string;
@@ -63,6 +78,62 @@ function normalizeValidationDetail(detail: unknown): ChainValidationDetail | nul
   return normalized;
 }
 
+function normalizeSupportingExplanationRecord(
+  record: unknown
+): ChainSupportingExplanationRecord | null {
+  if (!record || typeof record !== 'object') {
+    return null;
+  }
+
+  const normalized: ChainSupportingExplanationRecord = {
+    explanationText: normalizeOptionalString((record as { explanationText?: unknown }).explanationText),
+    gameType:
+      (record as { gameType?: unknown }).gameType === 'playoff' ||
+      (record as { gameType?: unknown }).gameType === 'regular_season'
+        ? ((record as { gameType: 'playoff' | 'regular_season' }).gameType)
+        : null,
+    isPrimary: (record as { isPrimary?: unknown }).isPrimary === true,
+    seasonLabel: normalizeOptionalString((record as { seasonLabel?: unknown }).seasonLabel),
+    teamDisplayName: normalizeOptionalString((record as { teamDisplayName?: unknown }).teamDisplayName),
+    teamId: normalizeOptionalString((record as { teamId?: unknown }).teamId)
+  };
+
+  if (
+    !normalized.explanationText &&
+    !normalized.gameType &&
+    !normalized.seasonLabel &&
+    !normalized.teamDisplayName &&
+    !normalized.teamId
+  ) {
+    return null;
+  }
+
+  return normalized;
+}
+
+function normalizeExplanationDetail(detail: unknown): ChainExplanationDetail | null {
+  if (!detail || typeof detail !== 'object') {
+    return null;
+  }
+
+  const supportingRecords = Array.isArray((detail as { supportingRecords?: unknown[] }).supportingRecords)
+    ? (detail as { supportingRecords: unknown[] }).supportingRecords
+      .map((record) => normalizeSupportingExplanationRecord(record))
+      .filter((record): record is ChainSupportingExplanationRecord => record !== null)
+      .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))
+    : [];
+  const transparencyWarning = normalizeOptionalString((detail as { transparencyWarning?: unknown }).transparencyWarning);
+
+  if (supportingRecords.length === 0 && !transparencyWarning) {
+    return null;
+  }
+
+  return {
+    supportingRecords,
+    transparencyWarning
+  };
+}
+
 function normalizeChainEntry(entry: Partial<ChainEntryView>, index: number): ChainEntryView {
   return {
     displayName:
@@ -73,6 +144,7 @@ function normalizeChainEntry(entry: Partial<ChainEntryView>, index: number): Cha
       typeof entry.entryId === 'string' && entry.entryId.trim().length > 0
         ? entry.entryId.trim()
         : `chain-entry-${index}`,
+    explanationDetail: normalizeExplanationDetail(entry.explanationDetail),
     orderIndex: Number.isInteger(entry.orderIndex) ? Number(entry.orderIndex) : index,
     playerId:
       typeof entry.playerId === 'string' && entry.playerId.trim().length > 0

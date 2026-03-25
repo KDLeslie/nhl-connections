@@ -1006,7 +1006,7 @@ textarea {
 .match-shell--performance .private-lobby-card,
 .match-shell--performance .turn-submission-panel,
 .match-shell--performance .turn-submission-player-card,
-.match-shell--performance .turn-submission-recent-list,
+.match-shell--performance .turn-submission-chain-list,
 .match-shell--performance .turn-submission-suggestions,
 .match-shell--performance .turn-submission-suggestion,
 .match-shell--performance .turn-submission-ambiguity-option {
@@ -1026,7 +1026,7 @@ textarea {
 
 .match-shell--performance .turn-submission-player-card__media,
 .match-shell--performance .turn-submission-player-card__media img,
-.match-shell--performance .turn-submission-recent-list li img,
+.match-shell--performance .team-connections-container .team-logo-img,
 .match-shell--performance .turn-submission-suggestion img,
 .match-shell--performance .turn-submission-ambiguity-option img {
   border-radius: 0;
@@ -1134,11 +1134,11 @@ textarea {
 }
 
 .turn-submission-summary-grid p,
-.turn-submission-recent-list p {
+.turn-submission-chain-list p {
   margin: 0;
 }
 
-.turn-submission-recent-list {
+.turn-submission-chain-list {
   background: rgba(9, 19, 29, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 1rem;
@@ -1147,47 +1147,178 @@ textarea {
   padding: 0.9rem 1rem;
 }
 
-.turn-submission-recent-list ul {
-  display: grid;
-  gap: 0.45rem;
-  list-style: none;
-  margin: 0;
+.turn-submission-chain-list .chain-panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  gap: 0.55rem;
   padding: 0;
 }
 
-.turn-submission-recent-list li {
+.turn-submission-chain-list .chain-entry-list-items {
+  display: grid;
+  gap: 0.55rem;
+  list-style: none;
+  margin: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: 0 0.15rem 0 0;
+}
+
+.chain-entry-list-toggle {
+  background: rgba(243, 200, 106, 0.12);
+  border: 1px solid rgba(243, 200, 106, 0.4);
+  border-radius: 0.6rem;
+  color: #ffe1a1;
+  cursor: pointer;
+  font-size: 0.8rem;
+  justify-self: start;
+  padding: 0.28rem 0.6rem;
+}
+
+.chain-entry-row {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.chain-entry-player-card {
   align-items: center;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0.75rem;
-  display: grid;
-  gap: 0.65rem;
-  grid-template-columns: 2.2rem 1fr auto;
-  padding: 0.45rem 0.6rem;
+  background: #1f2937;
+  border: 2px solid #000;
+  border-radius: 0;
+  display: flex;
+  gap: 0.55rem;
+  min-height: 2.9rem;
+  padding: 0;
 }
 
-.turn-submission-recent-list li img {
-  border-radius: 0.45rem;
+.chain-entry-player-card p {
+  margin: 0;
+}
+
+.chain-entry-player-photo {
+  flex: 0 0 2.9rem;
+  height: 2.9rem;
+  width: 2.9rem;
+}
+
+.chain-entry-player-photo img {
   display: block;
-  height: 2.2rem;
+  height: 100%;
   object-fit: cover;
-  width: 2.2rem;
+  width: 100%;
 }
 
-.turn-submission-recent-player-copy {
-  display: grid;
-  gap: 0.1rem;
+.chain-entry-player-name strong {
+  color: #f9fafb;
+  display: block;
+  font-size: 0.92rem;
+  line-height: 1.1;
+  padding-right: 0.35rem;
 }
 
-.turn-submission-recent-player-copy small {
-  color: rgba(245, 242, 232, 0.68);
-}
-
-.turn-submission-recent-player-order {
-  color: rgba(245, 242, 232, 0.62);
-  font-size: 0.78rem;
+.chain-entry-player-newest {
+  background: #f3c86a;
+  border: 1px solid #000;
+  border-radius: 999px;
+  color: #0f172a;
+  font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.04em;
+  margin-right: 0.35rem;
+  padding: 0.1rem 0.45rem;
+  text-transform: uppercase;
+}
+
+.chain-entry-connection-bundle {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.team-connections-bundle-container {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: stretch;
+  margin: 0 auto;
+  max-height: 7rem;
+  max-width: 26rem;
+  overflow-y: auto;
+  padding: 0.2rem 0.1rem;
+  width: 100%;
+}
+
+.team-connections-container {
+  align-items: center;
+  background: #f8fafc;
+  border: 2px solid #000;
+  color: #111827;
+  display: grid;
+  gap: 0.25rem;
+  grid-template-columns: 1.1rem 1fr 1rem auto;
+  height: 1.65rem;
+  padding: 0 0.25rem;
+  width: 100%;
+}
+
+.team-connections-container .link-icon {
+  display: flex;
+  font-size: 0.72rem;
+  justify-content: center;
+  line-height: 1;
+}
+
+.team-connections-container .team-name {
+  color: #111827;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-connections-container .team-logo {
+  height: 1rem;
+  width: 1rem;
+}
+
+.team-connections-container .team-logo-img {
+  display: block;
+  height: 1rem;
+  object-fit: contain;
+  width: 1rem;
+}
+
+.team-connections-container .strikes {
+  margin-left: auto;
+  padding-left: 0.2rem;
+}
+
+.team-connections-container .strikes-icons {
+  display: flex;
+  gap: 0.08rem;
+}
+
+.team-connections-container .strike-icon,
+.team-connections-container .no-strike-icon {
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.team-connections-container .strike-icon {
+  color: #b91c1c;
+}
+
+.team-connections-container .no-strike-icon {
+  color: #111827;
+}
+
+.chain-entry-connection-unavailable,
+.chain-entry-connection-warning {
+  color: rgba(245, 242, 232, 0.72);
+  font-size: 0.72rem;
+  margin: 0;
 }
 
 .turn-submission-panel h3 {

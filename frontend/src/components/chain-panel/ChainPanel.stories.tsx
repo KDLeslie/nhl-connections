@@ -17,6 +17,7 @@ const meta = {
           {
             displayName: 'Connor McDavid',
             entryId: 'chain-entry-0',
+            explanationDetail: null,
             orderIndex: 0,
             playerId: '8478402',
             submittedAt: '2026-03-11T20:09:00.000Z',
@@ -27,6 +28,29 @@ const meta = {
           {
             displayName: 'Leon Draisaitl',
             entryId: 'chain-entry-1',
+            explanationDetail: {
+              supportingRecords: [
+                {
+                  explanationText:
+                    'Connection accepted: both players were teammates on Edmonton Oilers during the 2025-2026 regular season.',
+                  gameType: 'regular_season',
+                  isPrimary: true,
+                  seasonLabel: '2025-2026',
+                  teamDisplayName: 'Edmonton Oilers',
+                  teamId: '22'
+                },
+                {
+                  explanationText:
+                    'Connection accepted: both players were teammates on Team Canada during the 2024-2025 playoff.',
+                  gameType: 'playoff',
+                  isPrimary: false,
+                  seasonLabel: '2024-2025',
+                  teamDisplayName: 'Team Canada',
+                  teamId: '90'
+                }
+              ],
+              transparencyWarning: null
+            },
             orderIndex: 1,
             playerId: '8477934',
             submittedAt: '2026-03-11T20:10:00.000Z',

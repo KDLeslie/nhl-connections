@@ -206,6 +206,7 @@ export function JoinPublicLobby({
 
     if (result.kind === 'assigned') {
       setAssignment(result.assignment);
+      setFeedbackMessage(describeAssignment(result.assignment));
       setStateKind('assigned');
       return;
     }

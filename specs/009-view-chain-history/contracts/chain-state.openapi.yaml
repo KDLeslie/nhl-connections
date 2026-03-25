@@ -61,3 +61,38 @@ components:
         validationDetailId:
           type: string
           nullable: true
+        explanationDetail:
+          $ref: "#/components/schemas/ChainExplanationDetail"
+    ChainExplanationDetail:
+      type: object
+      required: [supportingRecords]
+      properties:
+        transparencyWarning:
+          type: string
+          nullable: true
+        supportingRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChainSupportingExplanationRecord"
+    ChainSupportingExplanationRecord:
+      type: object
+      required: [isPrimary]
+      properties:
+        explanationText:
+          type: string
+          nullable: true
+        gameType:
+          type: string
+          enum: [regular_season, playoff]
+          nullable: true
+        isPrimary:
+          type: boolean
+        seasonLabel:
+          type: string
+          nullable: true
+        teamDisplayName:
+          type: string
+          nullable: true
+        teamId:
+          type: string
+          nullable: true

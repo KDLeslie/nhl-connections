@@ -141,6 +141,460 @@ test('player identity resolution normalizes names and resolves one contextual ca
   assert.equal(missingResult.resolutionStatus, 'not_found');
 });
 
+test('player identity resolution enriches ambiguous candidates with contextual season and team metadata', () => {
+  const repository = createPlayerRelationshipRepository();
+  seedRepository(repository);
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-uc35',
+      lastValidatedFromSourceAt: '2026-03-15T18:00:00.000Z',
+      playerAId: '8478402',
+      playerBId: 'player-b',
+      sourceSnapshotId: 'snapshot-uc35',
+      supportingGameId: '2024021999',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2024-2025',
+      supportingTeamId: '10'
+    })
+  );
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: repository
+  });
+
+  const ambiguousResult = service.resolvePlayerIdentity({
+    currentPlayerId: '8478402',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'John Smith'
+  });
+
+  assert.equal(ambiguousResult.resolutionStatus, 'ambiguous_blocked');
+  assert.equal(ambiguousResult.candidates.length, 2);
+  assert.deepEqual(
+    ambiguousResult.candidates.map((candidate) => ({
+      canonicalPlayerId: candidate.canonicalPlayerId,
+      seasonLabel: candidate.seasonLabel,
+      teamDisplayName: candidate.teamDisplayName
+    })),
+    [
+      {
+        canonicalPlayerId: 'player-a',
+        seasonLabel: '2025-2026',
+        teamDisplayName: 'Edmonton Oilers'
+      },
+      {
+        canonicalPlayerId: 'player-b',
+        seasonLabel: '2024-2025',
+        teamDisplayName: 'Toronto Maple Leafs'
+      }
+    ]
+  );
+});
+
+test('player identity resolution falls back to evidence source team labels when team ids are unknown', () => {
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: {
+      findRelationshipEvidence({ playerAId, playerBId }) {
+        const candidateId = playerAId === 'current-player' ? playerBId : playerAId;
+
+        if (candidateId === 'candidate-display-name') {
+          return [
+            {
+              sourceAttributes: {
+                teamDisplayName: 'Fallback Team Name'
+              },
+              supportingGameId: '2025000101',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: 'unknown-team-id'
+            }
+          ];
+        }
+
+        if (candidateId === 'candidate-team-abbrev') {
+          return [
+            {
+              sourceAttributes: {
+                teamAbbrev: 'FTN'
+              },
+              supportingGameId: '2025000102',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2024-2025',
+              supportingTeamId: 'unknown-team-id'
+            }
+          ];
+        }
+
+        if (candidateId === 'candidate-no-fallback') {
+          return [
+            {
+              sourceAttributes: {},
+              supportingGameId: '2025000103',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2023-2024',
+              supportingTeamId: 'unknown-team-id'
+            }
+          ];
+        }
+
+        return [];
+      },
+      listCanonicalPlayers() {
+        return [
+          {
+            canonicalPlayerId: 'current-player',
+            displayName: 'Current Player',
+            normalizedName: 'current player',
+            sourceAttributes: {}
+          },
+          {
+            canonicalPlayerId: 'candidate-display-name',
+            displayName: 'John Smith',
+            normalizedName: 'john smith',
+            sourceAttributes: {}
+          },
+          {
+            canonicalPlayerId: 'candidate-team-abbrev',
+            displayName: 'John Smith',
+            normalizedName: 'john smith',
+            sourceAttributes: {}
+          },
+          {
+            canonicalPlayerId: 'candidate-no-fallback',
+            displayName: 'John Smith',
+            normalizedName: 'john smith',
+            sourceAttributes: {}
+          }
+        ];
+      }
+    }
+  });
+
+  const result = service.resolvePlayerIdentity({
+    currentPlayerId: 'current-player',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'John Smith'
+  });
+  const candidatesById = new Map(result.candidates.map((candidate) => [candidate.canonicalPlayerId, candidate]));
+
+  assert.equal(result.resolutionStatus, 'ambiguous_blocked');
+  assert.equal(candidatesById.get('candidate-display-name')?.teamDisplayName, 'Fallback Team Name');
+  assert.equal(candidatesById.get('candidate-team-abbrev')?.teamDisplayName, 'FTN');
+  assert.equal(candidatesById.get('candidate-no-fallback')?.teamDisplayName, undefined);
+});
+
+test('player identity resolution sorts contextual evidence by season then team then game-type then game-id', () => {
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: {
+      findRelationshipEvidence({ playerAId, playerBId }) {
+        const candidateId = playerAId === 'current-player' ? playerBId : playerAId;
+
+        if (candidateId === 'candidate-season-diff') {
+          return [
+            {
+              supportingGameId: '2025000002',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '',
+              supportingTeamId: '22'
+            },
+            {
+              supportingGameId: '2025000001',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ];
+        }
+
+        if (candidateId === 'candidate-team-diff') {
+          return [
+            {
+              supportingGameId: '2024000002',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2024-2025',
+              supportingTeamId: '22'
+            },
+            {
+              supportingGameId: '2024000001',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2024-2025',
+              supportingTeamId: '10'
+            }
+          ];
+        }
+
+        if (candidateId === 'candidate-game-type-diff') {
+          return [
+            {
+              supportingGameId: '2023000002',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2023-2024',
+              supportingTeamId: '22'
+            },
+            {
+              supportingGameId: '2023000001',
+              supportingGameType: 'playoff',
+              supportingSeasonLabel: '2023-2024',
+              supportingTeamId: '22'
+            }
+          ];
+        }
+
+        if (candidateId === 'candidate-game-id-diff') {
+          return [
+            {
+              supportingGameId: '2022000002',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: 'playoffs',
+              supportingTeamId: '22'
+            },
+            {
+              supportingGameId: '2022000001',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: 'playoffs',
+              supportingTeamId: '22'
+            }
+          ];
+        }
+
+        return [];
+      },
+      listCanonicalPlayers() {
+        return [
+          {
+            canonicalPlayerId: 'candidate-season-diff',
+            displayName: 'Casey Jones',
+            normalizedName: 'casey jones',
+            sourceAttributes: {}
+          },
+          {
+            canonicalPlayerId: 'candidate-team-diff',
+            displayName: 'Casey Jones',
+            normalizedName: 'casey jones',
+            sourceAttributes: {}
+          },
+          {
+            canonicalPlayerId: 'candidate-game-type-diff',
+            displayName: 'Casey Jones',
+            normalizedName: 'casey jones',
+            sourceAttributes: {}
+          },
+          {
+            canonicalPlayerId: 'candidate-game-id-diff',
+            displayName: 'Casey Jones',
+            normalizedName: 'casey jones',
+            sourceAttributes: {}
+          }
+        ];
+      }
+    }
+  });
+
+  const result = service.resolvePlayerIdentity({
+    currentPlayerId: 'current-player',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'Casey Jones'
+  });
+  const candidatesById = new Map(result.candidates.map((candidate) => [candidate.canonicalPlayerId, candidate]));
+
+  assert.equal(result.resolutionStatus, 'ambiguous_blocked');
+  assert.equal(candidatesById.get('candidate-season-diff')?.seasonLabel, '2025-2026');
+  assert.equal(candidatesById.get('candidate-team-diff')?.teamDisplayName, 'Toronto Maple Leafs');
+  assert.equal(candidatesById.get('candidate-game-type-diff')?.seasonLabel, '2023-2024');
+  assert.equal(candidatesById.get('candidate-game-id-diff')?.seasonLabel, 'playoffs');
+});
+
+test('player identity resolution ties identical context by supporting game id ordering', () => {
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: {
+      findRelationshipEvidence() {
+        return [
+          {
+            supportingGameId: '2021000002',
+            supportingGameType: 'regular_season',
+            supportingSeasonLabel: '2021-2022',
+            supportingTeamId: '22'
+          },
+          {
+            supportingGameId: '2021000001',
+            supportingGameType: 'regular_season',
+            supportingSeasonLabel: '2021-2022',
+            supportingTeamId: '22'
+          }
+        ];
+      },
+      listCanonicalPlayers() {
+        return [
+          {
+            canonicalPlayerId: 'candidate-game-id-only',
+            displayName: 'Taylor Hall',
+            normalizedName: 'taylor hall',
+            sourceAttributes: {}
+          }
+        ];
+      }
+    }
+  });
+
+  const result = service.resolvePlayerIdentity({
+    currentPlayerId: 'current-player',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'Taylor Hall'
+  });
+
+  assert.equal(result.resolutionStatus, 'resolved');
+  assert.equal(result.canonicalPlayerId, 'candidate-game-id-only');
+});
+
+test('player identity resolution covers contextual fallback normalization for game type, game id, and season label', () => {
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: {
+      findRelationshipEvidence({ playerAId, playerBId }) {
+        const candidateId = playerAId === 'current-player' ? playerBId : playerAId;
+
+        if (candidateId === 'candidate-game-type-fallback') {
+          return [
+            {
+              supportingGameId: '2021000002',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: 'playoffs',
+              supportingTeamId: '22'
+            },
+            {
+              supportingGameId: '2021000001',
+              supportingGameType: '   ',
+              supportingSeasonLabel: 'playoffs',
+              supportingTeamId: '22'
+            }
+          ];
+        }
+
+        if (candidateId === 'candidate-game-id-fallback') {
+          return [
+            {
+              supportingGameId: '2020000002',
+              supportingGameType: ' ',
+              supportingSeasonLabel: 'playoffs',
+              supportingTeamId: '22'
+            },
+            {
+              supportingGameId: '   ',
+              supportingGameType: '',
+              supportingSeasonLabel: 'playoffs',
+              supportingTeamId: '22'
+            }
+          ];
+        }
+
+        if (candidateId === 'candidate-season-label-fallback') {
+          return [
+            {
+              supportingGameId: '2019000001',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '   ',
+              supportingTeamId: '22'
+            }
+          ];
+        }
+
+        return [];
+      },
+      listCanonicalPlayers() {
+        return [
+          {
+            canonicalPlayerId: 'candidate-game-type-fallback',
+            displayName: 'Game Type Candidate',
+            normalizedName: 'game type candidate',
+            sourceAttributes: {}
+          },
+          {
+            canonicalPlayerId: 'candidate-game-id-fallback',
+            displayName: 'Game Id Candidate',
+            normalizedName: 'game id candidate',
+            sourceAttributes: {}
+          },
+          {
+            canonicalPlayerId: 'candidate-season-label-fallback',
+            displayName: 'Season Label Candidate',
+            normalizedName: 'season label candidate',
+            sourceAttributes: {}
+          }
+        ];
+      }
+    }
+  });
+
+  const gameTypeResult = service.resolvePlayerIdentity({
+    currentPlayerId: 'current-player',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'Game Type Candidate'
+  });
+  const gameIdResult = service.resolvePlayerIdentity({
+    currentPlayerId: 'current-player',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'Game Id Candidate'
+  });
+  const seasonLabelResult = service.resolvePlayerIdentity({
+    currentPlayerId: 'current-player',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'Season Label Candidate'
+  });
+
+  assert.equal(gameTypeResult.resolutionStatus, 'resolved');
+  assert.equal(gameTypeResult.canonicalPlayerId, 'candidate-game-type-fallback');
+  assert.equal(gameIdResult.resolutionStatus, 'resolved');
+  assert.equal(gameIdResult.canonicalPlayerId, 'candidate-game-id-fallback');
+  assert.equal(seasonLabelResult.resolutionStatus, 'resolved');
+  assert.equal(seasonLabelResult.canonicalPlayerId, 'candidate-season-label-fallback');
+});
+
+test('player identity resolution normalizes blank team, game type, and game id tie-break values', () => {
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: {
+      findRelationshipEvidence() {
+        return [
+          {
+            supportingGameId: ' ',
+            supportingGameType: ' ',
+            supportingSeasonLabel: '2021-2022',
+            supportingTeamId: ' '
+          },
+          {
+            supportingGameId: '2021000001',
+            supportingGameType: '\t',
+            supportingSeasonLabel: '2021-2022',
+            supportingTeamId: ''
+          },
+          {
+            supportingGameId: '',
+            supportingGameType: '',
+            supportingSeasonLabel: '2021-2022',
+            supportingTeamId: '   '
+          }
+        ];
+      },
+      listCanonicalPlayers() {
+        return [
+          {
+            canonicalPlayerId: 'candidate-blank-tiebreakers',
+            displayName: 'Blank Tie Breaker',
+            normalizedName: 'blank tie breaker',
+            sourceAttributes: {}
+          }
+        ];
+      }
+    }
+  });
+
+  const result = service.resolvePlayerIdentity({
+    currentPlayerId: 'current-player',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'Blank Tie Breaker'
+  });
+
+  assert.equal(result.resolutionStatus, 'resolved');
+  assert.equal(result.canonicalPlayerId, 'candidate-blank-tiebreakers');
+});
+
 test('nhl evidence lookup uses overrides, filters non-qualifying candidates, and surfaces outages', () => {
   const repository = createPlayerRelationshipRepository();
   seedRepository(repository);

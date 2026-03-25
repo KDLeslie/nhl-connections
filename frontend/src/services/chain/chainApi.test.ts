@@ -16,6 +16,7 @@ describe('chainApi', () => {
               {
                 displayName: 'Connor McDavid',
                 entryId: 'chain-entry-0',
+                explanationDetail: null,
                 orderIndex: 0,
                 playerId: '8478402',
                 submittedAt: '2026-03-20T18:00:00.000Z',

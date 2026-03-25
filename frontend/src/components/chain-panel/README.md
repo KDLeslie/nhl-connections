@@ -13,7 +13,8 @@ Render the read-only chain history panel for active participants and spectators.
 - Collapses older entries when chain length exceeds `50`
 - Highlights the newest entry with a `Newest` badge
 - Displays submitter metadata when available
-- Shows validation details when available, otherwise displays `Details unavailable for this link.`
+- Shows inline per-link explanation bundles (primary + supporting records) for each non-initial chain link
+- Omits link explanations for the starting player and surfaces transparency warnings when explanation detail is incomplete
 
 ## Accessibility Notes
 

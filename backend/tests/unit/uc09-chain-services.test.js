@@ -124,6 +124,44 @@ test('chain type builders normalize fields and enforce required constraints', ()
     validationDetailId: '   '
   });
   assert.equal(fallbackValidationDetailIdEntry.validationDetailId, 'chain-entry-3');
+
+  const nullExplanationDetailEntry = createChainEntryDto({
+    displayName: 'Zach Hyman',
+    entryId: 'chain-entry-4',
+    explanationDetail: {
+      supportingRecords: [
+        null,
+        {
+          explanationText: '   ',
+          gameType: 'preseason',
+          seasonLabel: ' ',
+          teamDisplayName: '\t',
+          teamId: ' '
+        }
+      ],
+      transparencyWarning: '   '
+    },
+    orderIndex: 4,
+    playerId: '8478403',
+    submittedAt: '2026-03-20T18:04:00.000Z'
+  });
+  assert.equal(nullExplanationDetailEntry.explanationDetail, null);
+
+  const warningOnlyExplanationDetailEntry = createChainEntryDto({
+    displayName: 'Evan Bouchard',
+    entryId: 'chain-entry-5',
+    explanationDetail: {
+      supportingRecords: 'not-an-array',
+      transparencyWarning: 'Warning only'
+    },
+    orderIndex: 5,
+    playerId: '8480012',
+    submittedAt: '2026-03-20T18:05:00.000Z'
+  });
+  assert.deepEqual(warningOnlyExplanationDetailEntry.explanationDetail, {
+    supportingRecords: [],
+    transparencyWarning: 'Warning only'
+  });
 });
 
 test('chain snapshot service maps authoritative entries and validates actor scope', () => {
@@ -191,6 +229,7 @@ test('chain snapshot service maps authoritative entries and validates actor scop
   assert.equal(snapshot.entries[1].submittedByParticipantId, 'participant-1');
   assert.equal(snapshot.entries[1].validationDetail.teamName, 'Edmonton Oilers');
   assert.equal(snapshot.entries[1].validationDetailId, 'submission-1');
+  assert.equal(snapshot.entries[1].explanationDetail, null);
   assert.equal(snapshot.lastUpdatedAt, '2026-03-20T18:01:00.000Z');
   assert.equal(snapshot.version, 2);
   assert.equal(authorized.length, 1);
@@ -199,6 +238,175 @@ test('chain snapshot service maps authoritative entries and validates actor scop
     () => service.getSnapshot({ matchId: 'missing-match' }),
     /No authoritative chain exists/u
   );
+});
+
+test('chain snapshot service includes all stored UC-39 supporting explanation records inline', () => {
+  const service = createChainSnapshotService({
+    clock: {
+      now: () => new Date('2026-03-20T18:11:00.000Z')
+    },
+    connectionExplanationService: {
+      getStoredRecord(submissionId) {
+        if (submissionId !== 'submission-explained') {
+          return null;
+        }
+
+        return {
+          supportingRecords: [
+            null,
+            {
+              explanationText:
+                'Connection accepted: both players were teammates on Edmonton Oilers during the 2025-2026 regular season.',
+              gameType: 'regular_season',
+              isPrimary: true,
+              seasonLabel: '2025-2026',
+              teamDisplayName: 'Edmonton Oilers',
+              teamId: '22'
+            },
+            {
+              explanationText:
+                'Connection accepted: both players were teammates on Team Canada during the 2024-2025 playoff.',
+              gameType: 'playoff',
+              isPrimary: false,
+              seasonLabel: '2024-2025',
+              teamDisplayName: 'Team Canada',
+              teamId: '90'
+            }
+          ],
+          warningRecord: {
+            warningText: 'Connection accepted. Explanation is incomplete because game type is unavailable.'
+          }
+        };
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {},
+      getMatch(matchId) {
+        if (matchId !== 'match-09-explanations') {
+          return null;
+        }
+
+        return {
+          chainPlayerIds: ['8478402', '8477934'],
+          createdAt: '2026-03-20T18:00:00.000Z',
+          submissions: {
+            'submission-explained': {
+              outcome: 'accepted',
+              participantId: 'participant-1',
+              receivedAt: '2026-03-20T18:01:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '8477934',
+                  chainEntryId: 'chain-entry-1'
+                }
+              },
+              submissionId: 'submission-explained'
+            }
+          },
+          turnSequence: 2
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer(canonicalPlayerId) {
+        return {
+          displayName: canonicalPlayerId === '8478402' ? 'Connor McDavid' : 'Leon Draisaitl'
+        };
+      }
+    }
+  });
+
+  const snapshot = service.getSnapshot({
+    matchId: 'match-09-explanations'
+  });
+
+  assert.equal(snapshot.entries[1].explanationDetail.supportingRecords.length, 2);
+  assert.equal(snapshot.entries[1].explanationDetail.supportingRecords[0].isPrimary, true);
+  assert.equal(snapshot.entries[1].explanationDetail.supportingRecords[1].teamDisplayName, 'Team Canada');
+  assert.match(snapshot.entries[1].explanationDetail.transparencyWarning, /incomplete/u);
+});
+
+test('chain snapshot service falls back to live explanation payload plus alternate metadata contexts', () => {
+  const service = createChainSnapshotService({
+    clock: {
+      now: () => new Date('2026-03-20T18:11:00.000Z')
+    },
+    connectionMetadataService: {
+      getStoredRecord(submissionId) {
+        if (submissionId !== 'submission-live-fallback') {
+          return null;
+        }
+
+        return {
+          alternateContexts: [
+            {
+              gameType: 'playoff',
+              seasonLabel: '2024-2025',
+              teamDisplayName: 'Team Canada',
+              teamId: '90'
+            }
+          ]
+        };
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {},
+      getMatch(matchId) {
+        if (matchId !== 'match-09-live-fallback') {
+          return null;
+        }
+
+        return {
+          chainPlayerIds: ['8478402', '8477934'],
+          createdAt: '2026-03-20T18:00:00.000Z',
+          submissions: {
+            'submission-live-fallback': {
+              outcome: 'accepted',
+              participantId: 'participant-1',
+              receivedAt: '2026-03-20T18:01:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '8477934',
+                  chainEntryId: 'chain-entry-1',
+                  connectionExplanation: {
+                    primaryExplanation: {
+                      explanationText:
+                        'Connection accepted: both players were teammates on Edmonton Oilers during the 2025-2026 regular season.',
+                      gameType: 'regular_season',
+                      seasonLabel: '2025-2026',
+                      teamDisplayName: 'Edmonton Oilers',
+                      teamId: '22'
+                    },
+                    transparencyWarning:
+                      'Connection accepted. Explanation is incomplete because detailed explanation text is unavailable.'
+                  }
+                }
+              },
+              submissionId: 'submission-live-fallback'
+            }
+          },
+          turnSequence: 2
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer(canonicalPlayerId) {
+        return {
+          displayName: canonicalPlayerId === '8478402' ? 'Connor McDavid' : 'Leon Draisaitl'
+        };
+      }
+    }
+  });
+
+  const snapshot = service.getSnapshot({
+    matchId: 'match-09-live-fallback'
+  });
+
+  assert.equal(snapshot.entries[1].explanationDetail.supportingRecords.length, 2);
+  assert.equal(snapshot.entries[1].explanationDetail.supportingRecords[0].isPrimary, true);
+  assert.equal(snapshot.entries[1].explanationDetail.supportingRecords[1].isPrimary, false);
+  assert.equal(snapshot.entries[1].explanationDetail.supportingRecords[1].teamDisplayName, 'Team Canada');
+  assert.match(snapshot.entries[1].explanationDetail.transparencyWarning, /incomplete/u);
 });
 
 test('chain snapshot service skips invalid order indices and keeps metadata optional when unavailable', () => {
@@ -519,6 +727,212 @@ test('chain snapshot service tolerates accepted submissions that omit response p
   assert.equal(snapshot.entries[1].submittedByParticipantId, null);
   assert.equal(snapshot.entries[1].validationDetail, null);
   assert.equal(snapshot.lastUpdatedAt, '2026-03-20T18:05:00.000Z');
+});
+
+test('chain snapshot service ignores empty stored explanations and tolerates explanation-store failures', () => {
+  const service = createChainSnapshotService({
+    clock: {
+      now: () => new Date('2026-03-20T18:11:00.000Z')
+    },
+    connectionExplanationService: {
+      getStoredRecord(submissionId) {
+        if (submissionId === 'submission-empty-record') {
+          return {
+            supportingRecords: [
+              {
+                explanationText: ' ',
+                gameType: 'preseason',
+                seasonLabel: '',
+                teamDisplayName: '\t',
+                teamId: '  '
+              }
+            ],
+            warningRecord: {
+              warningText: ' '
+            }
+          };
+        }
+
+        if (submissionId === 'submission-store-error') {
+          throw new Error('explanation store unavailable');
+        }
+
+        return null;
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {},
+      getMatch(matchId) {
+        if (matchId !== 'match-09-explanation-store-fallbacks') {
+          return null;
+        }
+
+        return {
+          chainPlayerIds: ['8478402', '8477934', '9000000'],
+          createdAt: '2026-03-20T18:00:00.000Z',
+          submissions: {
+            'submission-empty-record': {
+              outcome: 'accepted',
+              participantId: 'participant-1',
+              receivedAt: '2026-03-20T18:01:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '8477934',
+                  chainEntryId: 'chain-entry-1'
+                }
+              },
+              submissionId: 'submission-empty-record'
+            },
+            'submission-store-error': {
+              outcome: 'accepted',
+              participantId: 'participant-2',
+              receivedAt: '2026-03-20T18:02:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '9000000',
+                  chainEntryId: 'chain-entry-2'
+                }
+              },
+              submissionId: 'submission-store-error'
+            }
+          },
+          turnSequence: 3
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer(canonicalPlayerId) {
+        if (canonicalPlayerId === '8478402') {
+          return { displayName: 'Connor McDavid' };
+        }
+
+        if (canonicalPlayerId === '8477934') {
+          return { displayName: 'Leon Draisaitl' };
+        }
+
+        return { displayName: 'Darnell Nurse' };
+      }
+    }
+  });
+
+  const snapshot = service.getSnapshot({
+    matchId: 'match-09-explanation-store-fallbacks'
+  });
+
+  assert.equal(snapshot.entries[1].explanationDetail, null);
+  assert.equal(snapshot.entries[2].explanationDetail, null);
+  assert.equal(snapshot.lastUpdatedAt, '2026-03-20T18:02:00.000Z');
+});
+
+test('chain snapshot service supports generated explanation text fallbacks and warning-only stored records', () => {
+  const service = createChainSnapshotService({
+    clock: {
+      now: () => new Date('2026-03-20T18:11:00.000Z')
+    },
+    connectionExplanationService: {
+      getStoredRecord(submissionId) {
+        if (submissionId === 'submission-team-id-fallback') {
+          return {
+            supportingRecords: [
+              {
+                explanationText: '  ',
+                gameType: 'regular_season',
+                isPrimary: true,
+                seasonLabel: '2025-2026',
+                teamDisplayName: ' ',
+                teamId: '22'
+              },
+              {
+                explanationText: null,
+                gameType: 'regular_season',
+                isPrimary: false,
+                seasonLabel: '',
+                teamDisplayName: '',
+                teamId: '22'
+              }
+            ]
+          };
+        }
+
+        if (submissionId === 'submission-warning-only') {
+          return {
+            supportingRecords: 'not-an-array',
+            warningRecord: {
+              warningText: 'Stored warning only'
+            }
+          };
+        }
+
+        return null;
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {},
+      getMatch(matchId) {
+        if (matchId !== 'match-09-explanation-text-fallbacks') {
+          return null;
+        }
+
+        return {
+          chainPlayerIds: ['8478402', '8477934', '9000000'],
+          createdAt: '2026-03-20T18:00:00.000Z',
+          submissions: {
+            'submission-team-id-fallback': {
+              outcome: 'accepted',
+              participantId: 'participant-1',
+              receivedAt: '2026-03-20T18:01:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '8477934',
+                  chainEntryId: 'chain-entry-1'
+                }
+              },
+              submissionId: 'submission-team-id-fallback'
+            },
+            'submission-warning-only': {
+              outcome: 'accepted',
+              participantId: 'participant-2',
+              receivedAt: '2026-03-20T18:02:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '9000000',
+                  chainEntryId: 'chain-entry-2'
+                }
+              },
+              submissionId: 'submission-warning-only'
+            }
+          },
+          turnSequence: 3
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer(canonicalPlayerId) {
+        if (canonicalPlayerId === '8478402') {
+          return { displayName: 'Connor McDavid' };
+        }
+
+        if (canonicalPlayerId === '8477934') {
+          return { displayName: 'Leon Draisaitl' };
+        }
+
+        return { displayName: 'Darnell Nurse' };
+      }
+    }
+  });
+
+  const snapshot = service.getSnapshot({
+    matchId: 'match-09-explanation-text-fallbacks'
+  });
+
+  assert.equal(snapshot.entries[1].explanationDetail.supportingRecords.length, 2);
+  assert.match(
+    snapshot.entries[1].explanationDetail.supportingRecords[0].explanationText,
+    /during the 2025-2026 regular season/u
+  );
+  assert.match(snapshot.entries[1].explanationDetail.supportingRecords[0].explanationText, /on 22/u);
+  assert.equal(snapshot.entries[2].explanationDetail.supportingRecords.length, 0);
+  assert.equal(snapshot.entries[2].explanationDetail.transparencyWarning, 'Stored warning only');
 });
 
 test('chain realtime service publishes typed events and mapper fallback values', () => {

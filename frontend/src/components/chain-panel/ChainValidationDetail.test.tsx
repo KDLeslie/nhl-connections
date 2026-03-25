@@ -17,6 +17,7 @@ describe('ChainValidationDetail', () => {
         entry={{
           displayName: 'Connor McDavid',
           entryId: 'chain-entry-0',
+          explanationDetail: null,
           orderIndex: 0,
           playerId: '8478402',
           submittedAt: '2026-03-20T18:00:00.000Z',
@@ -36,6 +37,7 @@ describe('ChainValidationDetail', () => {
         entry={{
           displayName: 'Leon Draisaitl',
           entryId: 'chain-entry-1',
+          explanationDetail: null,
           orderIndex: 1,
           playerId: '8477934',
           submittedAt: '2026-03-20T18:01:00.000Z',
@@ -62,6 +64,7 @@ describe('ChainValidationDetail', () => {
         entry={{
           displayName: 'Zach Hyman',
           entryId: 'chain-entry-2',
+          explanationDetail: null,
           orderIndex: 2,
           playerId: '8475786',
           submittedAt: '2026-03-20T18:02:00.000Z',

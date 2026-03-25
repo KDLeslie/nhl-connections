@@ -1,11 +1,6 @@
 /* Purpose: Persist one deterministic evidence reference for every accepted UC-35 submission. */
 import { randomUUID } from 'node:crypto';
-
-const TEAM_DISPLAY_NAMES = Object.freeze({
-  '10': 'Toronto Maple Leafs',
-  '22': 'Edmonton Oilers',
-  '52': 'Winnipeg Jets'
-});
+import { getTeamDisplayNameById } from './nhlTeamDirectory.js';
 
 function cloneReference(reference) {
   return reference ? { ...reference } : null;
@@ -34,7 +29,7 @@ export function createValidationEvidenceService({ clock }) {
       return cloneReference(evidenceReferences.get(submissionId) ?? null);
     },
     getTeamDisplayName(teamId) {
-      return TEAM_DISPLAY_NAMES[teamId] ?? null;
+      return getTeamDisplayNameById(teamId);
     },
     listEvidenceReferences() {
       return [...evidenceReferences.values()].map(cloneReference);

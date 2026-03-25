@@ -13,7 +13,7 @@ Validate that the chain panel shows ordered history, updates in real time, suppo
 ## Steps
 
 1. Open the match UI and reveal the chain panel.
-2. Confirm entries are ordered from first to most recent and the most recent entry is highlighted.
+2. Confirm entries are ordered from first to most recent, the most recent entry is highlighted, and each non-initial link renders inline explanation context (primary plus supporting records when available).
 3. Commit a valid move from another client and verify the chain updates without refresh.
 4. Extend the chain past 50 entries and verify older items collapse/paginate while order remains correct.
 5. Simulate a missed update and trigger resync; verify the chain matches the authoritative snapshot.

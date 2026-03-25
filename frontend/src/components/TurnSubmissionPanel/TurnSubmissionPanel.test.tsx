@@ -6,6 +6,12 @@ import * as matchTurnStateService from '../../services/matchTurnState';
 import * as turnSubmissionService from '../../services/turnSubmission';
 import { TurnSubmissionPanel } from './TurnSubmissionPanel';
 
+vi.mock('../chain-panel/ChainPanel', () => ({
+  ChainPanel(props: { refreshToken?: number | string }) {
+    return <section data-testid="chain-panel">Chain Panel {String(props.refreshToken ?? '')}</section>;
+  }
+}));
+
 const registeredSession = {
   participantId: 'participant-1',
   playerType: 'registered_user' as const,
@@ -189,6 +195,51 @@ describe('TurnSubmissionPanel', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/accepted/i);
+    });
+  });
+
+  it('bumps the chain refresh token after an accepted submission so gameplay chain rows update', async () => {
+    vi.spyOn(matchTurnStateService, 'getMatchTurnState')
+      .mockResolvedValueOnce(defaultTurnState)
+      .mockResolvedValueOnce({
+        ...defaultTurnState,
+        currentParticipantId: 'participant-2',
+        currentParticipantLabel: 'Away Opponent',
+        isCurrentUsersTurn: false,
+        turnId: 'turn-2'
+      });
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      canonicalPlayerId: '8477934',
+      kind: 'accepted',
+      nextParticipantId: 'participant-2',
+      stateChanged: true,
+      submissionId: 'submission-1',
+      turnAdvanced: true,
+      validationStatus: 'accepted'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chain-panel')).toHaveTextContent('match-1:0');
+    });
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Leon Draisaitl'
+      }
+    });
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chain-panel')).toHaveTextContent(/match-1:[1-9]/);
     });
   });
 
@@ -566,6 +617,51 @@ describe('TurnSubmissionPanel', () => {
       expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(/accepted/i);
     });
     expect(onResult).toHaveBeenCalledTimes(2);
+  });
+
+  it('suppresses unknown ambiguity metadata and falls back to candidate id context', async () => {
+    vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+      disambiguation: {
+        candidates: [
+          {
+            birthYear: 1998,
+            candidateId: '8471234',
+            displayName: 'Elias Pettersson',
+            position: 'unknown',
+            seasonLabel: 'unknown',
+            teamDisplayName: 'unknown'
+          }
+        ],
+        expiresAt: '2026-03-15T18:01:00.000Z'
+      },
+      kind: 'ambiguous',
+      stateChanged: false,
+      submissionId: 'submission-ambiguous-unknown-meta',
+      turnAdvanced: false,
+      validationStatus: 'ambiguous'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        matchId="match-1"
+        sessionContext={registeredSession}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/player name/i), {
+      target: {
+        value: 'Elias Pettersson'
+      }
+    });
+    fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+      key: 'Enter'
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-ambiguity')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /elias pettersson/i })).toHaveTextContent('#8471234');
+    expect(screen.queryByText(/^unknown$/i)).not.toBeInTheDocument();
   });
 
   it('resyncs turnId from stale-turn rejections before the next submit', async () => {

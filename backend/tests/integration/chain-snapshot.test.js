@@ -46,6 +46,12 @@ test('chain snapshot returns authoritative ordered entries and includes accepted
     assert.equal(submitterSnapshot.body.entries[1].submittedByParticipantId, harness.submitterParticipantId);
     assert.equal(typeof submitterSnapshot.body.entries[1].validationDetailId, 'string');
     assert.equal(submitterSnapshot.body.entries[1].validationDetail.teamName, 'Edmonton Oilers');
+    assert.equal(Array.isArray(submitterSnapshot.body.entries[1].explanationDetail.supportingRecords), true);
+    assert.equal(submitterSnapshot.body.entries[1].explanationDetail.supportingRecords.length >= 1, true);
+    assert.match(
+      submitterSnapshot.body.entries[1].explanationDetail.supportingRecords[0].explanationText,
+      /Connection accepted/u
+    );
     assert.equal(submitterSnapshot.body.entries[1].displayName, 'Leon Draisaitl');
     assert.equal(spectatorSnapshot.body.entries.length, submitterSnapshot.body.entries.length);
   } finally {

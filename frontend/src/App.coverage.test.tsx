@@ -68,6 +68,11 @@ describe('App coverage guards', () => {
         return <section>Turn Submission Panel</section>;
       }
     }));
+    vi.doMock('./components/chain-panel/ChainPanel', () => ({
+      ChainPanel() {
+        return <section>Chain Panel</section>;
+      }
+    }));
 
     const { App } = await import('./App');
     const markup = renderToStaticMarkup(<App />);

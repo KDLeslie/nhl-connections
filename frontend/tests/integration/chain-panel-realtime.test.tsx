@@ -11,6 +11,22 @@ function createSnapshot(matchId: string, version: number, entryCount: number) {
     entries: Array.from({ length: entryCount }, (_, orderIndex) => ({
       displayName: `Player ${orderIndex}`,
       entryId: `chain-entry-${orderIndex}`,
+      explanationDetail: orderIndex === 0
+        ? null
+        : {
+            supportingRecords: [
+              {
+                explanationText:
+                  `Connection accepted: both players were teammates on Edmonton Oilers during the 2025-2026 regular season. (${orderIndex})`,
+                gameType: 'regular_season' as const,
+                isPrimary: true,
+                seasonLabel: '2025-2026',
+                teamDisplayName: 'Edmonton Oilers',
+                teamId: '22'
+              }
+            ],
+            transparencyWarning: null
+          },
       orderIndex,
       playerId: `player-${orderIndex}`,
       submittedAt: '2026-03-20T18:00:00.000Z',
@@ -72,6 +88,7 @@ describe('ChainPanel realtime integration', () => {
       expect(screen.getAllByText('Player 2')).toHaveLength(2);
     });
     expect(screen.getAllByTestId('chain-entry-newest-badge')).toHaveLength(2);
+    expect(screen.getAllByTestId('chain-entry-connection-bundle')).toHaveLength(4);
   });
 
   it('supports long-chain collapse, resync-required refresh, and retry after resync failure', async () => {

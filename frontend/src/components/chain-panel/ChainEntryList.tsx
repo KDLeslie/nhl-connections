@@ -1,5 +1,5 @@
 /* Purpose: Render ordered chain rows with long-chain collapse and expansion controls. */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CHAIN_COLLAPSE_THRESHOLD,
   shouldCollapseEntries,
@@ -10,7 +10,6 @@ import { ChainEntryRow } from './ChainEntryRow';
 export interface ChainEntryListProps {
   collapseThreshold?: number;
   entries: ChainEntryView[];
-  onSelectEntry?: (entry: ChainEntryView) => void;
 }
 
 /**
@@ -18,10 +17,11 @@ export interface ChainEntryListProps {
  */
 export function ChainEntryList({
   collapseThreshold = CHAIN_COLLAPSE_THRESHOLD,
-  entries,
-  onSelectEntry
+  entries
 }: ChainEntryListProps) {
   const [showOlderEntries, setShowOlderEntries] = useState(false);
+  const listRef = useRef<HTMLOListElement | null>(null);
+  const previousEntryCountRef = useRef(entries.length);
   const shouldCollapse = shouldCollapseEntries(entries, collapseThreshold);
 
   const visibleEntries = useMemo(() => {
@@ -34,10 +34,20 @@ export function ChainEntryList({
 
   const hiddenEntryCount = shouldCollapse ? entries.length - visibleEntries.length : 0;
 
+  useEffect(() => {
+    const hasNewEntry = entries.length > previousEntryCountRef.current;
+    if (hasNewEntry && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+
+    previousEntryCountRef.current = entries.length;
+  }, [entries.length, visibleEntries]);
+
   return (
-    <section data-testid="chain-entry-list">
+    <section className="chain-entry-list" data-testid="chain-entry-list">
       {shouldCollapse ? (
         <button
+          className="chain-entry-list-toggle"
           onClick={() => setShowOlderEntries((current) => !current)}
           type="button"
         >
@@ -47,13 +57,12 @@ export function ChainEntryList({
         </button>
       ) : null}
 
-      <ol>
+      <ol className="chain-entry-list-items" ref={listRef}>
         {visibleEntries.map((entry) => (
           <ChainEntryRow
             entry={entry}
             isNewest={entry.orderIndex === entries.length - 1}
             key={entry.entryId}
-            onShowDetail={onSelectEntry}
           />
         ))}
       </ol>

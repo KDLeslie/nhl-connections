@@ -148,6 +148,7 @@ test('turn input service validates text format and builds disambiguation payload
 
   const invalid = service.validateSubmittedPlayerText('!');
   const valid = service.validateSubmittedPlayerText('Connor McDavid');
+  const accentedValid = service.validateSubmittedPlayerText('Olli Määttä');
   const emptyDisambiguation = service.createAmbiguousDisambiguationPayload({
     resolvedAt: '2026-03-15T18:00:00.000Z'
   });
@@ -173,6 +174,7 @@ test('turn input service validates text format and builds disambiguation payload
   assert.equal(invalid.isValid, false);
   assert.equal(invalid.error.reasonCode, 'invalid_submitted_player_text');
   assert.equal(valid.isValid, true);
+  assert.equal(accentedValid.isValid, true);
   assert.deepEqual(emptyDisambiguation.candidates, []);
   assert.equal(disambiguation.candidates[0].candidateId, 'player-1');
   assert.equal(disambiguation.candidates[1].candidateId, 'player-2');

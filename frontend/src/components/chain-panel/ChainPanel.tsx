@@ -19,7 +19,6 @@ import {
   type ChainViewState
 } from '../../services/chain/chainViewState';
 import { ChainEntryList } from './ChainEntryList';
-import { ChainValidationDetail } from './ChainValidationDetail';
 
 export interface ChainPanelProps {
   collapseThreshold?: number;
@@ -27,8 +26,10 @@ export interface ChainPanelProps {
   matchId: string;
   participantId: string;
   participantRole?: 'active' | 'spectator';
+  refreshToken?: number | string;
   realtimeClient?: ReturnType<typeof createChainRealtimeClient>;
   sessionContext: ProfileSessionContext;
+  showHeading?: boolean;
   snapshotLoader?: typeof getChainSnapshot;
 }
 
@@ -41,13 +42,14 @@ export function ChainPanel({
   matchId,
   participantId,
   participantRole = 'active',
+  refreshToken = 'initial',
   realtimeClient,
   sessionContext,
+  showHeading = true,
   snapshotLoader = getChainSnapshot
 }: ChainPanelProps) {
   const [viewState, setViewState] = useState(() => initialState ?? createChainViewStateForMatch(matchId));
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const activeRealtimeClient = useMemo(
     () => realtimeClient ?? createChainRealtimeClient(),
     [realtimeClient]
@@ -73,6 +75,7 @@ export function ChainPanel({
 
   useEffect(() => {
     let isCancelled = false;
+    setIsLoading(true);
 
     async function loadInitialSnapshot() {
       let response: ChainSnapshotResult;
@@ -125,7 +128,7 @@ export function ChainPanel({
     return () => {
       isCancelled = true;
     };
-  }, [matchId, participantId, sessionContext, snapshotLoader]);
+  }, [matchId, participantId, refreshToken, sessionContext, snapshotLoader]);
 
   useEffect(() => {
     return activeRealtimeClient.subscribe((event: ChainRealtimeEvent) => {
@@ -159,14 +162,9 @@ export function ChainPanel({
     });
   }, [activeRealtimeClient, matchId, runResync]);
 
-  const selectedEntry = useMemo(
-    () => viewState.chain.entries.find((entry) => entry.entryId === selectedEntryId) ?? null,
-    [selectedEntryId, viewState.chain.entries]
-  );
-
   return (
-    <section data-testid="chain-panel">
-      <h2>Chain History</h2>
+    <section className="chain-panel" data-testid="chain-panel">
+      {showHeading ? <h2>Chain History</h2> : null}
       {participantRole === 'spectator' ? (
         <p data-testid="chain-panel-read-only">Read-only spectator view</p>
       ) : null}
@@ -199,11 +197,8 @@ export function ChainPanel({
         <ChainEntryList
           collapseThreshold={collapseThreshold}
           entries={viewState.chain.entries}
-          onSelectEntry={(entry) => setSelectedEntryId(entry.entryId)}
         />
       ) : null}
-
-      <ChainValidationDetail entry={selectedEntry} />
     </section>
   );
 }

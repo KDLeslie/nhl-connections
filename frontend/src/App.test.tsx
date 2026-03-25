@@ -35,6 +35,12 @@ vi.mock('./components/TurnSubmissionPanel/TurnSubmissionPanel', () => ({
   }
 }));
 
+vi.mock('./components/chain-panel/ChainPanel', () => ({
+  ChainPanel() {
+    return <section data-testid="chain-panel">Chain Panel</section>;
+  }
+}));
+
 vi.mock('./components/RegisterPage/RegisterPage', () => ({
   RegisterPage({ onRegistered }: { onRegistered?: () => void }) {
     return (

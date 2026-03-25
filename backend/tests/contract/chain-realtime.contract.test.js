@@ -37,6 +37,8 @@ test('chain.updated event payload includes required fields from authoritative sn
     assert.equal(typeof newestEntry.displayName, 'string');
     assert.equal(typeof newestEntry.submittedAt, 'string');
     assert.equal(typeof newestEntry.submittedByParticipantId, 'string');
+    assert.equal(typeof newestEntry.explanationDetail, 'object');
+    assert.equal(Array.isArray(newestEntry.explanationDetail.supportingRecords), true);
   } finally {
     await harness.close();
   }

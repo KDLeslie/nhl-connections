@@ -41,6 +41,8 @@ test('chain snapshot response includes required contract fields', async () => {
     assert.equal(typeof newestEntry.displayName, 'string');
     assert.equal(typeof newestEntry.submittedAt, 'string');
     assert.equal(typeof newestEntry.submittedByParticipantId, 'string');
+    assert.equal(typeof newestEntry.explanationDetail, 'object');
+    assert.equal(Array.isArray(newestEntry.explanationDetail.supportingRecords), true);
   } finally {
     await harness.close();
   }

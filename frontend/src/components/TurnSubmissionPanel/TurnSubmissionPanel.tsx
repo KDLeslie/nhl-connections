@@ -7,6 +7,7 @@ import { ParticipantList } from '../ParticipantList/ParticipantList';
 import { ResyncBanner } from '../ResyncBanner/ResyncBanner';
 import { SpectatorInputOverlay } from '../SpectatorInputOverlay/SpectatorInputOverlay';
 import { TurnIndicator } from '../TurnIndicator/TurnIndicator';
+import { ChainPanel } from '../chain-panel/ChainPanel';
 import type { MatchSessionContext } from '../../services/connectionValidationApi';
 import {
   getMatchTurnState,
@@ -14,6 +15,7 @@ import {
   type MatchPlayerSearchCandidate,
   type MatchTurnState
 } from '../../services/matchTurnState';
+import type { ProfileSessionContext } from '../../services/profileApiClient';
 import type { TurnIndicatorState } from '../../types/turnIndicator';
 import {
   resolveTurnSubmissionAmbiguity,
@@ -112,6 +114,30 @@ function buildSuggestionMeta(candidate: MatchPlayerSearchCandidate) {
     .join(' · ');
 }
 
+function normalizeAmbiguityMetaValue(value: string | undefined) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+
+  return trimmed.toLowerCase() === 'unknown' ? null : trimmed;
+}
+
+function buildAmbiguityMeta(candidate: {
+  position: string;
+  seasonLabel: string;
+  teamDisplayName: string;
+}) {
+  return [candidate.teamDisplayName, candidate.seasonLabel, candidate.position]
+    .map((value) => normalizeAmbiguityMetaValue(value))
+    .filter((value): value is string => value !== null)
+    .join(' · ');
+}
+
 /**
  * Render the turn-submission panel.
  */
@@ -127,8 +153,10 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const [searchResults, setSearchResults] = useState<MatchPlayerSearchCandidate[]>([]);
   const [turnStateSyncError, setTurnStateSyncError] = useState<string | null>(null);
   const [turnStateSyncState, setTurnStateSyncState] = useState<'failed' | 'idle' | 'resyncing'>('idle');
+  const [chainRefreshToken, setChainRefreshToken] = useState(0);
   const deferredSubmissionText = useDeferredValue(submissionText);
   const panelRef = useRef<HTMLElement | null>(null);
+  const observedTurnIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,6 +194,28 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       window.clearInterval(intervalId);
     };
   }, [matchId, sessionContext, turnStateSyncState]);
+
+  useEffect(() => {
+    observedTurnIdRef.current = null;
+    setChainRefreshToken(0);
+  }, [matchId]);
+
+  useEffect(() => {
+    const nextTurnId = turnState?.turnId ?? null;
+    if (!nextTurnId) {
+      return;
+    }
+
+    if (observedTurnIdRef.current === null) {
+      observedTurnIdRef.current = nextTurnId;
+      return;
+    }
+
+    if (observedTurnIdRef.current !== nextTurnId) {
+      observedTurnIdRef.current = nextTurnId;
+      setChainRefreshToken((current) => current + 1);
+    }
+  }, [turnState?.turnId]);
 
   useEffect(() => {
     const trimmedQuery = deferredSubmissionText.trim();
@@ -291,6 +341,19 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     statusMessage: turnState?.statusMessage ?? null,
     turnId
   };
+  const chainSessionContext: ProfileSessionContext = useMemo(() => {
+    if (sessionContext.playerType === 'registered_user') {
+      return {
+        playerType: 'registered_user',
+        sessionId: sessionContext.sessionId
+      };
+    }
+
+    return {
+      guestSessionId: sessionContext.guestSessionId,
+      playerType: 'guest_user'
+    };
+  }, [sessionContext]);
 
   async function refreshAfterSuccessfulStateChange() {
     try {
@@ -337,6 +400,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         setSubmissionText('');
         setSearchResults([]);
         await refreshAfterSuccessfulStateChange();
+        setChainRefreshToken((current) => current + 1);
       }
 
       if (
@@ -380,6 +444,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         setSubmissionText('');
         setSearchResults([]);
         await refreshAfterSuccessfulStateChange();
+        setChainRefreshToken((current) => current + 1);
       }
 
       onResult?.(nextResult);
@@ -460,28 +525,16 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         </article>
       </div>
 
-      <div className="turn-submission-recent-list" data-testid="turn-submission-recent-players">
-        <p className="turn-submission-section-label">Recently guessed players</p>
-        {turnState?.recentPlayers.length ? (
-          <ul>
-            {turnState.recentPlayers.map((player, index) => (
-              <li key={`${player.canonicalPlayerId}-${player.relativeOrder}`}>
-                <img
-                  alt={`${player.displayName} headshot`}
-                  onError={handlePlayerImageError}
-                  src={buildPlayerImageUrl(player.canonicalPlayerId)}
-                />
-                <div className="turn-submission-recent-player-copy">
-                  <strong>{player.displayName}</strong>
-                  <small>#{formatCandidateId(player.canonicalPlayerId)}</small>
-                </div>
-                <span className="turn-submission-recent-player-order">#{index + 1}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>No teammates have been accepted yet.</p>
-        )}
+      <div className="turn-submission-chain-list" data-testid="turn-submission-chain-panel">
+        <p className="turn-submission-section-label">Chain of guessed players</p>
+        <ChainPanel
+          matchId={matchId}
+          participantId={sessionContext.participantId}
+          participantRole={isSpectator ? 'spectator' : 'active'}
+          refreshToken={`${matchId}:${chainRefreshToken}`}
+          sessionContext={chainSessionContext}
+          showHeading={false}
+        />
       </div>
 
       <h3>Submit Teammate</h3>
@@ -562,9 +615,8 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         <div className="turn-submission-ambiguity" data-testid="turn-submission-ambiguity">
           <p>Select the correct player identity:</p>
           {result.disambiguation.candidates.map((candidate) => {
-            const ambiguityMeta = [candidate.teamDisplayName, candidate.seasonLabel, candidate.position]
-              .filter((value) => typeof value === 'string' && value.trim().length > 0)
-              .join(' · ');
+            const ambiguityMeta = buildAmbiguityMeta(candidate);
+            const fallbackMeta = `#${formatCandidateId(candidate.candidateId)}`;
 
             return (
               <button
@@ -582,7 +634,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
                 />
                 <span>
                   <strong>{candidate.displayName}</strong>
-                  {ambiguityMeta ? <small>{ambiguityMeta}</small> : null}
+                  <small>{ambiguityMeta || fallbackMeta}</small>
                 </span>
               </button>
             );

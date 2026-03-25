@@ -11,6 +11,22 @@ function createSnapshot(version: number, entryCount = 1) {
     entries: Array.from({ length: entryCount }, (_, orderIndex) => ({
       displayName: `Player ${orderIndex}`,
       entryId: `chain-entry-${orderIndex}`,
+      explanationDetail: orderIndex === 0
+        ? null
+        : {
+            supportingRecords: [
+              {
+                explanationText:
+                  `Connection accepted: both players were teammates on Edmonton Oilers during the 2025-2026 regular season. (${orderIndex})`,
+                gameType: 'regular_season' as const,
+                isPrimary: true,
+                seasonLabel: '2025-2026',
+                teamDisplayName: 'Edmonton Oilers',
+                teamId: '22'
+              }
+            ],
+            transparencyWarning: null
+          },
       orderIndex,
       playerId: `player-${orderIndex}`,
       submittedAt: '2026-03-20T18:00:00.000Z',
@@ -32,8 +48,7 @@ function createSnapshot(version: number, entryCount = 1) {
 }
 
 describe('ChainPanel', () => {
-  it('loads snapshots, renders spectator read-only text, and opens validation detail', async () => {
-    const user = userEvent.setup();
+  it('loads snapshots, renders spectator read-only text, and shows inline explanation bundles', async () => {
     const snapshotLoader = vi.fn().mockResolvedValue({
       chain: createSnapshot(1, 2),
       kind: 'success' as const
@@ -58,9 +73,9 @@ describe('ChainPanel', () => {
       expect(screen.getByTestId('chain-panel-read-only')).toHaveTextContent(/read-only/i);
     });
     expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(2);
-
-    await user.click(screen.getAllByRole('button', { name: /view details/i })[1]);
-    expect(screen.getByTestId('chain-validation-detail')).toHaveTextContent('Edmonton Oilers');
+    expect(screen.queryByText(/view details/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('chain-entry-connection-bundle')).toHaveTextContent('Edmonton Oilers');
+    expect(screen.getByTestId('chain-entry-connection-bundle')).toHaveTextContent('2025-2026');
   });
 
   it('shows error and allows retry after initial load failure', async () => {
@@ -98,6 +113,56 @@ describe('ChainPanel', () => {
       expect(screen.queryByTestId('chain-panel-error')).not.toBeInTheDocument();
     });
     expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(1);
+  });
+
+  it('renders resyncing status copy when the view state is in resyncing mode', async () => {
+    const snapshotLoader = vi.fn().mockImplementation(() => new Promise(() => {}));
+
+    render(
+      <ChainPanel
+        initialState={{
+          chain: createSnapshot(0, 0),
+          collapseThreshold: 50,
+          errorMessage: null,
+          resyncStatus: 'resyncing'
+        }}
+        matchId="match-09"
+        participantId="participant-1"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: /chain history/i })).toBeInTheDocument();
+    expect(screen.getByTestId('chain-panel-resyncing')).toHaveTextContent('Resyncing chain history...');
+  });
+
+  it('omits the chain history heading when showHeading is disabled', async () => {
+    const snapshotLoader = vi.fn().mockResolvedValue({
+      chain: createSnapshot(1, 1),
+      kind: 'success' as const
+    });
+
+    render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        showHeading={false}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(1);
+    });
+    expect(screen.queryByRole('heading', { name: /chain history/i })).not.toBeInTheDocument();
   });
 
   it('shows a generic error when the initial snapshot request throws', async () => {
@@ -179,6 +244,51 @@ describe('ChainPanel', () => {
     });
 
     expect(snapshotLoader).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads the chain snapshot when refreshToken changes', async () => {
+    const snapshotLoader = vi.fn()
+      .mockResolvedValueOnce({
+        chain: createSnapshot(1, 1),
+        kind: 'success' as const
+      })
+      .mockResolvedValueOnce({
+        chain: createSnapshot(2, 2),
+        kind: 'success' as const
+      });
+
+    const sessionContext = {
+      playerType: 'registered_user' as const,
+      sessionId: 'session-1'
+    };
+    const { rerender } = render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        refreshToken="initial"
+        sessionContext={sessionContext}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    await waitFor(() => {
+      expect(snapshotLoader).toHaveBeenCalledTimes(1);
+    });
+
+    rerender(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        refreshToken="after-turn"
+        sessionContext={sessionContext}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    await waitFor(() => {
+      expect(snapshotLoader).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(2);
   });
 
   it('handles realtime updates, mismatch-triggered resync, and realtime failure messaging', async () => {

@@ -68,6 +68,17 @@
 - [X] T039 [P] Validate the feature's success-criteria thresholds and record results in `specs/009-view-chain-history/quickstart.md`
 - [X] T040 [P] Add component-level test coverage for ChainEntryList, ChainEntryRow, ChainPanel, ChainValidationDetail in `frontend/src/components/chain-panel/ChainEntryList.test.tsx` and `frontend/src/components/chain-panel/ChainEntryRow.test.tsx` and `frontend/src/components/chain-panel/ChainPanel.test.tsx` and `frontend/src/components/chain-panel/ChainValidationDetail.test.tsx`
 
+## Phase 6: UC-39 Inline Explanation Integration
+
+**Purpose**: Integrate UC-39 explanation context directly into UC-09 chain rows.
+
+- [X] T041 Extend chain snapshot/realtime payload mapping to include inline explanation detail and supporting records in `backend/src/services/chain/chainSnapshotService.js` and `backend/src/services/chain/chainTypes.js`
+- [X] T042 [P] Pass explanation and metadata services into chain snapshot composition in `backend/src/api/server.js`
+- [X] T043 [P] Add unit/integration/contract assertions for inline chain explanation payload fields in `backend/tests/unit/uc09-chain-services.test.js` and `backend/tests/integration/chain-snapshot.test.js` and `backend/tests/integration/chain-realtime.test.js` and `backend/tests/contract/chain-snapshot.contract.test.js` and `backend/tests/contract/chain-realtime.contract.test.js`
+- [X] T044 Render inline per-row explanation bundles (including supporting records and warnings) and suppress first-link explanation blocks in `frontend/src/components/chain-panel/ChainEntryRow.tsx` and `frontend/src/components/chain-panel/ChainEntryList.tsx` and `frontend/src/components/chain-panel/ChainPanel.tsx`
+- [X] T045 [P] Update frontend chain types, stories, and tests for inline explanation bundles in `frontend/src/services/chain/chainViewState.ts` and `frontend/src/components/chain-panel/*.test.tsx` and `frontend/tests/integration/chain-panel-realtime.test.tsx` and `frontend/src/components/chain-panel/ChainPanel.stories.tsx`
+- [X] T046 [P] Update UC-09 chain contracts and quickstart documentation for inline explanation payloads in `specs/009-view-chain-history/contracts/chain-state.openapi.yaml` and `specs/009-view-chain-history/contracts/realtime-events.md` and `specs/009-view-chain-history/quickstart.md`
+
 ## Dependencies
 
 - User Story 1 depends on foundational chain types and API route stubs (T003-T006).

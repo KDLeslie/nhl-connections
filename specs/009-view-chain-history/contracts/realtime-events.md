@@ -19,7 +19,19 @@
       "displayName": "string",
       "submittedByParticipantId": "string",
       "submittedAt": "2026-03-11T20:10:00Z",
-      "validationDetailId": "string"
+      "validationDetailId": "string",
+      "explanationDetail": {
+        "transparencyWarning": "string",
+        "supportingRecords": [
+          {
+            "explanationText": "string",
+            "teamDisplayName": "string",
+            "seasonLabel": "string",
+            "gameType": "regular_season",
+            "isPrimary": true
+          }
+        ]
+      }
     }
   ]
 }

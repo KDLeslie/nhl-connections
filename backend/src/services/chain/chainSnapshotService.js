@@ -26,6 +26,34 @@ function toDisplayName(playerRelationshipRepository, playerId) {
   return playerId;
 }
 
+function normalizeOptionalString(value) {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
+function normalizeGameType(value) {
+  return value === 'playoff' || value === 'regular_season' ? value : null;
+}
+
+function formatGameType(gameType) {
+  return gameType.replace('_', ' ');
+}
+
+function buildExplanationText({
+  gameType,
+  seasonLabel,
+  teamDisplayName,
+  teamId
+}) {
+  if (!gameType || !seasonLabel || (!teamDisplayName && !teamId)) {
+    return null;
+  }
+
+  const teamLabel = teamDisplayName ?? teamId;
+  return `Connection accepted: both players were teammates on ${teamLabel} during the ${seasonLabel} ${formatGameType(
+    gameType
+  )}.`;
+}
+
 function toValidationDetail(connectionMetadata) {
   const metadata = connectionMetadata?.primaryMetadata;
   if (!metadata || typeof metadata !== 'object') {
@@ -57,6 +85,125 @@ function toValidationDetail(connectionMetadata) {
   };
 }
 
+function toExplanationRecord(record) {
+  if (!record || typeof record !== 'object') {
+    return null;
+  }
+
+  const gameType = normalizeGameType(record.gameType);
+  const seasonLabel = normalizeOptionalString(record.seasonLabel);
+  const teamDisplayName = normalizeOptionalString(record.teamDisplayName);
+  const teamId = normalizeOptionalString(record.teamId);
+  const explanationText =
+    normalizeOptionalString(record.explanationText) ??
+    buildExplanationText({
+      gameType,
+      seasonLabel,
+      teamDisplayName,
+      teamId
+    });
+
+  if (!explanationText && !gameType && !seasonLabel && !teamDisplayName && !teamId) {
+    return null;
+  }
+
+  return {
+    explanationText,
+    gameType,
+    isPrimary: record.isPrimary === true,
+    seasonLabel,
+    teamDisplayName,
+    teamId
+  };
+}
+
+function toExplanationDetailFromStoredRecord(storedExplanationRecord) {
+  if (!storedExplanationRecord || typeof storedExplanationRecord !== 'object') {
+    return null;
+  }
+
+  const supportingRecords = Array.isArray(storedExplanationRecord.supportingRecords)
+    ? storedExplanationRecord.supportingRecords
+      .map((record) => toExplanationRecord(record))
+      .filter((record) => record !== null)
+      .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))
+    : [];
+  const transparencyWarning = normalizeOptionalString(storedExplanationRecord.warningRecord?.warningText);
+
+  if (supportingRecords.length === 0 && !transparencyWarning) {
+    return null;
+  }
+
+  return {
+    supportingRecords,
+    transparencyWarning
+  };
+}
+
+function toExplanationDetailFromLivePayload({
+  liveExplanation,
+  storedMetadataRecord
+}) {
+  const supportingRecords = [];
+  const primaryExplanation = liveExplanation?.primaryExplanation;
+
+  if (primaryExplanation && typeof primaryExplanation === 'object') {
+    const primaryRecord = toExplanationRecord({
+      explanationText: primaryExplanation.explanationText,
+      gameType: primaryExplanation.gameType,
+      isPrimary: true,
+      seasonLabel: primaryExplanation.seasonLabel,
+      teamDisplayName: primaryExplanation.teamDisplayName,
+      teamId: primaryExplanation.teamId
+    });
+
+    if (primaryRecord) {
+      supportingRecords.push(primaryRecord);
+    }
+  }
+
+  const alternateContexts = Array.isArray(storedMetadataRecord?.alternateContexts)
+    ? storedMetadataRecord.alternateContexts
+    : [];
+  for (const alternateContext of alternateContexts) {
+    const alternateRecord = toExplanationRecord({
+      explanationText: null,
+      gameType: alternateContext?.gameType,
+      isPrimary: false,
+      seasonLabel: alternateContext?.seasonLabel,
+      teamDisplayName: alternateContext?.teamDisplayName,
+      teamId: alternateContext?.teamId
+    });
+
+    if (alternateRecord) {
+      supportingRecords.push(alternateRecord);
+    }
+  }
+
+  const transparencyWarning = normalizeOptionalString(liveExplanation?.transparencyWarning);
+
+  if (supportingRecords.length === 0 && !transparencyWarning) {
+    return null;
+  }
+
+  return {
+    supportingRecords,
+    transparencyWarning
+  };
+}
+
+function getStoredRecordSafe(service, submissionId) {
+  if (!service || typeof service.getStoredRecord !== 'function') {
+    return null;
+  }
+
+  try {
+    return service.getStoredRecord(submissionId);
+  } catch {
+    return null;
+  }
+}
+
 function getAcceptedSubmissions(match) {
   return Object.values(match.submissions ?? {}).filter((submission) => submission?.outcome === 'accepted');
 }
@@ -65,12 +212,16 @@ function getAcceptedSubmissions(match) {
  * Create authoritative chain snapshots for API and realtime projection flows.
  * @param {{
  *   clock: { now: () => Date },
+ *   connectionExplanationService?: ReturnType<import('../connectionExplanationService.js').createConnectionExplanationService> | null,
+ *   connectionMetadataService?: ReturnType<import('../connectionMetadataService.js').createConnectionMetadataService> | null,
  *   matchRuntimeService: ReturnType<import('../validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   playerRelationshipRepository: ReturnType<import('../../graph/player-relationship-repository.js').createPlayerRelationshipRepository>
  * }} options
  */
 export function createChainSnapshotService({
   clock,
+  connectionExplanationService = null,
+  connectionMetadataService = null,
   matchRuntimeService,
   playerRelationshipRepository
 }) {
@@ -108,6 +259,18 @@ export function createChainSnapshotService({
           continue;
         }
 
+        const storedMetadataRecord = getStoredRecordSafe(
+          connectionMetadataService,
+          submission.submissionId
+        );
+        const explanationDetail =
+          toExplanationDetailFromStoredRecord(
+            getStoredRecordSafe(connectionExplanationService, submission.submissionId)
+          ) ??
+          toExplanationDetailFromLivePayload({
+            liveExplanation: responseBody.connectionExplanation,
+            storedMetadataRecord
+          });
         const validationDetail = toValidationDetail(responseBody.connectionMetadata);
         const submittedAt =
           typeof submission.receivedAt === 'string' && submission.receivedAt.trim().length > 0
@@ -124,6 +287,7 @@ export function createChainSnapshotService({
             typeof submission.participantId === 'string' && submission.participantId.trim().length > 0
               ? submission.participantId
               : null,
+          explanationDetail,
           validationDetail,
           validationDetailId: validationDetail ? submission.submissionId : null
         });
@@ -139,6 +303,7 @@ export function createChainSnapshotService({
         return {
           displayName: toDisplayName(playerRelationshipRepository, playerId),
           entryId: metadata?.entryId ?? `chain-entry-${orderIndex}`,
+          explanationDetail: metadata?.explanationDetail ?? null,
           orderIndex,
           playerId,
           submittedAt: metadata?.submittedAt ?? createdAt,

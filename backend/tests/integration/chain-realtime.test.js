@@ -34,6 +34,7 @@ test('valid submissions publish one chain.updated event with ordered snapshot pa
       [0, 1]
     );
     assert.equal(chainUpdatedEvents[0].payload.entries[1].displayName, 'Leon Draisaitl');
+    assert.equal(chainUpdatedEvents[0].payload.entries[1].explanationDetail.supportingRecords.length >= 1, true);
   } finally {
     await harness.close();
   }
