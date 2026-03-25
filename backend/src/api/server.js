@@ -8,6 +8,7 @@ import { createFriendsRouter } from './friends/friendsRoutes.js';
 import { createLobbyChatRouter } from './lobby/index.js';
 import { createLobbyInviteRouter } from './lobbyInviteRoutes.js';
 import { createRankedMatchmakingRouter } from './matchmaking/rankedMatchmakingRoutes.js';
+import { createMatchmakingRouter } from './routes/matchmaking.routes.js';
 import { createPublicLobbyRouter } from './publicLobbyRoutes.js';
 import { createSpectateInviteRouter } from './spectate/spectateInviteRoutes.js';
 import { createAuthRouter } from './auth/routes.js';
@@ -147,6 +148,13 @@ import { createRankedMatchmakingRequestPolicy } from '../services/matchmaking/ra
 import { createRankedMatchmakingSelectionService } from '../services/matchmaking/rankedMatchmakingSelectionService.js';
 import { createRankedMatchmakingStatusMapper } from '../services/matchmaking/rankedMatchmakingStatusMapper.js';
 import { createRankedMatchmakingTelemetryService } from '../services/matchmaking/rankedMatchmakingTelemetryService.js';
+import { createConcurrentMatchmakingService } from '../modules/matchmaking/services/concurrentMatchmakingService.js';
+import { createMatchmakingAccessControl } from '../modules/matchmaking/middleware/matchmakingAccessControl.js';
+import { createRequestController } from '../modules/matchmaking/controllers/requestController.js';
+import { createPolicyController } from '../modules/matchmaking/controllers/policyController.js';
+import { createOperationalSummaryController } from '../modules/matchmaking/controllers/operationalSummaryController.js';
+import { createRetryController } from '../modules/matchmaking/controllers/retryController.js';
+import { MATCHMAKING_TRIGGER_TYPE } from '../modules/matchmaking/policy/matchmakingPolicy.js';
 import { createPublicLobbyCreateService } from '../services/publicLobbyCreateService.js';
 import { createPublicLobbyLeaveService } from '../services/publicLobbyLeaveService.js';
 import { createPublicLobbyStateService } from '../services/publicLobbyStateService.js';
@@ -710,6 +718,30 @@ export function createApp(options = {}) {
     rankedMatchmakingQueueService,
     rankedMatchmakingRequestPolicy,
     rankedMatchmakingStatusMapper
+  });
+  const matchmakingAccessControl = createMatchmakingAccessControl({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
+  const concurrentMatchmakingService = createConcurrentMatchmakingService({
+    clock,
+    testControls: options.testControls
+  });
+  const requestController = createRequestController({
+    concurrentMatchmakingService,
+    matchmakingAccessControl
+  });
+  const policyController = createPolicyController({
+    concurrentMatchmakingService,
+    matchmakingAccessControl
+  });
+  const operationalSummaryController = createOperationalSummaryController({
+    concurrentMatchmakingService,
+    matchmakingAccessControl
+  });
+  const retryController = createRetryController({
+    concurrentMatchmakingService,
+    matchmakingAccessControl
   });
   const matchChannel = createMatchChannel();
   const operationalSignalRepository = createOperationalSignalRepository({
@@ -1525,6 +1557,12 @@ export function createApp(options = {}) {
   app.use('/api', createRankedMatchmakingRouter({
     rankedMatchmakingController
   }));
+  app.use('/api', createMatchmakingRouter({
+    operationalSummaryController,
+    policyController,
+    requestController,
+    retryController
+  }));
   app.use('/api', createPublicLobbyRouter({
     idempotencyKeyMiddleware,
     publicLobbyCreateService,
@@ -1684,6 +1722,30 @@ export function createApp(options = {}) {
       rankedMatchmakingSelectionService,
       rankedMatchmakingStatusMapper,
       rankedMatchmakingTelemetryService
+    }
+  };
+  app.locals.concurrentMatchmakingContext = {
+    clock,
+    controls: {
+      setCapacityControlled() {
+        return concurrentMatchmakingService.setAvailabilityMode(
+          'capacity_controlled',
+          MATCHMAKING_TRIGGER_TYPE.UTILIZATION_THRESHOLD
+        );
+      },
+      setUnavailable() {
+        return concurrentMatchmakingService.setAvailabilityMode(
+          'unavailable',
+          MATCHMAKING_TRIGGER_TYPE.SERVICE_OUTAGE
+        );
+      },
+      setAvailable() {
+        return concurrentMatchmakingService.setAvailabilityMode('available');
+      }
+    },
+    services: {
+      concurrentMatchmakingService,
+      matchmakingAccessControl
     }
   };
   app.locals.competitiveLeaderboardContext = {

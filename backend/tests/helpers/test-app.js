@@ -76,6 +76,7 @@ export function createTestApp(options = {}) {
   const competitiveRatingContext = app.locals.competitiveRatingContext;
   const matchParticipantRatingsContext = app.locals.matchParticipantRatingsContext;
   const rankedMatchmakingContext = app.locals.rankedMatchmakingContext;
+  const concurrentMatchmakingContext = app.locals.concurrentMatchmakingContext;
   const competitiveLeaderboardContext = app.locals.competitiveLeaderboardContext;
   const spectateContext = app.locals.spectateContext;
   const graphContext = app.locals.graphContext;
@@ -104,6 +105,7 @@ export function createTestApp(options = {}) {
       realtimeMatch: realtimeMatchContext,
       spectate: spectateContext,
       rankedMatchmaking: rankedMatchmakingContext,
+      concurrentMatchmaking: concurrentMatchmakingContext,
       competitiveLeaderboard: competitiveLeaderboardContext,
       datasetRefresh: {
         config: datasetRefreshContext.config,

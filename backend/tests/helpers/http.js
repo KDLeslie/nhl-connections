@@ -360,6 +360,80 @@ export async function getRankedMatchmakingRequest(baseUrl, requestId, headers = 
 }
 
 /**
+ * Submit a UC-41 concurrent-matchmaking request.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchmakingRequest(baseUrl, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/matchmaking/requests'
+  });
+}
+
+/**
+ * Read one UC-41 concurrent-matchmaking request status.
+ * @param {import('express').Express} baseUrl
+ * @param {string} requestId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchmakingRequest(baseUrl, requestId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matchmaking/requests/${requestId}`
+  });
+}
+
+/**
+ * Retry one UC-41 concurrent-matchmaking request.
+ * @param {import('express').Express} baseUrl
+ * @param {string} requestId
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchmakingRetry(baseUrl, requestId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'POST',
+    url: `/api/matchmaking/requests/${requestId}/retry`
+  });
+}
+
+/**
+ * Read the UC-41 policy profile.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchmakingPolicyProfile(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: '/api/matchmaking/policy-profile'
+  });
+}
+
+/**
+ * Read the UC-41 operational summary.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchmakingOperationalSummary(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: '/api/matchmaking/operational-summary'
+  });
+}
+
+/**
  * Leave one ranked matchmaking request for UC-28.
  * @param {import('express').Express} baseUrl
  * @param {string} requestId
