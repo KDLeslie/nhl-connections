@@ -189,9 +189,11 @@ export function createMatchRuntimeService({
 
         return {
           accountId: participant.accountId ?? null,
+          displayName: participant.displayName ?? null,
           guestSessionId: participant.guestSessionId ?? null,
           isConnected: participant.isConnected !== false,
           participantId: participant.participantId,
+          playerLabel: participant.playerLabel ?? null,
           role: participant.role
         };
       });
@@ -206,9 +208,13 @@ export function createMatchRuntimeService({
             ? matchInput.createdAt
             : clock.now().toISOString(),
         currentPlayerId: matchInput.currentPlayerId,
+        guestParticipationAllowed: matchInput.guestParticipationAllowed !== false,
         maxSpectators: matchInput.maxSpectators ?? 10,
         matchId: matchInput.matchId,
+        matchMode: matchInput.matchMode ?? 'ranked',
+        phase: matchInput.phase ?? (matchInput.status === 'active' ? 'in_match' : 'pre_match'),
         participants,
+        privacyRestricted: Boolean(matchInput.privacyRestricted),
         spectatorChainVisibility: matchInput.spectatorChainVisibility ?? 'available',
         spectatorModeEnabled: matchInput.spectatorModeEnabled !== false,
         status: matchInput.status ?? 'active',

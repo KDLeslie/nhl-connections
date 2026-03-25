@@ -9,6 +9,7 @@ import { LobbyPage } from './pages/LobbyPage';
 import { MatchmakingPage } from './pages/MatchmakingPage';
 import { RankedQueuePage } from './pages/RankedQueuePage';
 import { CompetitiveLeaderboardPage } from './pages/CompetitiveLeaderboardPage';
+import { MatchPage } from './pages/MatchPage';
 import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
@@ -972,12 +973,19 @@ export function App() {
             <p>Participant slot: {activePrivateMatch!.playerSlotId}</p>
             <p>Turn token: {activePrivateMatch!.turnId ?? 'turn-1'}</p>
             {activePrivateMatch!.matchStatus === 'active' ? (
-              <TurnSubmissionPanel
-                initialCurrentPlayerId={activePrivateMatch!.currentPlayerId ?? undefined}
-                initialTurnId={activePrivateMatch!.turnId ?? 'turn-1'}
-                matchId={activePrivateMatch!.matchId}
-                sessionContext={activeMatchSessionContext!}
-              />
+              <>
+                <TurnSubmissionPanel
+                  initialCurrentPlayerId={activePrivateMatch!.currentPlayerId ?? undefined}
+                  initialTurnId={activePrivateMatch!.turnId ?? 'turn-1'}
+                  matchId={activePrivateMatch!.matchId}
+                  sessionContext={activeMatchSessionContext!}
+                />
+                <MatchPage
+                  displayMode="participant_panel_only"
+                  matchId={activePrivateMatch!.matchId}
+                  participantSessionContext={activeMatchSessionContext!}
+                />
+              </>
             ) : (
               <p role="status">
                 This match is currently {activePrivateMatch!.matchStatus}. Turn submissions will
@@ -1002,11 +1010,18 @@ export function App() {
             <p>Status: active</p>
             <p>Participant slot: {activePublicMatch!.participantId}</p>
             <p>Turn token: {activePublicMatch!.turnId}</p>
-            <TurnSubmissionPanel
-              initialTurnId={activePublicMatch!.turnId}
-              matchId={activePublicMatch!.matchId}
-              sessionContext={activePublicMatchSessionContext!}
-            />
+            <>
+              <TurnSubmissionPanel
+                initialTurnId={activePublicMatch!.turnId}
+                matchId={activePublicMatch!.matchId}
+                sessionContext={activePublicMatchSessionContext!}
+              />
+              <MatchPage
+                displayMode="participant_panel_only"
+                matchId={activePublicMatch!.matchId}
+                participantSessionContext={activePublicMatchSessionContext!}
+              />
+            </>
           </section>
         </section>
       ) : null}
@@ -1027,12 +1042,19 @@ export function App() {
             <p>Participant slot: {activePrivateMatch.playerSlotId}</p>
             <p>Turn token: {activePrivateMatch.turnId ?? 'turn-1'}</p>
             {activePrivateMatch.matchStatus === 'active' ? (
-              <TurnSubmissionPanel
-                initialCurrentPlayerId={activePrivateMatch.currentPlayerId ?? undefined}
-                initialTurnId={activePrivateMatch.turnId ?? 'turn-1'}
-                matchId={activePrivateMatch.matchId}
-                sessionContext={activeMatchSessionContext}
-              />
+              <>
+                <TurnSubmissionPanel
+                  initialCurrentPlayerId={activePrivateMatch.currentPlayerId ?? undefined}
+                  initialTurnId={activePrivateMatch.turnId ?? 'turn-1'}
+                  matchId={activePrivateMatch.matchId}
+                  sessionContext={activeMatchSessionContext}
+                />
+                <MatchPage
+                  displayMode="participant_panel_only"
+                  matchId={activePrivateMatch.matchId}
+                  participantSessionContext={activeMatchSessionContext}
+                />
+              </>
             ) : (
               <p role="status">
                 This match is currently {activePrivateMatch.matchStatus}. Turn submissions will
@@ -1056,11 +1078,18 @@ export function App() {
             <p>Status: active</p>
             <p>Participant slot: {activePublicMatch.participantId}</p>
             <p>Turn token: {activePublicMatch.turnId}</p>
-            <TurnSubmissionPanel
-              initialTurnId={activePublicMatch.turnId}
-              matchId={activePublicMatch.matchId}
-              sessionContext={activePublicMatchSessionContext}
-            />
+            <>
+              <TurnSubmissionPanel
+                initialTurnId={activePublicMatch.turnId}
+                matchId={activePublicMatch.matchId}
+                sessionContext={activePublicMatchSessionContext}
+              />
+              <MatchPage
+                displayMode="participant_panel_only"
+                matchId={activePublicMatch.matchId}
+                participantSessionContext={activePublicMatchSessionContext}
+              />
+            </>
           </section>
         </section>
       ) : null}

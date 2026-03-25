@@ -337,7 +337,9 @@ export function createJoinAttemptService({
         randomIntImplementation
       }),
       matchId: lobby.lobbyId,
+      matchMode: 'non_ranked',
       participants,
+      privacyRestricted: false,
       turnId: DEFAULT_STARTING_TURN_ID,
       turnSequence: 1
     });

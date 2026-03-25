@@ -23,6 +23,30 @@ Define externally visible behavior for retrieving current match participant rati
 - `phase` (`pre_match` | `in_match`)
 - `source` (`roster_open` | `panel_open` | `panel_refresh` | `manual_retry` | `auto_retry` | `reconnect_reload`)
 
+#### Required Headers
+
+- `x-match-participant-id`: current participant identifier for the caller inside the referenced match
+- `x-session-id`: required for `registered_user` callers
+- `x-player-role`: must be `guest_user` for guest callers
+- `x-guest-session-id`: required for `guest_user` callers
+
+#### Example Registered Request
+
+```http
+GET /api/matches/match-123/participants/ratings?phase=pre_match&source=roster_open
+x-session-id: session-registered
+x-match-participant-id: participant-registered
+```
+
+#### Example Guest Request
+
+```http
+GET /api/matches/match-123/participants/ratings?phase=in_match&source=panel_open
+x-player-role: guest_user
+x-guest-session-id: guest-session-123
+x-match-participant-id: participant-guest
+```
+
 #### Success Response: Full Rating Context Loaded
 
 - **Status**: `200 OK`
@@ -80,6 +104,15 @@ Define externally visible behavior for retrieving current match participant rati
 - **Body**:
   - `errorCode` = `MATCH_PARTICIPANT_RATINGS_FORBIDDEN`
   - `message` (string)
+
+#### Role Matrix
+
+| Caller | Allowed | Notes |
+|--------|---------|-------|
+| `registered_user` current participant | Yes | Receives only policy-permitted roster context for the current match |
+| `guest_user` current participant in guest-enabled match | Yes | Requires valid `x-player-role=guest_user` and `x-guest-session-id` |
+| `registered_user` or `guest_user` outside current match | No | Rejected by match-scoped participant authorization |
+| `admin` | No | UC-27 does not add a live spectator or override path |
 
 ## Behavioral Guarantees
 

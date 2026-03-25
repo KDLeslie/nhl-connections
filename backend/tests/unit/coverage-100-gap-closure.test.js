@@ -304,6 +304,8 @@ test('join attempt service falls back to the first relationship candidate when r
 
   assert.equal(result.result, 'assigned');
   assert.equal(createdMatchPayload.currentPlayerId, 'starter-alpha');
+  assert.equal(createdMatchPayload.matchMode, 'non_ranked');
+  assert.equal(createdMatchPayload.privacyRestricted, false);
 });
 
 test('private lobby start service falls back to the first relationship candidate when random starter selection is invalid', () => {

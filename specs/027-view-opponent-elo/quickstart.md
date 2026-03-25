@@ -94,8 +94,11 @@ Expected:
 
 ### 8) Run automated validation and traceability checks
 1. Execute the project checks:
+   - `node --test tests/contract/match-participant-ratings/*.test.js`
+   - `node --test tests/integration/match-participant-ratings/*.test.js`
    - `npm test`
    - `npm run lint`
+   - `npm run prepush`
 2. Confirm coverage against:
    - `AT-27-01` ranked exact display
    - `AT-27-02` provisional or unrated labeling
@@ -107,6 +110,44 @@ Expected:
 Expected:
 - Automated checks pass.
 - Traceability remains consistent across UC-27, SC-27, AT-27, the spec, and this plan.
+
+## Request Matrix
+
+### Registered participant request
+
+```http
+GET /api/matches/{matchId}/participants/ratings?phase=pre_match&source=roster_open
+x-session-id: registered-session-id
+x-match-participant-id: participant-registered
+```
+
+Expected:
+- Ranked matches may return exact opponent ELO.
+- Non-ranked or privacy-restricted matches return `rating_hidden`.
+
+### Guest participant request
+
+```http
+GET /api/matches/{matchId}/participants/ratings?phase=in_match&source=panel_open
+x-player-role: guest_user
+x-guest-session-id: guest-session-id
+x-match-participant-id: participant-guest
+```
+
+Expected:
+- Guest participants can retrieve only the same match-scoped participant context permitted to them for that active match.
+- Guest access remains denied when guest participation is not allowed or the guest session is invalid.
+
+### Admin denial request
+
+```http
+GET /api/matches/{matchId}/participants/ratings?phase=in_match&source=panel_open
+x-session-id: admin-session-id
+x-match-participant-id: participant-admin
+```
+
+Expected:
+- The request is rejected because UC-27 does not introduce an admin spectator override for live opponent-rating visibility.
 
 ## Traceability
 
