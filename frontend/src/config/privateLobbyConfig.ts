@@ -7,6 +7,7 @@ export const PRIVATE_LOBBY_FRONTEND_CONFIG = Object.freeze({
     create: '/api/lobbies/private',
     join: '/api/lobbies/private/join',
     leaveParticipant: '/api/lobbies/private/:lobbyId/participants/:participantId',
+    rematch: '/api/lobbies/private/:lobbyId/rematch',
     regenerateInvite: '/api/lobbies/private/:lobbyId/invite/regenerate',
     startMatch: '/api/lobbies/private/:lobbyId/start-match',
     state: '/api/lobbies/private/:lobbyId/state'

@@ -38,6 +38,21 @@ export function createTurnTimerService({ clock, defaultTurnDurationMilliseconds 
   }
 
   return {
+    clearTurnTimersForMatch({ matchId }) {
+      const matchScopePrefix = `${matchId}::`;
+      let removedCount = 0;
+
+      for (const scope of [...timersByScope.keys()]) {
+        if (!scope.startsWith(matchScopePrefix)) {
+          continue;
+        }
+
+        timersByScope.delete(scope);
+        removedCount += 1;
+      }
+
+      return removedCount;
+    },
     ensureTurnTimer({ matchId, startedAt = clock.now().toISOString(), turnId }) {
       const scope = createScopeKey({ matchId, turnId });
       const existing = timersByScope.get(scope);

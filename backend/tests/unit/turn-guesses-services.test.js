@@ -678,6 +678,62 @@ test('turn guess service calls the default observability logger during rate-limi
   assert.equal(second.status, 429);
 });
 
+test('turn guess service uses the default timeout realtime publisher for resolved non-duplicate expiries', async () => {
+  const clock = createFixedClock('2026-03-20T18:00:00.000Z');
+  const turnChannel = createTurnChannel();
+  const service = createTurnGuessService({
+    clock,
+    connectionValidationService: {
+      submitConnection() {
+        throw new Error('submitConnection should not execute when timer is expired');
+      }
+    },
+    rateLimitService: createRateLimitService(),
+    timeoutResolutionService: {
+      resolveTimeout() {
+        return {
+          timeoutResult: {
+            matchId: 'match-timeout-default-realtime',
+            outcome: 'eliminated',
+            participantId: 'participant-1',
+            reason: 'timeout',
+            resolvedAt: '2026-03-20T18:00:00.000Z',
+            winnerParticipantId: null
+          },
+          wasDuplicate: false
+        };
+      }
+    },
+    turnEventsPublisher: createTurnEventsPublisher({
+      turnChannel
+    }),
+    turnTimerService: {
+      ensureTurnTimer() {
+        return {
+          expiresAt: '2026-03-20T17:59:59.000Z',
+          remainingMs: 0
+        };
+      },
+      isSubmissionBeforeExpiry() {
+        return false;
+      }
+    },
+    validationFeedbackService: createValidationFeedbackService(),
+    validatingIndicatorMilliseconds: 0
+  });
+
+  const response = await service.submitGuess({
+    inputText: 'Expired Guess',
+    matchId: 'match-timeout-default-realtime',
+    playerId: 'participant-1',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.status, 'rejected');
+  assert.equal(response.body.timeoutResult?.outcome, 'eliminated');
+});
+
 test('turn guess service rejects non-string guesses after normalization path executes', async () => {
   const clock = createFixedClock('2026-03-20T18:00:00.000Z');
   const service = createTurnGuessService({

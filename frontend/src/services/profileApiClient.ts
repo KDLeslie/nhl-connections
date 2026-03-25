@@ -35,11 +35,11 @@ export interface GuestProfileSummaryResult {
   autoRefreshEnabled: false;
   eloRating: number;
   kind: 'summary';
-  losses: 0;
+  losses: number;
   playerType: 'guest_user';
-  recentGames: [];
+  recentGames: RecentGameSummaryItem[];
   snapshotCapturedAt: string;
-  wins: 0;
+  wins: number;
 }
 
 export interface PartialProfileSummaryResult {

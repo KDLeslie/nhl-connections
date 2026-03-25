@@ -7,6 +7,7 @@ import {
   getPrivateLobbyState,
   joinPrivateLobby,
   leavePrivateLobby,
+  requestPrivateLobbyRematch,
   regeneratePrivateLobbyInvite,
   removePrivateLobbyParticipant,
   startPrivateLobbyMatch
@@ -344,6 +345,135 @@ describe('privateLobbyService', () => {
         sessionId: 'session-1'
       })
     ).rejects.toThrow(/unexpected private lobby start-match response/i);
+  });
+
+  it('maps rematch responses for authorized sessions and handles local-auth and unexpected failures', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            hostParticipantId: 'participant-host',
+            lobbyId: 'LOBBY123',
+            matchStartedAt: null,
+            ownerTransferred: true,
+            participants: [],
+            settings: {
+              matchTimerMinutes: 15,
+              maxPlayers: 4,
+              ruleVariants: ['captains_pick'],
+              turnTimerSeconds: 45
+            },
+            status: 'active',
+            visibility: 'private'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'LOBBY_NOT_READY',
+            message: 'Rematch is available once the current match has completed.',
+            retryable: false
+          }),
+          {
+            status: 409
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'unexpected rematch'
+          }),
+          {
+            status: 418
+          }
+        )
+      );
+
+    await expect(
+      requestPrivateLobbyRematch({
+        lobbyId: 'LOBBY123',
+        sessionContext: null
+      })
+    ).resolves.toEqual({
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before requesting a rematch.'
+    });
+
+    await expect(
+      requestPrivateLobbyRematch({
+        lobbyId: 'LOBBY 123/ABC',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'success',
+      lobby: {
+        hostParticipantId: 'participant-host',
+        lobbyId: 'LOBBY123',
+        matchStartedAt: null,
+        ownerTransferred: true,
+        participants: [],
+        settings: {
+          matchTimerMinutes: 15,
+          maxPlayers: 4,
+          ruleVariants: ['captains_pick'],
+          turnTimerSeconds: 45
+        },
+        status: 'active',
+        visibility: 'private'
+      },
+      ownerTransferred: true
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/lobbies/private/LOBBY%20123%2FABC/rematch', {
+      body: JSON.stringify({}),
+      headers: {
+        'content-type': 'application/json',
+        'x-session-id': 'session-1'
+      },
+      method: 'POST'
+    });
+
+    await expect(
+      requestPrivateLobbyRematch({
+        lobbyId: 'LOBBY123',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      errorCode: 'LOBBY_NOT_READY',
+      kind: 'error',
+      message: 'Rematch is available once the current match has completed.',
+      retryable: false
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/lobbies/private/LOBBY123/rematch', {
+      body: JSON.stringify({}),
+      headers: {
+        'content-type': 'application/json',
+        'x-guest-session-id': 'guest-1',
+        'x-player-role': 'guest_user'
+      },
+      method: 'POST'
+    });
+
+    await expect(
+      requestPrivateLobbyRematch({
+        lobbyId: 'LOBBY123',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected private lobby rematch response/i);
   });
 
   it('maps invite-link joins for registered and guest sessions', async () => {

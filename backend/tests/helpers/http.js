@@ -618,6 +618,55 @@ export async function postMatchSubmission(baseUrl, matchId, payload, headers = {
 }
 
 /**
+ * Resolve one authoritative turn-timeout outcome for the current or supplied turn.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ turnId?: string }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchTimeout(baseUrl, matchId, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/timeout`
+  });
+}
+
+/**
+ * Fetch one timeout result by match and optional turn id scope.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ turnId?: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchTimeout(baseUrl, matchId, query = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/timeout${createQueryString(query)}`
+  });
+}
+
+/**
+ * Fetch one authoritative timer resync snapshot for timeout drift recovery.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ turnId?: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchTimeoutResync(baseUrl, matchId, query = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/timeout/resync${createQueryString(query)}`
+  });
+}
+
+/**
  * Submit one UC-07 turn guess for the active turn timer.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

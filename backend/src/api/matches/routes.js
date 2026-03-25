@@ -1,6 +1,7 @@
 /* Purpose: Wire match submission, UC-07 turn-guess, and evidence endpoints into the backend match API. */
 import express from 'express';
 import { createChainRoutes } from '../chainRoutes.js';
+import { createTimeoutRoutes } from '../timeoutRoutes.js';
 import { createTurnRoutes } from '../routes/turnRoutes.js';
 
 /**
@@ -20,6 +21,10 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   spectatorChainEvidenceController: ReturnType<import('../spectatorChainEvidence.js').createSpectatorChainEvidenceController>,
  *   spectatorChainHttpController: ReturnType<import('../spectatorChainHttp.js').createSpectatorChainHttpController>,
  *   spectatorTurnStateController: ReturnType<import('../controllers/spectatorTurnStateController.js').createSpectatorTurnStateController>,
+ *   timeoutAuthz: ReturnType<import('../../middleware/timeoutAuthz.js').createTimeoutAuthz>,
+ *   timeoutRealtimeService: ReturnType<import('../../services/timeout/timeoutRealtimeService.js').createTimeoutRealtimeService>,
+ *   timeoutResolutionService: ReturnType<import('../../services/timeout/timeoutResolutionService.js').createTimeoutResolutionService>,
+ *   timerResyncService: ReturnType<import('../../services/timer/timerResyncService.js').createTimerResyncService>,
  *   turnGuessesController: ReturnType<import('../controllers/turnGuessesController.js').createTurnGuessesController>,
  *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
  *   turnSubmissionController: ReturnType<import('../controllers/turnSubmissionController.js').createTurnSubmissionController>
@@ -40,6 +45,10 @@ export function createMatchRouter({
   spectatorChainEvidenceController,
   spectatorChainHttpController,
   spectatorTurnStateController,
+  timeoutAuthz,
+  timeoutRealtimeService,
+  timeoutResolutionService,
+  timerResyncService,
   turnGuessesController,
   turnDisambiguateController,
   turnSubmissionController
@@ -56,6 +65,12 @@ export function createMatchRouter({
     turnGuessesController,
     turnDisambiguateController,
     turnSubmissionController
+  }));
+  router.use(createTimeoutRoutes({
+    timeoutAuthz,
+    timeoutRealtimeService,
+    timeoutResolutionService,
+    timerResyncService
   }));
   router.get(
     '/:matchId/submissions/:submissionId/evidence-reference',

@@ -41,7 +41,7 @@ function createLobbyRecord({ lobbyId = 'LOBBY-1', participants = [], status = 'o
   };
 }
 
-function createChatSendFixture() {
+function createChatSendFixture({ matchRuntimeService } = {}) {
   const clock = createFakeClock('2026-03-16T18:00:00.000Z');
   const lobbyRepository = createLobbyRepository();
   const participant = {
@@ -82,6 +82,7 @@ function createChatSendFixture() {
     chatRateLimiter,
     clock,
     lobbyChatRealtimePublisher,
+    matchRuntimeService,
     lobbyRepository
   });
 
@@ -715,6 +716,32 @@ test('chat send service reuses locked streams and clears expired lobby history d
     []
   );
   assert.equal(expiredFixture.chatHistoryService.getStream('LOBBY-1').status, 'ended');
+});
+
+test('chat send service reactivates locked streams when the authoritative match is completed', () => {
+  const fixture = createChatSendFixture({
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          status: 'completed'
+        };
+      }
+    }
+  });
+  fixture.chatHistoryService.lockLobby({
+    lobbyId: 'LOBBY-1'
+  });
+  fixture.lobbyRepository.updateLobby('LOBBY-1', (lobby) => ({
+    ...lobby,
+    matchStartedAt: '2026-03-16T18:05:00.000Z'
+  }));
+
+  fixture.chatSendService.getHistory({
+    lobbyId: 'LOBBY-1',
+    participant: fixture.participant
+  });
+
+  assert.equal(fixture.chatHistoryService.getStream('LOBBY-1').status, 'active');
 });
 
 test('chat send service reports missing participants and rethrows unexpected history failures', () => {

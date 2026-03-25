@@ -27,6 +27,7 @@ function getSenderDisplayName(participant) {
  *   chatRateLimiter: ReturnType<import('./chatRateLimiter.js').createChatRateLimiter>,
  *   clock?: { now: () => Date },
  *   lobbyChatRealtimePublisher?: ReturnType<import('../../realtime/lobby/index.js').createLobbyChatRealtimePublisher>,
+ *   matchRuntimeService?: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   lobbyRepository: ReturnType<import('../../services/lobbyRepository.js').createLobbyRepository>
  * }} options
  */
@@ -40,6 +41,11 @@ export function createChatSendService({
   chatRateLimiter,
   clock = { now: () => new Date() },
   lobbyChatRealtimePublisher = null,
+  matchRuntimeService = {
+    getMatch() {
+      return null;
+    }
+  },
   lobbyRepository
 }) {
   function ensureLobbyParticipant({ lobbyId, participant }) {
@@ -107,18 +113,34 @@ export function createChatSendService({
     return lockedStream;
   }
 
-  function syncStreamState(lobby) {
-    if (lobby.matchStartedAt) {
-      return lockLobbyChat(lobby.lobbyId);
+  function unlockLobbyChat(lobbyId) {
+    const stream = chatHistoryService.getStream(lobbyId);
+    if (stream.status !== CHAT_STREAM_STATUS.LOCKED) {
+      return stream;
     }
 
+    return chatHistoryService.activateLobby({
+      lobbyId
+    });
+  }
+
+  function syncStreamState(lobby) {
     if (lobby.status === 'expired') {
       return chatHistoryService.clearLobby({
         lobbyId: lobby.lobbyId
       });
     }
 
-    return chatHistoryService.getStream(lobby.lobbyId);
+    if (lobby.matchStartedAt) {
+      const runtimeMatch = matchRuntimeService.getMatch(lobby.lobbyId);
+      if (runtimeMatch?.status === 'completed') {
+        return unlockLobbyChat(lobby.lobbyId);
+      }
+
+      return lockLobbyChat(lobby.lobbyId);
+    }
+
+    return unlockLobbyChat(lobby.lobbyId);
   }
 
   function assertChatEnabled(policy) {

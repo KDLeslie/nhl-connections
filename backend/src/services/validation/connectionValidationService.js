@@ -101,6 +101,9 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  *     publishTurnState: ({ matchId: string, payload: Record<string, unknown> }) => unknown,
  *     publishValidationResult: ({ matchId: string, payload: Record<string, unknown> }) => unknown
  *   },
+ *   timeoutRealtimeService?: ReturnType<import('../timeout/timeoutRealtimeService.js').createTimeoutRealtimeService>,
+ *   timeoutResolutionService?: ReturnType<import('../timeout/timeoutResolutionService.js').createTimeoutResolutionService>,
+ *   timerService?: ReturnType<import('../timer/timerService.js').createTimerService>,
  *   validationEvidenceService: ReturnType<import('./validationEvidenceService.js').createValidationEvidenceService>,
  *   validationLatencyMetricsService: ReturnType<import('./validationLatencyMetricsService.js').createValidationLatencyMetricsService>
  * }} options
@@ -200,6 +203,31 @@ export function createConnectionValidationService({
     publishTurnPause() {},
     publishTurnState() {},
     publishValidationResult() {}
+  },
+  timeoutRealtimeService = {
+    publishResolved() {
+      return null;
+    }
+  },
+  timeoutResolutionService = {
+    resolveTimeout() {
+      return null;
+    }
+  },
+  timerService = {
+    ensureTimer({ matchId, turnId }) {
+      const serverTimestamp = clock.now().toISOString();
+      return {
+        expiresAt: serverTimestamp,
+        matchId,
+        remainingMs: 0,
+        serverTimestamp,
+        turnId
+      };
+    },
+    isSubmissionBeforeExpiry() {
+      return true;
+    }
   },
   validationEvidenceService,
   validationLatencyMetricsService
@@ -775,6 +803,32 @@ export function createConnectionValidationService({
       });
       const receivedAt = clock.now().toISOString();
       const inputValidation = turnInputService.validateSubmittedPlayerText(submittedPlayerText);
+      const timerState = timerService.ensureTimer({
+        matchId,
+        turnId
+      });
+
+      if (!timerService.isSubmissionBeforeExpiry({
+        expiresAt: timerState.expiresAt,
+        serverTimestamp: receivedAt
+      })) {
+        const timeoutResolution = timeoutResolutionService.resolveTimeout({
+          matchId,
+          turnId
+        });
+        if (timeoutResolution?.timeoutResult && timeoutResolution.wasDuplicate !== true) {
+          timeoutRealtimeService.publishResolved(timeoutResolution.timeoutResult);
+        }
+
+        return {
+          body: {
+            message: 'Submission received after timeout expiry.',
+            timeoutResult: timeoutResolution?.timeoutResult ?? null,
+            validationStatus: 'timeout'
+          },
+          status: 409
+        };
+      }
 
       matchRuntimeService.registerSubmission({
         matchId,

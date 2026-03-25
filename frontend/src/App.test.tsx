@@ -310,6 +310,16 @@ vi.mock('./pages/CompetitiveLeaderboardPage', () => ({
   }
 }));
 
+vi.mock('./pages/ProfilePage', () => ({
+  ProfilePage() {
+    return (
+      <section data-testid="profile-page">
+        <h1>Profile Page</h1>
+      </section>
+    );
+  }
+}));
+
 vi.mock('./pages/RankedQueuePage', () => ({
   RankedQueuePage({
     sessionContext
@@ -383,6 +393,7 @@ describe('App', () => {
     expect(screen.getAllByRole('button', { name: /^login$/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: /^register$/i }).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /^leaderboard$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^profile$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^friends$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^chats$/i })).toBeInTheDocument();
   });
@@ -481,6 +492,9 @@ describe('App', () => {
 
   it('navigates corner tabs and returns home from page toolbar', () => {
     render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^profile$/i }));
+    expect(screen.getByTestId('profile-page')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^leaderboard$/i }));
     expect(screen.getByTestId('leaderboard-page')).toBeInTheDocument();

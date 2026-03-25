@@ -1439,6 +1439,34 @@ test('match runtime and validation service cover replay, forbidden, not-found, a
       error.message.includes('no longer current') &&
       error.details.expectedTurnId === 'turn-1'
   );
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    eliminatedParticipantIds: ['participant-1'],
+    matchId: 'match-runtime-eliminated',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      },
+      {
+        accountId: 'account-2',
+        participantId: 'participant-2',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  assert.throws(
+    () =>
+      runtime.assertSubmissionContext({
+        matchId: 'match-runtime-eliminated',
+        participantId: 'participant-1',
+        turnId: 'turn-1'
+      }),
+    (error) => error instanceof ApiError && error.errorCode === 'participant_eliminated'
+  );
   assert.throws(
     () =>
       runtime.authorizeParticipantActor({
@@ -2323,4 +2351,65 @@ test('validation service default disambiguation resolver handles missing and mat
   });
   assert.equal(missingDisambiguationPayloadResponse.status, 422);
   assert.equal(missingDisambiguationPayloadResponse.body.validationStatus, 'rejected');
+});
+
+test('match runtime rejects blocked-ambiguity transitions to disallowed outcomes', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-runtime-disallowed-transition',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  runtime.registerSubmission({
+    matchId: 'match-runtime-disallowed-transition',
+    participantId: 'participant-1',
+    submissionId: 'submission-disallowed-transition',
+    submittedPlayerText: 'John Smith',
+    turnId: 'turn-1'
+  });
+  runtime.finalizeSubmission({
+    eventPayload: {
+      submissionId: 'submission-disallowed-transition',
+      validationStatus: 'ambiguous'
+    },
+    matchId: 'match-runtime-disallowed-transition',
+    outcome: 'blocked_ambiguous_identity',
+    response: {
+      body: {
+        submissionId: 'submission-disallowed-transition',
+        validationStatus: 'ambiguous'
+      },
+      status: 200
+    },
+    submissionId: 'submission-disallowed-transition'
+  });
+
+  assert.throws(
+    () =>
+      runtime.finalizeSubmission({
+        eventPayload: null,
+        matchId: 'match-runtime-disallowed-transition',
+        outcome: 'timeout',
+        response: {
+          body: {
+            submissionId: 'submission-disallowed-transition',
+            validationStatus: 'timeout'
+          },
+          status: 409
+        },
+        submissionId: 'submission-disallowed-transition'
+      }),
+    /contradictory/u
+  );
 });

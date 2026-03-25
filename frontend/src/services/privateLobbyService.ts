@@ -58,6 +58,13 @@ function buildStartMatchEndpoint(lobbyId: string) {
   );
 }
 
+function buildRematchEndpoint(lobbyId: string) {
+  return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.rematch.replace(
+    ':lobbyId',
+    encodeURIComponent(lobbyId)
+  );
+}
+
 function buildLeaveEndpoint(lobbyId: string, participantId: string) {
   return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.leaveParticipant
     .replace(':lobbyId', encodeURIComponent(lobbyId))
@@ -184,6 +191,49 @@ export async function startPrivateLobbyMatch({
   }
 
   throw new Error('Unexpected private lobby start-match response received from the server.');
+}
+
+/**
+ * Request a rematch reset for a completed private lobby match.
+ */
+export async function requestPrivateLobbyRematch({
+  lobbyId,
+  sessionContext
+}: {
+  lobbyId: string;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<
+  | PrivateLobbyErrorResult
+  | { kind: 'success'; lobby: PrivateLobbySummary; ownerTransferred: boolean }
+> {
+  if (!sessionContext) {
+    return {
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before requesting a rematch.'
+    };
+  }
+
+  const response = await postJson<PrivateLobbySummary & { ownerTransferred?: boolean } | PrivateLobbyErrorPayload>(
+    buildRematchEndpoint(lobbyId),
+    {},
+    createJoinHeaders(sessionContext)
+  );
+
+  if (response.status === 200) {
+    return {
+      kind: 'success',
+      lobby: response.data as PrivateLobbySummary,
+      ownerTransferred: Boolean((response.data as { ownerTransferred?: boolean }).ownerTransferred)
+    };
+  }
+
+  const error = mapError(response.status, response.data as PrivateLobbyErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected private lobby rematch response received from the server.');
 }
 
 /**

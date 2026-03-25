@@ -10,10 +10,38 @@ import {
  * Create the profile summary service.
  * @param {{
  *   clock: { now: () => Date },
+ *   guestSessionModel?: ReturnType<import('../models/guest/guestSessionModel.js').createGuestSessionModel>,
  *   profileDataAccessService: ReturnType<import('./profileDataAccessService.js').createProfileDataAccessService>
  * }} options
  */
-export function createProfileSummaryService({ clock, profileDataAccessService }) {
+export function createProfileSummaryService({
+  clock,
+  guestSessionModel = {
+    findById() {
+      return null;
+    }
+  },
+  profileDataAccessService
+}) {
+  function toNonNegativeInteger(value, fallback) {
+    return Number.isInteger(value) && value >= 0 ? value : fallback;
+  }
+
+  function readGuestCompetitiveProfile(guestSessionId) {
+    const session = guestSessionModel.findById(guestSessionId);
+    const sessionProfile = session?.playerState?.sessionCompetitiveProfile;
+
+    return {
+      eloRating:
+        typeof sessionProfile?.eloRating === 'number' && Number.isFinite(sessionProfile.eloRating)
+          ? sessionProfile.eloRating
+          : undefined,
+      losses: toNonNegativeInteger(sessionProfile?.losses, undefined),
+      recentGames: Array.isArray(sessionProfile?.recentGames) ? sessionProfile.recentGames : undefined,
+      wins: toNonNegativeInteger(sessionProfile?.wins, undefined)
+    };
+  }
+
   return {
     getFullHistory(sessionContext) {
       const history = profileDataAccessService.loadFullHistory(sessionContext.accountId);
@@ -21,10 +49,15 @@ export function createProfileSummaryService({ clock, profileDataAccessService })
     },
     getSummary(sessionContext) {
       if (sessionContext.playerType === 'guest_user') {
+        const guestProfile = readGuestCompetitiveProfile(sessionContext.guestSessionId);
         return {
           status: 'complete',
           summary: createGuestSummarySnapshot({
-            snapshotCapturedAt: clock.now().toISOString()
+            eloRating: guestProfile.eloRating,
+            losses: guestProfile.losses,
+            recentGames: guestProfile.recentGames,
+            snapshotCapturedAt: clock.now().toISOString(),
+            wins: guestProfile.wins
           })
         };
       }

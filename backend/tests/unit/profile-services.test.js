@@ -190,6 +190,31 @@ test('profile summary service maps guest, complete, partial, and failed branches
     clock: {
       now: () => new Date('2026-03-14T12:00:00.000Z')
     },
+    guestSessionModel: {
+      findById(guestSessionId) {
+        if (guestSessionId !== 'guest-1') {
+          return null;
+        }
+
+        return {
+          playerState: {
+            sessionCompetitiveProfile: {
+              eloRating: 1042,
+              losses: 2,
+              recentGames: [
+                {
+                  gameId: 'guest-game-1',
+                  opponentLabel: 'Rival',
+                  outcome: 'win',
+                  playedAt: '2026-03-14T11:00:00.000Z'
+                }
+              ],
+              wins: 3
+            }
+          }
+        };
+      }
+    },
     profileDataAccessService: {
       loadFullHistory(accountId) {
         return {
@@ -215,7 +240,15 @@ test('profile summary service maps guest, complete, partial, and failed branches
     }
   });
 
-  assert.equal(service.getSummary({ playerType: 'guest_user' }).summary.playerType, 'guest_user');
+  const guestSummary = service.getSummary({
+    guestSessionId: 'guest-1',
+    playerType: 'guest_user'
+  }).summary;
+  assert.equal(guestSummary.playerType, 'guest_user');
+  assert.equal(guestSummary.eloRating, 1042);
+  assert.equal(guestSummary.wins, 3);
+  assert.equal(guestSummary.losses, 2);
+  assert.equal(guestSummary.recentGames.length, 1);
   assert.equal(service.getSummary({ accountId: 'account-1', playerType: 'registered_user' }).status, 'complete');
   assert.equal(service.getFullHistory({ accountId: 'account-1', playerType: 'registered_user' }).accountId, 'account-1');
 

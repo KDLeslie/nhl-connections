@@ -53,6 +53,11 @@ describe('App coverage guards', () => {
         return <section>Leaderboard Page</section>;
       }
     }));
+    vi.doMock('./pages/ProfilePage', () => ({
+      ProfilePage() {
+        return <section>Profile Page</section>;
+      }
+    }));
     vi.doMock('./components/friends/FriendsPanel', () => ({
       FriendsPanel() {
         return <section>Friends Page</section>;
