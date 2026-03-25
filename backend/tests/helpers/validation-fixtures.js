@@ -30,13 +30,20 @@ export function guestMatchHeaders({ guestSessionId, participantId }) {
  *   activeTurnParticipantId?: string,
  *   chainPlayerIds?: string[],
  *   currentPlayerId?: string,
+ *   guestParticipationAllowed?: boolean,
  *   matchId?: string,
+ *   matchMode?: 'ranked' | 'non_ranked',
+ *   phase?: 'in_match' | 'pre_match',
  *   participants: Array<{
  *     accountId?: string,
+ *     displayName?: string,
  *     guestSessionId?: string,
  *     participantId: string,
+ *     playerLabel?: string,
  *     role: string
  *   }>,
+ *   privacyRestricted?: boolean,
+ *   status?: string,
  *   turnId?: string,
  *   turnSequence?: number
  * }} options
@@ -47,8 +54,13 @@ export function seedValidationMatch(context, options) {
       options.activeTurnParticipantId ?? options.participants[0]?.participantId ?? null,
     chainPlayerIds: options.chainPlayerIds,
     currentPlayerId: options.currentPlayerId ?? '8478402',
+    guestParticipationAllowed: options.guestParticipationAllowed,
     matchId: options.matchId ?? 'match-uc35',
+    matchMode: options.matchMode,
+    phase: options.phase,
     participants: options.participants,
+    privacyRestricted: options.privacyRestricted,
+    status: options.status,
     turnId: options.turnId ?? 'turn-1',
     turnSequence: options.turnSequence ?? 1
   });

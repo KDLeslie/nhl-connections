@@ -39,6 +39,9 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  *     graphFailureModesByGameId?: Record<string, string>,
  *     graphLagBatchIds?: Record<string, boolean> | Set<string> | string[],
  *     initialLobbyConnectFailuresRemaining?: number,
+ *     matchParticipantRatingsRequestFailuresRemainingByMatchId?: Record<string, number>,
+ *     matchParticipantRatingsResponseDelayMsByMatchId?: Record<string, number>,
+ *     matchParticipantRatingsTemporarilyUnavailableParticipantIdsByMatchId?: Record<string, string[] | Set<string>>,
  *     initialGameStartFailuresRemaining?: number,
  *     lobbyIdSequence?: string[],
  *     publicLobbyLateJoinDenialsRemaining?: number,
@@ -70,6 +73,7 @@ export function createTestApp(options = {}) {
   const directMessagesContext = app.locals.directMessagesContext;
   const profileContext = app.locals.profileContext;
   const competitiveRatingContext = app.locals.competitiveRatingContext;
+  const matchParticipantRatingsContext = app.locals.matchParticipantRatingsContext;
   const rankedMatchmakingContext = app.locals.rankedMatchmakingContext;
   const competitiveLeaderboardContext = app.locals.competitiveLeaderboardContext;
   const spectateContext = app.locals.spectateContext;
@@ -106,6 +110,7 @@ export function createTestApp(options = {}) {
         services: datasetRefreshContext.services
       },
       competitiveRating: competitiveRatingContext,
+      matchParticipantRatings: matchParticipantRatingsContext,
       validation: validationContext,
       models: {
         ...authContext.models,

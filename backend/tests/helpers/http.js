@@ -311,6 +311,31 @@ export async function getCompetitiveLeaderboard(baseUrl, query = {}, headers = {
 }
 
 /**
+ * Retrieve one match-scoped participant-rating view for UC-27.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{
+ *   phase?: 'in_match' | 'pre_match',
+ *   source?: 'auto_retry' | 'manual_retry' | 'panel_open' | 'panel_refresh' | 'reconnect_reload' | 'roster_open'
+ * }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchParticipantRatings(baseUrl, matchId, query = {}, headers = {}) {
+  const phase = query.phase ?? 'in_match';
+  const source = query.source ?? 'panel_open';
+
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${encodeURIComponent(matchId)}/participants/ratings${createQueryString({
+      phase,
+      source
+    })}`
+  });
+}
+
+/**
  * Request the current friends list summary for a registered session.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, string>} headers

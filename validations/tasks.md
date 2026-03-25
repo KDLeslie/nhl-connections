@@ -662,6 +662,35 @@ So, there are no remaining invalid blocking dependencies in the UC-27 task seque
 - Files updated during remediation:
   - `specs/027-view-opponent-elo/tasks.md`
 
+### Implementation Evidence (2026-03-24)
+
+- Backend implementation completed the UC-27 match participant rating slice: match-scoped request and panel-state models, SQLite-backed participant rating repository behavior, visibility-policy evaluation, retry and reconnect orchestration, response mapping, and `GET /api/matches/{matchId}/participants/ratings` controller plus route wiring.
+- Frontend implementation completed the UC-27 roster and participant-panel slice: match participant rating API client, shared state store, `ParticipantRatingBadge`, `ParticipantRatingStatusNotice`, `PreMatchRoomPage`, and `MatchPage` wiring for loading, exact rating, provisional or unrated, `rating hidden`, temporary-unavailable, retry, and reconnect flows.
+- Requirement and acceptance coverage is traceable through the new automated suites:
+  - `AT-27-01`, `FR-001`, `FR-001a`, `FR-001b`, `FR-002`, `FR-003`, `FR-010`, `FR-012`, `FR-013`, and `FR-013a` are exercised by `tests/contract/match-participant-ratings/get-match-participant-ratings.us1.contract.test.js`, `tests/integration/match-participant-ratings/test_at27_01_ranked_exact_display.integration.test.js`, `tests/integration/match-participant-ratings/test_loading_state_and_stale_value_suppression.integration.test.js`, `tests/integration/match-participant-ratings/test_participant_identity_alignment.integration.test.js`, and the related page/component tests in `frontend/src/pages/` and `frontend/src/components/matchRoster/`.
+  - `AT-27-02`, `FR-004`, and `FR-016` are exercised by `tests/contract/match-participant-ratings/get-match-participant-ratings.us2.contract.test.js`, `tests/integration/match-participant-ratings/test_at27_02_provisional_unrated.integration.test.js`, and `tests/integration/match-participant-ratings/test_mixed_state_provisional_roster.integration.test.js`.
+  - `AT-27-03`, `FR-007`, `FR-007a`, `FR-008`, `FR-008a`, `FR-009`, `FR-014`, and `FR-015` are exercised by `tests/contract/match-participant-ratings/get-match-participant-ratings.us3.retry.contract.test.js`, `tests/integration/match-participant-ratings/test_at27_03_temporary_unavailable_retry.integration.test.js`, `tests/integration/match-participant-ratings/test_reconnect_reload_and_roster_change.integration.test.js`, and the related retry/reconnect notice, badge, and page tests in `frontend/src/components/matchRoster/` and `frontend/src/pages/`.
+  - `AT-27-04`, `FR-005`, and `FR-006` are exercised by `tests/contract/match-participant-ratings/get-match-participant-ratings.us3.restricted.contract.test.js`, `tests/integration/match-participant-ratings/test_at27_04_restricted_rating_hidden.integration.test.js`, and the related restricted-display badge, notice, and page tests in `frontend/src/components/matchRoster/` and `frontend/src/pages/`.
+- Targeted backend UC-27 coverage passed at 100% statements, branches, functions, and lines with:
+  - `cd backend && npx c8 --include='src/models/matchParticipantRatings/**' --include='src/services/matchParticipantRatings/**' --include='src/repositories/matchParticipantRatings/**' --include='src/api/matches/matchParticipantRatingsController.js' --include='src/api/matches/matchParticipantRatingsRoutes.js' --check-coverage --branches 100 --functions 100 --lines 100 --statements 100 node --test tests/unit/uc27-participant-ratings-models.test.js tests/unit/uc27-participant-ratings-services.test.js ../tests/contract/match-participant-ratings/*.test.js ../tests/integration/match-participant-ratings/*.test.js`
+
+### Automated Validation Evidence (2026-03-24)
+
+- `node --test backend/tests/unit/uc27-participant-ratings-models.test.js backend/tests/unit/uc27-participant-ratings-services.test.js` -> passed.
+- `node --test tests/contract/match-participant-ratings/*.test.js` -> passed for the 4 UC-27 contract files.
+- `node --test tests/integration/match-participant-ratings/*.test.js` -> passed for the 8 UC-27 integration files.
+- `npm run build` -> passed for backend and frontend workspaces.
+- `npm run lint` -> passed for the repository, including changed backend and frontend surfaces.
+- `npm run test -w frontend` -> passed with 113 test files and 492 tests.
+- `npm run coverage -w frontend` -> passed with 100% statements, branches, functions, and lines.
+- `npm run prepush` -> passed, including repository build, lint, backend 100% coverage, and frontend 100% coverage.
+- `npm run test -w backend -- <explicit UC-27 files>` was also rerun successfully, but the backend workspace `test` script always includes its full default suite globs before appended file arguments, so the authoritative UC-27 slice for T056 and T057 remains the focused `node --test tests/contract/match-participant-ratings/*.test.js` and `node --test tests/integration/match-participant-ratings/*.test.js` commands above.
+
+### Outstanding Manual Validation
+
+- `T053` remains open. Automated tests validate loading-state transitions, temporary-unavailable notices, retry scheduling, partial-success handling, and reconnect reload semantics, but the acceptance-scale timing populations required by `SC-001`, `SC-001a`, and `SC-004a` (100 ranked exact-display runs, 100 mixed-state pre-match or in-match runs, and 30 temporary-outage runs with measured latency thresholds) were not executed during this implementation session.
+- `T054` remains open. `SC-006` requires a moderated player-comprehension review with at least 20 players, and that human-run validation has not yet been performed.
+
 ## UC-28
 
 There was one real task-sequencing dependency issue in `specs/028-elo-matchmaking/tasks.md`, and it has been fixed.

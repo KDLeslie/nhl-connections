@@ -1,5 +1,6 @@
 /* Purpose: Wire match submission, UC-07 turn-guess, and evidence endpoints into the backend match API. */
 import express from 'express';
+import { createMatchParticipantRatingsRoutes } from './matchParticipantRatingsRoutes.js';
 import { createTurnRoutes } from '../routes/turnRoutes.js';
 
 /**
@@ -10,6 +11,7 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   connectionMetadataContextsApi: ReturnType<import('../connectionMetadataContextsApi.js').createConnectionMetadataContextsApi>,
  *   connectionMetadataHistoryApi: ReturnType<import('../connectionMetadataHistoryApi.js').createConnectionMetadataHistoryApi>,
  *   evidenceReferenceController: ReturnType<import('./evidenceReferenceController.js').createEvidenceReferenceController>,
+ *   matchParticipantRatingsController: ReturnType<import('./matchParticipantRatingsController.js').createMatchParticipantRatingsController>,
  *   requireSession: ReturnType<import('../middleware/requireSession.js').createRequireSession>,
  *   matchPlayerSearchController: ReturnType<import('../controllers/matchPlayerSearchController.js').createMatchPlayerSearchController>,
  *   matchSubmissionAuthGuard: ReturnType<import('../middleware/matchSubmissionAuthGuard.js').createMatchSubmissionAuthGuard>,
@@ -29,6 +31,7 @@ export function createMatchRouter({
   connectionMetadataContextsApi,
   connectionMetadataHistoryApi,
   evidenceReferenceController,
+  matchParticipantRatingsController,
   requireSession,
   matchPlayerSearchController,
   matchSubmissionAuthGuard,
@@ -49,6 +52,9 @@ export function createMatchRouter({
     turnGuessesController,
     turnDisambiguateController,
     turnSubmissionController
+  }));
+  router.use(createMatchParticipantRatingsRoutes({
+    matchParticipantRatingsController
   }));
   router.get(
     '/:matchId/submissions/:submissionId/evidence-reference',

@@ -1,0 +1,226 @@
+/* Purpose: Read current match-roster participant identities and persist UC-027 request, retry, and panel snapshots. */
+import { ApiError } from '../../api/error-handler.js';
+
+function cloneValue(value) {
+  return structuredClone(value);
+}
+
+function readMatchNotFound(matchId) {
+  return new ApiError({
+    errorCode: 'MATCH_PARTICIPANT_RATINGS_MATCH_NOT_FOUND',
+    message: `No current match roster exists for ${matchId}.`,
+    status: 404
+  });
+}
+
+function toGuestLabel(participant) {
+  if (
+    typeof participant?.guestSessionId === 'string' &&
+    participant.guestSessionId.trim().length > 0
+  ) {
+    return `Guest ${participant.guestSessionId.trim()}`;
+  }
+
+  return participant.participantId;
+}
+
+function toDisplayName({ participant, playerAccountModel }) {
+  if (typeof participant?.playerLabel === 'string' && participant.playerLabel.trim().length > 0) {
+    return participant.playerLabel.trim();
+  }
+
+  if (typeof participant?.displayName === 'string' && participant.displayName.trim().length > 0) {
+    return participant.displayName.trim();
+  }
+
+  if (typeof participant?.accountId === 'string' && participant.accountId.trim().length > 0) {
+    const account = playerAccountModel.findById(participant.accountId);
+    if (typeof account?.username === 'string' && account.username.trim().length > 0) {
+      return account.username.trim();
+    }
+  }
+
+  if (participant?.role === 'guest_user') {
+    return toGuestLabel(participant);
+  }
+
+  return participant.participantId;
+}
+
+function normalizeUnavailableParticipantIds(unavailableByMatchId, matchId) {
+  const rawValue = unavailableByMatchId?.[matchId];
+
+  if (rawValue instanceof Set) {
+    return new Set([...rawValue].map((entry) => String(entry)));
+  }
+
+  if (Array.isArray(rawValue)) {
+    return new Set(rawValue.map((entry) => String(entry)));
+  }
+
+  return new Set();
+}
+
+function sleep(milliseconds) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
+/**
+ * Create one match-participant-ratings repository.
+ * @param {{
+ *   clock: { now: () => Date },
+ *   matchRuntimeService: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService>,
+ *   playerAccountModel: ReturnType<import('../../models/player-account.js').createPlayerAccountModel>,
+ *   playerCompetitiveProfileModel: ReturnType<import('../../models/player-competitive-profile.js').createPlayerCompetitiveProfileModel>,
+ *   testControls?: {
+ *     matchParticipantRatingsRequestFailuresRemainingByMatchId?: Record<string, number>,
+ *     matchParticipantRatingsResponseDelayMsByMatchId?: Record<string, number>,
+ *     matchParticipantRatingsTemporarilyUnavailableParticipantIdsByMatchId?: Record<string, string[] | Set<string>>
+ *   }
+ * }} options
+ */
+export function createMatchParticipantRatingsRepository({
+  clock,
+  matchRuntimeService,
+  playerAccountModel,
+  playerCompetitiveProfileModel,
+  testControls = {}
+}) {
+  const requestsById = new Map();
+  const attemptsByRequestId = new Map();
+  const latestPanelStateByViewerKey = new Map();
+  const panelStatesByRequestId = new Map();
+  const retrySequenceByViewerKey = new Map();
+
+  async function applyConfiguredDelay(matchId) {
+    const delayMilliseconds = testControls.matchParticipantRatingsResponseDelayMsByMatchId?.[matchId];
+
+    if (typeof delayMilliseconds === 'number' && delayMilliseconds > 0) {
+      await sleep(delayMilliseconds);
+    }
+  }
+
+  function readMatchContext(matchId) {
+    const match = matchRuntimeService.getMatch(matchId);
+    if (!match) {
+      throw readMatchNotFound(matchId);
+    }
+
+    return match;
+  }
+
+  return {
+    async consumeConfiguredRequestFailure(matchId) {
+      await applyConfiguredDelay(matchId);
+
+      const failuresByMatchId = testControls.matchParticipantRatingsRequestFailuresRemainingByMatchId;
+      if (
+        failuresByMatchId &&
+        typeof failuresByMatchId[matchId] === 'number' &&
+        failuresByMatchId[matchId] > 0
+      ) {
+        failuresByMatchId[matchId] -= 1;
+        return {
+          reason: 'rating_service_unavailable'
+        };
+      }
+
+      return null;
+    },
+    getCurrentMatchContext(matchId) {
+      const match = readMatchContext(matchId);
+
+      return {
+        guestParticipationAllowed: match.guestParticipationAllowed !== false,
+        matchId: match.matchId,
+        matchMode: match.matchMode ?? 'ranked',
+        phase: match.phase ?? (match.status === 'active' ? 'in_match' : 'pre_match'),
+        privacyRestricted: Boolean(match.privacyRestricted),
+        status: match.status
+      };
+    },
+    getLatestPanelState(viewerKey) {
+      const panelState = latestPanelStateByViewerKey.get(viewerKey);
+      return panelState ? cloneValue(panelState) : null;
+    },
+    getRetrySequence(viewerKey) {
+      return retrySequenceByViewerKey.get(viewerKey) ?? 0;
+    },
+    listAttempts(requestId) {
+      return [...(attemptsByRequestId.get(requestId) ?? [])].map(cloneValue);
+    },
+    listPanelStates() {
+      return [...panelStatesByRequestId.values()].map(cloneValue);
+    },
+    listRequests() {
+      return [...requestsById.values()].map(cloneValue);
+    },
+    async listRosterParticipants(matchId) {
+      await applyConfiguredDelay(matchId);
+
+      const match = readMatchContext(matchId);
+      return (match.participants ?? []).map((participant) => ({
+        accountId: participant.accountId ?? null,
+        displayName: toDisplayName({
+          participant,
+          playerAccountModel
+        }),
+        guestSessionId: participant.guestSessionId ?? null,
+        isConnected: participant.isConnected !== false,
+        participantId: participant.participantId,
+        role: participant.role
+      }));
+    },
+    loadRatingRecord(accountId) {
+      if (typeof accountId !== 'string' || accountId.trim().length === 0) {
+        return null;
+      }
+
+      const profile = playerCompetitiveProfileModel.findByAccountId(accountId);
+      return profile
+        ? {
+            accountId,
+            eloRating: Number(profile.eloRating),
+            initializedAt: profile.initializedAt
+          }
+        : null;
+    },
+    normalizeViewerKey({ matchId, participantId }) {
+      return `${matchId}::${participantId}`;
+    },
+    resetRetrySequence(viewerKey) {
+      retrySequenceByViewerKey.delete(viewerKey);
+    },
+    saveAttempt(attempt) {
+      const existingAttempts = attemptsByRequestId.get(attempt.requestId) ?? [];
+      existingAttempts.push(cloneValue(attempt));
+      attemptsByRequestId.set(attempt.requestId, existingAttempts);
+      return cloneValue(attempt);
+    },
+    savePanelState({ panelState, viewerKey }) {
+      const clonedPanelState = cloneValue(panelState);
+      latestPanelStateByViewerKey.set(viewerKey, clonedPanelState);
+      panelStatesByRequestId.set(panelState.requestId, clonedPanelState);
+      return cloneValue(clonedPanelState);
+    },
+    saveRequest(requestRecord) {
+      requestsById.set(requestRecord.requestId, cloneValue(requestRecord));
+      return cloneValue(requestRecord);
+    },
+    setRetrySequence(viewerKey, nextSequence) {
+      retrySequenceByViewerKey.set(viewerKey, nextSequence);
+      return nextSequence;
+    },
+    getTemporarilyUnavailableParticipantIds(matchId) {
+      return normalizeUnavailableParticipantIds(
+        testControls.matchParticipantRatingsTemporarilyUnavailableParticipantIdsByMatchId,
+        matchId
+      );
+    },
+    getTimestamp() {
+      return clock.now().toISOString();
+    }
+  };
+}

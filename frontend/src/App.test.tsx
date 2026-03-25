@@ -3,18 +3,20 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const { logoutPlayerMock, retryGuestSessionStartMock, startGuestSessionMock } = vi.hoisted(() => ({
-  logoutPlayerMock: vi.fn().mockResolvedValue(undefined),
-  retryGuestSessionStartMock: vi.fn(),
-  startGuestSessionMock: vi.fn().mockResolvedValue({
+const { joinMatchMock, logoutPlayerMock, retryGuestSessionStartMock, startGuestSessionMock } =
+  vi.hoisted(() => ({
+    joinMatchMock: vi.fn(),
+    logoutPlayerMock: vi.fn().mockResolvedValue(undefined),
+    retryGuestSessionStartMock: vi.fn(),
+    startGuestSessionMock: vi.fn().mockResolvedValue({
     gameSessionId: 'game-guest-1',
     gameStatus: 'active',
     guestSessionId: 'guest-auto-1',
     kind: 'success',
     modeAccess: ['private_lobby'],
     role: 'guest_user'
-  })
-}));
+    })
+  }));
 
 vi.mock('./services/authClient', () => ({
   logoutPlayer: (...args: unknown[]) => logoutPlayerMock(...args)
@@ -26,12 +28,41 @@ vi.mock('./services/guest/guestSessionApiClient', () => ({
 }));
 
 vi.mock('./services/matchJoin', () => ({
-  joinMatch: vi.fn()
+  joinMatch: (...args: unknown[]) => joinMatchMock(...args)
 }));
 
 vi.mock('./components/TurnSubmissionPanel/TurnSubmissionPanel', () => ({
   TurnSubmissionPanel() {
     return <section data-testid="turn-submission-panel">Turn Submission Panel</section>;
+  }
+}));
+
+vi.mock('./pages/MatchPage', () => ({
+  MatchPage({
+    displayMode,
+    matchId,
+    participantSessionContext
+  }: {
+    displayMode?: string;
+    matchId?: string;
+    participantSessionContext?:
+      | {
+          guestSessionId?: string;
+          participantId: string;
+          playerType: 'guest_user' | 'registered_user';
+          sessionId?: string;
+        }
+      | null;
+  }) {
+    return (
+      <section data-testid="match-page-panel">
+        <p data-testid="match-page-display-mode">{displayMode ?? 'full'}</p>
+        <p data-testid="match-page-match-id">{matchId ?? 'none'}</p>
+        <p data-testid="match-page-participant-context">
+          {participantSessionContext ? JSON.stringify(participantSessionContext) : 'none'}
+        </p>
+      </section>
+    );
   }
 }));
 
@@ -268,9 +299,11 @@ vi.mock('./pages/LobbyPage', () => ({
 vi.mock('./pages/PrivateLobbyInvitePage', () => ({
   PrivateLobbyInvitePage({
     inviteCode,
+    onJoinMatch,
     sessionContext
   }: {
     inviteCode: string;
+    onJoinMatch?: (inviteCode: string) => void | Promise<void>;
     sessionContext?:
       | {
           guestSessionId: string;
@@ -289,6 +322,14 @@ vi.mock('./pages/PrivateLobbyInvitePage', () => ({
         <p data-testid="private-invite-context">
           {sessionContext ? JSON.stringify(sessionContext) : 'none'}
         </p>
+        <button
+          onClick={() => {
+            void onJoinMatch?.(inviteCode);
+          }}
+          type="button"
+        >
+          Join Private Match
+        </button>
       </section>
     );
   }
@@ -354,6 +395,7 @@ import { App } from './App';
 
 describe('App', () => {
   afterEach(() => {
+    joinMatchMock.mockReset();
     logoutPlayerMock.mockClear();
     retryGuestSessionStartMock.mockReset();
     startGuestSessionMock.mockReset();
@@ -514,6 +556,60 @@ describe('App', () => {
     expect(screen.getByTestId('active-public-match-shell')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /active public match/i })).toBeInTheDocument();
     expect(screen.getByTestId('turn-submission-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('match-page-display-mode')).toHaveTextContent(
+      'participant_panel_only'
+    );
+    expect(screen.getByTestId('match-page-match-id')).toHaveTextContent('PUBLIC-1');
+  });
+
+  it('shows the active private match gameplay shell with the participant rating panel after a private join succeeds', async () => {
+    joinMatchMock.mockResolvedValue({
+      currentPlayerId: 'participant-private-1',
+      matchId: 'PRIVATE-MATCH-1',
+      matchStatus: 'active',
+      playerSlotId: 'participant-private-1',
+      status: 'accepted',
+      turnId: 'turn-private-1'
+    });
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/join with private code/i), {
+      target: {
+        value: 'INVITE777'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^join$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('private-invite-context')).toHaveTextContent(
+        '"playerType":"guest_user"'
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /join private match/i }));
+
+    await waitFor(() => {
+      expect(joinMatchMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lobbyCode: 'INVITE777',
+          matchType: 'private'
+        })
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('active-private-match-shell')).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('heading', { level: 2, name: /active private match/i })).toBeInTheDocument();
+    expect(screen.getByTestId('turn-submission-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('match-page-display-mode')).toHaveTextContent(
+      'participant_panel_only'
+    );
+    expect(screen.getByTestId('match-page-match-id')).toHaveTextContent('PRIVATE-MATCH-1');
+    expect(screen.getByTestId('match-page-participant-context')).toHaveTextContent(
+      '"participantId":"participant-private-1"'
+    );
   });
 
   it('renders the ranked queue route from browser location', () => {
