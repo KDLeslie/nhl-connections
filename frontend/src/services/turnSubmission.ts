@@ -73,10 +73,28 @@ export interface UnavailableTurnSubmissionResult {
   validationStatus: 'validation_unavailable';
 }
 
+export interface RateLimitedTurnSubmissionResult {
+  kind: 'rate_limited';
+  rateLimit: {
+    cooldownSeconds: number;
+    currentCount: number;
+    limit: number;
+    retryAfterSeconds: number;
+    scope: string;
+    windowSeconds: number;
+  };
+  retryAfterSeconds: number;
+  stateChanged: false;
+  submissionId: string;
+  turnAdvanced: false;
+  validationStatus: 'rate_limited';
+}
+
 export type TurnSubmissionResult =
   | AcceptedTurnSubmissionResult
   | AmbiguousTurnSubmissionResult
   | RejectedTurnSubmissionResult
+  | RateLimitedTurnSubmissionResult
   | UnavailableTurnSubmissionResult;
 
 function mapRejectedResponse(data: Record<string, unknown>): RejectedTurnSubmissionResult {
@@ -192,6 +210,32 @@ function mapTurnSubmissionResponse(
       ...(data as UnavailableTurnSubmissionResult),
       kind: 'validation_unavailable',
       validationStatus: 'validation_unavailable'
+    };
+  }
+
+  if (status === 429) {
+    const payload = data as Partial<RateLimitedTurnSubmissionResult> & {
+      retryAfterSeconds?: number;
+      rateLimit?: Partial<RateLimitedTurnSubmissionResult['rateLimit']>;
+      submissionId?: string;
+    };
+
+    return {
+      kind: 'rate_limited',
+      rateLimit: {
+        cooldownSeconds: payload.rateLimit?.cooldownSeconds ?? 15,
+        currentCount: payload.rateLimit?.currentCount ?? 0,
+        limit: payload.rateLimit?.limit ?? 5,
+        retryAfterSeconds:
+          payload.rateLimit?.retryAfterSeconds ?? payload.retryAfterSeconds ?? 0,
+        scope: payload.rateLimit?.scope ?? 'participant_match',
+        windowSeconds: payload.rateLimit?.windowSeconds ?? 10
+      },
+      retryAfterSeconds: payload.retryAfterSeconds ?? payload.rateLimit?.retryAfterSeconds ?? 0,
+      stateChanged: false,
+      submissionId: payload.submissionId ?? 'submission-unavailable',
+      turnAdvanced: false,
+      validationStatus: 'rate_limited'
     };
   }
 

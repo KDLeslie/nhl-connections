@@ -4,7 +4,12 @@ export interface TurnValidationRealtimeEvent {
   eventType: 'submission_validation_result';
   payload: {
     submissionId: string;
-    validationStatus: 'accepted' | 'ambiguous' | 'rejected' | 'validation_unavailable';
+    validationStatus:
+      | 'accepted'
+      | 'ambiguous'
+      | 'rate_limited'
+      | 'rejected'
+      | 'validation_unavailable';
   };
 }
 

@@ -1172,6 +1172,11 @@ export function createApp(options = {}) {
     timeoutResolutionService
   });
   const rateLimitService = createRateLimitService();
+  const validationSubmissionRateLimitService = createRateLimitService({
+    cooldownMilliseconds: 15_000,
+    maxSubmissionsPerWindow: 5,
+    windowMilliseconds: 10_000
+  });
   const validationFeedbackService = createValidationFeedbackService();
   const teammateValidationService = createTeammateValidationService({
     nhlEvidenceLookupService
@@ -1263,8 +1268,10 @@ export function createApp(options = {}) {
     connectionValidationPublisher,
     matchRuntimeService,
     nhlEvidenceLookupService,
+    observabilityLogger: turnSubmissionLogger,
     playerIdentityResolutionService,
     spectatorChainUpdatePublisher,
+    submissionRateLimitService: validationSubmissionRateLimitService,
     teammateValidationService,
     turnAvailabilityService,
     turnChannel,
@@ -1862,6 +1869,7 @@ export function createApp(options = {}) {
       nhlEvidenceLookupService,
       playerIdentityResolutionService,
       rateLimitService,
+      validationSubmissionRateLimitService,
       requireSession,
       timerResyncService,
       timerService,

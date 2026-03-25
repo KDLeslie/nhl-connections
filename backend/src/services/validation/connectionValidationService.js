@@ -4,6 +4,7 @@ import {
   TURN_NEXT_STEP_CLASS,
   TURN_REASON_CATEGORY,
   TURN_REASON_CODE,
+  createRateLimitedTurnResponse,
   createRejectedTurnResponse,
   createTurnValidationError,
   createUnavailableTurnResponse
@@ -66,6 +67,18 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
   };
 }
 
+function buildRateLimitedEvent({ participantId, rateLimit, submissionId }) {
+  return {
+    participantId,
+    rateLimit,
+    retryAfterSeconds: rateLimit.retryAfterSeconds,
+    stateChanged: false,
+    submissionId,
+    turnAdvanced: false,
+    validationStatus: 'rate_limited'
+  };
+}
+
 /**
  * Create the UC-35/UC-06 connection-validation orchestration service.
  * @param {{
@@ -84,6 +97,13 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  *   playerIdentityResolutionService: ReturnType<import('./playerIdentityResolutionService.js').createPlayerIdentityResolutionService>,
  *   spectatorChainUpdatePublisher?: { publishAcceptedUpdate: (options: { matchId: string }) => unknown },
  *   teammateValidationService?: { findTeammateEvidence: (options: { currentPlayerId: string, submittedCanonicalPlayerId: string }) => { qualifyingCandidates: Array<Record<string, unknown>> } },
+ *   submissionRateLimitService?: {
+ *     evaluateSubmission: (options: { matchId: string, playerId: string, serverTimestamp: string, turnId: string }) => {
+ *       allowed: boolean,
+ *       cooldownUntil: string | null,
+ *       state: { submissionCount: number } | null
+ *     }
+ *   },
  *   turnAvailabilityService?: {
  *     buildRetryContext: () => Record<string, unknown>,
  *     clearUnavailable: (matchId: string, occurredAt: string) => void,
@@ -104,6 +124,7 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  *   timeoutRealtimeService?: ReturnType<import('../timeout/timeoutRealtimeService.js').createTimeoutRealtimeService>,
  *   timeoutResolutionService?: ReturnType<import('../timeout/timeoutResolutionService.js').createTimeoutResolutionService>,
  *   timerService?: ReturnType<import('../timer/timerService.js').createTimerService>,
+ *   observabilityLogger?: { record: (event: Record<string, unknown>) => void },
  *   validationEvidenceService: ReturnType<import('./validationEvidenceService.js').createValidationEvidenceService>,
  *   validationLatencyMetricsService: ReturnType<import('./validationLatencyMetricsService.js').createValidationLatencyMetricsService>
  * }} options
@@ -149,6 +170,15 @@ export function createConnectionValidationService({
   spectatorChainUpdatePublisher = {
     publishAcceptedUpdate() {
       return null;
+    }
+  },
+  submissionRateLimitService = {
+    evaluateSubmission() {
+      return {
+        allowed: true,
+        cooldownUntil: null,
+        state: null
+      };
     }
   },
   teammateValidationService = {
@@ -206,6 +236,11 @@ export function createConnectionValidationService({
   },
   timeoutRealtimeService = {
     publishResolved() {
+      return null;
+    }
+  },
+  observabilityLogger = {
+    record() {
       return null;
     }
   },
@@ -434,6 +469,79 @@ export function createConnectionValidationService({
     });
   }
 
+  function rejectUnsupportedLeague({ canonicalPlayerId, matchId, participantId, submissionId }) {
+    const errors = [
+      createTurnValidationError({
+        canonicalPlayerId,
+        message: 'That relationship exists only outside the supported NHL validation scope.',
+        nextStep: 'Submit a different player whose overlap is in the supported NHL dataset.',
+        nextStepClass: TURN_NEXT_STEP_CLASS.CHOOSE_DIFFERENT_PLAYER,
+        reasonCategory: TURN_REASON_CATEGORY.INVALID_CONNECTION,
+        reasonCode: TURN_REASON_CODE.UNSUPPORTED_LEAGUE
+      })
+    ];
+    const response = createRejectedTurnResponse({
+      errors,
+      submissionId
+    });
+
+    return finalizeAndPublish({
+      eventPayload: buildRejectedEvent({
+        canonicalPlayerId,
+        errors,
+        participantId,
+        submissionId,
+        validationStatus: 'rejected'
+      }),
+      matchId,
+      outcome: 'rejected',
+      response,
+      submissionId
+    });
+  }
+
+  function rejectRateLimited({ matchId, participantId, rateLimitDecision, submissionId }) {
+    const retryAfterSeconds = Math.max(
+      0,
+      Math.ceil(
+        (Date.parse(rateLimitDecision.cooldownUntil ?? clock.now().toISOString()) -
+          clock.now().getTime()) /
+          1000
+      )
+    );
+    const rateLimit = {
+      cooldownSeconds: 15,
+      currentCount: rateLimitDecision.state?.submissionCount ?? 0,
+      limit: 5,
+      retryAfterSeconds,
+      scope: 'participant_match',
+      windowSeconds: 10
+    };
+    const response = createRateLimitedTurnResponse({
+      rateLimit,
+      submissionId
+    });
+
+    observabilityLogger.record({
+      blockedForMilliseconds: retryAfterSeconds * 1000,
+      eventType: 'turn_submission_rate_limited',
+      matchId,
+      occurredAt: clock.now().toISOString()
+    });
+
+    return finalizeAndPublish({
+      eventPayload: buildRateLimitedEvent({
+        participantId,
+        rateLimit,
+        submissionId
+      }),
+      matchId,
+      outcome: 'rejected',
+      response,
+      submissionId
+    });
+  }
+
   function acceptSubmission({
     canonicalPlayerId,
     lookupResult,
@@ -585,6 +693,15 @@ export function createConnectionValidationService({
       });
 
       if (lookupResult.qualifyingCandidates.length === 0) {
+        if ((lookupResult.unsupportedLeagueCandidates ?? []).length > 0) {
+          return rejectUnsupportedLeague({
+            canonicalPlayerId,
+            matchId,
+            participantId,
+            submissionId
+          });
+        }
+
         return rejectNoEvidence({
           canonicalPlayerId,
           matchId,
@@ -745,6 +862,20 @@ export function createConnectionValidationService({
         participantId,
         turnId: existingSubmission.turnId
       });
+      const rateLimitDecision = submissionRateLimitService.evaluateSubmission({
+        matchId,
+        playerId: participantId,
+        serverTimestamp: clock.now().toISOString(),
+        turnId: 'submission-validation'
+      });
+      if (!rateLimitDecision.allowed) {
+        return rejectRateLimited({
+          matchId,
+          participantId,
+          rateLimitDecision,
+          submissionId
+        });
+      }
       const selectedCandidate = turnInputService.resolveCandidateFromDisambiguation({
         candidateId,
         disambiguation: existingSubmission.response?.body?.disambiguation
@@ -802,6 +933,12 @@ export function createConnectionValidationService({
         turnId
       });
       const receivedAt = clock.now().toISOString();
+      const rateLimitDecision = submissionRateLimitService.evaluateSubmission({
+        matchId,
+        playerId: participantId,
+        serverTimestamp: receivedAt,
+        turnId: 'submission-validation'
+      });
       const inputValidation = turnInputService.validateSubmittedPlayerText(submittedPlayerText);
       const timerState = timerService.ensureTimer({
         matchId,
@@ -838,6 +975,15 @@ export function createConnectionValidationService({
         submittedPlayerText: inputValidation.normalizedText,
         turnId
       });
+
+      if (!rateLimitDecision.allowed) {
+        return rejectRateLimited({
+          matchId,
+          participantId,
+          rateLimitDecision,
+          submissionId
+        });
+      }
 
       if (!inputValidation.isValid) {
         const response = createRejectedTurnResponse({

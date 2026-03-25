@@ -12,7 +12,9 @@ export const TURN_REASON_CODE = Object.freeze({
   DUPLICATE_PLAYER_IN_CHAIN: 'duplicate_player_in_chain',
   INVALID_SUBMITTED_PLAYER_TEXT: 'invalid_submitted_player_text',
   NO_QUALIFYING_TEAMMATE_OVERLAP: 'no_qualifying_teammate_overlap',
-  NHL_VALIDATION_TEMPORARILY_UNAVAILABLE: 'nhl_validation_temporarily_unavailable'
+  NHL_VALIDATION_TEMPORARILY_UNAVAILABLE: 'nhl_validation_temporarily_unavailable',
+  RATE_LIMITED: 'rate_limited',
+  UNSUPPORTED_LEAGUE: 'unsupported_league'
 });
 
 export const TURN_NEXT_STEP_CLASS = Object.freeze({
@@ -109,5 +111,34 @@ export function createUnavailableTurnResponse({ retryContext, submissionId }) {
       validationStatus: 'validation_unavailable'
     },
     status: 503
+  };
+}
+
+/**
+ * Build the shared rate-limited response envelope.
+ * @param {{
+ *   rateLimit: {
+ *     cooldownSeconds: number,
+ *     currentCount: number,
+ *     limit: number,
+ *     retryAfterSeconds: number,
+ *     scope: string,
+ *     windowSeconds: number
+ *   },
+ *   submissionId: string
+ * }} input
+ */
+export function createRateLimitedTurnResponse({ rateLimit, submissionId }) {
+  return {
+    body: {
+      rateLimit,
+      retryAfterSeconds: rateLimit.retryAfterSeconds,
+      stateChanged: false,
+      submissionId,
+      timerBehavior: 'running_unchanged',
+      turnAdvanced: false,
+      validationStatus: 'rate_limited'
+    },
+    status: 429
   };
 }

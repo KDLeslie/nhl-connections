@@ -8,8 +8,14 @@ function createPairKey(playerAId, playerBId) {
 
 function normalizeCandidate(candidate, pairKey, index) {
   const gameType = candidate.supportingGameType;
+  const supportingLeague =
+    typeof candidate.supportingLeague === 'string' ? candidate.supportingLeague.trim().toLowerCase() : null;
+  const unsupportedLeague =
+    candidate.unsupportedLeague === true || (supportingLeague !== null && supportingLeague !== 'nhl');
   const qualifies =
-    candidate.qualifies ??
+    (unsupportedLeague
+      ? false
+      : candidate.qualifies) ??
     ((gameType === 'regular_season' || gameType === 'playoff') &&
       typeof candidate.supportingTeamId === 'string' &&
       candidate.supportingTeamId.trim().length > 0);
@@ -18,7 +24,10 @@ function normalizeCandidate(candidate, pairKey, index) {
     candidateId:
       candidate.candidateId ??
       `${pairKey}::${candidate.supportingGameId ?? `candidate-${index + 1}`}`,
-    evidenceStatus: qualifies ? 'qualifying' : 'non_qualifying',
+    evidenceStatus: unsupportedLeague
+      ? 'unsupported_league'
+      : (qualifies ? 'qualifying' : 'non_qualifying'),
+    supportingLeague,
     supportingGameId: candidate.supportingGameId,
     supportingGameType: gameType,
     supportingSeasonLabel: candidate.supportingSeasonLabel,
@@ -77,6 +86,9 @@ export function createNhlEvidenceLookupService({
 
       return {
         candidates,
+        unsupportedLeagueCandidates: candidates.filter(
+          (candidate) => candidate.evidenceStatus === 'unsupported_league'
+        ),
         qualifyingCandidates: candidates.filter(
           (candidate) => candidate.evidenceStatus === 'qualifying'
         )

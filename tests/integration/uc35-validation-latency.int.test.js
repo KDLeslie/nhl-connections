@@ -12,23 +12,10 @@ test('available accepted and rejected outcomes are tracked for the 2-second late
 
   try {
     for (let index = 0; index < 300; index += 1) {
-      if (index % 2 === 0) {
-        await postMatchSubmission(
-          harness.app,
-          harness.matchId,
-          createSubmissionPayload({
-            submissionId: `submission-rejected-${index}`,
-            submittedPlayerText: 'Matt Savoie'
-          }),
-          harness.submitterHeaders
-        );
-        continue;
-      }
-
-      const acceptedMatchId = `match-latency-${index}`;
+      const matchId = `match-latency-${index}`;
       harness.context.validation.services.matchRuntimeService.createMatch({
         currentPlayerId: '8478402',
-        matchId: acceptedMatchId,
+        matchId,
         participants: [
           {
             accountId: 'account-uc35-submitter',
@@ -43,9 +30,23 @@ test('available accepted and rejected outcomes are tracked for the 2-second late
         ],
         turnId: 'turn-1'
       });
+
+      if (index % 2 === 0) {
+        await postMatchSubmission(
+          harness.app,
+          matchId,
+          createSubmissionPayload({
+            submissionId: `submission-rejected-${index}`,
+            submittedPlayerText: 'Matt Savoie'
+          }),
+          harness.submitterHeaders
+        );
+        continue;
+      }
+
       await postMatchSubmission(
         harness.app,
-        acceptedMatchId,
+        matchId,
         createSubmissionPayload({
           submissionId: `submission-accepted-${index}`
         }),

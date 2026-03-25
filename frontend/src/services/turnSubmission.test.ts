@@ -1,4 +1,4 @@
-/* Purpose: Verify turnSubmission API helpers map accepted, rejected, ambiguous, unavailable, and unexpected responses. */
+/* Purpose: Verify turnSubmission API helpers map accepted, rejected, ambiguous, rate-limited, unavailable, and unexpected responses. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveTurnSubmissionAmbiguity,
@@ -16,7 +16,7 @@ describe('turnSubmission service', () => {
     vi.restoreAllMocks();
   });
 
-  it('maps accepted, ambiguous, rejected, and unavailable responses', async () => {
+  it('maps accepted, ambiguous, rejected, rate-limited, and unavailable responses', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
         new Response(
@@ -69,6 +69,26 @@ describe('turnSubmission service', () => {
             validationStatus: 'rejected'
           }),
           { status: 422 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            rateLimit: {
+              cooldownSeconds: 15,
+              currentCount: 6,
+              limit: 5,
+              retryAfterSeconds: 12,
+              scope: 'participant_match',
+              windowSeconds: 10
+            },
+            retryAfterSeconds: 12,
+            stateChanged: false,
+            submissionId: 'submission-rate-limited',
+            turnAdvanced: false,
+            validationStatus: 'rate_limited'
+          }),
+          { status: 429 }
         )
       )
       .mockResolvedValueOnce(
@@ -128,6 +148,22 @@ describe('turnSubmission service', () => {
       )
     ).resolves.toMatchObject({
       kind: 'rejected'
+    });
+
+    await expect(
+      submitTurnSubmission(
+        'match-1',
+        {
+          submissionId: 'submission-rate-limited',
+          submittedPlayerText: 'Leon Draisaitl',
+          turnId: 'turn-1'
+        },
+        registeredSession
+      )
+    ).resolves.toMatchObject({
+      kind: 'rate_limited',
+      retryAfterSeconds: 12,
+      validationStatus: 'rate_limited'
     });
 
     await expect(

@@ -255,6 +255,240 @@ test('resolveAmbiguousSubmission accepts a selected candidate and finalizes the 
   assert.equal(response.body.chainEntryId, 'chain-entry-1');
 });
 
+test('resolveAmbiguousSubmission returns a rate-limited response before candidate resolution', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  seedBlockedAmbiguousSubmission(runtime, {
+    matchId: 'match-ambiguous-rate-limited',
+    participantId: 'participant-1',
+    submissionId: 'submission-ambiguous-rate-limited'
+  });
+  const service = createService(runtime, {
+    submissionRateLimitService: {
+      evaluateSubmission() {
+        return {
+          allowed: false,
+          cooldownUntil: '2026-03-15T18:00:03.000Z',
+          state: {
+            submissionCount: 5
+          }
+        };
+      }
+    },
+    turnInputService: {
+      createAmbiguousDisambiguationPayload() {
+        return {
+          candidates: [],
+          expiresAt: '2026-03-15T18:01:00.000Z'
+        };
+      },
+      resolveCandidateFromDisambiguation() {
+        throw new Error('candidate resolution should not run when rate-limited');
+      },
+      validateSubmittedPlayerText(submittedPlayerText) {
+        return {
+          error: null,
+          isValid: true,
+          normalizedText: submittedPlayerText
+        };
+      }
+    }
+  });
+
+  const response = service.resolveAmbiguousSubmission({
+    candidateId: 'candidate-1',
+    matchId: 'match-ambiguous-rate-limited',
+    participantId: 'participant-1',
+    submissionId: 'submission-ambiguous-rate-limited'
+  });
+
+  assert.equal(response.status, 429);
+  assert.equal(response.body.validationStatus, 'rate_limited');
+  assert.equal(response.body.retryAfterSeconds, 3);
+  assert.equal(response.body.rateLimit.currentCount, 5);
+});
+
+test('submitConnection uses the default observability logger when a submission is rate-limited', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-default-rate-limit-logger',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  const service = createService(runtime, {
+    submissionRateLimitService: {
+      evaluateSubmission() {
+        return {
+          allowed: false,
+          cooldownUntil: '2026-03-15T18:00:04.000Z',
+          state: {
+            submissionCount: 6
+          }
+        };
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-default-rate-limit-logger',
+    participantId: 'participant-1',
+    submissionId: 'submission-default-rate-limit-logger',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 429);
+  assert.equal(response.body.validationStatus, 'rate_limited');
+  assert.equal(response.body.retryAfterSeconds, 4);
+  assert.equal(response.body.rateLimit.currentCount, 6);
+});
+
+test('submitConnection uses default rate-limit fallback values when cooldown and state are absent', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-default-rate-limit-fallbacks',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  const service = createService(runtime, {
+    submissionRateLimitService: {
+      evaluateSubmission() {
+        return {
+          allowed: false,
+          cooldownUntil: null,
+          state: null
+        };
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-default-rate-limit-fallbacks',
+    participantId: 'participant-1',
+    submissionId: 'submission-default-rate-limit-fallbacks',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 429);
+  assert.equal(response.body.retryAfterSeconds, 0);
+  assert.equal(response.body.rateLimit.currentCount, 0);
+});
+
+test('submitConnection rejects unsupported-league-only evidence with the documented reason code', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-unsupported-league',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  const teammateValidationCalls = [];
+  const service = createService(runtime, {
+    teammateValidationService: {
+      findTeammateEvidence(input) {
+        teammateValidationCalls.push(input);
+        return {
+          qualifyingCandidates: [],
+          unsupportedLeagueCandidates: [
+            {
+              evidenceStatus: 'unsupported_league',
+              supportingLeague: 'ahl'
+            }
+          ]
+        };
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-unsupported-league',
+    participantId: 'participant-1',
+    submissionId: 'submission-unsupported-league',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(response.body.validationStatus, 'rejected');
+  assert.equal(response.body.errors[0].reasonCode, 'unsupported_league');
+  assert.equal(teammateValidationCalls.length, 1);
+  assert.deepEqual(teammateValidationCalls[0], {
+    currentPlayerId: '8478402',
+    submittedCanonicalPlayerId: '8477934'
+  });
+});
+
+test('submitConnection rejects with no-evidence when unsupported-league candidates are omitted', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-no-evidence-without-unsupported-list',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  const service = createService(runtime, {
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: []
+        };
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-no-evidence-without-unsupported-list',
+    participantId: 'participant-1',
+    submissionId: 'submission-no-evidence-without-unsupported-list',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(response.body.validationStatus, 'rejected_no_evidence');
+  assert.equal(response.body.errors[0].reasonCode, 'no_qualifying_teammate_overlap');
+});
+
 test('submitConnection keeps accepted gameplay results even when spectator fan-out fails', () => {
   const runtime = createMatchRuntimeService({
     clock: createClock()
