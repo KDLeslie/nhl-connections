@@ -204,6 +204,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       return;
     }
 
+    const activeSessionContext = sessionContext;
     const trimmedQuery = deferredSubmissionText.trim();
     if (trimmedQuery.length < MIN_SEARCH_QUERY_LENGTH) {
       setSearchResults([]);
@@ -223,7 +224,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
     async function loadSuggestions() {
       try {
-        const candidates = await searchMatchPlayers(matchId, trimmedQuery, sessionContext);
+        const candidates = await searchMatchPlayers(matchId, trimmedQuery, activeSessionContext);
         if (!cancelled) {
           setSearchResults(candidates);
         }
