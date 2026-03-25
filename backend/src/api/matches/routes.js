@@ -16,6 +16,10 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   matchPlayerSearchController: ReturnType<import('../controllers/matchPlayerSearchController.js').createMatchPlayerSearchController>,
  *   matchSubmissionAuthGuard: ReturnType<import('../middleware/matchSubmissionAuthGuard.js').createMatchSubmissionAuthGuard>,
  *   matchTurnStateController: ReturnType<import('../controllers/matchTurnStateController.js').createMatchTurnStateController>,
+ *   spectatorAccessGuard: ReturnType<import('../../auth/spectatorAccess.js').createSpectatorAccessGuard>,
+ *   spectatorChainEvidenceController: ReturnType<import('../spectatorChainEvidence.js').createSpectatorChainEvidenceController>,
+ *   spectatorChainHttpController: ReturnType<import('../spectatorChainHttp.js').createSpectatorChainHttpController>,
+ *   spectatorTurnStateController: ReturnType<import('../controllers/spectatorTurnStateController.js').createSpectatorTurnStateController>,
  *   turnGuessesController: ReturnType<import('../controllers/turnGuessesController.js').createTurnGuessesController>,
  *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
  *   turnSubmissionController: ReturnType<import('../controllers/turnSubmissionController.js').createTurnSubmissionController>
@@ -32,6 +36,10 @@ export function createMatchRouter({
   matchPlayerSearchController,
   matchSubmissionAuthGuard,
   matchTurnStateController,
+  spectatorAccessGuard,
+  spectatorChainEvidenceController,
+  spectatorChainHttpController,
+  spectatorTurnStateController,
   turnGuessesController,
   turnDisambiguateController,
   turnSubmissionController
@@ -73,6 +81,21 @@ export function createMatchRouter({
     '/:matchId/history/:submissionId/connection-explanation',
     matchSubmissionAuthGuard.requireEvidenceViewer(),
     connectionExplanationHistoryApi.get
+  );
+  router.get(
+    '/:matchId/spectator/turn-state',
+    spectatorAccessGuard.requireSpectator(),
+    spectatorTurnStateController.get
+  );
+  router.get(
+    '/:matchId/spectator/chain',
+    spectatorAccessGuard.requireSpectator(),
+    spectatorChainHttpController.get
+  );
+  router.get(
+    '/:matchId/spectator/chain/links/:entryIndex/evidence',
+    spectatorAccessGuard.requireSpectator(),
+    spectatorChainEvidenceController.get
   );
   router.get(
     '/:matchId/turn-state',

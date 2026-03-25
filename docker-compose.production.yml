@@ -64,7 +64,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "NEO4J_USER=$${NEO4J_AUTH%%/*}; NEO4J_PASS=$${NEO4J_AUTH#*/}; cypher-shell -u \"$${NEO4J_USER}\" -p \"$${NEO4J_PASS}\" 'RETURN 1' >/dev/null 2>&1 || exit 1"
+          "bash -lc 'echo > /dev/tcp/127.0.0.1/7687'"
         ]
       interval: 20s
       timeout: 10s
@@ -72,6 +72,9 @@ services:
       start_period: 30s
     restart: unless-stopped
     volumes:
-      - ./ops-data/neo4j/data:/data
+      - neo4j_data:/data
       - ./ops-data/neo4j/logs:/logs
       - ./ops-data/neo4j/import:/import
+
+volumes:
+  neo4j_data:

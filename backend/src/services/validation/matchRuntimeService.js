@@ -206,8 +206,11 @@ export function createMatchRuntimeService({
             ? matchInput.createdAt
             : clock.now().toISOString(),
         currentPlayerId: matchInput.currentPlayerId,
+        maxSpectators: matchInput.maxSpectators ?? 10,
         matchId: matchInput.matchId,
         participants,
+        spectatorChainVisibility: matchInput.spectatorChainVisibility ?? 'available',
+        spectatorModeEnabled: matchInput.spectatorModeEnabled !== false,
         status: matchInput.status ?? 'active',
         submissions: {},
         turnId: matchInput.turnId,
@@ -280,6 +283,11 @@ export function createMatchRuntimeService({
     setMatchStatus(matchId, status) {
       const match = assertMatch(matchId);
       match.status = status;
+      return cloneMatch(match);
+    },
+    setSpectatorChainVisibility(matchId, spectatorChainVisibility) {
+      const match = assertMatch(matchId);
+      match.spectatorChainVisibility = spectatorChainVisibility;
       return cloneMatch(match);
     },
     setParticipantConnection({ isConnected, matchId, participantId }) {

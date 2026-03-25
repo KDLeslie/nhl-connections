@@ -1,4 +1,4 @@
-/* Purpose: Render the registered player's actionable private-lobby invite inbox with accept and retry actions. */
+/* Purpose: Render the registered player's actionable private-lobby invite inbox with join and spectator-open actions. */
 import React from 'react';
 import { lobbyInviteConfig } from '../../config/inviteConfig';
 import type { ReceivedLobbyInvite } from '../../types/lobby';
@@ -27,6 +27,14 @@ function getActiveReservationExpiryLabel(invite: ReceivedLobbyInvite) {
 }
 
 function getInviteStatusCopy(invite: ReceivedLobbyInvite) {
+  if (invite.opensAsSpectator) {
+    if (invite.status === 'accepted') {
+      return 'Already connected in read-only spectator mode.';
+    }
+
+    return 'This match is already live. Opening this invite will watch as a spectator instead of taking a player slot.';
+  }
+
   if (invite.status === 'accepted') {
     const reservationExpiryLabel = getActiveReservationExpiryLabel(invite);
 
@@ -43,6 +51,10 @@ function getInviteStatusCopy(invite: ReceivedLobbyInvite) {
 }
 
 function getActionLabel(invite: ReceivedLobbyInvite) {
+  if (invite.opensAsSpectator) {
+    return invite.status === 'accepted' ? 'Resume Spectating' : 'Watch Live';
+  }
+
   if (invite.status === 'accepted' && hasActiveReservation(invite)) {
     return 'Retry Join';
   }

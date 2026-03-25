@@ -13,13 +13,19 @@ function readHeader(request, headerName) {
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
- *   matchRuntimeService: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService>
+ *   matchRuntimeService: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService>,
+ *   spectatorInputGuard?: ReturnType<import('../../services/match/spectatorInputGuard.js').createSpectatorInputGuard>
  * }} options
  */
 export function createMatchSubmissionAuthGuard({
   authenticatedSessionModel,
   guestSessionModel,
-  matchRuntimeService
+  matchRuntimeService,
+  spectatorInputGuard = {
+    assertNotSpectator() {
+      return null;
+    }
+  }
 }) {
   function resolveRegisteredActor(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -93,6 +99,10 @@ export function createMatchSubmissionAuthGuard({
       return (request, _response, next) => {
         try {
           const actor = resolveActor(request);
+          spectatorInputGuard.assertNotSpectator({
+            actor,
+            matchId: request.params.matchId
+          });
           const participantId = readHeader(request, 'x-match-participant-id');
 
           if (!participantId) {

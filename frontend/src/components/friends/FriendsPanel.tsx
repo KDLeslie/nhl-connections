@@ -1,8 +1,9 @@
 /* v8 ignore file */
 /* c8 ignore file */
-/* Purpose: Coordinate the UC-21 friends list and the private-lobby social inbox for registered sessions. */
+/* Purpose: Coordinate the UC-21 friends list plus player and spectator private-lobby invite actions for registered sessions. */
 import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { lobbyInviteConfig } from '../../config/inviteConfig';
+import type { SpectatorMatchState } from '../../types/spectate';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
 import {
   acceptLobbyInvite as acceptLobbyInviteRequest,
@@ -25,6 +26,7 @@ import { AddFriendForm } from './AddFriendForm';
 import { FriendRequests } from './FriendRequests';
 import { FriendsList } from './FriendsList';
 import { PrivateLobbyInvites } from './PrivateLobbyInvites';
+import { SpectatorMatchShell } from '../spectator/SpectatorMatchShell/SpectatorMatchShell';
 
 const emptySummary: FriendsSummaryPayload = {
   friends: [],
@@ -61,6 +63,7 @@ function areLobbyInvitesEquivalent(left: ReceivedLobbyInvite[], right: ReceivedL
     const rightInvite = right[index];
     if (
       leftInvite.inviteId !== rightInvite.inviteId ||
+      leftInvite.opensAsSpectator !== rightInvite.opensAsSpectator ||
       leftInvite.status !== rightInvite.status ||
       leftInvite.sentAt !== rightInvite.sentAt ||
       leftInvite.expiresAt !== rightInvite.expiresAt ||
@@ -122,6 +125,11 @@ export function FriendsPanel({
   const [decliningRequestId, setDecliningRequestId] = useState<string | null>(null);
   const [lobbyInvites, setLobbyInvites] = useState<ReceivedLobbyInvite[]>([]);
   const [lobbyInviteErrorMessage, setLobbyInviteErrorMessage] = useState<string | null>(null);
+  const [activeSpectatorView, setActiveSpectatorView] = useState<{
+    inviterDisplayName: string;
+    matchId: string;
+    spectatorState: SpectatorMatchState | null;
+  } | null>(null);
   const [removingFriendId, setRemovingFriendId] = useState<string | null>(null);
   const [summaryErrorMessage, setSummaryErrorMessage] = useState<string | null>(null);
   const [searchErrorMessage, setSearchErrorMessage] = useState<string | null>(null);
@@ -187,6 +195,7 @@ export function FriendsPanel({
         setIsLoadingSummary(false);
         setIsSearching(false);
         setIsSubmitting(false);
+        setActiveSpectatorView(null);
         setLobbyInvites([]);
         setLobbyInviteErrorMessage(null);
         setRemovingFriendId(null);
@@ -343,7 +352,21 @@ export function FriendsPanel({
         return;
       }
 
+      if (result.invite.joinStatus === 'spectating') {
+        startTransition(() => {
+          setActiveSpectatorView({
+            inviterDisplayName: invite.inviterDisplayName,
+            matchId: result.invite.matchId ?? invite.lobbyId,
+            spectatorState: result.invite.spectatorState ?? null
+          });
+          setStatusMessage(`Watching ${invite.inviterDisplayName}'s live match in spectator mode.`);
+        });
+        await refreshLobbyInvites(sessionId);
+        return;
+      }
+
       startTransition(() => {
+        setActiveSpectatorView(null);
         setStatusMessage(`Opening ${invite.inviterDisplayName}'s private lobby.`);
       });
       onLobbyInviteOpened?.(result.invite.inviteCode);
@@ -537,6 +560,14 @@ export function FriendsPanel({
           isLoading={isLoadingLobbyInvites}
           onAccept={handleAcceptLobbyInvite}
         />
+        {activeSpectatorView ? (
+          <SpectatorMatchShell
+            inviterDisplayName={activeSpectatorView.inviterDisplayName}
+            matchId={activeSpectatorView.matchId}
+            sessionContext={sessionContext}
+            spectatorState={activeSpectatorView.spectatorState}
+          />
+        ) : null}
         <FriendsList
           errorMessage={summaryErrorMessage}
           friends={summary.friends}

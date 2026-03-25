@@ -154,30 +154,30 @@ export function createDatasetPublicationService({
         throw error;
       }
 
+      const snapshotForPublication = Array.isArray(candidateVersion.relationshipSnapshot)
+        ? candidateVersion.relationshipSnapshot
+        : null;
+
       const publishedDataset = datasetVersionRepository.publishCandidate({
         candidateVersionId: candidateVersion.candidateVersionId,
+        candidateRelationshipSnapshot: snapshotForPublication,
         datasetVersionId: `dataset-${refreshRunId}`,
         publishedAt: clock.now().toISOString(),
         publishedFromRefreshRunId: refreshRunId,
         sourceCutoffAt
       });
 
+      const relationshipSnapshot = snapshotForPublication ?? publishedDataset.relationshipSnapshot;
+      const hasChangedCanonicalPlayers = Array.isArray(candidateVersion.changedCanonicalPlayers);
+      const changedCanonicalPlayers = hasChangedCanonicalPlayers
+        ? candidateVersion.changedCanonicalPlayers
+        : [];
+
       if (playerRelationshipRepository) {
         const occurredAt = publishedDataset.publishedAt;
         const playersById = new Map();
-        publishedDataset.relationshipSnapshot.forEach((snapshotRecord) => {
-          const pairs = [
-            {
-              canonicalPlayerId: snapshotRecord.playerAId,
-              displayName: snapshotRecord.playerADisplayName
-            },
-            {
-              canonicalPlayerId: snapshotRecord.playerBId,
-              displayName: snapshotRecord.playerBDisplayName
-            }
-          ];
-
-          pairs.forEach(({ canonicalPlayerId, displayName }) => {
+        if (hasChangedCanonicalPlayers) {
+          changedCanonicalPlayers.forEach(({ canonicalPlayerId, displayName }) => {
             const playerId = String(canonicalPlayerId ?? '').trim();
             if (playerId.length === 0) {
               return;
@@ -192,7 +192,36 @@ export function createDatasetPublicationService({
               displayName: chooseDisplayName(current.displayName, displayName, playerId)
             });
           });
-        });
+        } else {
+          relationshipSnapshot.forEach((snapshotRecord) => {
+            const pairs = [
+              {
+                canonicalPlayerId: snapshotRecord.playerAId,
+                displayName: snapshotRecord.playerADisplayName
+              },
+              {
+                canonicalPlayerId: snapshotRecord.playerBId,
+                displayName: snapshotRecord.playerBDisplayName
+              }
+            ];
+
+            pairs.forEach(({ canonicalPlayerId, displayName }) => {
+              const playerId = String(canonicalPlayerId ?? '').trim();
+              if (playerId.length === 0) {
+                return;
+              }
+
+              const current = playersById.get(playerId) ?? {
+                canonicalPlayerId: playerId,
+                displayName: null
+              };
+              playersById.set(playerId, {
+                ...current,
+                displayName: chooseDisplayName(current.displayName, displayName, playerId)
+              });
+            });
+          });
+        }
 
         playersById.forEach((snapshotPlayer) => {
           if (!snapshotPlayer.displayName) {
@@ -215,6 +244,10 @@ export function createDatasetPublicationService({
             return;
           }
 
+          if (existingPlayer?.displayName === displayName) {
+            return;
+          }
+
           playerRelationshipRepository.upsertCanonicalPlayer(
             createCanonicalPlayerRecord({
               canonicalPlayerId: snapshotPlayer.canonicalPlayerId,
@@ -230,7 +263,7 @@ export function createDatasetPublicationService({
 
         playerRelationshipRepository.replaceActiveRelationships({
           occurredAt,
-          relationshipRecords: publishedDataset.relationshipSnapshot.map((snapshotRecord) =>
+          relationshipRecords: relationshipSnapshot.map((snapshotRecord) =>
             mapSnapshotRecordToRelationship({
               datasetVersionId: publishedDataset.datasetVersionId,
               occurredAt,

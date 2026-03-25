@@ -157,4 +157,81 @@ describe('InviteFriends', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Notification delivery is cooling down.');
     expect(screen.getByRole('button', { name: /sending invites/i })).toBeDisabled();
   });
+
+  it('switches to spectator-specific wording when the live match is inviting watchers instead of players', () => {
+    render(
+      <InviteFriends
+        friends={[
+          ...createFriends(),
+          {
+            activeInviteStatus: null,
+            displayName: 'Online Spectator Friend',
+            inviteState: 'available' as const,
+            lastSeenAt: '2026-03-15T18:00:00.000Z',
+            onlineStatus: 'online' as const,
+            playerId: 'account-online-spectator'
+          },
+          {
+            activeInviteStatus: null,
+            displayName: 'Already Invited Spectator',
+            inviteState: 'already_invited' as const,
+            lastSeenAt: '2026-03-15T18:00:00.000Z',
+            onlineStatus: 'online' as const,
+            playerId: 'account-already-invited-spectator'
+          }
+        ]}
+        inviteStatuses={[
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            friendId: 'account-online',
+            inviteId: 'invite-online-spectator',
+            status: 'delivered'
+          },
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            friendId: 'account-pending',
+            inviteId: 'invite-pending',
+            status: 'pending'
+          }
+        ]}
+        mode="spectator"
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: /invite spectators/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/spectators do not take player slots/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /send spectator invites/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/online now\. they can start watching right away\./i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/invite already sent\. opening it will watch the live match\./i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/spectator invite delivered\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/queued until the friend logs back in to spectate\./i)
+    ).toBeInTheDocument();
+  });
+
+  it('uses spectator-specific offline queue messaging for available offline friends', () => {
+    render(
+      <InviteFriends
+        friends={[
+          {
+            activeInviteStatus: null,
+            displayName: 'Offline Spectator Friend',
+            inviteState: 'available' as const,
+            lastSeenAt: '2026-03-15T16:00:00.000Z',
+            onlineStatus: 'offline' as const,
+            playerId: 'account-offline-spectator'
+          }
+        ]}
+        mode="spectator"
+      />
+    );
+
+    expect(screen.getByText(/offline, spectator invite will queue\./i)).toBeInTheDocument();
+  });
 });

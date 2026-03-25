@@ -692,6 +692,53 @@ export async function getMatchChainSnapshot(baseUrl, matchId, query = {}, header
 }
 
 /**
+ * Fetch the read-only turn state for an authorized spectator.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ recentLimit?: number }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectatorTurnState(baseUrl, matchId, query = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectator/turn-state${createQueryString(query)}`
+  });
+}
+
+/**
+ * Fetch the authoritative spectator chain snapshot.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectatorChain(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectator/chain`
+  });
+}
+
+/**
+ * Fetch on-demand evidence for one spectator chain entry.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {number} entryIndex
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectatorChainEvidence(baseUrl, matchId, entryIndex, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectator/chain/links/${entryIndex}/evidence`
+  });
+}
+
+/**
  * Search match-eligible player suggestions for the turn-submission UI.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId
@@ -949,6 +996,21 @@ export async function getLobbyInviteFriends(baseUrl, lobbyId, headers = {}) {
 }
 
 /**
+ * Fetch the inviteable friends list for one active match spectate flow.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectateInviteFriends(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectate-friends`
+  });
+}
+
+/**
  * Create one or more lobby-friend invites.
  * @param {import('express').Express} baseUrl
  * @param {string} lobbyId
@@ -978,6 +1040,39 @@ export async function postLobbyInviteAccept(baseUrl, lobbyId, inviteId, headers 
     headers,
     method: 'POST',
     url: `/api/lobbies/${lobbyId}/invites/${inviteId}/accept`
+  });
+}
+
+/**
+ * Create one or more spectate invites for an active match.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postSpectateInvites(baseUrl, matchId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/spectate-invites`
+  });
+}
+
+/**
+ * Accept one existing spectate invite.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} inviteId
+ * @param {Record<string, string>} headers
+ */
+export async function postSpectateInviteAccept(baseUrl, matchId, inviteId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/spectate-invites/${inviteId}/accept`
   });
 }
 

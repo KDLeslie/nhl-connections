@@ -323,6 +323,19 @@ export function createMatchTurnStateService({
     return match;
   }
 
+  function assertMatch(matchId) {
+    const match = matchRuntimeService.getMatch(matchId);
+    if (!match) {
+      throw new ApiError({
+        errorCode: 'match_not_found',
+        message: `No active match exists for ${matchId}.`,
+        status: 404
+      });
+    }
+
+    return match;
+  }
+
   function findCanonicalPlayer(canonicalPlayerId) {
     if (typeof canonicalPlayerId !== 'string' || canonicalPlayerId.trim().length === 0) {
       return null;
@@ -385,6 +398,96 @@ export function createMatchTurnStateService({
   }
 
   const candidateSearchIndex = createCandidateSearchIndex();
+
+  function buildTurnState(
+    match,
+    {
+      matchId,
+      participantId = null,
+      recentLimit = 5,
+      viewerRole = 'participant'
+    }
+  ) {
+    const participantLabels = resolveParticipantLabels(matchId);
+    const startingPlayerId = match.chainPlayerIds[0] ?? match.currentPlayerId ?? null;
+    const acceptedPlayers = match.chainPlayerIds.slice(1);
+    const normalizedRecentLimit = clampLimit(recentLimit, 5, 10);
+    const currentPlayer = resolvePlayerSummary(match.currentPlayerId);
+    const timerState = turnTimerService.ensureTurnTimer({
+      matchId,
+      turnId: match.turnId
+    });
+    const participantPresence = match.participants.map((matchParticipant) =>
+      createParticipantPresence({
+        connectionStatus: matchParticipant.isConnected === false ? 'disconnected' : 'connected',
+        participantId: matchParticipant.participantId,
+        role: matchParticipant.role ?? 'registered_user'
+      })
+    );
+    const nextResyncStatus =
+      typeof participantId === 'string'
+        ? writeResyncStatus(matchId, participantId, {
+            ...readResyncStatus(matchId, participantId),
+            lastSnapshotAt: timerState.serverTimestamp
+          })
+        : createResyncStatus({
+            errorMessage: null,
+            lastSnapshotAt: timerState.serverTimestamp,
+            resyncRequestedAt: null,
+            resyncState: RESYNC_STATE.IDLE
+          });
+    const statusMessage = resolveStatusMessage(match);
+    const activePlayerName = currentPlayer?.displayName ?? match.currentPlayerId;
+    const isSpectatorViewer =
+      viewerRole === 'spectator' ||
+      (typeof participantId === 'string' &&
+        match.participants.find((candidate) => candidate.participantId === participantId)?.role ===
+          'spectator');
+
+    return {
+      ...createTurnState({
+        activePlayerAvatar: null,
+        activePlayerId: match.currentPlayerId,
+        activePlayerName,
+        expiresAt: timerState.expiresAt,
+        matchId,
+        remainingMs: timerState.remainingMs,
+        serverTimestamp: timerState.serverTimestamp,
+        turnId: match.turnId
+      }),
+      currentParticipantId: match.activeTurnParticipantId,
+      currentParticipantLabel:
+        participantLabels.get(match.activeTurnParticipantId) ?? match.activeTurnParticipantId,
+      currentPlayer,
+      errorMessage: nextResyncStatus.errorMessage,
+      isCurrentUsersTurn:
+        typeof participantId === 'string' && match.activeTurnParticipantId === participantId,
+      isPaused: match.status === 'paused',
+      isSpectator: isSpectatorViewer,
+      lastSnapshotAt: nextResyncStatus.lastSnapshotAt,
+      participants: match.participants.map((matchParticipant) => ({
+        connectionStatus: matchParticipant.isConnected === false ? 'disconnected' : 'connected',
+        isCurrentTurn: matchParticipant.participantId === match.activeTurnParticipantId,
+        participantId: matchParticipant.participantId,
+        playerLabel:
+          participantLabels.get(matchParticipant.participantId) ?? matchParticipant.participantId,
+        role: matchParticipant.role ?? 'registered_user'
+      })),
+      participantPresence,
+      recentPlayers: acceptedPlayers
+        .slice(-normalizedRecentLimit)
+        .reverse()
+        .map((canonicalPlayerId, index) => ({
+          ...resolvePlayerSummary(canonicalPlayerId),
+          relativeOrder: acceptedPlayers.length - index
+        })),
+      resyncRequestedAt: nextResyncStatus.resyncRequestedAt,
+      resyncState: nextResyncStatus.resyncState,
+      startingPlayer: resolvePlayerSummary(startingPlayerId),
+      statusMessage,
+      turnId: match.turnId
+    };
+  }
 
   function scoreCandidate({
     candidate,
@@ -471,74 +574,20 @@ export function createMatchTurnStateService({
         matchId,
         participantId
       });
-      const participantLabels = resolveParticipantLabels(matchId);
-      const startingPlayerId = match.chainPlayerIds[0] ?? match.currentPlayerId ?? null;
-      const acceptedPlayers = match.chainPlayerIds.slice(1);
-      const normalizedRecentLimit = clampLimit(recentLimit, 5, 10);
-      const currentPlayer = resolvePlayerSummary(match.currentPlayerId);
-      const timerState = turnTimerService.ensureTurnTimer({
+      return buildTurnState(match, {
         matchId,
-        turnId: match.turnId
+        participantId,
+        recentLimit
       });
-      const participantPresence = match.participants.map((matchParticipant) =>
-        createParticipantPresence({
-          connectionStatus: matchParticipant.isConnected === false ? 'disconnected' : 'connected',
-          participantId: matchParticipant.participantId,
-          role: matchParticipant.role ?? 'registered_user'
-        })
-      );
-      const participantResyncStatus = readResyncStatus(matchId, participantId);
-      const statusMessage = resolveStatusMessage(match);
-      const nextResyncStatus = writeResyncStatus(matchId, participantId, {
-        ...participantResyncStatus,
-        lastSnapshotAt: timerState.serverTimestamp
+    },
+    getSpectatorTurnState({ matchId, recentLimit = 5 }) {
+      const match = assertMatch(matchId);
+      return buildTurnState(match, {
+        matchId,
+        participantId: null,
+        recentLimit,
+        viewerRole: 'spectator'
       });
-      const activePlayerName = currentPlayer?.displayName ?? match.currentPlayerId;
-
-      return {
-        ...createTurnState({
-          activePlayerAvatar: null,
-          activePlayerId: match.currentPlayerId,
-          activePlayerName,
-          expiresAt: timerState.expiresAt,
-          matchId,
-          remainingMs: timerState.remainingMs,
-          serverTimestamp: timerState.serverTimestamp,
-          turnId: match.turnId
-        }),
-        currentParticipantId: match.activeTurnParticipantId,
-        currentParticipantLabel:
-          participantLabels.get(match.activeTurnParticipantId) ?? match.activeTurnParticipantId,
-        currentPlayer,
-        errorMessage: nextResyncStatus.errorMessage,
-        isCurrentUsersTurn: match.activeTurnParticipantId === participantId,
-        isPaused: match.status === 'paused',
-        isSpectator:
-          match.participants.find((candidate) => candidate.participantId === participantId)?.role ===
-          'spectator',
-        lastSnapshotAt: nextResyncStatus.lastSnapshotAt,
-        participants: match.participants.map((matchParticipant) => ({
-          connectionStatus: matchParticipant.isConnected === false ? 'disconnected' : 'connected',
-          isCurrentTurn: matchParticipant.participantId === match.activeTurnParticipantId,
-          participantId: matchParticipant.participantId,
-          playerLabel:
-            participantLabels.get(matchParticipant.participantId) ?? matchParticipant.participantId,
-          role: matchParticipant.role ?? 'registered_user'
-        })),
-        participantPresence,
-        recentPlayers: acceptedPlayers
-          .slice(-normalizedRecentLimit)
-          .reverse()
-          .map((canonicalPlayerId, index) => ({
-            ...resolvePlayerSummary(canonicalPlayerId),
-            relativeOrder: acceptedPlayers.length - index
-          })),
-        resyncRequestedAt: nextResyncStatus.resyncRequestedAt,
-        resyncState: nextResyncStatus.resyncState,
-        startingPlayer: resolvePlayerSummary(startingPlayerId),
-        statusMessage,
-        turnId: match.turnId
-      };
     },
     clearResyncStatus({ matchId, participantId }) {
       return writeResyncStatus(matchId, participantId, {

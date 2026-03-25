@@ -10,7 +10,9 @@ on:
       - 'specs/017-private-lobby/**'
       - 'specs/018-join-public-lobby/**'
       - 'specs/019-invite-friends/**'
+      - 'specs/020-invite-spectate/**'
       - 'specs/021-friends-list/**'
+      - 'specs/022-spectator-chain-view/**'
       - 'specs/023-lobby-chat/**'
       - 'specs/025-maintain-player-elo/**'
       - 'specs/029-competitive-leaderboard/**'
@@ -168,6 +170,47 @@ jobs:
           src/pages/PrivateLobbyPage.test.tsx
           src/App.test.tsx
           src/pages/page-exports.test.tsx
+
+      - name: Run UC-20 spectate backend suites
+        run: >
+          node --test
+          backend/tests/unit/spectate-invite-routes.test.js
+          backend/tests/unit/spectate-invite-services.test.js
+          backend/tests/contract/spectate-invite-*.contract.test.js
+          backend/tests/integration/spectate-invite-*.test.js
+
+      - name: Run UC-20 spectate frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/spectateInviteClient.test.ts
+          src/components/spectateInvite/SpectateInvitePanel.test.tsx
+          src/components/spectateInvite/SpectatorModeBanner.test.tsx
+          tests/integration/spectate-invite-ui.test.tsx
+
+      - name: Run UC-22 spectator-chain backend suites
+        run: >
+          node --test
+          backend/tests/unit/spectator-chain-services.test.js
+          tests/contract/spectatorChainHttp.test.js
+          tests/contract/spectatorChainWs.test.js
+          tests/integration/spectatorChainView.test.js
+          tests/integration/spectatorChainResync.test.js
+          tests/integration/spectatorChainRetry.test.js
+          tests/integration/spectatorChainPagination.test.js
+          tests/integration/spectatorChainSingleEntry.test.js
+          tests/integration/spectatorChainReadOnly.test.js
+          tests/integration/spectatorChainPerformance.test.js
+          tests/integration/spectatorChainResyncRate.test.js
+
+      - name: Run UC-22 spectator-chain frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/spectatorChain.test.ts
+          src/components/spectator/SpectatorChainEntry/SpectatorChainEntry.test.tsx
+          src/components/spectator/SpectatorChainView/SpectatorChainView.test.tsx
+          src/components/spectator/SpectatorMatchShell/SpectatorMatchShell.test.tsx
+          src/components/TurnSubmissionPanel/TurnSubmissionPanel.test.tsx
+          tests/integration/friends-ui.test.tsx
 
       - name: Run UC-21 friends backend suites
         run: >

@@ -111,6 +111,13 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
     LIMIT 1
   `);
 
+  const selectCandidateExistsStatement = db.prepare(`
+    SELECT candidate_version_id
+    FROM dataset_refresh_candidate_versions
+    WHERE candidate_version_id = ?
+    LIMIT 1
+  `);
+
   function getPublishedDatasetOrThrow(datasetVersionId) {
     const publishedDataset = mapPublishedRowToRecord(
       selectPublishedByIdStatement.get(datasetVersionId)
@@ -277,19 +284,24 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
     },
     publishCandidate({
       candidateVersionId,
+      candidateRelationshipSnapshot,
       datasetVersionId,
       publishedAt,
       publishedFromRefreshRunId,
       sourceCutoffAt
     }) {
-      const candidateVersion = this.getCandidateVersion(candidateVersionId);
-      if (!candidateVersion) {
+      const candidateExists = Boolean(selectCandidateExistsStatement.get(candidateVersionId));
+      if (!candidateExists) {
         throw new ApiError({
           errorCode: 'candidate_dataset_not_found',
           message: `No candidate dataset exists for ${candidateVersionId}.`,
           status: 404
         });
       }
+
+      const relationshipSnapshot = Array.isArray(candidateRelationshipSnapshot)
+        ? candidateRelationshipSnapshot
+        : (this.getCandidateVersion(candidateVersionId)?.relationshipSnapshot ?? []);
 
       const publishedDataset = {
         ...createPublishedDatasetVersion({
@@ -302,7 +314,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
             Date.parse(publishedAt) + (maxDatasetStalenessHours * 60 * 60 * 1000)
           ).toISOString()
         }),
-        relationshipSnapshot: structuredClone(candidateVersion.relationshipSnapshot)
+        relationshipSnapshot
       };
 
       db.transaction(() => {
@@ -317,7 +329,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
         });
       })();
 
-      return cloneRecord(this.getDatasetById(datasetVersionId));
+      return publishedDataset;
     },
     seedPublishedDataset(input) {
       const publishedDataset = {
@@ -498,6 +510,7 @@ function createInMemoryDatasetVersionRepository({ clock, maxDatasetStalenessHour
       return this.getCurrentDatasetOrThrow();
     },
     publishCandidate({
+      candidateRelationshipSnapshot,
       candidateVersionId,
       datasetVersionId,
       publishedAt,
@@ -520,6 +533,10 @@ function createInMemoryDatasetVersionRepository({ clock, maxDatasetStalenessHour
         });
       });
 
+      const relationshipSnapshot = Array.isArray(candidateRelationshipSnapshot)
+        ? candidateRelationshipSnapshot
+        : candidateVersion.relationshipSnapshot;
+
       const publishedDataset = {
         ...createPublishedDatasetVersion({
           datasetVersionId,
@@ -531,7 +548,7 @@ function createInMemoryDatasetVersionRepository({ clock, maxDatasetStalenessHour
             Date.parse(publishedAt) + (maxDatasetStalenessHours * 60 * 60 * 1000)
           ).toISOString()
         }),
-        relationshipSnapshot: structuredClone(candidateVersion.relationshipSnapshot)
+        relationshipSnapshot: structuredClone(relationshipSnapshot)
       };
 
       publishedDatasets.set(datasetVersionId, publishedDataset);

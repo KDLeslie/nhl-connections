@@ -1,7 +1,7 @@
 /* v8 ignore file */
 /* c8 ignore file */
 /* Purpose: Render UC-06 turn submission input, shared turn-state sync, and ambiguity selection controls. */
-import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';
 import { ParticipantList } from '../ParticipantList/ParticipantList';
 import { ResyncBanner } from '../ResyncBanner/ResyncBanner';
@@ -26,9 +26,12 @@ import {
 export interface TurnSubmissionPanelProps {
   initialCurrentPlayerId?: string;
   initialTurnId?: string;
+  loadTurnState?: (matchId: string) => Promise<MatchTurnState>;
   matchId: string;
   onResult?: (result: TurnSubmissionResult) => void;
-  sessionContext: MatchSessionContext;
+  readOnly?: boolean;
+  readOnlyMessage?: string;
+  sessionContext?: MatchSessionContext;
 }
 
 const DEFAULT_PLAYER_IMAGE_URL = 'https://assets.nhle.com/mugs/nhl/default-skater.png';
@@ -37,6 +40,11 @@ const SEARCH_DEBOUNCE_MS = 180;
 
 function buildSubmissionId() {
   return `submission-${Date.now()}`;
+}
+
+function parseTurnSequence(turnId: string) {
+  const match = /^turn-(\d+)$/u.exec(turnId.trim());
+  return match ? Number(match[1]) : null;
 }
 
 function normalizeCanonicalPlayerId(canonicalPlayerId?: string | null) {
@@ -142,7 +150,15 @@ function buildAmbiguityMeta(candidate: {
  * Render the turn-submission panel.
  */
 export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
-  const { initialTurnId = 'turn-1', matchId, onResult, sessionContext } = props;
+  const {
+    initialTurnId = 'turn-1',
+    loadTurnState,
+    matchId,
+    onResult,
+    readOnly = false,
+    readOnlyMessage = 'Spectator mode mirrors the live turn state, but only active participants can submit teammates.',
+    sessionContext
+  } = props;
   const [submissionText, setSubmissionText] = useState('');
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [turnId, setTurnId] = useState(initialTurnId);
@@ -157,6 +173,35 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const deferredSubmissionText = useDeferredValue(submissionText);
   const panelRef = useRef<HTMLElement | null>(null);
   const observedTurnIdRef = useRef<string | null>(null);
+  const turnIdRef = useRef(initialTurnId);
+
+  const updateTurnId = useCallback((nextTurnId: string) => {
+    const currentTurnSequence = parseTurnSequence(turnIdRef.current);
+    const nextTurnSequence = parseTurnSequence(nextTurnId);
+
+    if (
+      typeof currentTurnSequence === 'number' &&
+      typeof nextTurnSequence === 'number' &&
+      nextTurnSequence < currentTurnSequence
+    ) {
+      return;
+    }
+
+    turnIdRef.current = nextTurnId;
+    setTurnId(nextTurnId);
+  }, []);
+
+  const loadCurrentTurnState = useCallback(async () => {
+    if (loadTurnState) {
+      return loadTurnState(matchId);
+    }
+
+    if (!sessionContext) {
+      throw new Error('An active match session is required for turn-state refresh.');
+    }
+
+    return getMatchTurnState(matchId, sessionContext);
+  }, [loadTurnState, matchId, sessionContext]);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,13 +211,13 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         if (turnStateSyncState === 'failed' && !cancelled) {
           setTurnStateSyncState('resyncing');
         }
-        const nextTurnState = await getMatchTurnState(matchId, sessionContext);
+        const nextTurnState = await loadCurrentTurnState();
         if (cancelled) {
           return;
         }
 
         setTurnState(nextTurnState);
-        setTurnId(nextTurnState.turnId);
+        updateTurnId(nextTurnState.turnId);
         setTurnStateSyncError(null);
         setTurnStateSyncState('idle');
       } catch {
@@ -193,12 +238,14 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [matchId, sessionContext, turnStateSyncState]);
+  }, [loadCurrentTurnState, turnStateSyncState, updateTurnId]);
 
   useEffect(() => {
+    turnIdRef.current = initialTurnId;
+    setTurnId(initialTurnId);
     observedTurnIdRef.current = null;
     setChainRefreshToken(0);
-  }, [matchId]);
+  }, [initialTurnId, matchId]);
 
   useEffect(() => {
     const nextTurnId = turnState?.turnId ?? null;
@@ -218,6 +265,12 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }, [turnState?.turnId]);
 
   useEffect(() => {
+    if (readOnly || !sessionContext) {
+      setSearchResults([]);
+      return;
+    }
+
+    const activeSessionContext = sessionContext;
     const trimmedQuery = deferredSubmissionText.trim();
     if (trimmedQuery.length < MIN_SEARCH_QUERY_LENGTH) {
       setSearchResults([]);
@@ -237,7 +290,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
     async function loadSuggestions() {
       try {
-        const candidates = await searchMatchPlayers(matchId, trimmedQuery, sessionContext);
+        const candidates = await searchMatchPlayers(matchId, trimmedQuery, activeSessionContext);
         if (!cancelled) {
           setSearchResults(candidates);
         }
@@ -256,7 +309,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [deferredSubmissionText, isSubmitting, matchId, result?.kind, sessionContext]);
+  }, [deferredSubmissionText, isSubmitting, matchId, readOnly, result?.kind, sessionContext]);
 
   useEffect(() => {
     function handleDocumentInteraction(event: MouseEvent | KeyboardEvent) {
@@ -293,6 +346,10 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
 
     if (!result) {
+      if (readOnly) {
+        return readOnlyMessage;
+      }
+
       return 'Select a suggested teammate card to validate and advance the turn.';
     }
 
@@ -301,7 +358,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
 
     return TURN_STATUS_COPY[result.validationStatus] ?? TURN_STATUS_COPY.rejected;
-  }, [requestErrorMessage, result]);
+  }, [readOnly, readOnlyMessage, requestErrorMessage, result]);
 
   const priorOccurrenceMessage = useMemo(() => {
     if (!result || result.kind !== 'rejected') {
@@ -321,7 +378,8 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     turnState?.isSpectator === true ||
     (turnState?.participants ?? []).some(
       (participant) =>
-        participant.participantId === sessionContext.participantId && participant.role === 'spectator'
+        participant.participantId === sessionContext?.participantId &&
+        participant.role === 'spectator'
     );
   const effectiveResyncState = turnState?.resyncState ?? turnStateSyncState;
   const effectiveResyncError = turnState?.errorMessage ?? turnStateSyncError;
@@ -341,7 +399,11 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     statusMessage: turnState?.statusMessage ?? null,
     turnId
   };
-  const chainSessionContext: ProfileSessionContext = useMemo(() => {
+  const chainSessionContext: ProfileSessionContext | null = useMemo(() => {
+    if (!sessionContext) {
+      return null;
+    }
+
     if (sessionContext.playerType === 'registered_user') {
       return {
         playerType: 'registered_user',
@@ -360,9 +422,9 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       if (turnStateSyncState === 'failed') {
         setTurnStateSyncState('resyncing');
       }
-      const nextTurnState = await getMatchTurnState(matchId, sessionContext);
+      const nextTurnState = await loadCurrentTurnState();
       setTurnState(nextTurnState);
-      setTurnId(nextTurnState.turnId);
+      updateTurnId(nextTurnState.turnId);
       setTurnStateSyncError(null);
       setTurnStateSyncState('idle');
     } catch {
@@ -373,6 +435,10 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }
 
   async function handleSubmit(submittedPlayerText = submissionText) {
+    if (readOnly || !sessionContext) {
+      return;
+    }
+
     const normalizedSubmissionText = submittedPlayerText.trim();
     if (!normalizedSubmissionText) {
       return;
@@ -388,7 +454,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         {
           submissionId: nextSubmissionId,
           submittedPlayerText: normalizedSubmissionText,
-          turnId
+          turnId: turnIdRef.current
         },
         sessionContext
       );
@@ -408,7 +474,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         typeof nextResult.expectedTurnId === 'string' &&
         nextResult.expectedTurnId.trim().length > 0
       ) {
-        setTurnId(nextResult.expectedTurnId);
+        updateTurnId(nextResult.expectedTurnId);
       }
 
       onResult?.(nextResult);
@@ -424,6 +490,10 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }
 
   async function handleResolveAmbiguity(activeSubmissionId: string, candidateId: string) {
+    if (readOnly || !sessionContext) {
+      return;
+    }
+
     setIsSubmitting(true);
     setRequestErrorMessage(null);
 
@@ -525,25 +595,28 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         </article>
       </div>
 
-      <div className="turn-submission-chain-list" data-testid="turn-submission-chain-panel">
-        <p className="turn-submission-section-label">Chain of guessed players</p>
-        <ChainPanel
-          matchId={matchId}
-          participantId={sessionContext.participantId}
-          participantRole={isSpectator ? 'spectator' : 'active'}
-          refreshToken={`${matchId}:${chainRefreshToken}`}
-          sessionContext={chainSessionContext}
-          showHeading={false}
-        />
-      </div>
+      {sessionContext && chainSessionContext ? (
+        <div className="turn-submission-chain-list" data-testid="turn-submission-chain-panel">
+          <p className="turn-submission-section-label">Chain of guessed players</p>
+          <ChainPanel
+            matchId={matchId}
+            participantId={sessionContext.participantId}
+            participantRole={isSpectator ? 'spectator' : 'active'}
+            refreshToken={`${matchId}:${chainRefreshToken}`}
+            sessionContext={chainSessionContext}
+            showHeading={false}
+          />
+        </div>
+      ) : null}
 
       <h3>Submit Teammate</h3>
       <label htmlFor="turn-submission-input">Player full name (player name)</label>
       <input
         aria-controls="turn-submission-suggestions"
         aria-expanded={searchResults.length > 0}
+        aria-readonly={readOnly}
         autoComplete="off"
-        disabled={isSubmitting || turnState?.isCurrentUsersTurn === false || isSpectator}
+        disabled={readOnly || isSubmitting || turnState?.isCurrentUsersTurn === false || isSpectator}
         id="turn-submission-input"
         maxLength={60}
         onChange={(event) => {
@@ -553,6 +626,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         onKeyDown={(event) => {
           if (
             event.key === 'Enter' &&
+            !readOnly &&
             !isSubmitting &&
             !isSpectator &&
             turnState?.isCurrentUsersTurn !== false &&
@@ -567,7 +641,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         value={submissionText}
       />
 
-      {searchResults.length > 0 ? (
+      {!readOnly && searchResults.length > 0 ? (
         <div
           className="turn-submission-suggestions"
           data-testid="turn-submission-suggestions"
@@ -611,7 +685,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         <p data-testid="turn-submission-prior-occurrence">{priorOccurrenceMessage}</p>
       ) : null}
 
-      {result?.kind === 'ambiguous' && submissionId ? (
+      {!readOnly && result?.kind === 'ambiguous' && submissionId ? (
         <div className="turn-submission-ambiguity" data-testid="turn-submission-ambiguity">
           <p>Select the correct player identity:</p>
           {result.disambiguation.candidates.map((candidate) => {

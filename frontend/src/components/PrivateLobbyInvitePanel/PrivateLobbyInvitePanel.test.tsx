@@ -12,6 +12,7 @@ describe('PrivateLobbyInvitePanel', () => {
 
     render(
       <PrivateLobbyInvitePanel
+        helperMessage="In-app friend invites will switch to spectator mode once the match is live."
         inviteCode="INVITE123"
         inviteExpiresAt="2026-03-16T18:00:00.000Z"
         inviteLink="https://example.test/lobbies/join/INVITE123"
@@ -25,6 +26,7 @@ describe('PrivateLobbyInvitePanel', () => {
         name: /example\.test\/lobbies\/join\/INVITE123/i
       })
     ).toHaveAttribute('href', 'https://example.test/lobbies/join/INVITE123');
+    expect(screen.getByText(/switch to spectator mode once the match is live/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /regenerate invite/i }));
     expect(onRegenerate).toHaveBeenCalledTimes(1);

@@ -51,6 +51,7 @@ function createLobbyInviteRouterApp() {
             inviterDisplayName: 'friend_alpha',
             lobbyId: 'LOBBY-ROUTE',
             message: 'Join us',
+            opensAsSpectator: true,
             reservationExpiresAt: null,
             sentAt: '2026-03-15T18:00:00.000Z',
             status: 'delivered'
@@ -128,6 +129,7 @@ test('lobby invite router exposes the received-invite inbox for the active accou
           inviterDisplayName: 'friend_alpha',
           lobbyId: 'LOBBY-ROUTE',
           message: 'Join us',
+          opensAsSpectator: true,
           reservationExpiresAt: null,
           sentAt: '2026-03-15T18:00:00.000Z',
           status: 'delivered'

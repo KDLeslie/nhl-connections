@@ -7,7 +7,7 @@ COPY backend/package.json ./backend/package.json
 COPY frontend/package.json ./frontend/package.json
 COPY scripts/install-git-hooks.mjs ./scripts/install-git-hooks.mjs
 
-RUN npm ci --workspace frontend --include-workspace-root=false
+RUN npm ci --workspace frontend --include-workspace-root=false --include=dev
 
 COPY frontend ./frontend
 

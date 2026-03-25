@@ -82,6 +82,7 @@ function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
  *   matchRuntimeService: ReturnType<import('./matchRuntimeService.js').createMatchRuntimeService>,
  *   nhlEvidenceLookupService: ReturnType<import('./nhlEvidenceLookupService.js').createNhlEvidenceLookupService>,
  *   playerIdentityResolutionService: ReturnType<import('./playerIdentityResolutionService.js').createPlayerIdentityResolutionService>,
+ *   spectatorChainUpdatePublisher?: { publishAcceptedUpdate: (options: { matchId: string }) => unknown },
  *   teammateValidationService?: { findTeammateEvidence: (options: { currentPlayerId: string, submittedCanonicalPlayerId: string }) => { qualifyingCandidates: Array<Record<string, unknown>> } },
  *   turnAvailabilityService?: {
  *     buildRetryContext: () => Record<string, unknown>,
@@ -142,6 +143,11 @@ export function createConnectionValidationService({
   matchRuntimeService,
   nhlEvidenceLookupService,
   playerIdentityResolutionService,
+  spectatorChainUpdatePublisher = {
+    publishAcceptedUpdate() {
+      return null;
+    }
+  },
   teammateValidationService = {
     findTeammateEvidence({ currentPlayerId, submittedCanonicalPlayerId }) {
       return nhlEvidenceLookupService.lookupEvidence({
@@ -498,7 +504,7 @@ export function createConnectionValidationService({
       validatedAt
     });
 
-    const acceptedResponse = finalizeAndPublish({
+    const finalizedResult = finalizeAndPublish({
       eventPayload,
       matchId,
       outcome: 'accepted',
@@ -510,8 +516,15 @@ export function createConnectionValidationService({
     chainRealtimeService.publishChainUpdated({
       matchId
     });
+    try {
+      spectatorChainUpdatePublisher.publishAcceptedUpdate({
+        matchId
+      });
+    } catch {
+      // Keep gameplay authoritative even if spectator fan-out fails.
+    }
 
-    return acceptedResponse;
+    return finalizedResult;
   }
 
   function validateCanonicalPlayer({

@@ -269,6 +269,10 @@ export function PrivateLobbyPage({
   const activeParticipantCount = lobby ? countActiveParticipants(lobby.participants) : 0;
   const hasStartedMatch = Boolean(lobby?.matchStartedAt);
   const shouldShowSupportOnlyPanels = hasStartedMatch && supportOnlyMode;
+  const inviteMode = hasStartedMatch ? 'spectator' : 'player';
+  const inviteAccessHelperMessage = hasStartedMatch
+    ? 'Invite links stay tied to player entry. In-app friend invites now open read-only spectator mode once the live match cannot take another player slot.'
+    : null;
   const openSlotSummary = lobby
     ? describeOpenSlots({
         maxPlayers: lobby.settings.maxPlayers,
@@ -908,6 +912,7 @@ export function PrivateLobbyPage({
                 <summary>Invite Tools</summary>
                 <PrivateLobbyInvitePanel
                   errorMessage={inviteErrorMessage}
+                  helperMessage={inviteAccessHelperMessage}
                   inviteCode={lobby.inviteCode}
                   inviteExpiresAt={lobby.inviteExpiresAt}
                   inviteLink={lobby.inviteLink}
@@ -920,6 +925,7 @@ export function PrivateLobbyPage({
                   inviteStatuses={inviteStatuses}
                   isLoading={isLoadingInviteFriends}
                   isSubmitting={isSendingInvites}
+                  mode={inviteMode}
                   onInvite={handleInviteFriends}
                 />
               </details>
@@ -984,6 +990,7 @@ export function PrivateLobbyPage({
                 <summary>Invite Tools</summary>
                 <PrivateLobbyInvitePanel
                   errorMessage={inviteErrorMessage}
+                  helperMessage={inviteAccessHelperMessage}
                   inviteCode={lobby.inviteCode}
                   inviteExpiresAt={lobby.inviteExpiresAt}
                   inviteLink={lobby.inviteLink}
@@ -996,6 +1003,7 @@ export function PrivateLobbyPage({
                   inviteStatuses={inviteStatuses}
                   isLoading={isLoadingInviteFriends}
                   isSubmitting={isSendingInvites}
+                  mode={inviteMode}
                   onInvite={handleInviteFriends}
                 />
               </details>
@@ -1042,6 +1050,7 @@ export function PrivateLobbyPage({
             </section>
             <PrivateLobbyInvitePanel
               errorMessage={inviteErrorMessage}
+              helperMessage={inviteAccessHelperMessage}
               inviteCode={lobby.inviteCode}
               inviteExpiresAt={lobby.inviteExpiresAt}
               inviteLink={lobby.inviteLink}
@@ -1054,6 +1063,7 @@ export function PrivateLobbyPage({
               inviteStatuses={inviteStatuses}
               isLoading={isLoadingInviteFriends}
               isSubmitting={isSendingInvites}
+              mode={inviteMode}
               onInvite={handleInviteFriends}
             />
             <PrivateLobbyParticipants

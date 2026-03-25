@@ -34,6 +34,7 @@ function toReceivedInviteResponse(invite) {
     inviterDisplayName: invite.inviterDisplayName,
     lobbyId: invite.lobbyId,
     message: invite.message,
+    opensAsSpectator: invite.opensAsSpectator === true,
     reservationExpiresAt: invite.reservationExpiresAt,
     sentAt: invite.sentAt,
     status: invite.status
