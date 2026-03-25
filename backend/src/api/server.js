@@ -57,6 +57,7 @@ import { createRequireLobbyParticipant } from '../auth/requireLobbyParticipant.j
 import { createSpectatorAccessGuard } from '../auth/spectatorAccess.js';
 import { createRbacGuard } from '../middleware/rbac.js';
 import { createSessionAuthMiddleware } from '../middleware/sessionAuth.js';
+import { createTimeoutAuthz } from '../middleware/timeoutAuthz.js';
 import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSession.js';
 import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
 import { createMfaChallengeModel } from '../models/auth/MfaChallenge.js';
@@ -129,6 +130,7 @@ import { createLobbyErrorCatalog } from '../services/lobbyErrorCatalog.js';
 import { createLobbyIdService } from '../services/lobbyIdService.js';
 import { createLobbyInviteService } from '../services/lobbyInviteService.js';
 import { createPrivateLobbyLifecycleService } from '../services/privateLobbyLifecycleService.js';
+import { createPrivateLobbyRematchService } from '../services/privateLobbyRematchService.js';
 import { createPrivateLobbyStartService } from '../services/privateLobbyStartService.js';
 import { createPrivateLobbyStateService } from '../services/privateLobbyStateService.js';
 import { createLobbyParticipantService } from '../services/lobbyParticipantService.js';
@@ -187,6 +189,11 @@ import { createTurnDuplicateService } from '../services/turnDuplicateService.js'
 import { createTurnGuessService } from '../services/turnGuessService.js';
 import { createTurnInputService } from '../services/turnInputService.js';
 import { createTurnTimerService } from '../services/turnTimerService.js';
+import { createTimerResyncService } from '../services/timer/timerResyncService.js';
+import { createTimerService } from '../services/timer/timerService.js';
+import { createTimeoutEventMapper } from '../services/timeout/timeoutEventMapper.js';
+import { createTimeoutRealtimeService } from '../services/timeout/timeoutRealtimeService.js';
+import { createTimeoutResolutionService } from '../services/timeout/timeoutResolutionService.js';
 import { createSpectatorInputGuard } from '../services/match/spectatorInputGuard.js';
 import { createSpectateInviteAcceptanceService } from '../services/spectate/spectateInviteAcceptanceService.js';
 import { createSpectateInviteMetrics } from '../services/spectate/spectateInviteMetrics.js';
@@ -207,6 +214,7 @@ import { createProfileDataAccessService } from '../services/profileDataAccessSer
 import { createProfileErrorStateService } from '../services/profileErrorStateService.js';
 import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
 import { createProfileSummaryService } from '../services/profileSummaryService.js';
+import { createMatchOutcomeProfileSyncService } from '../services/matchOutcomeProfileSyncService.js';
 import { createRetryWindowPolicy } from '../services/guest/retryWindowPolicy.js';
 import { createChatHistoryService } from '../lobby/chat/chatHistoryService.js';
 import { createChatIdempotencyStore } from '../lobby/chat/chatIdempotencyStore.js';
@@ -498,6 +506,7 @@ export function createApp(options = {}) {
   });
   const profileSummaryService = createProfileSummaryService({
     clock,
+    guestSessionModel,
     profileDataAccessService
   });
   const competitiveLeaderboardPolicy = createCompetitiveLeaderboardPolicy();
@@ -798,12 +807,24 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyRepository
   });
+  const turnAdvanceService = createTurnAdvanceService();
+  const matchRuntimeService = createMatchRuntimeService({
+    clock,
+    turnAdvanceService
+  });
   const privateLobbyLifecycleService = createPrivateLobbyLifecycleService({
     clock,
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
     lobbyEventsPublisher,
-    lobbyRepository
+    lobbyRepository,
+    matchRuntimeService
+  });
+  const privateLobbyRematchService = createPrivateLobbyRematchService({
+    errorCatalog: lobbyErrorCatalog,
+    lobbyConnectionService,
+    lobbyRepository,
+    matchRuntimeService
   });
   const privateLobbyJoinService = createPrivateLobbyJoinService({
     clock,
@@ -827,16 +848,12 @@ export function createApp(options = {}) {
     chatRateLimiter,
     clock,
     lobbyChatRealtimePublisher,
+    matchRuntimeService,
     lobbyRepository
   });
   const lobbyChatSocket = createLobbyChatSocket({
     chatSendService,
     lobbyChatRealtimePublisher
-  });
-  const turnAdvanceService = createTurnAdvanceService();
-  const matchRuntimeService = createMatchRuntimeService({
-    clock,
-    turnAdvanceService
   });
   const matchParticipantRatingsRequestPolicy = createMatchParticipantRatingsRequestPolicy({
     authenticatedSessionModel,
@@ -1127,6 +1144,33 @@ export function createApp(options = {}) {
   const turnTimerService = createTurnTimerService({
     clock
   });
+  const timerService = createTimerService({
+    turnTimerService
+  });
+  const timeoutEventMapper = createTimeoutEventMapper();
+  const timeoutRealtimeService = createTimeoutRealtimeService({
+    timeoutEventMapper,
+    turnChannel
+  });
+  const matchOutcomeProfileSyncService = createMatchOutcomeProfileSyncService({
+    clock,
+    guestSessionModel,
+    lobbyRepository,
+    playerCompetitiveProfileModel,
+    playerMatchHistoryModel
+  });
+  const timeoutResolutionService = createTimeoutResolutionService({
+    clock,
+    matchRuntimeService,
+    matchOutcomeProfileSyncService,
+    timerService
+  });
+  const timerResyncService = createTimerResyncService({
+    matchRuntimeService,
+    timerService,
+    timeoutRealtimeService,
+    timeoutResolutionService
+  });
   const rateLimitService = createRateLimitService();
   const validationFeedbackService = createValidationFeedbackService();
   const teammateValidationService = createTeammateValidationService({
@@ -1226,6 +1270,9 @@ export function createApp(options = {}) {
     turnChannel,
     turnDuplicateService,
     turnInputService,
+    timeoutRealtimeService,
+    timeoutResolutionService,
+    timerService,
     validationEvidenceService,
     validationLatencyMetricsService
   });
@@ -1234,6 +1281,8 @@ export function createApp(options = {}) {
     connectionValidationService,
     observabilityLogger: turnSubmissionLogger,
     rateLimitService,
+    timeoutRealtimeService,
+    timeoutResolutionService,
     turnEventsPublisher,
     turnTimerService,
     validationDelayMillisecondsResolver: () =>
@@ -1247,13 +1296,20 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyRepository,
     matchRuntimeService,
-    playerRelationshipRepository
+    playerRelationshipRepository,
+    timerService,
+    timeoutResolutionService
   });
   const matchSubmissionAuthGuard = createMatchSubmissionAuthGuard({
     authenticatedSessionModel,
     guestSessionModel,
     matchRuntimeService,
     spectatorInputGuard
+  });
+  const timeoutAuthz = createTimeoutAuthz({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchRuntimeService
   });
   const spectatorAccessGuard = createSpectatorAccessGuard({
     authenticatedSessionModel,
@@ -1264,7 +1320,10 @@ export function createApp(options = {}) {
     matchSubmissionAuthGuard
   });
   const turnSubmissionController = createTurnSubmissionController({
-    connectionValidationService
+    connectionValidationService,
+    timeoutRealtimeService,
+    timeoutResolutionService,
+    turnTimerService
   });
   const turnGuessesController = createTurnGuessesController({
     turnGuessService
@@ -1403,6 +1462,7 @@ export function createApp(options = {}) {
     privateLobbyLifecycleService,
     privateLobbyAccessGuard,
     privateLobbyJoinService,
+    privateLobbyRematchService,
     privateLobbyStartService,
     privateLobbyStateService,
     lobbyRateLimitMiddleware,
@@ -1436,6 +1496,10 @@ export function createApp(options = {}) {
     spectatorChainEvidenceController,
     spectatorChainHttpController,
     spectatorTurnStateController,
+    timeoutAuthz,
+    timeoutRealtimeService,
+    timeoutResolutionService,
+    timerResyncService,
     turnGuessesController,
     turnDisambiguateController,
     turnSubmissionController
@@ -1626,6 +1690,7 @@ export function createApp(options = {}) {
       matchmakingService,
       lobbyParticipantService,
       privateLobbyLifecycleService,
+      privateLobbyRematchService,
       privateLobbyStartService,
       privateLobbyStateService,
       lobbyRateLimitMiddleware,
@@ -1798,6 +1863,8 @@ export function createApp(options = {}) {
       playerIdentityResolutionService,
       rateLimitService,
       requireSession,
+      timerResyncService,
+      timerService,
       spectatorChainMetrics,
       spectatorChainPolicy,
       spectatorChainResyncService,
@@ -1805,6 +1872,9 @@ export function createApp(options = {}) {
       spectatorChainSnapshotService,
       spectatorChainUpdatePublisher,
       teammateValidationService,
+      timeoutAuthz,
+      timeoutRealtimeService,
+      timeoutResolutionService,
       turnAdvanceService,
       turnAvailabilityService,
       turnDuplicateService,

@@ -24,7 +24,8 @@ function participantMatchesPlayer(participant, player) {
  *   errorCatalog: ReturnType<import('./lobbyErrorCatalog.js').createLobbyErrorCatalog>,
  *   lobbyConnectionService: ReturnType<import('./lobbyConnectionService.js').createLobbyConnectionService>,
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
- *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>
+ *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   matchRuntimeService?: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>
  * }} options
  */
 export function createPrivateLobbyLifecycleService({
@@ -32,7 +33,12 @@ export function createPrivateLobbyLifecycleService({
   errorCatalog,
   lobbyConnectionService,
   lobbyEventsPublisher,
-  lobbyRepository
+  lobbyRepository,
+  matchRuntimeService = {
+    getMatch() {
+      return null;
+    }
+  }
 }) {
   function getLobbyOrThrow(lobbyId) {
     const lobby = lobbyRepository.getLobby(lobbyId);
@@ -89,9 +95,15 @@ export function createPrivateLobbyLifecycleService({
 
       const isHost = isHostParticipant(participant, lobby);
       if (isHost) {
-        throw errorCatalog.create(LOBBY_ERROR_CODES.PARTICIPANT_REMOVAL_FORBIDDEN, {
-          message: 'Use the host stop-hosting action instead of leaving the lobby as host.'
-        });
+        const runtimeMatch = matchRuntimeService.getMatch(lobbyId);
+        const canLeaveAsHost =
+          Boolean(lobby.matchStartedAt) && runtimeMatch?.status === 'completed';
+
+        if (!canLeaveAsHost) {
+          throw errorCatalog.create(LOBBY_ERROR_CODES.PARTICIPANT_REMOVAL_FORBIDDEN, {
+            message: 'Use the host stop-hosting action instead of leaving the lobby as host.'
+          });
+        }
       }
 
       const playerIsHost =

@@ -83,6 +83,8 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
  *   matchRuntimeService: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
+ *   timerService?: { clearTimersForMatch: (options: { matchId: string }) => number },
+ *   timeoutResolutionService?: { clearForMatch: (options: { matchId: string }) => number },
  *   randomIntImplementation?: (maxExclusive: number) => number
  * }} options
  */
@@ -94,6 +96,16 @@ export function createPrivateLobbyStartService({
   lobbyRepository,
   matchRuntimeService,
   playerRelationshipRepository,
+  timerService = {
+    clearTimersForMatch() {
+      return 0;
+    }
+  },
+  timeoutResolutionService = {
+    clearForMatch() {
+      return 0;
+    }
+  },
   randomIntImplementation = randomInt
 }) {
   function getLobbyOrThrow(lobbyId) {
@@ -105,10 +117,19 @@ export function createPrivateLobbyStartService({
     return lobby;
   }
 
-  function ensureMatchRuntime(lobby) {
+  function ensureMatchRuntime(lobby, { forceReset = false } = {}) {
     const existingMatch = matchRuntimeService.getMatch(lobby.lobbyId);
-    if (existingMatch) {
+    if (existingMatch && !forceReset && existingMatch.status !== 'completed') {
       return existingMatch;
+    }
+
+    if (forceReset || existingMatch?.status === 'completed') {
+      timerService.clearTimersForMatch({
+        matchId: lobby.lobbyId
+      });
+      timeoutResolutionService.clearForMatch({
+        matchId: lobby.lobbyId
+      });
     }
 
     const activeParticipants = listActiveParticipants(lobby).map(toMatchParticipant);
@@ -154,7 +175,9 @@ export function createPrivateLobbyStartService({
         status: LOBBY_STATUS.ACTIVE
       }));
 
-      ensureMatchRuntime(startedLobby);
+      ensureMatchRuntime(startedLobby, {
+        forceReset: true
+      });
       lobbyEventsPublisher.publish({
         eventType: 'lobby.match_started',
         lobbyId,

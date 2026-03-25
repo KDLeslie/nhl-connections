@@ -52,6 +52,33 @@ function canTransitionSubmissionOutcome(previousOutcome, nextOutcome) {
   return false;
 }
 
+function toEliminatedSet(match) {
+  return new Set(match.eliminatedParticipantIds);
+}
+
+function toAdvanceParticipants(match) {
+  const eliminated = toEliminatedSet(match);
+
+  return match.participants.map((participant) => {
+    const isActiveRole = participant.role !== 'spectator';
+    const isEliminated = eliminated.has(participant.participantId);
+
+    return {
+      ...participant,
+      isConnected: participant.isConnected !== false && isActiveRole && !isEliminated
+    };
+  });
+}
+
+function listRemainingActiveParticipantIds(match) {
+  const eliminated = toEliminatedSet(match);
+
+  return match.participants
+    .filter((participant) => participant.role !== 'spectator')
+    .map((participant) => participant.participantId)
+    .filter((participantId) => !eliminated.has(participantId));
+}
+
 /**
  * Create the authoritative match runtime service.
  * @param {{
@@ -71,7 +98,7 @@ export function createMatchRuntimeService({
       for (let offset = 1; offset <= participants.length; offset += 1) {
         const index = (startIndex + offset) % participants.length;
         const participant = participants[index];
-        if (participant.isConnected !== false) {
+        if (participant.isConnected !== false && participant.role !== 'spectator') {
           return {
             nextParticipantId: participant.participantId,
             paused: false,
@@ -119,6 +146,7 @@ export function createMatchRuntimeService({
     assertSubmissionContext({ matchId, participantId, turnId }) {
       const match = assertMatch(matchId);
       const participant = assertParticipant(match, participantId);
+      const eliminatedParticipantIds = toEliminatedSet(match);
 
       if (match.status !== 'active') {
         throw new ApiError({
@@ -133,6 +161,14 @@ export function createMatchRuntimeService({
           errorCode: 'match_submission_forbidden',
           message: 'Spectators cannot submit gameplay actions.',
           status: 403
+        });
+      }
+
+      if (eliminatedParticipantIds.has(participantId)) {
+        throw new ApiError({
+          errorCode: 'participant_eliminated',
+          message: 'This participant was eliminated and can no longer submit gameplay actions.',
+          status: 409
         });
       }
 
@@ -209,6 +245,7 @@ export function createMatchRuntimeService({
             : clock.now().toISOString(),
         currentPlayerId: matchInput.currentPlayerId,
         guestParticipationAllowed: matchInput.guestParticipationAllowed !== false,
+        eliminatedParticipantIds: [...(matchInput.eliminatedParticipantIds ?? [])],
         maxSpectators: matchInput.maxSpectators ?? 10,
         matchId: matchInput.matchId,
         matchMode: matchInput.matchMode ?? 'ranked',
@@ -387,11 +424,96 @@ export function createMatchRuntimeService({
         submission: structuredClone(submission)
       };
     },
+    applyTimeoutLoss({ matchId, participantId, turnId }) {
+      const match = assertMatch(matchId);
+      const participant = assertParticipant(match, participantId);
+      const eliminatedParticipantIds = toEliminatedSet(match);
+
+      if (participant.role === 'spectator') {
+        throw new ApiError({
+          errorCode: 'match_submission_forbidden',
+          message: 'Spectators cannot be resolved as timeout losers.',
+          status: 409
+        });
+      }
+
+      if (match.turnId !== turnId) {
+        throw new ApiError({
+          details: {
+            expectedTurnId: match.turnId
+          },
+          errorCode: 'stale_match_turn',
+          message: 'Timeout resolution turn is no longer current for this match.',
+          status: 409
+        });
+      }
+
+      if (match.activeTurnParticipantId !== participantId) {
+        throw new ApiError({
+          errorCode: 'turn_not_owned_by_participant',
+          message: 'Timeout resolution can only target the active participant.',
+          status: 409
+        });
+      }
+
+      if (eliminatedParticipantIds.has(participantId)) {
+        throw new ApiError({
+          errorCode: 'participant_eliminated',
+          message: 'This participant was already eliminated.',
+          status: 409
+        });
+      }
+
+      eliminatedParticipantIds.add(participantId);
+      match.eliminatedParticipantIds = [...eliminatedParticipantIds];
+      const remainingParticipants = listRemainingActiveParticipantIds(match);
+
+      if (remainingParticipants.length <= 1) {
+        match.status = 'completed';
+        match.winnerParticipantId = remainingParticipants[0] ?? null;
+        match.completedReason = 'timeout';
+        match.lastTurnAdvance = {
+          nextParticipantId: null,
+          paused: false,
+          skippedParticipantIds: []
+        };
+
+        return {
+          match: cloneMatch(match),
+          outcome: 'match_ended',
+          paused: false,
+          skippedParticipantIds: [],
+          winnerParticipantId: match.winnerParticipantId
+        };
+      }
+
+      const advanceDecision = turnAdvanceService.determineAdvance({
+        currentParticipantId: participantId,
+        participants: toAdvanceParticipants(match)
+      });
+      match.turnSequence += 1;
+      match.turnId = `turn-${match.turnSequence}`;
+      match.activeTurnParticipantId = advanceDecision.nextParticipantId ?? match.activeTurnParticipantId;
+      match.status = advanceDecision.paused ? 'paused' : 'active';
+      match.lastTurnAdvance = {
+        nextParticipantId: advanceDecision.nextParticipantId,
+        paused: advanceDecision.paused,
+        skippedParticipantIds: [...advanceDecision.skippedParticipantIds]
+      };
+
+      return {
+        match: cloneMatch(match),
+        outcome: 'eliminated',
+        paused: advanceDecision.paused,
+        skippedParticipantIds: [...advanceDecision.skippedParticipantIds],
+        winnerParticipantId: null
+      };
+    },
     updateAcceptedMatchState({ acceptedPlayerId, evaluatedAt, matchId }) {
       const match = assertMatch(matchId);
       const advanceDecision = turnAdvanceService.determineAdvance({
         currentParticipantId: match.activeTurnParticipantId,
-        participants: match.participants
+        participants: toAdvanceParticipants(match)
       });
       match.chainPlayerIds = [...match.chainPlayerIds, acceptedPlayerId];
       match.currentPlayerId = acceptedPlayerId;

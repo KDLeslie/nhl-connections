@@ -19,12 +19,39 @@ function createRequest(overrides = {}) {
   };
 }
 
-test('turn submission controller forwards schema errors through next with ApiError metadata', async () => {
-  const controller = createTurnSubmissionController({
-    connectionValidationService: {
-      submitConnection() {
-        throw new Error('should not be called');
+function createController(connectionValidationService, overrides = {}) {
+  return createTurnSubmissionController({
+    connectionValidationService,
+    timeoutRealtimeService: overrides.timeoutRealtimeService ?? {
+      publishResolved() {
+        return null;
       }
+    },
+    timeoutResolutionService: overrides.timeoutResolutionService ?? {
+      resolveTimeout() {
+        return {
+          timeoutResult: null
+        };
+      }
+    },
+    turnTimerService: overrides.turnTimerService ?? {
+      ensureTurnTimer() {
+        return {
+          expiresAt: '2099-01-01T00:00:00.000Z',
+          serverTimestamp: '2026-03-24T00:00:00.000Z'
+        };
+      },
+      isSubmissionBeforeExpiry() {
+        return true;
+      }
+    }
+  });
+}
+
+test('turn submission controller forwards schema errors through next with ApiError metadata', async () => {
+  const controller = createController({
+    submitConnection() {
+      throw new Error('should not be called');
     }
   });
 
@@ -38,16 +65,14 @@ test('turn submission controller forwards schema errors through next with ApiErr
 });
 
 test('turn submission controller returns service responses for valid submissions', async () => {
-  const controller = createTurnSubmissionController({
-    connectionValidationService: {
-      submitConnection(input) {
-        return {
-          body: {
-            echoed: input.submissionId
-          },
-          status: 202
-        };
-      }
+  const controller = createController({
+    submitConnection(input) {
+      return {
+        body: {
+          echoed: input.submissionId
+        },
+        status: 202
+      };
     }
   });
   const response = createMockResponse();
@@ -69,11 +94,9 @@ test('turn submission controller returns service responses for valid submissions
 });
 
 test('turn submission controller forwards service exceptions through next', async () => {
-  const controller = createTurnSubmissionController({
-    connectionValidationService: {
-      submitConnection() {
-        throw new Error('submit boom');
-      }
+  const controller = createController({
+    submitConnection() {
+      throw new Error('submit boom');
     }
   });
   let forwardedError = null;
@@ -93,6 +116,67 @@ test('turn submission controller forwards service exceptions through next', asyn
   );
 
   assert.match(String(forwardedError?.message), /submit boom/u);
+});
+
+test('turn submission controller resolves timeout for expired submissions and returns 409 timeout payload', async () => {
+  let publishedResult = null;
+  const controller = createController(
+    {
+      submitConnection() {
+        throw new Error('validation should not run after timeout');
+      }
+    },
+    {
+      timeoutRealtimeService: {
+        publishResolved(result) {
+          publishedResult = result;
+          return null;
+        }
+      },
+      timeoutResolutionService: {
+        resolveTimeout() {
+          return {
+            timeoutResult: {
+              matchId: 'match-1',
+              outcome: 'eliminated',
+              participantId: 'participant-1',
+              reason: 'timeout',
+              resolvedAt: '2026-03-24T00:00:00.000Z',
+              winnerParticipantId: null
+            }
+          };
+        }
+      },
+      turnTimerService: {
+        ensureTurnTimer() {
+          return {
+            expiresAt: '2026-03-24T00:00:00.000Z',
+            serverTimestamp: '2026-03-24T00:00:01.000Z'
+          };
+        },
+        isSubmissionBeforeExpiry() {
+          return false;
+        }
+      }
+    }
+  );
+  const response = createMockResponse();
+
+  await controller.submit(
+    createRequest({
+      body: {
+        submissionId: 'submission-expired',
+        submittedPlayerText: 'Leon Draisaitl',
+        turnId: 'turn-1'
+      }
+    }),
+    response,
+    () => {}
+  );
+
+  assert.equal(response.statusCode, 409);
+  assert.equal(response._getJSONData().validationStatus, 'timeout');
+  assert.equal(publishedResult?.reason, 'timeout');
 });
 
 test('turn disambiguate controller rejects missing or non-string candidate ids', async () => {

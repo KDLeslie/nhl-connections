@@ -96,6 +96,20 @@ describe('LobbyChatPanel', () => {
     await waitFor(() => {
       expect(screen.getAllByText(/locked for this match/i)).toHaveLength(3);
     });
+
+    await act(async () => {
+      eventClient.publish({
+        historyLimit: 50,
+        lobbyId: 'LOBBY123',
+        messages: [],
+        type: 'lobby.chat.history'
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/no messages yet/i);
+    });
+    expect(screen.getByRole('button', { name: /^send$/i })).not.toBeDisabled();
   });
 
   it('clears the empty-history status for populated loads and restores it for empty realtime refreshes', async () => {

@@ -57,17 +57,31 @@ export function createRegisteredSummarySnapshot({
 
 /**
  * Build the guest-player summary snapshot payload.
- * @param {{ snapshotCapturedAt: string }} options
+ * @param {{
+ *   eloRating?: number,
+ *   losses?: number,
+ *   recentGames?: Array<Record<string, unknown>>,
+ *   snapshotCapturedAt: string,
+ *   wins?: number
+ * }} options
  */
-export function createGuestSummarySnapshot({ snapshotCapturedAt }) {
+export function createGuestSummarySnapshot({
+  eloRating = DEFAULT_MATCHMAKING_ELO,
+  losses = 0,
+  recentGames = [],
+  snapshotCapturedAt,
+  wins = 0
+}) {
+  const normalizedRecentGames = Array.isArray(recentGames) ? recentGames : [];
+
   return {
     autoRefreshEnabled: false,
-    eloRating: DEFAULT_MATCHMAKING_ELO,
-    losses: 0,
+    eloRating,
+    losses,
     playerType: 'guest_user',
-    recentGames: [],
+    recentGames: normalizedRecentGames,
     snapshotCapturedAt,
-    wins: 0
+    wins
   };
 }
 

@@ -51,6 +51,8 @@ function firstValidationMessage(body) {
  *   },
  *   observabilityLogger?: { record: (event: Record<string, unknown>) => void },
  *   rateLimitService: ReturnType<import('./rateLimitService.js').createRateLimitService>,
+ *   timeoutRealtimeService?: ReturnType<import('./timeout/timeoutRealtimeService.js').createTimeoutRealtimeService>,
+ *   timeoutResolutionService?: ReturnType<import('./timeout/timeoutResolutionService.js').createTimeoutResolutionService>,
  *   turnEventsPublisher: ReturnType<import('../events/turnEventsPublisher.js').createTurnEventsPublisher>,
  *   turnTimerService: ReturnType<import('./turnTimerService.js').createTurnTimerService>,
  *   validationFeedbackService: ReturnType<import('./validationFeedbackService.js').createValidationFeedbackService>,
@@ -70,6 +72,16 @@ export function createTurnGuessService({
     record() {}
   },
   rateLimitService,
+  timeoutRealtimeService = {
+    publishResolved() {
+      return null;
+    }
+  },
+  timeoutResolutionService = {
+    resolveTimeout() {
+      return null;
+    }
+  },
   turnEventsPublisher,
   turnTimerService,
   validationFeedbackService,
@@ -212,6 +224,13 @@ export function createTurnGuessService({
         expiresAt: timerState.expiresAt,
         serverTimestamp
       })) {
+        const timeoutResolution = timeoutResolutionService.resolveTimeout({
+          matchId,
+          turnId
+        });
+        if (timeoutResolution?.timeoutResult && timeoutResolution.wasDuplicate !== true) {
+          timeoutRealtimeService.publishResolved(timeoutResolution.timeoutResult);
+        }
         const feedback = validationFeedbackService.formatRejectionFeedback({
           attemptId,
           createdAt: serverTimestamp,
@@ -239,6 +258,7 @@ export function createTurnGuessService({
             reason: feedback.message,
             serverTimestamp,
             status: 'rejected',
+            timeoutResult: timeoutResolution?.timeoutResult ?? null,
             warningType: null
           },
           status: 200

@@ -3,6 +3,8 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as matchTurnStateService from '../../services/matchTurnState';
+import * as profileApiClient from '../../services/profileApiClient';
+import * as timeoutApiService from '../../services/timeout/timeoutApi';
 import * as turnSubmissionService from '../../services/turnSubmission';
 import { TurnSubmissionPanel } from './TurnSubmissionPanel';
 
@@ -12,10 +14,21 @@ vi.mock('../chain-panel/ChainPanel', () => ({
   }
 }));
 
+vi.mock('../lobby-chat/LobbyChatPanel/LobbyChatPanel', () => ({
+  LobbyChatPanel() {
+    return <section data-testid="lobby-chat-panel">Lobby Chat Panel</section>;
+  }
+}));
+
 const registeredSession = {
   participantId: 'participant-1',
   playerType: 'registered_user' as const,
   sessionId: 'session-1'
+};
+const guestSession = {
+  guestSessionId: 'guest-1',
+  participantId: 'participant-1',
+  playerType: 'guest_user' as const
 };
 
 const defaultTurnState = {
@@ -45,11 +58,33 @@ const defaultTurnState = {
   },
   turnId: 'turn-1'
 };
+const timeoutEndedResult = {
+  idempotencyKey: 'match-1::turn-9::1732382400000',
+  matchId: 'match-1',
+  outcome: 'match_ended' as const,
+  participantId: 'participant-1',
+  reason: 'timeout' as const,
+  resolvedAt: '2026-03-24T20:00:00.000Z',
+  wasDuplicate: false,
+  winnerParticipantId: 'participant-2'
+};
 
 describe('TurnSubmissionPanel', () => {
   beforeEach(() => {
     vi.spyOn(matchTurnStateService, 'getMatchTurnState').mockResolvedValue(defaultTurnState);
     vi.spyOn(matchTurnStateService, 'searchMatchPlayers').mockResolvedValue([]);
+    vi.spyOn(timeoutApiService, 'resolveMatchTimeout').mockResolvedValue(timeoutEndedResult);
+    vi.spyOn(timeoutApiService, 'getMatchTimeoutResult').mockResolvedValue(timeoutEndedResult);
+    vi.spyOn(profileApiClient, 'getProfileSummary').mockResolvedValue({
+      autoRefreshEnabled: false,
+      eloRating: 1412,
+      kind: 'summary',
+      losses: 9,
+      playerType: 'registered_user',
+      recentGames: [],
+      snapshotCapturedAt: '2026-03-24T20:00:02.000Z',
+      wins: 11
+    });
   });
 
   afterEach(() => {
@@ -76,6 +111,122 @@ describe('TurnSubmissionPanel', () => {
     expect(screen.getByTestId('turn-submission-current-player')).toHaveTextContent(
       /connor mcdavid/i
     );
+  });
+
+  it('shows a timeout-end modal with rematch and leave-home controls after match-ending timeout resolution', async () => {
+    const rematchSpy = vi.fn().mockResolvedValue(undefined);
+    const leaveSpy = vi.fn();
+    vi.mocked(profileApiClient.getProfileSummary)
+      .mockResolvedValueOnce({
+        autoRefreshEnabled: false,
+        eloRating: 1412,
+        kind: 'summary',
+        losses: 9,
+        playerType: 'registered_user',
+        recentGames: [],
+        snapshotCapturedAt: '2026-03-24T19:59:59.000Z',
+        wins: 11
+      })
+      .mockResolvedValueOnce({
+        autoRefreshEnabled: false,
+        eloRating: 1427,
+        kind: 'summary',
+        losses: 9,
+        playerType: 'registered_user',
+        recentGames: [],
+        snapshotCapturedAt: '2026-03-24T20:00:03.000Z',
+        wins: 12
+      });
+    vi.spyOn(matchTurnStateService, 'getMatchTurnState').mockResolvedValue({
+      ...defaultTurnState,
+      remainingMs: 0,
+      turnId: 'turn-9'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        enableTimeoutEndgameFeedback
+        lobbyIdForRematchAndChat="match-1"
+        matchId="match-1"
+        onLeaveAfterMatchEnd={leaveSpy}
+        onRequestRematch={rematchSpy}
+        profileSessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        sessionContext={registeredSession}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-timeout-modal')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('turn-timeout-modal-outcome')).toHaveTextContent(/defeat/i);
+    expect(screen.getByTestId('turn-timeout-modal')).toHaveClass('turn-timeout-modal--loss');
+    expect(screen.getByTestId('turn-timeout-modal-old-elo')).toHaveTextContent('1412');
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-timeout-modal-new-elo')).toHaveTextContent('1427');
+    });
+    expect(screen.getByTestId('turn-timeout-modal-new-record')).toHaveTextContent('12-9');
+    expect(screen.getByTestId('lobby-chat-panel')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /request rematch/i }));
+    await waitFor(() => {
+      expect(rematchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /leave to home/i }));
+    expect(leaveSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows old/new ELO on the timeout modal for guests when guest ratings are available', async () => {
+    vi.mocked(profileApiClient.getProfileSummary)
+      .mockResolvedValueOnce({
+        autoRefreshEnabled: false,
+        eloRating: 1000,
+        kind: 'summary',
+        losses: 4,
+        playerType: 'guest_user',
+        recentGames: [],
+        snapshotCapturedAt: '2026-03-24T19:59:59.000Z',
+        wins: 6
+      })
+      .mockResolvedValueOnce({
+        autoRefreshEnabled: false,
+        eloRating: 1016,
+        kind: 'summary',
+        losses: 4,
+        playerType: 'guest_user',
+        recentGames: [],
+        snapshotCapturedAt: '2026-03-24T20:00:03.000Z',
+        wins: 7
+      });
+    vi.spyOn(matchTurnStateService, 'getMatchTurnState').mockResolvedValue({
+      ...defaultTurnState,
+      remainingMs: 0,
+      turnId: 'turn-9'
+    });
+
+    render(
+      <TurnSubmissionPanel
+        enableTimeoutEndgameFeedback
+        matchId="match-1"
+        sessionContext={guestSession}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-timeout-modal')).toBeInTheDocument();
+    });
+    expect(profileApiClient.getProfileSummary).toHaveBeenCalledWith({
+      guestSessionId: 'guest-1',
+      playerType: 'guest_user'
+    });
+    expect(screen.getByTestId('turn-timeout-modal-old-elo')).toHaveTextContent('1000');
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-timeout-modal-new-elo')).toHaveTextContent('1016');
+    });
+    expect(screen.getByTestId('turn-timeout-modal-new-record')).toHaveTextContent('7-4');
   });
 
   it('shows a scrollable suggestion list and submits immediately when the player card is clicked', async () => {

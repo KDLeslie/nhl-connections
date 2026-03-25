@@ -291,3 +291,189 @@ test('submitConnection keeps accepted gameplay results even when spectator fan-o
   assert.equal(response.status, 202);
   assert.equal(response.body.validationStatus, 'accepted');
 });
+
+test('submitConnection returns timeout conflict when timer has already expired using default timeout resolution fallback', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-timeout-default-resolver',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  const service = createService(runtime, {
+    timerService: {
+      ensureTimer() {
+        return {
+          expiresAt: '2026-03-15T17:59:59.000Z',
+          matchId: 'match-timeout-default-resolver',
+          remainingMs: 0,
+          serverTimestamp: '2026-03-15T18:00:00.000Z',
+          turnId: 'turn-1'
+        };
+      },
+      isSubmissionBeforeExpiry() {
+        return false;
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-timeout-default-resolver',
+    participantId: 'participant-1',
+    submissionId: 'submission-timeout-default-resolver',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(response.body.message, 'Submission received after timeout expiry.');
+  assert.equal(response.body.timeoutResult, null);
+  assert.equal(response.body.validationStatus, 'timeout');
+  assert.equal(
+    runtime.getSubmission('match-timeout-default-resolver', 'submission-timeout-default-resolver'),
+    null
+  );
+});
+
+test('submitConnection publishes timeout resolution when expiry handling returns a non-duplicate timeout result', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-timeout-publish-resolved',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const publishedTimeouts = [];
+  const service = createService(runtime, {
+    timeoutRealtimeService: {
+      publishResolved(timeoutResult) {
+        publishedTimeouts.push(timeoutResult);
+      }
+    },
+    timeoutResolutionService: {
+      resolveTimeout() {
+        return {
+          timeoutResult: {
+            matchId: 'match-timeout-publish-resolved',
+            outcome: 'eliminated',
+            participantId: 'participant-1',
+            reason: 'timeout',
+            resolvedAt: '2026-03-15T18:00:00.000Z',
+            winnerParticipantId: null
+          },
+          wasDuplicate: false
+        };
+      }
+    },
+    timerService: {
+      ensureTimer() {
+        return {
+          expiresAt: '2026-03-15T17:59:59.000Z',
+          matchId: 'match-timeout-publish-resolved',
+          remainingMs: 0,
+          serverTimestamp: '2026-03-15T18:00:00.000Z',
+          turnId: 'turn-1'
+        };
+      },
+      isSubmissionBeforeExpiry() {
+        return false;
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-timeout-publish-resolved',
+    participantId: 'participant-1',
+    submissionId: 'submission-timeout-publish-resolved',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(response.body.validationStatus, 'timeout');
+  assert.equal(response.body.timeoutResult?.outcome, 'eliminated');
+  assert.equal(publishedTimeouts.length, 1);
+  assert.equal(publishedTimeouts[0].matchId, 'match-timeout-publish-resolved');
+});
+
+test('submitConnection tolerates timeout publish calls through the default timeout realtime fallback', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-timeout-default-publisher',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const service = createService(runtime, {
+    timeoutResolutionService: {
+      resolveTimeout() {
+        return {
+          timeoutResult: {
+            matchId: 'match-timeout-default-publisher',
+            outcome: 'eliminated',
+            participantId: 'participant-1',
+            reason: 'timeout',
+            resolvedAt: '2026-03-15T18:00:00.000Z',
+            winnerParticipantId: null
+          },
+          wasDuplicate: false
+        };
+      }
+    },
+    timerService: {
+      ensureTimer() {
+        return {
+          expiresAt: '2026-03-15T17:59:59.000Z',
+          matchId: 'match-timeout-default-publisher',
+          remainingMs: 0,
+          serverTimestamp: '2026-03-15T18:00:00.000Z',
+          turnId: 'turn-1'
+        };
+      },
+      isSubmissionBeforeExpiry() {
+        return false;
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-timeout-default-publisher',
+    participantId: 'participant-1',
+    submissionId: 'submission-timeout-default-publisher',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(response.body.validationStatus, 'timeout');
+  assert.equal(response.body.timeoutResult?.outcome, 'eliminated');
+});

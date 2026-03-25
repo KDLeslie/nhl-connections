@@ -153,6 +153,7 @@ export function LobbyChatPanel({
           setMessages((currentMessages) =>
             areMessagesEquivalent(currentMessages, nextMessages) ? currentMessages : nextMessages
           );
+          setIsLocked(false);
           setErrorMessage(null);
           setPermissionState('allowed');
           setStatusMessage(result.history.messages.length === 0 ? 'No messages yet.' : null);
@@ -214,6 +215,7 @@ export function LobbyChatPanel({
                 ? currentMessages
                 : nextMessages;
             });
+            setIsLocked(false);
             setStatusMessage(event.messages.length === 0 ? 'No messages yet.' : null);
             break;
           case 'lobby.chat.locked':

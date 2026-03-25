@@ -40,6 +40,20 @@ export function createChatHistoryService({
   }
 
   return {
+    activateLobby({ activatedAt = clock.now().toISOString(), lobbyId }) {
+      const currentStream = getOrCreateStream(lobbyId);
+      if (currentStream.status === CHAT_STREAM_STATUS.ENDED) {
+        return cloneChatValue(currentStream);
+      }
+
+      const nextStream = {
+        ...currentStream,
+        lastUpdatedAt: activatedAt,
+        status: CHAT_STREAM_STATUS.ACTIVE
+      };
+      streamsByLobbyId.set(lobbyId, nextStream);
+      return cloneChatValue(nextStream);
+    },
     appendMessage({
       clientMessageId,
       content,

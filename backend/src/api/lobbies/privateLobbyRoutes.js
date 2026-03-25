@@ -6,6 +6,7 @@ import { createPrivateLobbyCloseHandler } from './privateLobbyClose.js';
 import { createPrivateLobbyCreateHandler } from './privateLobbyCreate.js';
 import { createPrivateLobbyInviteRegenerateHandler } from './privateLobbyInviteRegenerate.js';
 import { createPrivateLobbyJoinHandler } from './privateLobbyJoin.js';
+import { createPrivateLobbyRematchHandler } from './privateLobbyRematch.js';
 import { createPrivateLobbyRemoveParticipantHandler } from './privateLobbyRemoveParticipant.js';
 import { createPrivateLobbyStartMatchHandler } from './privateLobbyStartMatch.js';
 import { createPrivateLobbyStateHandler } from './privateLobbyState.js';
@@ -20,6 +21,7 @@ import { createPrivateLobbyStateHandler } from './privateLobbyState.js';
  *   privateLobbyLifecycleService: ReturnType<import('../../services/privateLobbyLifecycleService.js').createPrivateLobbyLifecycleService>,
  *   privateLobbyAccessGuard: ReturnType<import('../middleware/privateLobbyAccess.js').createPrivateLobbyAccessGuard>,
  *   privateLobbyJoinService: ReturnType<import('../../services/privateLobbyJoinService.js').createPrivateLobbyJoinService>,
+ *   privateLobbyRematchService: ReturnType<import('../../services/privateLobbyRematchService.js').createPrivateLobbyRematchService>,
  *   privateLobbyStartService: ReturnType<import('../../services/privateLobbyStartService.js').createPrivateLobbyStartService>,
  *   privateLobbyStateService: ReturnType<import('../../services/privateLobbyStateService.js').createPrivateLobbyStateService>,
  *   lobbyRateLimitMiddleware: ReturnType<import('../middleware/lobbyRateLimit.js').createLobbyRateLimitMiddleware>,
@@ -34,6 +36,7 @@ export function createPrivateLobbyRouter({
   privateLobbyLifecycleService,
   privateLobbyAccessGuard,
   privateLobbyJoinService,
+  privateLobbyRematchService,
   privateLobbyStartService,
   privateLobbyStateService,
   lobbyRateLimitMiddleware,
@@ -60,6 +63,9 @@ export function createPrivateLobbyRouter({
   });
   const stateHandler = createPrivateLobbyStateHandler({
     privateLobbyStateService
+  });
+  const rematchHandler = createPrivateLobbyRematchHandler({
+    privateLobbyRematchService
   });
   const startMatchHandler = createPrivateLobbyStartMatchHandler({
     privateLobbyStartService
@@ -101,6 +107,12 @@ export function createPrivateLobbyRouter({
     '/lobbies/private/:lobbyId/participants/:participantId',
     requireJoinAccess,
     removeParticipantHandler
+  );
+  router.post(
+    '/lobbies/private/:lobbyId/rematch',
+    requireJoinAccess,
+    mutationRateLimit,
+    rematchHandler
   );
   router.post(
     '/lobbies/private/:lobbyId/start-match',

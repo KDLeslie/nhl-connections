@@ -3,6 +3,7 @@
 /* Purpose: Render UC-06 turn submission input, shared turn-state sync, and ambiguity selection controls. */
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';
+import { LobbyChatPanel } from '../lobby-chat/LobbyChatPanel/LobbyChatPanel';
 import { ParticipantList } from '../ParticipantList/ParticipantList';
 import { ResyncBanner } from '../ResyncBanner/ResyncBanner';
 import { SpectatorInputOverlay } from '../SpectatorInputOverlay/SpectatorInputOverlay';
@@ -16,6 +17,12 @@ import {
   type MatchTurnState
 } from '../../services/matchTurnState';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
+import {
+  getProfileSummary,
+  type ProfileSummaryResult
+} from '../../services/profileApiClient';
+import { getMatchTimeoutResult, resolveMatchTimeout } from '../../services/timeout/timeoutApi';
+import type { TimeoutResultViewState } from '../../services/timeout/timeoutViewState';
 import type { TurnIndicatorState } from '../../types/turnIndicator';
 import {
   resolveTurnSubmissionAmbiguity,
@@ -24,11 +31,16 @@ import {
 } from '../../services/turnSubmission';
 
 export interface TurnSubmissionPanelProps {
+  enableTimeoutEndgameFeedback?: boolean;
   initialCurrentPlayerId?: string;
   initialTurnId?: string;
+  lobbyIdForRematchAndChat?: string | null;
   loadTurnState?: (matchId: string) => Promise<MatchTurnState>;
   matchId: string;
+  onLeaveAfterMatchEnd?: () => void;
+  onRequestRematch?: () => void | Promise<void>;
   onResult?: (result: TurnSubmissionResult) => void;
+  profileSessionContext?: ProfileSessionContext | null;
   readOnly?: boolean;
   readOnlyMessage?: string;
   sessionContext?: MatchSessionContext;
@@ -36,6 +48,8 @@ export interface TurnSubmissionPanelProps {
 
 const DEFAULT_PLAYER_IMAGE_URL = 'https://assets.nhle.com/mugs/nhl/default-skater.png';
 const MIN_SEARCH_QUERY_LENGTH = 3;
+const POST_MATCH_PROFILE_MAX_ATTEMPTS = 5;
+const POST_MATCH_PROFILE_RETRY_DELAY_MS = 800;
 const SEARCH_DEBOUNCE_MS = 180;
 
 function buildSubmissionId() {
@@ -146,15 +160,82 @@ function buildAmbiguityMeta(candidate: {
     .join(' · ');
 }
 
+type MatchEndProfileSummary = Extract<ProfileSummaryResult, { kind: 'summary' }>;
+
+function isMatchEndProfileSummary(
+  profileSummary: ProfileSummaryResult
+): profileSummary is MatchEndProfileSummary {
+  return profileSummary.kind === 'summary';
+}
+
+type TimeoutOutcomeView = 'loss' | 'unknown' | 'win';
+
+function resolveTimeoutOutcomeForParticipant({
+  participantId,
+  timeoutResult
+}: {
+  participantId: string | undefined;
+  timeoutResult: TimeoutResultViewState;
+}): TimeoutOutcomeView {
+  if (!participantId) {
+    return 'unknown';
+  }
+
+  if (timeoutResult.winnerParticipantId) {
+    return timeoutResult.winnerParticipantId === participantId ? 'win' : 'loss';
+  }
+
+  if (timeoutResult.participantId === participantId) {
+    return 'loss';
+  }
+
+  return 'win';
+}
+
+function buildTimeoutOutcomeLabel(outcome: TimeoutOutcomeView) {
+  if (outcome === 'win') {
+    return 'Victory';
+  }
+
+  if (outcome === 'loss') {
+    return 'Defeat';
+  }
+
+  return 'Match Complete';
+}
+
+function areTimeoutResultsEqual(
+  left: TimeoutResultViewState | null,
+  right: TimeoutResultViewState | null
+) {
+  if (!left || !right) {
+    return left === right;
+  }
+
+  return (
+    left.matchId === right.matchId &&
+    left.outcome === right.outcome &&
+    left.participantId === right.participantId &&
+    left.reason === right.reason &&
+    left.resolvedAt === right.resolvedAt &&
+    left.winnerParticipantId === right.winnerParticipantId
+  );
+}
+
 /**
  * Render the turn-submission panel.
  */
 export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const {
+    enableTimeoutEndgameFeedback = false,
     initialTurnId = 'turn-1',
+    lobbyIdForRematchAndChat = null,
     loadTurnState,
     matchId,
+    onLeaveAfterMatchEnd,
+    onRequestRematch,
     onResult,
+    profileSessionContext = null,
     readOnly = false,
     readOnlyMessage = 'Spectator mode mirrors the live turn state, but only active participants can submit teammates.',
     sessionContext
@@ -167,19 +248,51 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchResults, setSearchResults] = useState<MatchPlayerSearchCandidate[]>([]);
+  const [timeoutActionError, setTimeoutActionError] = useState<string | null>(null);
+  const [timeoutResult, setTimeoutResult] = useState<TimeoutResultViewState | null>(null);
+  const [preMatchProfile, setPreMatchProfile] = useState<MatchEndProfileSummary | null>(null);
+  const [postMatchProfile, setPostMatchProfile] = useState<MatchEndProfileSummary | null>(null);
+  const [isLoadingPostMatchProfile, setIsLoadingPostMatchProfile] = useState(false);
+  const [isRequestingRematch, setIsRequestingRematch] = useState(false);
+  const [isResolvingTimeout, setIsResolvingTimeout] = useState(false);
   const [turnStateSyncError, setTurnStateSyncError] = useState<string | null>(null);
   const [turnStateSyncState, setTurnStateSyncState] = useState<'failed' | 'idle' | 'resyncing'>('idle');
   const [chainRefreshToken, setChainRefreshToken] = useState(0);
   const deferredSubmissionText = useDeferredValue(submissionText);
   const panelRef = useRef<HTMLElement | null>(null);
   const observedTurnIdRef = useRef<string | null>(null);
+  const timeoutResolutionTurnRef = useRef<string | null>(null);
+  const timeoutResultRef = useRef<TimeoutResultViewState | null>(null);
   const turnIdRef = useRef(initialTurnId);
+  const resolvedProfileSessionContext = useMemo(() => {
+    if (profileSessionContext) {
+      return profileSessionContext;
+    }
 
-  const updateTurnId = useCallback((nextTurnId: string) => {
+    if (!sessionContext) {
+      return null;
+    }
+
+    if (sessionContext.playerType === 'registered_user') {
+      return {
+        playerType: 'registered_user',
+        sessionId: sessionContext.sessionId
+      } as const;
+    }
+
+    return {
+      guestSessionId: sessionContext.guestSessionId,
+      playerType: 'guest_user'
+    } as const;
+  }, [profileSessionContext, sessionContext]);
+
+  const updateTurnId = useCallback((nextTurnId: string, options?: { allowRollback?: boolean }) => {
+    const allowRollback = options?.allowRollback === true;
     const currentTurnSequence = parseTurnSequence(turnIdRef.current);
     const nextTurnSequence = parseTurnSequence(nextTurnId);
 
     if (
+      !allowRollback &&
       typeof currentTurnSequence === 'number' &&
       typeof nextTurnSequence === 'number' &&
       nextTurnSequence < currentTurnSequence
@@ -204,6 +317,175 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }, [loadTurnState, matchId, sessionContext]);
 
   useEffect(() => {
+    timeoutResultRef.current = timeoutResult;
+  }, [timeoutResult]);
+
+  useEffect(() => {
+    setTimeoutResult(null);
+    setTimeoutActionError(null);
+    setPreMatchProfile(null);
+    setPostMatchProfile(null);
+    setIsLoadingPostMatchProfile(false);
+    timeoutResolutionTurnRef.current = null;
+  }, [matchId]);
+
+  const timeoutProfileSessionContext = resolvedProfileSessionContext;
+
+  useEffect(() => {
+    if (!enableTimeoutEndgameFeedback || !timeoutProfileSessionContext) {
+      return;
+    }
+
+    let cancelled = false;
+    setPreMatchProfile(null);
+
+    void getProfileSummary(timeoutProfileSessionContext)
+      .then((profileSummary) => {
+        if (cancelled || !isMatchEndProfileSummary(profileSummary)) {
+          return;
+        }
+
+        setPreMatchProfile(profileSummary);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPreMatchProfile(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enableTimeoutEndgameFeedback, matchId, timeoutProfileSessionContext]);
+
+  const timeoutResultStableKey = timeoutResult
+    ? [
+        timeoutResult.matchId,
+        timeoutResult.outcome,
+        timeoutResult.participantId,
+        timeoutResult.winnerParticipantId ?? '',
+        timeoutResult.resolvedAt
+      ].join(':')
+    : null;
+
+  useEffect(() => {
+    if (
+      !enableTimeoutEndgameFeedback ||
+      !timeoutResultStableKey ||
+      timeoutResult?.outcome !== 'match_ended' ||
+      !timeoutProfileSessionContext
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const baselineProfile = preMatchProfile;
+    const profileSessionContext = timeoutProfileSessionContext;
+
+    async function refreshPostMatchProfile() {
+      setIsLoadingPostMatchProfile(true);
+      try {
+        for (let attempt = 0; attempt < POST_MATCH_PROFILE_MAX_ATTEMPTS; attempt += 1) {
+          let profileSummary: ProfileSummaryResult | null = null;
+
+          try {
+            profileSummary = await getProfileSummary(profileSessionContext);
+          } catch {
+            profileSummary = null;
+          }
+
+          if (cancelled) {
+            return;
+          }
+
+          if (profileSummary && isMatchEndProfileSummary(profileSummary)) {
+            const hasChangedSinceBaseline =
+              !baselineProfile ||
+              profileSummary.snapshotCapturedAt !== baselineProfile.snapshotCapturedAt ||
+              profileSummary.eloRating !== baselineProfile.eloRating ||
+              profileSummary.wins !== baselineProfile.wins ||
+              profileSummary.losses !== baselineProfile.losses;
+
+            if (hasChangedSinceBaseline || attempt === POST_MATCH_PROFILE_MAX_ATTEMPTS - 1) {
+              setPostMatchProfile(profileSummary);
+              return;
+            }
+          }
+
+          if (attempt < POST_MATCH_PROFILE_MAX_ATTEMPTS - 1) {
+            await new Promise<void>((resolve) => {
+              window.setTimeout(resolve, POST_MATCH_PROFILE_RETRY_DELAY_MS);
+            });
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoadingPostMatchProfile(false);
+        }
+      }
+    }
+
+    void refreshPostMatchProfile();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    enableTimeoutEndgameFeedback,
+    preMatchProfile,
+    timeoutProfileSessionContext,
+    timeoutResult?.outcome,
+    timeoutResultStableKey
+  ]);
+
+  const syncTimeoutOutcome = useCallback(
+    async (nextTurnState: MatchTurnState) => {
+      if (!enableTimeoutEndgameFeedback || !sessionContext) {
+        return;
+      }
+
+      const currentTimeoutResult = timeoutResultRef.current;
+      if (currentTimeoutResult?.outcome === 'match_ended') {
+        return;
+      }
+
+      const currentTurnId = nextTurnState.turnId;
+      const hasExpired =
+        typeof nextTurnState.remainingMs === 'number' && nextTurnState.remainingMs <= 0;
+
+      if (nextTurnState.isCurrentUsersTurn && hasExpired && timeoutResolutionTurnRef.current !== currentTurnId) {
+        timeoutResolutionTurnRef.current = currentTurnId;
+        setIsResolvingTimeout(true);
+
+        try {
+          const resolved = await resolveMatchTimeout(matchId, sessionContext, {
+            turnId: currentTurnId
+          });
+          setTimeoutResult((current) => (areTimeoutResultsEqual(current, resolved) ? current : resolved));
+        } catch {
+          timeoutResolutionTurnRef.current = null;
+        } finally {
+          setIsResolvingTimeout(false);
+        }
+      }
+
+      if (!hasExpired && !currentTimeoutResult) {
+        return;
+      }
+
+      try {
+        const resolved = await getMatchTimeoutResult(matchId, sessionContext, {
+          turnId: currentTurnId
+        });
+        setTimeoutResult((current) => (areTimeoutResultsEqual(current, resolved) ? current : resolved));
+      } catch {
+        // Ignore timeout lookup failures while polling; the next poll retries.
+      }
+    },
+    [enableTimeoutEndgameFeedback, matchId, sessionContext]
+  );
+
+  useEffect(() => {
     let cancelled = false;
 
     async function refreshTurnState() {
@@ -216,10 +498,29 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
           return;
         }
 
+        const previousTurnSequence = parseTurnSequence(turnIdRef.current);
+        const nextTurnSequence = parseTurnSequence(nextTurnState.turnId);
+        const isTurnSequenceReset =
+          typeof previousTurnSequence === 'number' &&
+          typeof nextTurnSequence === 'number' &&
+          nextTurnSequence < previousTurnSequence;
+        const canRollbackForNewCycle =
+          isTurnSequenceReset && timeoutResultRef.current?.outcome === 'match_ended';
+        if (canRollbackForNewCycle) {
+          timeoutResolutionTurnRef.current = null;
+          setTimeoutResult(null);
+          setTimeoutActionError(null);
+          setPostMatchProfile(null);
+          setIsLoadingPostMatchProfile(false);
+        }
+
         setTurnState(nextTurnState);
-        updateTurnId(nextTurnState.turnId);
+        updateTurnId(nextTurnState.turnId, {
+          allowRollback: canRollbackForNewCycle
+        });
         setTurnStateSyncError(null);
         setTurnStateSyncState('idle');
+        void syncTimeoutOutcome(nextTurnState);
       } catch {
         if (!cancelled) {
           setTurnState((current) => current);
@@ -238,7 +539,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [loadCurrentTurnState, turnStateSyncState, updateTurnId]);
+  }, [loadCurrentTurnState, syncTimeoutOutcome, turnStateSyncState, updateTurnId]);
 
   useEffect(() => {
     turnIdRef.current = initialTurnId;
@@ -341,6 +642,22 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }, []);
 
   const statusMessage = useMemo(() => {
+    if (timeoutResult) {
+      if (timeoutResult.outcome === 'match_ended') {
+        if (timeoutResult.winnerParticipantId) {
+          return `Match ended by timeout. Winner: ${timeoutResult.winnerParticipantId}.`;
+        }
+
+        return 'Match ended by timeout.';
+      }
+
+      return `${timeoutResult.participantId} was eliminated by timeout.`;
+    }
+
+    if (isResolvingTimeout) {
+      return 'Resolving timeout result...';
+    }
+
     if (requestErrorMessage) {
       return requestErrorMessage;
     }
@@ -358,7 +675,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
 
     return TURN_STATUS_COPY[result.validationStatus] ?? TURN_STATUS_COPY.rejected;
-  }, [readOnly, readOnlyMessage, requestErrorMessage, result]);
+  }, [isResolvingTimeout, readOnly, readOnlyMessage, requestErrorMessage, result, timeoutResult]);
 
   const priorOccurrenceMessage = useMemo(() => {
     if (!result || result.kind !== 'rejected') {
@@ -423,10 +740,28 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         setTurnStateSyncState('resyncing');
       }
       const nextTurnState = await loadCurrentTurnState();
+      const previousTurnSequence = parseTurnSequence(turnIdRef.current);
+      const nextTurnSequence = parseTurnSequence(nextTurnState.turnId);
+      const isTurnSequenceReset =
+        typeof previousTurnSequence === 'number' &&
+        typeof nextTurnSequence === 'number' &&
+        nextTurnSequence < previousTurnSequence;
+      const canRollbackForNewCycle =
+        isTurnSequenceReset && timeoutResultRef.current?.outcome === 'match_ended';
+      if (canRollbackForNewCycle) {
+        timeoutResolutionTurnRef.current = null;
+        setTimeoutResult(null);
+        setTimeoutActionError(null);
+        setPostMatchProfile(null);
+        setIsLoadingPostMatchProfile(false);
+      }
       setTurnState(nextTurnState);
-      updateTurnId(nextTurnState.turnId);
+      updateTurnId(nextTurnState.turnId, {
+        allowRollback: canRollbackForNewCycle
+      });
       setTurnStateSyncError(null);
       setTurnStateSyncState('idle');
+      void syncTimeoutOutcome(nextTurnState);
     } catch {
       setTurnStateSyncError('Unable to refresh turn state snapshot.');
       setTurnStateSyncState('failed');
@@ -529,6 +864,55 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
   }
 
+  const showTimeoutModal =
+    enableTimeoutEndgameFeedback &&
+    Boolean(timeoutResult) &&
+    timeoutResult?.outcome === 'match_ended';
+  const isSubmissionLockedByTimeout =
+    Boolean(timeoutResult) &&
+    (timeoutResult?.outcome === 'match_ended' ||
+      timeoutResult?.participantId === sessionContext?.participantId);
+  const timeoutOutcomeView =
+    timeoutResult && showTimeoutModal
+      ? resolveTimeoutOutcomeForParticipant({
+          participantId: sessionContext?.participantId,
+          timeoutResult
+        })
+      : 'unknown';
+  const timeoutOutcomeLabel =
+    timeoutResult && showTimeoutModal ? buildTimeoutOutcomeLabel(timeoutOutcomeView) : null;
+  const timeoutOutcomeToneClass =
+    timeoutOutcomeView === 'win'
+      ? 'turn-timeout-modal--win'
+      : timeoutOutcomeView === 'loss'
+        ? 'turn-timeout-modal--loss'
+        : 'turn-timeout-modal--neutral';
+  const oldEloValue =
+    preMatchProfile?.eloRating ?? null;
+  const newEloValue =
+    postMatchProfile?.eloRating ?? null;
+  const latestRecordProfile = postMatchProfile;
+  const newRecordValue =
+    latestRecordProfile
+      ? `${latestRecordProfile.wins}-${latestRecordProfile.losses}`
+      : null;
+
+  async function handleRequestRematchClick() {
+    if (!onRequestRematch) {
+      return;
+    }
+
+    setTimeoutActionError(null);
+    setIsRequestingRematch(true);
+    try {
+      await onRequestRematch();
+    } catch {
+      setTimeoutActionError('Rematch could not be requested right now. Please try again.');
+    } finally {
+      setIsRequestingRematch(false);
+    }
+  }
+
   return (
     <section
       aria-live="polite"
@@ -559,6 +943,88 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       />
       <ParticipantList participants={turnIndicatorState.participants} />
       <SpectatorInputOverlay isSpectator={isSpectator} />
+
+      {showTimeoutModal && timeoutResult ? (
+        <div
+          aria-modal="true"
+          className={`turn-timeout-modal-overlay ${timeoutOutcomeToneClass}`}
+          data-testid="turn-timeout-modal-overlay"
+          role="dialog"
+        >
+          <section className={`turn-timeout-modal ${timeoutOutcomeToneClass}`} data-testid="turn-timeout-modal">
+            <header className="turn-timeout-modal__header">
+              <p className="turn-submission-turn-eyebrow">Turn timer expired</p>
+              <h3 data-testid="turn-timeout-modal-outcome">{timeoutOutcomeLabel}</h3>
+              <p data-testid="turn-timeout-modal-resolution">
+                Resolved at {timeoutResult.resolvedAt}
+              </p>
+            </header>
+
+            <div className="turn-timeout-modal__stats">
+              <article>
+                <p className="turn-submission-section-label">Old ELO</p>
+                <strong data-testid="turn-timeout-modal-old-elo">
+                  {typeof oldEloValue === 'number' ? oldEloValue : 'N/A'}
+                </strong>
+              </article>
+              <article>
+                <p className="turn-submission-section-label">New ELO</p>
+                <strong data-testid="turn-timeout-modal-new-elo">
+                  {typeof newEloValue === 'number' ? newEloValue : 'N/A'}
+                </strong>
+              </article>
+              <article>
+                <p className="turn-submission-section-label">New Record</p>
+                <strong data-testid="turn-timeout-modal-new-record">{newRecordValue ?? 'N/A'}</strong>
+              </article>
+            </div>
+
+            {isLoadingPostMatchProfile ? (
+              <p data-testid="turn-timeout-modal-stats-loading">Refreshing post-match profile stats...</p>
+            ) : null}
+
+            {lobbyIdForRematchAndChat && resolvedProfileSessionContext ? (
+              <section className="turn-timeout-modal__chat" data-testid="turn-timeout-modal-chat">
+                <p className="turn-submission-section-label">Lobby Chat</p>
+                <LobbyChatPanel
+                  lobbyId={lobbyIdForRematchAndChat}
+                  sessionContext={resolvedProfileSessionContext}
+                />
+              </section>
+            ) : null}
+
+            {timeoutActionError ? (
+              <p data-testid="turn-timeout-modal-action-error" role="alert">
+                {timeoutActionError}
+              </p>
+            ) : null}
+
+            <div className="turn-timeout-modal__actions">
+              {onRequestRematch && lobbyIdForRematchAndChat ? (
+                <button
+                  disabled={isRequestingRematch}
+                  onClick={() => {
+                    void handleRequestRematchClick();
+                  }}
+                  type="button"
+                >
+                  {isRequestingRematch ? 'Requesting Rematch...' : 'Request Rematch'}
+                </button>
+              ) : null}
+              {onLeaveAfterMatchEnd ? (
+                <button
+                  className="turn-timeout-modal__leave-button"
+                  disabled={isRequestingRematch}
+                  onClick={onLeaveAfterMatchEnd}
+                  type="button"
+                >
+                  Leave to Home
+                </button>
+              ) : null}
+            </div>
+          </section>
+        </div>
+      ) : null}
 
       <div className="turn-submission-summary-grid turn-submission-player-grid">
         <article className="turn-submission-player-card">
@@ -616,7 +1082,13 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         aria-expanded={searchResults.length > 0}
         aria-readonly={readOnly}
         autoComplete="off"
-        disabled={readOnly || isSubmitting || turnState?.isCurrentUsersTurn === false || isSpectator}
+        disabled={
+          readOnly ||
+          isSubmitting ||
+          turnState?.isCurrentUsersTurn === false ||
+          isSpectator ||
+          isSubmissionLockedByTimeout
+        }
         id="turn-submission-input"
         maxLength={60}
         onChange={(event) => {
@@ -630,6 +1102,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
             !isSubmitting &&
             !isSpectator &&
             turnState?.isCurrentUsersTurn !== false &&
+            !isSubmissionLockedByTimeout &&
             submissionText.trim().length > 0
           ) {
             event.preventDefault();
@@ -654,7 +1127,12 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
             return (
               <button
                 className="turn-submission-suggestion"
-                disabled={isSubmitting || turnState?.isCurrentUsersTurn === false || isSpectator}
+                disabled={
+                  isSubmitting ||
+                  turnState?.isCurrentUsersTurn === false ||
+                  isSpectator ||
+                  isSubmissionLockedByTimeout
+                }
                 key={candidate.canonicalPlayerId}
                 onClick={() => {
                   setSubmissionText(candidate.displayName);
@@ -695,6 +1173,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
             return (
               <button
                 className="turn-submission-ambiguity-option"
+                disabled={isSubmissionLockedByTimeout}
                 key={candidate.candidateId}
                 onClick={() => {
                   void handleResolveAmbiguity(submissionId, candidate.candidateId);

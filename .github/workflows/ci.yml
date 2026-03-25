@@ -22,6 +22,7 @@ on:
       - 'specs/006-name-valid-teammate/**'
       - 'specs/008-show-current-turn/**'
       - 'specs/009-view-chain-history/**'
+      - 'specs/010-turn-timeout-loss/**'
       - '.github/workflows/ci.yml'
   push:
     branches:
@@ -359,6 +360,27 @@ jobs:
           src/components/chain-panel/ChainValidationDetail.test.tsx
           src/components/chain-panel/ChainPanel.test.tsx
           tests/integration/chain-panel-realtime.test.tsx
+
+      - name: Run UC-10 timeout backend suites
+        run: >
+          node --test
+          backend/tests/unit/timeout-services.test.js
+          backend/tests/unit/timeout-routes.test.js
+          backend/tests/unit/turn-submission-controllers.test.js
+          backend/tests/contract/timeout-*.test.js
+          backend/tests/integration/timeout-*.test.js
+          backend/tests/acceptance/turn-timeout.at-10.acceptance.test.js
+
+      - name: Run UC-10 timeout frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/timeout/timeoutViewState.test.ts
+          src/services/timeout/timeoutApi.test.ts
+          src/services/timeout/timeoutRealtime.test.ts
+          src/services/timeout/timeoutResync.test.ts
+          src/components/timeout/TimeoutResultBanner.test.tsx
+          src/components/timeout/TimeoutTimerDisplay.test.tsx
+          tests/integration/timeout-ui.test.tsx
 
       - name: Run UC-39 explanation backend suites
         run: >

@@ -24,8 +24,9 @@ export function createTurnAdvanceService() {
         const index = (startIndex + offset) % participants.length;
         const participant = participants[index];
         const isConnected = participant.isConnected !== false;
+        const isEligibleRole = participant.role !== 'spectator';
 
-        if (isConnected) {
+        if (isConnected && isEligibleRole) {
           return {
             nextParticipantId: participant.participantId,
             paused: false,
