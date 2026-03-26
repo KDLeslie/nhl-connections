@@ -25,6 +25,29 @@ function createNoopLogger() {
   };
 }
 
+function createCapturedSchedulerLogger() {
+  const error = [];
+  const info = [];
+  const warn = [];
+
+  return {
+    error,
+    info,
+    logger: {
+      error(message) {
+        error.push(message);
+      },
+      info(message) {
+        info.push(message);
+      },
+      warn(message) {
+        warn.push(message);
+      }
+    },
+    warn
+  };
+}
+
 test('scheduler computes daily slots at fixed UTC hour boundaries', () => {
   assert.equal(
     computeMostRecentSlotAtOrBefore({
@@ -327,4 +350,259 @@ test('scheduler alerts when a triggered run finishes with a terminal failed stat
 
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].eventType, 'refresh_run_failed');
+});
+
+test('scheduler logs pruning completion warnings when cleanup reports non-fatal errors', async () => {
+  const { info, logger, warn } = createCapturedSchedulerLogger();
+  let pruneCalls = 0;
+  const scheduler = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-18T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 1000,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () =>
+      createJsonResponse(409, {
+        errorCode: 'dataset_refresh_slot_already_started'
+      }),
+    logger,
+    snapshotPruningService: {
+      async prune() {
+        pruneCalls += 1;
+        return {
+          candidatesPruned: 2,
+          errorsDuringCleanup: ['vacuum warning'],
+          publishedPruned: 1,
+          reclaimedBytes: 10 * 1024 * 1024
+        };
+      }
+    }
+  });
+
+  await scheduler.runTickNow();
+
+  assert.equal(pruneCalls, 1);
+  assert.equal(
+    info.some((entry) => entry.includes('Daily snapshot pruning completed')),
+    true
+  );
+  assert.equal(
+    warn.some((entry) => entry.includes('Pruning completed with warnings')),
+    true
+  );
+});
+
+test('scheduler handles pruning failure and alert-delivery failure without throwing', async () => {
+  const alerts = [];
+  const { error, logger } = createCapturedSchedulerLogger();
+  const scheduler = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-19T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 1000,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () =>
+      createJsonResponse(409, {
+        errorCode: 'dataset_refresh_slot_already_started'
+      }),
+    logger,
+    notifyAlert: async (payload) => {
+      alerts.push(payload);
+      throw 'smtp-down';
+    },
+    snapshotPruningService: {
+      async prune() {
+        throw 'prune-broke';
+      }
+    }
+  });
+
+  await scheduler.runTickNow();
+
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].eventType, 'snapshot_pruning_failed');
+  assert.equal(alerts[0].message.includes('prune-broke'), true);
+  assert.equal(
+    error.some((entry) => entry.includes('Daily snapshot pruning failed')),
+    true
+  );
+  assert.equal(
+    error.some((entry) => entry.includes('Failed to deliver scheduler alert email.')),
+    true
+  );
+});
+
+test('scheduler skips second same-day prune when tick runs again for an already-handled slot', async () => {
+  let pruneCalls = 0;
+  const scheduler = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-20T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 1000,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () =>
+      createJsonResponse(409, {
+        errorCode: 'dataset_refresh_slot_already_started'
+      }),
+    logger: createNoopLogger(),
+    snapshotPruningService: {
+      async prune() {
+        pruneCalls += 1;
+        return {
+          candidatesPruned: 0,
+          publishedPruned: 0,
+          reclaimedBytes: 0
+        };
+      }
+    }
+  });
+
+  await scheduler.runTickNow();
+  await scheduler.runTickNow();
+
+  assert.equal(pruneCalls, 1);
+});
+
+test('scheduler handles prune failure with Error when pruning alert integration is disabled', async () => {
+  const { error, logger } = createCapturedSchedulerLogger();
+  const scheduler = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-21T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 1000,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () =>
+      createJsonResponse(409, {
+        errorCode: 'dataset_refresh_slot_already_started'
+      }),
+    logger,
+    snapshotPruningService: {
+      async prune() {
+        throw new Error('prune-error-object');
+      }
+    }
+  });
+
+  await scheduler.runTickNow();
+
+  assert.equal(
+    error.some((entry) => entry.includes('Daily snapshot pruning failed')),
+    true
+  );
+  assert.equal(
+    error.some((entry) => entry.includes('prune-error-object')),
+    true
+  );
+});
+
+test('scheduler stringifies Error-based pruning alert delivery failures', async () => {
+  const { error, logger } = createCapturedSchedulerLogger();
+  const scheduler = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-22T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 1000,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () =>
+      createJsonResponse(409, {
+        errorCode: 'dataset_refresh_slot_already_started'
+      }),
+    logger,
+    notifyAlert: async () => {
+      throw new Error('smtp-error-object');
+    },
+    snapshotPruningService: {
+      async prune() {
+        throw new Error('prune-error-object');
+      }
+    }
+  });
+
+  await scheduler.runTickNow();
+
+  assert.equal(
+    error.some((entry) => entry.includes('Failed to deliver scheduler alert email.')),
+    true
+  );
+  assert.equal(
+    error.some((entry) => entry.includes('smtp-error-object')),
+    true
+  );
+});
+
+test('scheduler catches synchronous pruning-alert notifier failures', async () => {
+  const { error, logger } = createCapturedSchedulerLogger();
+  const scheduler = createExternalDatasetRefreshScheduler({
+    clock: {
+      now: () => new Date('2026-03-23T12:30:00.000Z')
+    },
+    config: {
+      baseUrl: 'http://127.0.0.1:3100',
+      internalCallerSecret: 'scheduler-secret',
+      maxTriggerRetries: 1,
+      pollIntervalMs: 60000,
+      retryBaseDelayMs: 1000,
+      startupCatchupEnabled: true,
+      triggerHourUtc: 9
+    },
+    fetchImplementation: async () =>
+      createJsonResponse(409, {
+        errorCode: 'dataset_refresh_slot_already_started'
+      }),
+    logger,
+    notifyAlert() {
+      throw new Error('sync-alert-failure');
+    },
+    snapshotPruningService: {
+      async prune() {
+        throw 'prune-failure-for-sync-alert-path';
+      }
+    }
+  });
+
+  await scheduler.runTickNow();
+
+  assert.equal(
+    error.some((entry) => entry.includes('Failed to deliver scheduler alert email.')),
+    true
+  );
+  assert.equal(
+    error.some((entry) => entry.includes('sync-alert-failure')),
+    true
+  );
 });

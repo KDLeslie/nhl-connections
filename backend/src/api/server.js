@@ -84,6 +84,7 @@ import { createRegistrationAttemptWindowModel } from '../models/registration-att
 import { createRegistrationIdempotencyModel } from '../models/registration-idempotency.js';
 import { createGraphIndexMonitorJob } from '../jobs/graph-index-monitor-job.js';
 import { createRunScheduledDatasetRefreshJob } from '../jobs/datasetRefresh/runScheduledDatasetRefresh.js';
+import { createDailySnapshotPruningJob } from '../jobs/datasetRefresh/dailySnapshotPruningJob.js';
 import { createRelationshipRecoveryJob } from '../jobs/relationship-recovery-job.js';
 import { createCooldownPolicy } from '../services/guest/cooldownPolicy.js';
 import { createGuestOperationalEventService } from '../services/guest/guestOperationalEventService.js';
@@ -114,6 +115,7 @@ import { createRefreshRunRepository } from '../services/datasetRefresh/refreshRu
 import { createSourceFailureClassifier } from '../services/datasetRefresh/sourceFailureClassifier.js';
 import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIngestionClient.js';
 import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
+import { createSnapshotPruningService } from '../services/datasetRefresh/snapshotPruningService.js';
 import { createConnectionMetadataChannel } from '../realtime/connectionMetadataChannel.js';
 import { createConnectionExplanationChannel } from '../realtime/connectionExplanationChannel.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
@@ -1153,6 +1155,11 @@ export function createApp(options = {}) {
     testControls: options.testControls
   });
   const sourceNormalizationService = createSourceNormalizationService();
+  const snapshotPruningService = createSnapshotPruningService({
+    db,
+    clock,
+    logger: console
+  });
   const refreshRetryPolicy = createRefreshRetryPolicy({
     maxFetchRetries: datasetRefreshEnv.maxFetchRetries
   });
@@ -1198,6 +1205,10 @@ export function createApp(options = {}) {
     sourceFailureClassifier,
     sourceIngestionClient,
     sourceNormalizationService
+  });
+  const dailySnapshotPruningJob = createDailySnapshotPruningJob({
+    snapshotPruningService,
+    logger: console
   });
   const playerIdentityResolutionService = createPlayerIdentityResolutionService({
     playerRelationshipRepository
@@ -1987,6 +1998,7 @@ export function createApp(options = {}) {
   app.locals.datasetRefreshContext = {
     config: datasetRefreshEnv,
     jobs: {
+      dailySnapshotPruningJob,
       scheduledDatasetRefreshJob
     },
     repositories: {
@@ -2003,6 +2015,7 @@ export function createApp(options = {}) {
       refreshFailureAlertService,
       refreshRetryPolicy,
       refreshRunAuditService,
+      snapshotPruningService,
       sourceFailureClassifier,
       sourceIngestionClient,
       sourceNormalizationService

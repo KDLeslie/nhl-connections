@@ -88,6 +88,7 @@ export function computeMostRecentSlotAtOrBefore({ now, triggerHourUtc }) {
  *   fetchImplementation?: typeof fetch,
  *   logger?: { info?: (...args: unknown[]) => void, warn?: (...args: unknown[]) => void, error?: (...args: unknown[]) => void },
  *   notifyAlert?: (payload: { eventType: string, subject: string, message: string }) => Promise<void> | void,
+ *   snapshotPruningService?: import('../../services/datasetRefresh/snapshotPruningService.js').ReturnType,
  *   wait?: (milliseconds: number) => Promise<void>,
  *   setIntervalImplementation?: typeof setInterval,
  *   clearIntervalImplementation?: typeof clearInterval
@@ -99,6 +100,7 @@ export function createExternalDatasetRefreshScheduler({
   fetchImplementation = fetch,
   logger = console,
   notifyAlert = null,
+  snapshotPruningService = null,
   wait = createDefaultWaiter(),
   setIntervalImplementation = setInterval,
   clearIntervalImplementation = clearInterval
@@ -106,6 +108,7 @@ export function createExternalDatasetRefreshScheduler({
   let intervalHandle = null;
   let isTickRunning = false;
   let lastHandledSlotIso = null;
+  let lastPrunedDateUtc = null;
 
   function logInfo(message, details = undefined) {
     logger.info?.(formatSchedulerLogMessage(message, details));
@@ -119,7 +122,7 @@ export function createExternalDatasetRefreshScheduler({
     logger.error?.(formatSchedulerLogMessage(message, details));
   }
 
-  async function emitAlert({ eventType, message, slotIso }) {
+  async function emitAlert({ eventType, message, slotIso, subject = undefined }) {
     logError(message, {
       eventType,
       slotIso
@@ -132,7 +135,7 @@ export function createExternalDatasetRefreshScheduler({
       await notifyAlert({
         eventType,
         message,
-        subject: `[UC-38 Scheduler] ${eventType} (${slotIso})`
+        subject: subject ?? `[UC-38 Scheduler] ${eventType} (${slotIso})`
       });
     } catch (error) {
       logError('Failed to deliver scheduler alert email.', {
@@ -354,13 +357,77 @@ export function createExternalDatasetRefreshScheduler({
       const currentSlotIso = formatIso(currentSlot);
 
       if (lastHandledSlotIso && currentSlotIso <= lastHandledSlotIso) {
+        // Even if we skip the refresh slot, still check if we need to prune
+        await runPruningIfNeeded(now);
         return;
       }
 
       await handleSlot(currentSlotIso, source);
       lastHandledSlotIso = currentSlotIso;
+
+      // Run pruning after successful refresh slot processing
+      await runPruningIfNeeded(now);
     } finally {
       isTickRunning = false;
+    }
+  }
+
+  async function runPruningIfNeeded(now) {
+    if (!snapshotPruningService) {
+      return;
+    }
+
+    // Check if we've already pruned today (UTC date)
+    const todayUtc = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate()
+    ));
+
+    if (lastPrunedDateUtc && todayUtc.getTime() === lastPrunedDateUtc.getTime()) {
+      // Already pruned today, skip
+      return;
+    }
+
+    try {
+      logInfo('Running daily snapshot pruning...');
+      const result = await snapshotPruningService.prune();
+
+      // Track that we've pruned today
+      lastPrunedDateUtc = todayUtc;
+
+      const totalDeleted = result.candidatesPruned + result.publishedPruned;
+      const reclaimedMb = (result.reclaimedBytes / 1024 / 1024).toFixed(2);
+
+      logInfo('Daily snapshot pruning completed', {
+        candidatesDeleted: result.candidatesPruned,
+        publishedDeleted: result.publishedPruned,
+        totalDeleted,
+        reclaimedMb: `${reclaimedMb} MB`
+      });
+
+      if (result.errorsDuringCleanup && result.errorsDuringCleanup.length > 0) {
+        logWarn('Pruning completed with warnings', {
+          errorCount: result.errorsDuringCleanup.length,
+          errors: result.errorsDuringCleanup
+        });
+      }
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      logError('Daily snapshot pruning failed', {
+        error: errorMsg
+      });
+
+      if (notifyAlert) {
+        await emitAlert({
+          eventType: 'snapshot_pruning_failed',
+          message: `Snapshot pruning failed: ${errorMsg}`,
+          slotIso: now.toISOString(),
+          subject: `[UC-38 Scheduler] Snapshot pruning failed at ${now.toISOString()}`
+        });
+      }
+
+      // Don't mark today as pruned if there was an error, so we can retry tomorrow
     }
   }
 

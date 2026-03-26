@@ -9,6 +9,8 @@ import {
   getDatasetRefreshSchedulerEnv
 } from '../../config/env.js';
 import { createExternalDatasetRefreshScheduler } from './externalDatasetRefreshScheduler.js';
+import { createSqliteConnection } from '../../db/sqlite.js';
+import { createSnapshotPruningService } from '../../services/datasetRefresh/snapshotPruningService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -98,6 +100,21 @@ export function createExternalSchedulerProcess(options = {}) {
     logger,
     schedulerEnv
   });
+
+  // Set up snapshot pruning service
+  const databasePath = process.env.SQLITE_DB_PATH ?? 
+    path.resolve(path.dirname(__dirname), '../../.data/registration.sqlite');
+  const db = createSqliteConnection({
+    databasePath
+  });
+  const snapshotPruningService = createSnapshotPruningService({
+    db,
+    clock: {
+      now: options.clockNow ?? (() => new Date())
+    },
+    logger
+  });
+
   const scheduler = createExternalDatasetRefreshScheduler({
     clock: {
       now: options.clockNow ?? (() => new Date())
@@ -117,7 +134,8 @@ export function createExternalSchedulerProcess(options = {}) {
       notifier.notifyAlert({
         message: `[${new Date().toISOString()}] ${eventType}\n\n${message}`,
         subject
-      })
+      }),
+    snapshotPruningService
   });
 
   return {
@@ -128,6 +146,7 @@ export function createExternalSchedulerProcess(options = {}) {
     async stop() {
       scheduler.stop();
       await notifier.close();
+      db.close();
     }
   };
 }
