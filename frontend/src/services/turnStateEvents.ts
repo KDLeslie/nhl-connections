@@ -7,6 +7,7 @@ export type TurnStateRealtimeEvent =
       payload: {
         activePlayerId: string;
         activePlayerName: string;
+        currentParticipantId: string;
         matchId: string;
         remainingMs: number;
         serverTimestamp: string;

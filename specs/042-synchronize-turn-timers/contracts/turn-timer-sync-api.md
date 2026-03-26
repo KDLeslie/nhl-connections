@@ -27,6 +27,20 @@ Define externally visible behavior for real-time turn/timer synchronization, rec
 - `timerRemainingMs` (integer)
 - `publishedAt` (timestamp)
 
+Example:
+
+```json
+{
+  "eventType": "turn_changed",
+  "matchId": "match-uc42",
+  "fromVersion": 1,
+  "toVersion": 2,
+  "turnOwnerId": "participant-2",
+  "timerRemainingMs": 18000,
+  "publishedAt": "2026-03-25T18:00:01.000Z"
+}
+```
+
 #### Event: Timer Updated
 - `eventType` = `timer_updated`
 - `matchId` (string)
@@ -36,6 +50,20 @@ Define externally visible behavior for real-time turn/timer synchronization, rec
 - `timerRemainingMs` (integer)
 - `publishedAt` (timestamp)
 
+Example:
+
+```json
+{
+  "eventType": "timer_updated",
+  "matchId": "match-uc42",
+  "fromVersion": 2,
+  "toVersion": 3,
+  "turnOwnerId": "participant-2",
+  "timerRemainingMs": 12000,
+  "publishedAt": "2026-03-25T18:00:02.000Z"
+}
+```
+
 #### Event: Resync Snapshot
 - `eventType` = `resync_snapshot`
 - `matchId` (string)
@@ -43,6 +71,19 @@ Define externally visible behavior for real-time turn/timer synchronization, rec
 - `turnOwnerId` (string)
 - `timerRemainingMs` (integer)
 - `publishedAt` (timestamp)
+
+Example:
+
+```json
+{
+  "eventType": "resync_snapshot",
+  "matchId": "match-uc42",
+  "stateVersion": 4,
+  "turnOwnerId": "participant-1",
+  "timerRemainingMs": 9000,
+  "publishedAt": "2026-03-25T18:00:05.000Z"
+}
+```
 
 ### 2) Client Update Ordering Rule
 
@@ -70,6 +111,22 @@ Define externally visible behavior for real-time turn/timer synchronization, rec
 - `requiredAction` (`none` | `wait_for_reconnect_or_rejoin`)
 - `reconnectWindowSeconds` (integer, optional)
 - `occurredAt` (timestamp)
+
+Example expired-window feedback:
+
+```json
+{
+  "eventType": "connection_state_changed",
+  "matchId": "match-uc42",
+  "playerId": "participant-1",
+  "connectionState": "disconnected",
+  "syncState": "disconnected_sync_lost",
+  "syncStateReason": "reconnect_window_expired",
+  "requiredAction": "wait_for_reconnect_or_rejoin",
+  "reconnectWindowSeconds": 30,
+  "occurredAt": "2026-03-25T18:00:31.000Z"
+}
+```
 
 ### 5) Turn Outcome Policy During Disconnect
 

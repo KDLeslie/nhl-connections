@@ -33,6 +33,7 @@ describe('turnStateEvents', () => {
         payload: {
           activePlayerId: '8477934',
           activePlayerName: 'Leon Draisaitl',
+          currentParticipantId: 'participant-2',
           matchId: 'match-1',
           remainingMs: 19_500,
           serverTimestamp: '2026-03-20T18:00:10.500Z',

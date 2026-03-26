@@ -169,6 +169,7 @@ import { createRankedMatchmakingQueueService } from '../services/matchmaking/ran
 import { createRankedMatchmakingController } from './matchmaking/rankedMatchmakingController.js';
 import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
 import { createMatchChannel } from '../realtime/matchChannel.js';
+import { createMatchTurnWebSocketServer } from '../realtime/matchTurnWebSocketServer.js';
 import {
   createConnectionExplanationAccessService
 } from '../services/connectionExplanationAccessService.js';
@@ -2084,6 +2085,12 @@ export function startServer() {
   const app = createApp();
   const server = app.listen(port, () => {
     console.log(`Feature API listening on port ${port}.`);
+  });
+  const matchTurnWebSocketServer = createMatchTurnWebSocketServer({
+    app
+  });
+  server.on('upgrade', (request, socket) => {
+    void matchTurnWebSocketServer.handleUpgrade(request, socket);
   });
   if (typeof server.on === 'function') {
     server.on('close', () => {

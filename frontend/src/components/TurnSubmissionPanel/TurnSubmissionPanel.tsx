@@ -16,6 +16,8 @@ import {
   type MatchPlayerSearchCandidate,
   type MatchTurnState
 } from '../../services/matchTurnState';
+import { connectTurnStateWebSocket } from '../../services/turnStateWebSocket';
+import { deriveDisplayedRemainingMs } from '../../services/turnCountdown';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
 import {
   getProfileSummary,
@@ -29,6 +31,7 @@ import {
   submitTurnSubmission,
   type TurnSubmissionResult
 } from '../../services/turnSubmission';
+import { applyTurnStateRealtimeEvent, type TurnStateRealtimeEvent } from '../../services/turnStateEvents';
 
 export interface TurnSubmissionPanelProps {
   enableTimeoutEndgameFeedback?: boolean;
@@ -257,6 +260,9 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const [isResolvingTimeout, setIsResolvingTimeout] = useState(false);
   const [turnStateSyncError, setTurnStateSyncError] = useState<string | null>(null);
   const [turnStateSyncState, setTurnStateSyncState] = useState<'failed' | 'idle' | 'resyncing'>('idle');
+  const [turnSocketState, setTurnSocketState] = useState<'connected' | 'connecting' | 'disconnected'>('connecting');
+  const [countdownAnchorMs, setCountdownAnchorMs] = useState(() => Date.now());
+  const [displayedRemainingMs, setDisplayedRemainingMs] = useState(0);
   const [chainRefreshToken, setChainRefreshToken] = useState(0);
   const deferredSubmissionText = useDeferredValue(submissionText);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -316,6 +322,54 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     return getMatchTurnState(matchId, sessionContext);
   }, [loadTurnState, matchId, sessionContext]);
 
+  const applyRealtimeTurnEvent = useCallback(
+    (event: TurnStateRealtimeEvent) => {
+      if (event.payload.matchId !== matchId) {
+        return;
+      }
+
+      if (event.eventType === 'match.turn.desync') {
+        setTurnState((current) =>
+          current
+            ? {
+                ...current,
+                resyncRequestedAt: event.payload.resyncRequestedAt,
+                resyncState: 'resyncing',
+                statusMessage: 'Resyncing turn state...'
+              }
+            : current
+        );
+        setTurnStateSyncState('resyncing');
+        setTurnStateSyncError(null);
+        return;
+      }
+
+      if (event.eventType === 'match.turn.resync.failed') {
+        setTurnState((current) =>
+          current
+            ? {
+                ...current,
+                errorMessage: event.payload.errorMessage,
+                resyncState: 'failed',
+                statusMessage: event.payload.errorMessage
+              }
+            : current
+        );
+        setTurnStateSyncState('failed');
+        setTurnStateSyncError(event.payload.errorMessage);
+        return;
+      }
+
+      if (event.eventType === 'match.turn.state') {
+        updateTurnId(event.payload.turnId);
+      }
+
+      setTurnStateSyncState('idle');
+      setTurnStateSyncError(null);
+    },
+    [matchId, updateTurnId]
+  );
+
   useEffect(() => {
     timeoutResultRef.current = timeoutResult;
   }, [timeoutResult]);
@@ -330,6 +384,29 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }, [matchId]);
 
   const timeoutProfileSessionContext = resolvedProfileSessionContext;
+
+  const refreshFromRealtimeEvent = useCallback(
+    async (event: TurnStateRealtimeEvent) => {
+      applyRealtimeTurnEvent(event);
+
+      if (event.eventType === 'match.turn.desync' || event.eventType === 'match.turn.resync.failed') {
+        return;
+      }
+
+      try {
+        const nextTurnState = await loadCurrentTurnState();
+        setTurnState(nextTurnState);
+        updateTurnId(nextTurnState.turnId);
+        setTurnStateSyncError(null);
+        setTurnStateSyncState('idle');
+        void syncTimeoutOutcome(nextTurnState);
+      } catch {
+        setTurnStateSyncError('Unable to refresh turn state snapshot.');
+        setTurnStateSyncState('failed');
+      }
+    },
+    [applyRealtimeTurnEvent, loadCurrentTurnState, syncTimeoutOutcome, updateTurnId]
+  );
 
   useEffect(() => {
     if (!enableTimeoutEndgameFeedback || !timeoutProfileSessionContext) {
@@ -531,15 +608,76 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
 
     void refreshTurnState();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadCurrentTurnState, syncTimeoutOutcome, turnStateSyncState, updateTurnId]);
+
+  useEffect(() => {
+    if (!sessionContext) {
+      setTurnSocketState('disconnected');
+      return;
+    }
+
+    setTurnSocketState('connecting');
+    const connection = connectTurnStateWebSocket({
+      matchId,
+      onClose() {
+        setTurnSocketState('disconnected');
+      },
+      onError() {
+        setTurnSocketState('disconnected');
+        setTurnStateSyncError('Live turn-state connection was interrupted. Retrying authoritative sync...');
+      },
+      onEvent(event) {
+        void refreshFromRealtimeEvent(event);
+      },
+      onOpen() {
+        setTurnSocketState('connected');
+        setTurnStateSyncError(null);
+      },
+      sessionContext
+    });
+
+    return () => {
+      connection.close();
+    };
+  }, [matchId, refreshFromRealtimeEvent, sessionContext]);
+
+  useEffect(() => {
+    if (turnSocketState !== 'disconnected') {
+      return;
+    }
+
+    let cancelled = false;
+    async function refreshFallbackSnapshot() {
+      try {
+        const nextTurnState = await loadCurrentTurnState();
+        if (cancelled) {
+          return;
+        }
+
+        setTurnState(nextTurnState);
+        updateTurnId(nextTurnState.turnId);
+        setTurnStateSyncState('idle');
+      } catch {
+        if (!cancelled) {
+          setTurnStateSyncState('failed');
+        }
+      }
+    }
+
+    void refreshFallbackSnapshot();
     const intervalId = window.setInterval(() => {
-      void refreshTurnState();
-    }, 2500);
+      void refreshFallbackSnapshot();
+    }, 5000);
 
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [loadCurrentTurnState, syncTimeoutOutcome, turnStateSyncState, updateTurnId]);
+  }, [loadCurrentTurnState, turnSocketState, updateTurnId]);
 
   useEffect(() => {
     turnIdRef.current = initialTurnId;
@@ -564,6 +702,75 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       setChainRefreshToken((current) => current + 1);
     }
   }, [turnState?.turnId]);
+
+  useEffect(() => {
+    if (!turnState) {
+      setDisplayedRemainingMs(0);
+      return;
+    }
+
+    const updateDisplayedRemainingMs = () => {
+      setDisplayedRemainingMs(
+        deriveDisplayedRemainingMs({
+          authoritativeRemainingMs: turnState.remainingMs ?? 0,
+          snapshotReceivedAtMs: countdownAnchorMs
+        })
+      );
+    };
+
+    updateDisplayedRemainingMs();
+    const intervalId = window.setInterval(updateDisplayedRemainingMs, 250);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [countdownAnchorMs, turnState?.remainingMs, turnState?.turnId]);
+
+  useEffect(() => {
+    if (!turnState) {
+      return;
+    }
+
+    setCountdownAnchorMs(Date.now());
+  }, [turnState?.remainingMs, turnState?.serverTimestamp, turnState?.turnId]);
+
+  useEffect(() => {
+    if (
+      !enableTimeoutEndgameFeedback ||
+      !sessionContext ||
+      !turnState ||
+      readOnly ||
+      displayedRemainingMs > 0 ||
+      timeoutResultRef.current?.outcome === 'match_ended' ||
+      timeoutResolutionTurnRef.current === turnState.turnId
+    ) {
+      return;
+    }
+
+    timeoutResolutionTurnRef.current = turnState.turnId;
+    setIsResolvingTimeout(true);
+    setTimeoutActionError(null);
+
+    void resolveMatchTimeout(matchId, sessionContext, {
+      turnId: turnState.turnId
+    })
+      .then((resolved) => {
+        setTimeoutResult((current) => (areTimeoutResultsEqual(current, resolved) ? current : resolved));
+      })
+      .catch(() => {
+        timeoutResolutionTurnRef.current = null;
+      })
+      .finally(() => {
+        setIsResolvingTimeout(false);
+      });
+  }, [
+    displayedRemainingMs,
+    enableTimeoutEndgameFeedback,
+    matchId,
+    readOnly,
+    sessionContext,
+    turnState
+  ]);
 
   useEffect(() => {
     if (readOnly || !sessionContext) {
@@ -710,7 +917,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     isSpectator,
     matchId: turnState?.matchId ?? matchId,
     participants: turnState?.participants ?? [],
-    remainingMs: turnState?.remainingMs ?? 0,
+    remainingMs: displayedRemainingMs,
     resyncState: effectiveResyncState,
     serverTimestamp: turnState?.serverTimestamp ?? new Date().toISOString(),
     statusMessage: turnState?.statusMessage ?? null,

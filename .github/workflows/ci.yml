@@ -17,6 +17,7 @@ on:
       - 'specs/025-maintain-player-elo/**'
       - 'specs/029-competitive-leaderboard/**'
       - 'specs/039-explain-valid-connection/**'
+      - 'specs/042-synchronize-turn-timers/**'
       - 'specs/037-player-relationship-graph/**'
       - 'specs/005-join-realtime-match/**'
       - 'specs/006-name-valid-teammate/**'
@@ -264,6 +265,21 @@ jobs:
           src/services/realtimeMatchSync.test.ts
           src/components/JoinMatchStatus/JoinMatchStatus.test.tsx
 
+      - name: Run UC-42 sync backend suites
+        run: >
+          node --test
+          backend/tests/unit/uc42-sync-services.test.js
+          backend/tests/contract/uc42/*.test.js
+          backend/tests/integration/uc42/*.test.js
+
+      - name: Run UC-42 sync frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/sync/live-sync-client.test.ts
+          src/components/turn-timer-sync-panel/turn-timer-sync-panel.test.tsx
+          src/components/connection-status-banner/connection-status-banner.test.tsx
+          src/components/desync-warning-panel/desync-warning-panel.test.tsx
+
       - name: Run UC-37 graph backend suites
         run: >
           node --test
@@ -330,7 +346,9 @@ jobs:
         run: >
           npm run test -w frontend --
           src/services/turnStateApi.test.ts
+          src/services/turnCountdown.test.ts
           src/services/turnStateEvents.test.ts
+          src/services/turnStateWebSocket.test.ts
           src/components/TurnIndicator/TurnIndicator.test.tsx
           src/components/TurnIndicator/TurnIndicator.resync.test.tsx
           src/components/ParticipantList/ParticipantList.test.tsx

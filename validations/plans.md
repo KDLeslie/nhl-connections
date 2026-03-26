@@ -2309,3 +2309,20 @@ LTS backend + React frontend; SQLite for identity/social data; Neo4j unchanged f
 - Project structure and source split (separate `frontend/` and `backend/` directories) are explicitly called out and preserve the React/Node boundaries required by the constitution.
 - Performance goals and constraints (95% list views <= 2s, 95% request delivery <=5s, 100% accepted requests visible <=5s) are present and reasonable for SC verification.
 - Constitution gates (Architecture, Secur
+
+## UC-42 implementation validation
+
+Status: **implementation complete; repository-wide final test gate pending manual user run**
+
+Implementation evidence recorded on 2026-03-25:
+
+- Backend UC-42 models, services, middleware, routes, and channel router were added under `backend/src/models/sync/`, `backend/src/services/sync/`, `backend/src/api/middleware/`, `backend/src/api/routes/`, and `backend/src/api/websocket/`.
+- Frontend live-sync service and UC-42 sync UI components were added under `frontend/src/services/sync/` and `frontend/src/components/`.
+- Contract automation exists in `backend/tests/contract/uc42/` for turn/timer payloads, reconnect/resync payloads, diagnostics payloads, RBAC failures, and structured loss-of-sync feedback semantics.
+- Integration automation exists in `backend/tests/integration/uc42/` for multi-turn synchronization, reconnect recovery, stale-update correction, reconnect-window plus timer-expiry precedence, and prolonged disconnect feedback.
+- Additional branch-coverage support exists in `backend/tests/unit/uc42-sync-services.test.js` and frontend component/service tests for the UC-42 UI layer.
+- Traceability mapping is recorded in `specs/042-synchronize-turn-timers/traceability-implementation.md`.
+
+Manual follow-up retained per user request:
+
+- Run the new UC-42 test slices and the full workspace gates locally, including `npm test`, `npm run lint`, and any desired workspace coverage commands.

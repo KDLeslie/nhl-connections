@@ -70,6 +70,26 @@ Expected:
 Expected:
 - Required synchronization observability signals are recorded and queryable.
 
+## Automated Coverage Notes
+
+- Contract automation:
+  - `backend/tests/contract/uc42/turn-timer-events.contract.test.js`
+  - `backend/tests/contract/uc42/reconnect-resync.contract.test.js`
+  - `backend/tests/contract/uc42/sync-diagnostics.contract.test.js`
+  - `backend/tests/contract/uc42/sync-rbac-access.contract.test.js`
+  - `backend/tests/contract/uc42/connection-state-feedback.contract.test.js`
+- Integration automation:
+  - `backend/tests/integration/uc42/turn-timer-broadcast.integration.test.js`
+  - `backend/tests/integration/uc42/reconnect-resync.integration.test.js`
+  - `backend/tests/integration/uc42/latency-desync.integration.test.js`
+  - `backend/tests/integration/uc42/reconnect-timer-overlap.integration.test.js`
+  - `backend/tests/integration/uc42/loss-of-sync-feedback.integration.test.js`
+- Frontend UI/service automation:
+  - `frontend/src/services/sync/live-sync-client.test.ts`
+  - `frontend/src/components/turn-timer-sync-panel/turn-timer-sync-panel.test.tsx`
+  - `frontend/src/components/connection-status-banner/connection-status-banner.test.tsx`
+  - `frontend/src/components/desync-warning-panel/desync-warning-panel.test.tsx`
+
 ## Traceability
 
 - UC: `UCs/UC-42.md`
