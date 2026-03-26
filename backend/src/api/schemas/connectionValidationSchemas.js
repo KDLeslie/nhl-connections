@@ -19,6 +19,37 @@ function validateTrimmedString(value, field, fieldErrors) {
   return value.trim();
 }
 
+function validateOptionalCanonicalPlayerId(value, field, fieldErrors) {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (typeof value !== 'string') {
+    fieldErrors.push(
+      buildFieldError(field, 'invalid_field_type', `The ${field} field must be a string.`)
+    );
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+
+  if (trimmed.length > 80 || !/^[A-Za-z0-9_-]+$/u.test(trimmed)) {
+    fieldErrors.push(
+      buildFieldError(
+        field,
+        'invalid_field_value',
+        `The ${field} field must be 1-80 characters and contain only letters, numbers, underscores, or hyphens.`
+      )
+    );
+    return undefined;
+  }
+
+  return trimmed;
+}
+
 /**
  * Validate the connection-submission request payload.
  * @param {Record<string, unknown>} body
@@ -26,6 +57,11 @@ function validateTrimmedString(value, field, fieldErrors) {
 export function validateConnectionSubmissionRequest(body = {}) {
   const fieldErrors = [];
   const submissionId = validateTrimmedString(body.submissionId, 'submissionId', fieldErrors);
+  const submittedCanonicalPlayerId = validateOptionalCanonicalPlayerId(
+    body.submittedCanonicalPlayerId,
+    'submittedCanonicalPlayerId',
+    fieldErrors
+  );
   const submittedPlayerText = validateTrimmedString(
     body.submittedPlayerText,
     'submittedPlayerText',
@@ -39,6 +75,11 @@ export function validateConnectionSubmissionRequest(body = {}) {
       fieldErrors.length === 0
         ? {
             submissionId,
+            ...(submittedCanonicalPlayerId
+              ? {
+                  submittedCanonicalPlayerId
+                }
+              : {}),
             submittedPlayerText,
             turnId
           }

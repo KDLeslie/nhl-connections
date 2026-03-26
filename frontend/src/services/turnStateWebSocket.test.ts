@@ -105,4 +105,38 @@ describe('turnStateWebSocket', () => {
     expect(socketUrl).toContain('guestSessionId=guest-456');
     expect(socketUrl).toContain('playerRole=guest_user');
   });
+
+  it('uses wss URLs when the page protocol is https', () => {
+    const originalWindow = window;
+    vi.stubGlobal(
+      'window',
+      {
+        location: {
+          host: 'secure.example.test',
+          protocol: 'https:'
+        }
+      } as unknown as Window & typeof globalThis
+    );
+
+    try {
+      let socketUrl = '';
+      connectTurnStateWebSocket({
+        matchId: 'match-secure',
+        onEvent: vi.fn(),
+        sessionContext: {
+          participantId: 'participant-secure',
+          playerType: 'registered_user',
+          sessionId: 'session-secure'
+        },
+        webSocketFactory(url) {
+          socketUrl = url;
+          return new FakeWebSocket(url) as unknown as WebSocket;
+        }
+      });
+
+      expect(socketUrl.startsWith('wss://secure.example.test/ws/matches/match-secure/turn-state')).toBe(true);
+    } finally {
+      vi.stubGlobal('window', originalWindow);
+    }
+  });
 });

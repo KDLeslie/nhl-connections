@@ -386,4 +386,37 @@ describe('turnSubmission service', () => {
       )
     ).rejects.toThrow(/unexpected turn submission response/i);
   });
+
+  it('includes submittedCanonicalPlayerId when provided in the payload', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          canonicalPlayerId: '8475786',
+          stateChanged: true,
+          submissionId: 'submission-canonical-fast-path',
+          turnAdvanced: true,
+          validationStatus: 'accepted'
+        }),
+        { status: 202 }
+      )
+    );
+
+    await submitTurnSubmission(
+      'match-1',
+      {
+        submissionId: 'submission-canonical-fast-path',
+        submittedCanonicalPlayerId: '8475786',
+        submittedPlayerText: 'Zach Hyman',
+        turnId: 'turn-1'
+      },
+      registeredSession
+    );
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/matches/match-1/submissions',
+      expect.objectContaining({
+        body: expect.stringContaining('"submittedCanonicalPlayerId":"8475786"')
+      })
+    );
+  });
 });

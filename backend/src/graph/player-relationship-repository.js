@@ -63,7 +63,7 @@ export function chunkRecords(records, chunkSize = 1000) {
 }
 
 /* c8 ignore start */
-function createHydratePersistentState({ canonicalPlayers, state }) {
+function createHydratePersistentState({ canonicalPlayers, revisions, state }) {
   return function hydratePersistentState({
     canonicalPlayerRecords,
     queryReadyRelationshipRecords,
@@ -75,18 +75,25 @@ function createHydratePersistentState({ canonicalPlayers, state }) {
     });
     state.relationships = createRelationshipMap(relationshipRecords);
     state.queryReadySnapshot = createRelationshipMap(queryReadyRelationshipRecords);
+    revisions.canonicalPlayers += 1;
+    revisions.relationships += 1;
   };
 }
 /* c8 ignore stop */
 
 function createInMemoryRepository() {
   const canonicalPlayers = new Map();
+  const revisions = {
+    canonicalPlayers: 0,
+    relationships: 0
+  };
   const state = {
     queryReadySnapshot: new Map(),
     relationships: new Map()
   };
   const hydratePersistentState = createHydratePersistentState({
     canonicalPlayers,
+    revisions,
     state
   });
 
@@ -104,6 +111,7 @@ function createInMemoryRepository() {
       );
     },
     deactivateRelationshipsForPlayers({ activeRelationshipIds, occurredAt, playerIds, sourceSnapshotId }) {
+      let changed = false;
       for (const [relationshipId, relationship] of state.relationships.entries()) {
         const touchesScopedPlayers =
           playerIds.has(relationship.playerAId) && playerIds.has(relationship.playerBId);
@@ -119,7 +127,12 @@ function createInMemoryRepository() {
             relationshipStatus: TEAMMATE_RELATIONSHIP_STATUSES.REMOVED_FROM_ACTIVE_USE,
             sourceSnapshotId: sourceSnapshotId ?? relationship.sourceSnapshotId
           });
+          changed = true;
         }
+      }
+
+      if (changed) {
+        revisions.relationships += 1;
       }
     },
     findCanonicalPlayer(canonicalPlayerId) {
@@ -142,6 +155,37 @@ function createInMemoryRepository() {
       return Array.from(canonicalPlayers.values())
         .map(cloneRecord)
         .sort((left, right) => left.canonicalPlayerId.localeCompare(right.canonicalPlayerId));
+    },
+    listTeammateIdsForPlayer({
+      includeInactive = false,
+      playerId,
+      readMode = VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE
+    } = {}) {
+      const normalizedPlayerId =
+        typeof playerId === 'string' && playerId.trim().length > 0
+          ? playerId.trim()
+          : null;
+      if (!normalizedPlayerId) {
+        return [];
+      }
+
+      const teammateIds = new Set();
+      for (const relationship of getRelationshipStore(readMode).values()) {
+        if (
+          !includeInactive &&
+          relationship.relationshipStatus !== TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE
+        ) {
+          continue;
+        }
+
+        if (relationship.playerAId === normalizedPlayerId) {
+          teammateIds.add(relationship.playerBId);
+        } else if (relationship.playerBId === normalizedPlayerId) {
+          teammateIds.add(relationship.playerAId);
+        }
+      }
+
+      return [...teammateIds].sort((left, right) => left.localeCompare(right));
     },
     listRelationships({
       includeInactive = false,
@@ -168,6 +212,7 @@ function createInMemoryRepository() {
           lastQueryReadyAt: occurredAt
         });
       });
+      revisions.relationships += 1;
     },
     replaceActiveRelationships({ occurredAt, relationshipRecords }) {
       state.relationships = createRelationshipMap(
@@ -178,16 +223,25 @@ function createInMemoryRepository() {
           ...omitUndefinedProperties(cloneRecord(relationshipRecord))
         }))
       );
+      revisions.relationships += 1;
       this.commitQueryReadySnapshot({ occurredAt });
       return this.listRelationships();
     },
     upsertCanonicalPlayer(record) {
       canonicalPlayers.set(record.canonicalPlayerId, cloneRecord(record));
+      revisions.canonicalPlayers += 1;
       return this.findCanonicalPlayer(record.canonicalPlayerId);
     },
     upsertTeammateRelationship(record) {
       state.relationships.set(record.relationshipId, cloneRecord(record));
+      revisions.relationships += 1;
       return cloneRecord(state.relationships.get(record.relationshipId));
+    },
+    getSearchRevisions() {
+      return {
+        canonicalPlayersRevision: revisions.canonicalPlayers,
+        relationshipsRevision: revisions.relationships
+      };
     }
   };
 }
@@ -765,8 +819,14 @@ export function createPlayerRelationshipRepository({ config = {}, logger = conso
     getPersistenceState() {
       return neo4jPersistence.getState();
     },
+    getSearchRevisions() {
+      return memoryRepository.getSearchRevisions();
+    },
     listCanonicalPlayers() {
       return memoryRepository.listCanonicalPlayers();
+    },
+    listTeammateIdsForPlayer(options) {
+      return memoryRepository.listTeammateIdsForPlayer(options);
     },
     listRelationships(options) {
       return memoryRepository.listRelationships(options);

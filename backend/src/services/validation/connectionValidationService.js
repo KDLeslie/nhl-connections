@@ -94,7 +94,14 @@ function buildRateLimitedEvent({ participantId, rateLimit, submissionId }) {
  *   connectionValidationPublisher: ReturnType<import('../../realtime/connectionValidationPublisher.js').createConnectionValidationPublisher>,
  *   matchRuntimeService: ReturnType<import('./matchRuntimeService.js').createMatchRuntimeService>,
  *   nhlEvidenceLookupService: ReturnType<import('./nhlEvidenceLookupService.js').createNhlEvidenceLookupService>,
- *   playerIdentityResolutionService: ReturnType<import('./playerIdentityResolutionService.js').createPlayerIdentityResolutionService>,
+ *   playerIdentityResolutionService: ReturnType<import('./playerIdentityResolutionService.js').createPlayerIdentityResolutionService> & {
+ *     resolveSelectedCanonicalPlayer?: (options: {
+ *       currentPlayerId: string,
+ *       occurredAt: string,
+ *       submittedCanonicalPlayerId: string,
+ *       submittedPlayerText: string
+ *     }) => { canonicalPlayerId: string, resolutionStatus: 'not_found' | 'resolved' | 'text_mismatch' }
+ *   },
  *   spectatorChainUpdatePublisher?: { publishAcceptedUpdate: (options: { matchId: string }) => unknown },
  *   teammateValidationService?: { findTeammateEvidence: (options: { currentPlayerId: string, submittedCanonicalPlayerId: string }) => { qualifyingCandidates: Array<Record<string, unknown>> } },
  *   submissionRateLimitService?: {
@@ -743,9 +750,34 @@ export function createConnectionValidationService({
     participantId,
     receivedAt,
     submissionId,
+    submittedCanonicalPlayerId,
     submittedPlayerText,
     turnId
   }) {
+    if (typeof submittedCanonicalPlayerId === 'string' && submittedCanonicalPlayerId.trim().length > 0) {
+      const selectedResolution =
+        typeof playerIdentityResolutionService.resolveSelectedCanonicalPlayer === 'function'
+          ? playerIdentityResolutionService.resolveSelectedCanonicalPlayer({
+              currentPlayerId: match.currentPlayerId,
+              occurredAt: receivedAt,
+              submittedCanonicalPlayerId,
+              submittedPlayerText
+            })
+          : null;
+
+      if (selectedResolution?.resolutionStatus === 'resolved') {
+        return validateCanonicalPlayer({
+          canonicalPlayerId: selectedResolution.canonicalPlayerId,
+          match,
+          matchId,
+          participantId,
+          receivedAt,
+          submissionId,
+          turnId
+        });
+      }
+    }
+
     const resolutionResult = playerIdentityResolutionService.resolvePlayerIdentity({
       currentPlayerId: match.currentPlayerId,
       occurredAt: receivedAt,
@@ -921,7 +953,14 @@ export function createConnectionValidationService({
         turnId: existingSubmission.turnId
       });
     },
-    submitConnection({ matchId, participantId, submissionId, submittedPlayerText, turnId }) {
+    submitConnection({
+      matchId,
+      participantId,
+      submissionId,
+      submittedCanonicalPlayerId,
+      submittedPlayerText,
+      turnId
+    }) {
       const existingSubmission = matchRuntimeService.getSubmission(matchId, submissionId);
       if (existingSubmission?.response) {
         return existingSubmission.response;
@@ -1021,6 +1060,7 @@ export function createConnectionValidationService({
         participantId,
         receivedAt,
         submissionId,
+        submittedCanonicalPlayerId,
         submittedPlayerText: inputValidation.normalizedText,
         turnId
       });

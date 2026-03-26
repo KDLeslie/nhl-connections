@@ -170,6 +170,7 @@ import { createRankedMatchmakingController } from './matchmaking/rankedMatchmaki
 import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
 import { createMatchChannel } from '../realtime/matchChannel.js';
 import { createMatchTurnWebSocketServer } from '../realtime/matchTurnWebSocketServer.js';
+import { createRankedMatchmakingWebSocketServer } from '../realtime/rankedMatchmakingWebSocketServer.js';
 import {
   createConnectionExplanationAccessService
 } from '../services/connectionExplanationAccessService.js';
@@ -2089,10 +2090,29 @@ export function startServer() {
   const matchTurnWebSocketServer = createMatchTurnWebSocketServer({
     app
   });
-  server.on('upgrade', (request, socket) => {
-    void matchTurnWebSocketServer.handleUpgrade(request, socket);
+  const rankedMatchmakingWebSocketServer = createRankedMatchmakingWebSocketServer({
+    app
   });
   if (typeof server.on === 'function') {
+    server.on('upgrade', (request, socket) => {
+      void (async () => {
+        if (await rankedMatchmakingWebSocketServer.handleUpgrade(request, socket)) {
+          return;
+        }
+
+        if (await matchTurnWebSocketServer.handleUpgrade(request, socket)) {
+          return;
+        }
+
+        if (!socket.destroyed) {
+          socket.destroy();
+        }
+      })().catch(() => {
+        if (!socket.destroyed) {
+          socket.destroy();
+        }
+      });
+    });
     server.on('close', () => {
       app.locals.graphContext.repository.close().catch(() => {});
       app.locals.registrationContext.db.close();

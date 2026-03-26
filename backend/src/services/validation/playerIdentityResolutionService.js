@@ -78,6 +78,106 @@ function normalizePlayerSearchText(value) {
 export function createPlayerIdentityResolutionService({
   playerRelationshipRepository
 }) {
+  const IDENTITY_INDEX_TTL_MS = 10_000;
+  let cachedIdentityIndex = null;
+  let cachedIdentityIndexBuiltAtMs = 0;
+  let cachedIdentityIndexRevisions = null;
+
+  function readSearchRevisions() {
+    if (typeof playerRelationshipRepository.getSearchRevisions !== 'function') {
+      return null;
+    }
+
+    const revisions = playerRelationshipRepository.getSearchRevisions();
+    if (!revisions || typeof revisions !== 'object') {
+      return null;
+    }
+
+    return {
+      canonicalPlayersRevision: Number.isInteger(revisions.canonicalPlayersRevision)
+        ? revisions.canonicalPlayersRevision
+        : null,
+      relationshipsRevision: Number.isInteger(revisions.relationshipsRevision)
+        ? revisions.relationshipsRevision
+        : null
+    };
+  }
+
+  function revisionsMatch(left, right) {
+    if (!left || !right) {
+      return false;
+    }
+
+    return (
+      left.canonicalPlayersRevision === right.canonicalPlayersRevision &&
+      left.relationshipsRevision === right.relationshipsRevision
+    );
+  }
+
+  function addPlayerToNameIndex(playersByNormalizedName, normalizedName, player) {
+    if (!normalizedName) {
+      return;
+    }
+
+    const existingPlayers = playersByNormalizedName.get(normalizedName) ?? [];
+    if (existingPlayers.some((existingPlayer) => existingPlayer.canonicalPlayerId === player.canonicalPlayerId)) {
+      return;
+    }
+
+    existingPlayers.push(player);
+    playersByNormalizedName.set(normalizedName, existingPlayers);
+  }
+
+  function buildIdentityIndex() {
+    const playersByCanonicalId = new Map();
+    const playersByNormalizedName = new Map();
+    const canonicalPlayers = playerRelationshipRepository.listCanonicalPlayers();
+
+    for (const player of canonicalPlayers) {
+      const canonicalPlayerId = normalizeOptionalString(player?.canonicalPlayerId);
+      if (!canonicalPlayerId) {
+        continue;
+      }
+
+      playersByCanonicalId.set(canonicalPlayerId, player);
+      addPlayerToNameIndex(
+        playersByNormalizedName,
+        normalizePlayerSearchText(player?.normalizedName),
+        player
+      );
+      addPlayerToNameIndex(
+        playersByNormalizedName,
+        normalizePlayerSearchText(player?.displayName),
+        player
+      );
+    }
+
+    return {
+      playersByCanonicalId,
+      playersByNormalizedName
+    };
+  }
+
+  function readIdentityIndex() {
+    const nowMs = Date.now();
+    const currentRevisions = readSearchRevisions();
+    const revisionsUnchanged = currentRevisions
+      ? revisionsMatch(cachedIdentityIndexRevisions, currentRevisions)
+      : true;
+    if (
+      cachedIdentityIndex &&
+      nowMs - cachedIdentityIndexBuiltAtMs < IDENTITY_INDEX_TTL_MS &&
+      revisionsUnchanged
+    ) {
+      return cachedIdentityIndex;
+    }
+
+    cachedIdentityIndex = buildIdentityIndex();
+    cachedIdentityIndexBuiltAtMs = nowMs;
+    cachedIdentityIndexRevisions = currentRevisions;
+    return cachedIdentityIndex;
+  }
+
   function resolveCandidateContext(currentPlayerId, candidatePlayerId) {
     const [playerAId, playerBId] = [currentPlayerId, candidatePlayerId].sort();
     const evidenceRecords = playerRelationshipRepository.findRelationshipEvidence({
@@ -101,42 +201,87 @@ export function createPlayerIdentityResolutionService({
     };
   }
 
+  function toCandidateProjection(player, candidateContext) {
+    return {
+      canonicalPlayerId: player.canonicalPlayerId,
+      birthYear: Number.isInteger(player.sourceAttributes?.birthYear)
+        ? player.sourceAttributes.birthYear
+        : undefined,
+      displayName: player.displayName,
+      normalizedName: player.normalizedName,
+      position:
+        typeof player.sourceAttributes?.position === 'string'
+          ? player.sourceAttributes.position
+          : undefined,
+      seasonLabel:
+        (typeof player.sourceAttributes?.seasonLabel === 'string'
+          ? player.sourceAttributes.seasonLabel
+          : undefined) ?? candidateContext.seasonLabel,
+      teamDisplayName:
+        (typeof player.sourceAttributes?.teamDisplayName === 'string'
+          ? player.sourceAttributes.teamDisplayName
+          : undefined) ?? candidateContext.teamDisplayName
+    };
+  }
+
   return {
     normalizePlayerSearchText,
+    resolveSelectedCanonicalPlayer({
+      occurredAt,
+      submittedCanonicalPlayerId,
+      submittedPlayerText
+    }) {
+      const normalizedCanonicalPlayerId = normalizeOptionalString(submittedCanonicalPlayerId);
+      const normalizedSubmittedText = normalizePlayerSearchText(submittedPlayerText);
+      if (!normalizedCanonicalPlayerId) {
+        return {
+          canonicalPlayerId: '',
+          normalizedSubmittedText,
+          resolutionStatus: 'not_found'
+        };
+      }
+
+      const { playersByCanonicalId } = readIdentityIndex();
+      const selectedPlayer = playersByCanonicalId.get(normalizedCanonicalPlayerId);
+      if (!selectedPlayer) {
+        return {
+          canonicalPlayerId: normalizedCanonicalPlayerId,
+          normalizedSubmittedText,
+          resolutionStatus: 'not_found'
+        };
+      }
+
+      const normalizedPlayerName = normalizePlayerSearchText(selectedPlayer.displayName);
+      const normalizedCanonicalName = normalizePlayerSearchText(selectedPlayer.normalizedName);
+      const textMatchesSelectedPlayer =
+        normalizedSubmittedText.length > 0 &&
+        (normalizedSubmittedText === normalizedPlayerName ||
+          normalizedSubmittedText === normalizedCanonicalName);
+
+      if (!textMatchesSelectedPlayer) {
+        return {
+          canonicalPlayerId: normalizedCanonicalPlayerId,
+          normalizedSubmittedText,
+          resolutionStatus: 'text_mismatch'
+        };
+      }
+
+      return {
+        canonicalPlayerId: normalizedCanonicalPlayerId,
+        normalizedSubmittedText,
+        resolutionStatus: 'resolved',
+        resolvedAt: occurredAt
+      };
+    },
     resolvePlayerIdentity({ currentPlayerId, occurredAt, submittedPlayerText }) {
       const normalizedSubmittedText = normalizePlayerSearchText(submittedPlayerText);
+      const { playersByNormalizedName } = readIdentityIndex();
       const candidateContextByPlayerId = new Map();
-      const candidates = playerRelationshipRepository
-        .listCanonicalPlayers()
-        .filter(
-          (player) =>
-            player.normalizedName === normalizedSubmittedText ||
-            normalizePlayerSearchText(player.displayName) === normalizedSubmittedText
-        )
-        .map((player) => {
+      const candidates = (playersByNormalizedName.get(normalizedSubmittedText) ?? []).map((player) => {
           const candidateContext = resolveCandidateContext(currentPlayerId, player.canonicalPlayerId);
           candidateContextByPlayerId.set(player.canonicalPlayerId, candidateContext);
 
-          return {
-            canonicalPlayerId: player.canonicalPlayerId,
-            birthYear: Number.isInteger(player.sourceAttributes?.birthYear)
-              ? player.sourceAttributes.birthYear
-              : undefined,
-            displayName: player.displayName,
-            normalizedName: player.normalizedName,
-            position:
-              typeof player.sourceAttributes?.position === 'string'
-                ? player.sourceAttributes.position
-                : undefined,
-            seasonLabel:
-              (typeof player.sourceAttributes?.seasonLabel === 'string'
-                ? player.sourceAttributes.seasonLabel
-                : undefined) ?? candidateContext.seasonLabel,
-            teamDisplayName:
-              (typeof player.sourceAttributes?.teamDisplayName === 'string'
-                ? player.sourceAttributes.teamDisplayName
-                : undefined) ?? candidateContext.teamDisplayName
-          };
+          return toCandidateProjection(player, candidateContext);
         });
 
       if (candidates.length === 0) {

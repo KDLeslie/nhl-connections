@@ -93,6 +93,61 @@ function createService(runtime, overrides = {}) {
   });
 }
 
+test('submitConnection uses submittedCanonicalPlayerId when selected resolution succeeds', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-selected-canonical',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  let selectedResolutionCalls = 0;
+  let fallbackResolutionCalls = 0;
+  const service = createService(runtime, {
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        fallbackResolutionCalls += 1;
+        return {
+          canonicalPlayerId: 'fallback-player',
+          resolutionStatus: 'resolved'
+        };
+      },
+      resolveSelectedCanonicalPlayer() {
+        selectedResolutionCalls += 1;
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-selected-canonical',
+    participantId: 'participant-1',
+    submissionId: 'submission-selected-canonical',
+    submittedCanonicalPlayerId: '8477934',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 202);
+  assert.equal(response.body.validationStatus, 'accepted');
+  assert.equal(response.body.canonicalPlayerId, '8477934');
+  assert.equal(selectedResolutionCalls, 1);
+  assert.equal(fallbackResolutionCalls, 0);
+});
+
 test('resolveAmbiguousSubmission throws when submission does not exist', () => {
   const runtime = createMatchRuntimeService({
     clock: createClock()
@@ -710,4 +765,50 @@ test('submitConnection tolerates timeout publish calls through the default timeo
   assert.equal(response.status, 409);
   assert.equal(response.body.validationStatus, 'timeout');
   assert.equal(response.body.timeoutResult?.outcome, 'eliminated');
+});
+
+test('submitConnection falls back to resolvePlayerIdentity when selected canonical resolver is not implemented', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-fallback-selected-resolver',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  let fallbackCalls = 0;
+  const service = createService(runtime, {
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        fallbackCalls += 1;
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-fallback-selected-resolver',
+    participantId: 'participant-1',
+    submissionId: 'submission-fallback-selected-resolver',
+    submittedCanonicalPlayerId: '8477934',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 202);
+  assert.equal(response.body.validationStatus, 'accepted');
+  assert.equal(response.body.canonicalPlayerId, '8477934');
+  assert.equal(fallbackCalls, 1);
 });

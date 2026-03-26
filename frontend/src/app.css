@@ -131,7 +131,7 @@ textarea {
   display: grid;
   gap: 1rem;
   min-height: calc(100vh - 8rem);
-  width: 100%;
+  width: auto;
 }
 
 .dashboard-header h1 {
@@ -247,7 +247,20 @@ textarea {
 
 .panel-card {
   contain: paint;
-  padding: 1.5rem;
+  margin-inline: 0;
+  padding: clamp(1.6rem, 2.2vw, 2.3rem);
+}
+
+@media (min-width: 72rem) {
+  .panel-card {
+    margin-inline: clamp(2rem, 6vw, 7rem);
+  }
+}
+
+@media (min-width: 110rem) {
+  .panel-card {
+    margin-inline: clamp(8rem, 14vw, 22rem);
+  }
 }
 
 .hero-card--wide {
@@ -964,6 +977,7 @@ textarea {
 .private-lobby-card {
   display: grid;
   gap: 0.85rem;
+  position: relative;
 }
 
 .private-lobby-card h2 {
@@ -1032,10 +1046,9 @@ textarea {
   border-radius: 0;
 }
 
-/* Avoid nested scroll containers in the tile, which can produce wheel-jitter on some systems. */
 .match-shell--performance .turn-submission-suggestions {
-  max-height: none;
-  overflow-y: visible;
+  max-height: 13.8rem;
+  overflow-y: auto;
 }
 
 .match-shell--performance .turn-timeout-modal-overlay {
@@ -1088,15 +1101,23 @@ textarea {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 1rem;
   display: grid;
-  gap: 0.9rem;
+  gap: 0.95rem;
   padding: 1rem;
+}
+
+.turn-submission-top-row {
+  align-items: stretch;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(11.5rem, 0.85fr) minmax(19rem, 1.35fr) minmax(12.5rem, 0.9fr);
 }
 
 .turn-submission-turn-banner {
   border-radius: 1rem;
   display: grid;
   gap: 0.2rem;
-  padding: 1rem 1.1rem;
+  min-height: 5.8rem;
+  padding: 0.75rem 0.85rem;
 }
 
 .turn-submission-turn-banner--active {
@@ -1110,7 +1131,89 @@ textarea {
 }
 
 .turn-submission-turn-banner strong {
-  font-size: 1.2rem;
+  font-size: 1.02rem;
+}
+
+.turn-indicator-card {
+  --turn-progress: 100%;
+  align-content: start;
+  background: linear-gradient(170deg, rgba(9, 29, 43, 0.94), rgba(7, 18, 30, 0.96));
+  border: 1px solid rgba(114, 213, 255, 0.3);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.32rem;
+  justify-items: center;
+  padding: 0.8rem 0.75rem;
+  text-align: center;
+}
+
+.turn-indicator-card__label {
+  color: rgba(176, 228, 255, 0.9);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.turn-indicator-card__player {
+  color: #f5f8ff;
+  font-size: 0.92rem;
+  line-height: 1.2;
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turn-indicator-card__timer-visual {
+  align-items: center;
+  aspect-ratio: 1 / 1;
+  background:
+    radial-gradient(circle at center, rgba(6, 15, 26, 0.98) 63%, transparent 64%),
+    conic-gradient(
+      rgba(114, 239, 207, 0.96) 0 var(--turn-progress),
+      rgba(255, 255, 255, 0.12) var(--turn-progress) 100%
+    );
+  border-radius: 999px;
+  box-shadow:
+    inset 0 0 0 1px rgba(114, 213, 255, 0.28),
+    0 8px 18px rgba(1, 8, 18, 0.42);
+  display: grid;
+  font-size: 1.05rem;
+  font-weight: 800;
+  min-width: 4.8rem;
+}
+
+.turn-indicator-card__timer-copy {
+  color: rgba(201, 231, 255, 0.8);
+  font-size: 0.78rem;
+  margin: 0;
+}
+
+.turn-indicator-card__notice,
+.turn-indicator-card__error p {
+  color: rgba(214, 237, 255, 0.92);
+  font-size: 0.78rem;
+  margin: 0;
+}
+
+.turn-indicator-card__error {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.turn-indicator-card__error button {
+  background: rgba(243, 200, 106, 0.2);
+  border: 1px solid rgba(243, 200, 106, 0.55);
+  border-radius: 999px;
+  color: #ffe1a1;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+  justify-self: center;
+  padding: 0.28rem 0.7rem;
 }
 
 .turn-submission-turn-banner span,
@@ -1127,6 +1230,64 @@ textarea {
   text-transform: uppercase;
 }
 
+.turn-submission-panel [data-testid='participant-list'] {
+  background: rgba(9, 19, 29, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem 0.9rem;
+}
+
+.turn-submission-panel [data-testid='participant-list'] h3 {
+  color: rgba(245, 242, 232, 0.9);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.turn-submission-panel [data-testid='participant-list'] ul {
+  display: grid;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.participant-list__row {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  justify-content: space-between;
+  padding: 0.45rem 0.6rem;
+}
+
+.participant-list__row--active {
+  border-color: rgba(100, 231, 198, 0.45);
+}
+
+.participant-list__row span {
+  font-size: 0.9rem;
+}
+
+.participant-list__row strong {
+  color: #b8ffe8;
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.participant-list__row small {
+  color: rgba(245, 242, 232, 0.64);
+  font-size: 0.72rem;
+}
+
 .turn-submission-summary-grid {
   display: grid;
   gap: 0.4rem;
@@ -1135,6 +1296,18 @@ textarea {
 .turn-submission-player-grid {
   gap: 0.75rem;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+
+.turn-submission-player-grid--top-row {
+  align-content: start;
+  grid-template-columns: 1fr;
+  min-width: 0;
+}
+
+.turn-submission-workspace {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: 1fr;
 }
 
 .turn-submission-player-card {
@@ -1183,6 +1356,18 @@ textarea {
   margin: 0;
 }
 
+.turn-submission-input-pane {
+  background: rgba(9, 19, 29, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  position: relative;
+  z-index: 3;
+  width: 100%;
+}
+
 .turn-submission-chain-list {
   background: rgba(9, 19, 29, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1190,6 +1375,8 @@ textarea {
   display: grid;
   gap: 0.65rem;
   padding: 0.9rem 1rem;
+  position: relative;
+  z-index: 1;
 }
 
 .turn-submission-chain-list .chain-panel {
@@ -1205,7 +1392,7 @@ textarea {
   gap: 0.55rem;
   list-style: none;
   margin: 0;
-  max-height: 18rem;
+  max-height: 22rem;
   overflow-y: auto;
   padding: 0 0.15rem 0 0;
 }
@@ -1380,8 +1567,10 @@ textarea {
   background: rgba(8, 14, 24, 0.95);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 0.8rem;
+  box-sizing: border-box;
   color: #f5f2e8;
   padding: 0.7rem 0.82rem;
+  width: 100%;
 }
 
 .turn-submission-panel input[type='search']:focus {
@@ -1390,15 +1579,27 @@ textarea {
   box-shadow: 0 0 0 3px rgba(100, 231, 198, 0.18);
 }
 
+.turn-submission-search-field {
+  position: relative;
+}
+
 .turn-submission-suggestions {
   background: rgba(10, 18, 30, 0.96);
   border: 1px solid rgba(243, 200, 106, 0.24);
   border-radius: 0.95rem;
   display: grid;
   gap: 0.4rem;
-  max-height: 14rem;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  left: 0;
+  max-height: 13.8rem;
   overflow-y: auto;
   padding: 0.45rem;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 30;
+  box-shadow: 0 14px 24px rgba(3, 8, 18, 0.55);
 }
 
 .turn-submission-suggestion {
@@ -1408,10 +1609,13 @@ textarea {
   border-radius: 0.75rem;
   display: grid;
   gap: 0.65rem;
-  grid-template-columns: 2.55rem minmax(0, 1fr) auto;
-  justify-items: start;
+  grid-template-columns: 2.55rem minmax(0, 1fr);
+  justify-self: stretch;
+  margin: 0 auto;
+  max-width: 100%;
   padding: 0.7rem 0.8rem;
-  text-align: left;
+  text-align: center;
+  width: 100%;
 }
 
 .turn-submission-suggestion img {
@@ -1425,10 +1629,23 @@ textarea {
 .turn-submission-suggestion-copy {
   display: grid;
   gap: 0.15rem;
+  justify-items: center;
   min-width: 0;
+  text-align: center;
+  width: 100%;
 }
 
 .turn-submission-suggestion-copy strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+
+.turn-submission-suggestion-copy small {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1442,6 +1659,11 @@ textarea {
 
 .turn-submission-suggestion small {
   color: rgba(245, 242, 232, 0.64);
+}
+
+.turn-submission-suggestion-id {
+  color: rgba(245, 242, 232, 0.58);
+  font-size: 0.74rem;
 }
 
 .match-shell .turn-submission-suggestion {
@@ -1509,12 +1731,13 @@ textarea {
   align-items: center;
   background: rgba(3, 10, 18, 0.86);
   backdrop-filter: blur(3px);
+  border-radius: inherit;
   display: flex;
   inset: 0;
   justify-content: center;
   padding: 1rem;
-  position: fixed;
-  z-index: 40;
+  position: absolute;
+  z-index: 80;
 }
 
 .turn-timeout-modal-overlay.turn-timeout-modal--win {
@@ -1777,6 +2000,24 @@ textarea {
     padding: 0.8rem;
   }
 
+  .turn-submission-top-row,
+  .turn-submission-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .turn-submission-turn-banner {
+    min-height: 0;
+  }
+
+  .turn-indicator-card {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .turn-indicator-card__timer-visual {
+    min-width: 4.2rem;
+  }
+
   .turn-timeout-modal {
     max-height: 92vh;
     padding: 0.9rem;
@@ -1799,11 +2040,15 @@ textarea {
     width: 3.2rem;
   }
 
+  .turn-submission-chain-list .chain-entry-list-items {
+    max-height: 16rem;
+  }
+
   .turn-submission-suggestion {
     grid-template-columns: 2.25rem minmax(0, 1fr);
   }
 
-  .turn-submission-suggestion > small {
+  .turn-submission-suggestion-id {
     display: none;
   }
 

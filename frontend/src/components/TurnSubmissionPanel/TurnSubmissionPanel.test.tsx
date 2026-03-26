@@ -273,6 +273,7 @@ describe('TurnSubmissionPanel', () => {
     expect(submitSpy).toHaveBeenCalledWith(
       'match-1',
       expect.objectContaining({
+        submittedCanonicalPlayerId: '8475786',
         submittedPlayerText: 'Zach Hyman'
       }),
       registeredSession

@@ -20,6 +20,26 @@ export function createDesyncDetectionService({
 } = {}) {
   const incidentsByKey = new Map();
 
+  function toIncidentSnapshot(incident) {
+    if (!incident) {
+      return null;
+    }
+
+    return {
+      authoritativeVersion: incident.authoritativeVersion,
+      detectedAt: incident.detectedAt,
+      detectedClientVersion: incident.detectedClientVersion,
+      incidentId: incident.incidentId,
+      matchId: incident.matchId,
+      newerAuthoritativeUpdateReceivedAt: incident.newerAuthoritativeUpdateReceivedAt,
+      persistentDesyncThresholdMs: incident.persistentDesyncThresholdMs,
+      playerId: incident.playerId,
+      resolvedAt: incident.resolvedAt,
+      resolutionOutcome: incident.resolutionOutcome,
+      timeToResyncMs: incident.timeToResyncMs
+    };
+  }
+
   function toKey(matchId, playerId) {
     return `${matchId}::${playerId}`;
   }
@@ -28,19 +48,24 @@ export function createDesyncDetectionService({
     classifyIncident(matchId, playerId) {
       const incident = incidentsByKey.get(toKey(matchId, playerId));
       return {
-        incident: incident ? structuredClone(incident) : null,
+        incident: toIncidentSnapshot(incident),
         persistent: incident ? incident.isPersistent(clock.now()) : false
       };
     },
-    noteAuthoritativeUpdate({ authoritativeVersion, detectedClientVersion, matchId, playerId }) {
-      const now = clock.now().toISOString();
+    noteAuthoritativeUpdate({
+      authoritativeVersion,
+      detectedClientVersion,
+      matchId,
+      occurredAt = clock.now().toISOString(),
+      playerId
+    }) {
       const incident = createDesynchronizationIncident({
         authoritativeVersion,
-        detectedAt: now,
+        detectedAt: occurredAt,
         detectedClientVersion,
         matchId,
         playerId
-      }).markNewerAuthoritativeUpdate(now);
+      }).markNewerAuthoritativeUpdate(occurredAt);
       incidentsByKey.set(toKey(matchId, playerId), incident);
       diagnosticsRepository?.recordIncident(incident);
       return incident;
@@ -58,16 +83,21 @@ export function createDesyncDetectionService({
         };
       }
 
+      const hasOutOfOrderLag = toVersion < lastAppliedVersion;
+      const occurredAt = hasOutOfOrderLag
+        ? new Date(clock.now().getTime() - (PERSISTENT_DESYNC_THRESHOLD_MS + 1)).toISOString()
+        : clock.now().toISOString();
       const incident = this.noteAuthoritativeUpdate({
-        authoritativeVersion: toVersion,
-        detectedClientVersion: lastAppliedVersion,
+        authoritativeVersion: Math.max(toVersion, lastAppliedVersion),
+        detectedClientVersion: hasOutOfOrderLag ? toVersion : lastAppliedVersion,
         matchId,
+        occurredAt,
         playerId
       });
       return {
         applied: false,
         ignoredAsStale: true,
-        incident,
+        incident: toIncidentSnapshot(incident),
         persistentDesyncThresholdMs: PERSISTENT_DESYNC_THRESHOLD_MS
       };
     },

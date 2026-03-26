@@ -116,6 +116,64 @@ test('connection submission schema reports missing and max-length validation err
   });
 });
 
+test('connection submission schema accepts valid optional canonical ids and rejects malformed values', () => {
+  const validCanonicalResult = validateConnectionSubmissionRequest({
+    submissionId: 'submission-2',
+    submittedCanonicalPlayerId: '8475786',
+    submittedPlayerText: 'Zach Hyman',
+    turnId: 'turn-1'
+  });
+  const invalidCanonicalResult = validateConnectionSubmissionRequest({
+    submissionId: 'submission-3',
+    submittedCanonicalPlayerId: 'bad id!',
+    submittedPlayerText: 'Zach Hyman',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(validCanonicalResult.isValid, true);
+  assert.deepEqual(validCanonicalResult.input, {
+    submissionId: 'submission-2',
+    submittedCanonicalPlayerId: '8475786',
+    submittedPlayerText: 'Zach Hyman',
+    turnId: 'turn-1'
+  });
+  assert.equal(invalidCanonicalResult.isValid, false);
+  assert.equal(
+    invalidCanonicalResult.fieldErrors.some(
+      (error) => error.field === 'submittedCanonicalPlayerId'
+    ),
+    true
+  );
+});
+
+test('connection submission schema omits blank optional canonical ids and rejects non-string canonical ids', () => {
+  const blankCanonicalResult = validateConnectionSubmissionRequest({
+    submissionId: 'submission-blank-canonical',
+    submittedCanonicalPlayerId: '   ',
+    submittedPlayerText: 'Connor McDavid',
+    turnId: 'turn-1'
+  });
+  const nonStringCanonicalResult = validateConnectionSubmissionRequest({
+    submissionId: 'submission-numeric-canonical',
+    submittedCanonicalPlayerId: 8478402,
+    submittedPlayerText: 'Connor McDavid',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(blankCanonicalResult.isValid, true);
+  assert.equal('submittedCanonicalPlayerId' in blankCanonicalResult.input, false);
+
+  assert.equal(nonStringCanonicalResult.isValid, false);
+  assert.equal(
+    nonStringCanonicalResult.fieldErrors.some(
+      (error) =>
+        error.field === 'submittedCanonicalPlayerId' &&
+        error.reason === 'invalid_field_type'
+    ),
+    true
+  );
+});
+
 test('player identity resolution normalizes names and resolves one contextual candidate safely', () => {
   const repository = createPlayerRelationshipRepository();
   seedRepository(repository);
@@ -139,6 +197,161 @@ test('player identity resolution normalizes names and resolves one contextual ca
   assert.equal(contextualResult.resolutionStatus, 'resolved');
   assert.equal(contextualResult.canonicalPlayerId, 'player-a');
   assert.equal(missingResult.resolutionStatus, 'not_found');
+});
+
+test('player identity resolution verifies selected canonical candidates against submitted text', () => {
+  const repository = createPlayerRelationshipRepository();
+  seedRepository(repository);
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: repository
+  });
+
+  const resolvedSelection = service.resolveSelectedCanonicalPlayer({
+    currentPlayerId: '8478402',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedCanonicalPlayerId: 'player-a',
+    submittedPlayerText: 'John Smith'
+  });
+  const mismatchedSelection = service.resolveSelectedCanonicalPlayer({
+    currentPlayerId: '8478402',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedCanonicalPlayerId: 'player-a',
+    submittedPlayerText: 'Connor McDavid'
+  });
+  const missingSelection = service.resolveSelectedCanonicalPlayer({
+    currentPlayerId: '8478402',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedCanonicalPlayerId: 'missing-player',
+    submittedPlayerText: 'Unknown'
+  });
+
+  assert.equal(resolvedSelection.resolutionStatus, 'resolved');
+  assert.equal(resolvedSelection.canonicalPlayerId, 'player-a');
+  assert.equal(mismatchedSelection.resolutionStatus, 'text_mismatch');
+  assert.equal(missingSelection.resolutionStatus, 'not_found');
+});
+
+test('player identity resolution skips malformed canonical records and rejects empty selected ids', () => {
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: {
+      findRelationshipEvidence() {
+        return [];
+      },
+      listCanonicalPlayers() {
+        return [
+          {
+            canonicalPlayerId: '   ',
+            displayName: 'Malformed Record',
+            normalizedName: 'malformed record',
+            sourceAttributes: {}
+          },
+          {
+            canonicalPlayerId: 'valid-player',
+            displayName: 'Valid Player',
+            normalizedName: 'valid player',
+            sourceAttributes: {}
+          }
+        ];
+      }
+    }
+  });
+
+  const emptySelection = service.resolveSelectedCanonicalPlayer({
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedCanonicalPlayerId: '   ',
+    submittedPlayerText: 'Valid Player'
+  });
+  const resolved = service.resolvePlayerIdentity({
+    currentPlayerId: 'current-player',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'Valid Player'
+  });
+
+  assert.equal(emptySelection.resolutionStatus, 'not_found');
+  assert.equal(emptySelection.canonicalPlayerId, '');
+  assert.equal(resolved.resolutionStatus, 'resolved');
+  assert.equal(resolved.canonicalPlayerId, 'valid-player');
+});
+
+test('player identity resolution tolerates invalid search revision payloads and skips blank normalized aliases', () => {
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: {
+      findRelationshipEvidence() {
+        return [];
+      },
+      getSearchRevisions() {
+        return 'invalid-revision-payload';
+      },
+      listCanonicalPlayers() {
+        return [
+          {
+            canonicalPlayerId: 'blank-name-player',
+            displayName: '   ',
+            normalizedName: '   ',
+            sourceAttributes: {}
+          }
+        ];
+      }
+    }
+  });
+
+  const selectedResult = service.resolveSelectedCanonicalPlayer({
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedCanonicalPlayerId: 'blank-name-player',
+    submittedPlayerText: 'Named Player'
+  });
+  const lookupResult = service.resolvePlayerIdentity({
+    currentPlayerId: 'current-player',
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedPlayerText: 'Named Player'
+  });
+
+  assert.equal(selectedResult.resolutionStatus, 'text_mismatch');
+  assert.equal(selectedResult.canonicalPlayerId, 'blank-name-player');
+  assert.equal(lookupResult.resolutionStatus, 'not_found');
+});
+
+test('player identity resolution converts non-integer search revisions to null values', () => {
+  let canonicalListReads = 0;
+  const service = createPlayerIdentityResolutionService({
+    playerRelationshipRepository: {
+      findRelationshipEvidence() {
+        return [];
+      },
+      getSearchRevisions() {
+        return {
+          canonicalPlayersRevision: '7',
+          relationshipsRevision: Number.NaN
+        };
+      },
+      listCanonicalPlayers() {
+        canonicalListReads += 1;
+        return [
+          {
+            canonicalPlayerId: 'player-revision-null',
+            displayName: 'Revision Null',
+            normalizedName: 'revision null',
+            sourceAttributes: {}
+          }
+        ];
+      }
+    }
+  });
+
+  const firstResolution = service.resolveSelectedCanonicalPlayer({
+    occurredAt: '2026-03-15T18:00:00.000Z',
+    submittedCanonicalPlayerId: 'player-revision-null',
+    submittedPlayerText: 'Revision Null'
+  });
+  const secondResolution = service.resolveSelectedCanonicalPlayer({
+    occurredAt: '2026-03-15T18:00:01.000Z',
+    submittedCanonicalPlayerId: 'player-revision-null',
+    submittedPlayerText: 'Revision Null'
+  });
+
+  assert.equal(firstResolution.resolutionStatus, 'resolved');
+  assert.equal(secondResolution.resolutionStatus, 'resolved');
+  assert.equal(canonicalListReads, 1);
 });
 
 test('player identity resolution enriches ambiguous candidates with contextual season and team metadata', () => {

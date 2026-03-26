@@ -32,13 +32,24 @@ function createSnapshot(overrides: Partial<RankedMatchmakingRequestSnapshot> = {
   };
 }
 
+function createRealtimeConnectionStub() {
+  return {
+    close: vi.fn()
+  };
+}
+
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe('RankedQueuePage', () => {
   it('creates an internal ranked queue store when no store prop is provided', async () => {
-    render(<RankedQueuePage sessionContext={null} />);
+    render(
+      <RankedQueuePage
+        connectRealtime={() => createRealtimeConnectionStub()}
+        sessionContext={null}
+      />
+    );
 
     expect(screen.getByTestId('ranked-queue-page')).toBeInTheDocument();
     await waitFor(() => {
@@ -52,6 +63,7 @@ describe('RankedQueuePage', () => {
 
     render(
       <RankedQueuePage
+        connectRealtime={() => createRealtimeConnectionStub()}
         sessionContext={null}
         store={store}
       />
@@ -78,6 +90,10 @@ describe('RankedQueuePage', () => {
 
     render(
       <RankedQueuePage
+        connectRealtime={({ onOpen }) => {
+          onOpen?.();
+          return createRealtimeConnectionStub();
+        }}
         sessionContext={registeredSession}
         store={store}
       />
@@ -99,6 +115,7 @@ describe('RankedQueuePage', () => {
 
     render(
       <RankedQueuePage
+        connectRealtime={() => createRealtimeConnectionStub()}
         sessionContext={guestSession}
         store={store}
       />
@@ -141,6 +158,7 @@ describe('RankedQueuePage', () => {
 
     render(
       <RankedQueuePage
+        connectRealtime={() => createRealtimeConnectionStub()}
         sessionContext={registeredSession}
         store={store}
       />
@@ -158,7 +176,75 @@ describe('RankedQueuePage', () => {
     });
   });
 
-  it('polls active queue status and stops polling after terminal outcomes', async () => {
+  it('forwards realtime close/error/event callbacks to the ranked queue store', async () => {
+    const store = createRankedMatchmakingStore({
+      enterQueueRequest: vi.fn().mockResolvedValue({
+        duplicated: false,
+        kind: 'accepted',
+        snapshot: createSnapshot({
+          requestId: 'request-realtime-callbacks'
+        })
+      })
+    });
+    await store.enterQueue(registeredSession);
+
+    const applyRealtimeEventSpy = vi.spyOn(store, 'applyRealtimeEvent');
+    const setRealtimeConnectedSpy = vi.spyOn(store, 'setRealtimeConnected');
+
+    let onCloseHandler: (() => void) | undefined;
+    let onErrorHandler: (() => void) | undefined;
+    let onEventHandler:
+      | ((event: Parameters<typeof store.applyRealtimeEvent>[0]) => void)
+      | undefined;
+
+    render(
+      <RankedQueuePage
+        connectRealtime={({ onClose, onError, onEvent }) => {
+          onCloseHandler = onClose;
+          onErrorHandler = onError;
+          onEventHandler = onEvent as (event: Parameters<typeof store.applyRealtimeEvent>[0]) => void;
+          return createRealtimeConnectionStub();
+        }}
+        sessionContext={registeredSession}
+        store={store}
+      />
+    );
+
+    await waitFor(() => {
+      expect(onCloseHandler).toBeTypeOf('function');
+      expect(onErrorHandler).toBeTypeOf('function');
+      expect(onEventHandler).toBeTypeOf('function');
+    });
+
+    applyRealtimeEventSpy.mockClear();
+    setRealtimeConnectedSpy.mockClear();
+
+    await act(async () => {
+      onEventHandler?.({
+        eventType: 'ranked_queue_searching',
+        payload: {
+          matchId: null,
+          messageCode: 'RANKED_QUEUE_SEARCHING',
+          occurredAt: '2026-03-22T00:00:10.000Z',
+          requestId: 'request-realtime-callbacks',
+          waitProgressSeconds: 10
+        },
+        requestId: 'request-realtime-callbacks'
+      });
+      onErrorHandler?.();
+      onCloseHandler?.();
+    });
+
+    expect(applyRealtimeEventSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'ranked_queue_searching'
+      })
+    );
+    expect(setRealtimeConnectedSpy).toHaveBeenCalledWith(false);
+    expect(setRealtimeConnectedSpy.mock.calls.filter(([connected]) => connected === false)).toHaveLength(2);
+  });
+
+  it('polls active queue status while realtime is disconnected and stops after terminal outcomes', async () => {
     vi.useFakeTimers();
 
     const enterQueueRequest = vi.fn().mockResolvedValue({
@@ -184,7 +270,8 @@ describe('RankedQueuePage', () => {
 
     render(
       <RankedQueuePage
-        pollIntervalMs={1000}
+        connectRealtime={() => createRealtimeConnectionStub()}
+        fallbackPollIntervalMs={1000}
         sessionContext={registeredSession}
         store={store}
       />

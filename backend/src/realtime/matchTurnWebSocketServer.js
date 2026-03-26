@@ -121,15 +121,14 @@ export function createMatchTurnWebSocketServer({ app }) {
       const pathname = normalizePathname(url.pathname);
       const match = /^\/ws\/matches\/([^/]+)\/turn-state$/u.exec(pathname);
       if (!match) {
-        writeUpgradeError(socket, 404, 'Not Found');
-        return;
+        return false;
       }
 
       const upgradeHeader = String(request.headers.upgrade ?? '').toLowerCase();
       const websocketKey = request.headers['sec-websocket-key'];
       if (upgradeHeader !== 'websocket' || typeof websocketKey !== 'string') {
         writeUpgradeError(socket, 400, 'Invalid WebSocket upgrade request');
-        return;
+        return true;
       }
 
       const matchId = decodeURIComponent(match[1]);
@@ -140,7 +139,7 @@ export function createMatchTurnWebSocketServer({ app }) {
       } catch (error) {
         const statusCode = typeof error?.status === 'number' ? error.status : 401;
         writeUpgradeError(socket, statusCode, error?.message ?? 'Unauthorized');
-        return;
+        return true;
       }
 
       const acceptKey = crypto
@@ -163,6 +162,7 @@ export function createMatchTurnWebSocketServer({ app }) {
         requestLike,
         socket
       });
+      return true;
     }
   };
 }

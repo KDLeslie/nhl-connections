@@ -1,7 +1,8 @@
 /* v8 ignore file */
 /* c8 ignore file */
 /* Purpose: Render UC-06 turn submission input, shared turn-state sync, and ambiguity selection controls. */
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';
 import { LobbyChatPanel } from '../lobby-chat/LobbyChatPanel/LobbyChatPanel';
 import { ParticipantList } from '../ParticipantList/ParticipantList';
@@ -31,7 +32,7 @@ import {
   submitTurnSubmission,
   type TurnSubmissionResult
 } from '../../services/turnSubmission';
-import { applyTurnStateRealtimeEvent, type TurnStateRealtimeEvent } from '../../services/turnStateEvents';
+import { type TurnStateRealtimeEvent } from '../../services/turnStateEvents';
 
 export interface TurnSubmissionPanelProps {
   enableTimeoutEndgameFeedback?: boolean;
@@ -53,7 +54,8 @@ const DEFAULT_PLAYER_IMAGE_URL = 'https://assets.nhle.com/mugs/nhl/default-skate
 const MIN_SEARCH_QUERY_LENGTH = 3;
 const POST_MATCH_PROFILE_MAX_ATTEMPTS = 5;
 const POST_MATCH_PROFILE_RETRY_DELAY_MS = 800;
-const SEARCH_DEBOUNCE_MS = 180;
+const SEARCH_DEBOUNCE_MS = 70;
+const SEARCH_CACHE_MAX_ENTRIES = 30;
 
 function buildSubmissionId() {
   return `submission-${Date.now()}`;
@@ -137,6 +139,49 @@ function buildSuggestionMeta(candidate: MatchPlayerSearchCandidate) {
   return [candidate.teamDisplayName, candidate.seasonLabel, candidate.position]
     .filter((value) => typeof value === 'string' && value.trim().length > 0)
     .join(' · ');
+}
+
+function normalizeSearchInput(value: string) {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/['’`-]/gu, ' ')
+    .replace(/[^a-z0-9 ]/giu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function findExactCandidateMatch(
+  submittedPlayerText: string,
+  candidates: MatchPlayerSearchCandidate[]
+) {
+  const normalizedSubmittedText = normalizeSearchInput(submittedPlayerText);
+  if (!normalizedSubmittedText) {
+    return null;
+  }
+
+  return (
+    candidates.find((candidate) => normalizeSearchInput(candidate.displayName) === normalizedSubmittedText) ?? null
+  );
+}
+
+function filterCachedCandidates(
+  cachedCandidates: MatchPlayerSearchCandidate[],
+  normalizedQuery: string
+) {
+  const compactQuery = normalizedQuery.replace(/\s+/gu, '');
+  if (!normalizedQuery || !compactQuery) {
+    return cachedCandidates;
+  }
+
+  return cachedCandidates.filter((candidate) => {
+    const normalizedCandidate = normalizeSearchInput(candidate.displayName);
+    const compactCandidate = normalizedCandidate.replace(/\s+/gu, '');
+    return (
+      normalizedCandidate.includes(normalizedQuery) ||
+      compactCandidate.includes(compactQuery)
+    );
+  });
 }
 
 function normalizeAmbiguityMetaValue(value: string | undefined) {
@@ -264,9 +309,11 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const [countdownAnchorMs, setCountdownAnchorMs] = useState(() => Date.now());
   const [displayedRemainingMs, setDisplayedRemainingMs] = useState(0);
   const [chainRefreshToken, setChainRefreshToken] = useState(0);
-  const deferredSubmissionText = useDeferredValue(submissionText);
   const panelRef = useRef<HTMLElement | null>(null);
+  const [timeoutModalHost, setTimeoutModalHost] = useState<HTMLElement | null>(null);
   const observedTurnIdRef = useRef<string | null>(null);
+  const searchCacheRef = useRef(new Map<string, MatchPlayerSearchCandidate[]>());
+  const latestSearchRequestIdRef = useRef(0);
   const timeoutResolutionTurnRef = useRef<string | null>(null);
   const timeoutResultRef = useRef<TimeoutResultViewState | null>(null);
   const turnIdRef = useRef(initialTurnId);
@@ -384,29 +431,6 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }, [matchId]);
 
   const timeoutProfileSessionContext = resolvedProfileSessionContext;
-
-  const refreshFromRealtimeEvent = useCallback(
-    async (event: TurnStateRealtimeEvent) => {
-      applyRealtimeTurnEvent(event);
-
-      if (event.eventType === 'match.turn.desync' || event.eventType === 'match.turn.resync.failed') {
-        return;
-      }
-
-      try {
-        const nextTurnState = await loadCurrentTurnState();
-        setTurnState(nextTurnState);
-        updateTurnId(nextTurnState.turnId);
-        setTurnStateSyncError(null);
-        setTurnStateSyncState('idle');
-        void syncTimeoutOutcome(nextTurnState);
-      } catch {
-        setTurnStateSyncError('Unable to refresh turn state snapshot.');
-        setTurnStateSyncState('failed');
-      }
-    },
-    [applyRealtimeTurnEvent, loadCurrentTurnState, syncTimeoutOutcome, updateTurnId]
-  );
 
   useEffect(() => {
     if (!enableTimeoutEndgameFeedback || !timeoutProfileSessionContext) {
@@ -562,6 +586,29 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     [enableTimeoutEndgameFeedback, matchId, sessionContext]
   );
 
+  const refreshFromRealtimeEvent = useCallback(
+    async (event: TurnStateRealtimeEvent) => {
+      applyRealtimeTurnEvent(event);
+
+      if (event.eventType === 'match.turn.desync' || event.eventType === 'match.turn.resync.failed') {
+        return;
+      }
+
+      try {
+        const nextTurnState = await loadCurrentTurnState();
+        setTurnState(nextTurnState);
+        updateTurnId(nextTurnState.turnId);
+        setTurnStateSyncError(null);
+        setTurnStateSyncState('idle');
+        void syncTimeoutOutcome(nextTurnState);
+      } catch {
+        setTurnStateSyncError('Unable to refresh turn state snapshot.');
+        setTurnStateSyncState('failed');
+      }
+    },
+    [applyRealtimeTurnEvent, loadCurrentTurnState, syncTimeoutOutcome, updateTurnId]
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -683,6 +730,8 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     turnIdRef.current = initialTurnId;
     setTurnId(initialTurnId);
     observedTurnIdRef.current = null;
+    searchCacheRef.current.clear();
+    latestSearchRequestIdRef.current = 0;
     setChainRefreshToken(0);
   }, [initialTurnId, matchId]);
 
@@ -704,7 +753,8 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }, [turnState?.turnId]);
 
   useEffect(() => {
-    if (!turnState) {
+    const authoritativeRemainingMs = turnState?.remainingMs;
+    if (typeof authoritativeRemainingMs !== 'number') {
       setDisplayedRemainingMs(0);
       return;
     }
@@ -712,7 +762,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     const updateDisplayedRemainingMs = () => {
       setDisplayedRemainingMs(
         deriveDisplayedRemainingMs({
-          authoritativeRemainingMs: turnState.remainingMs ?? 0,
+          authoritativeRemainingMs,
           snapshotReceivedAtMs: countdownAnchorMs
         })
       );
@@ -727,7 +777,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }, [countdownAnchorMs, turnState?.remainingMs, turnState?.turnId]);
 
   useEffect(() => {
-    if (!turnState) {
+    if (!turnState?.turnId) {
       return;
     }
 
@@ -779,7 +829,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
 
     const activeSessionContext = sessionContext;
-    const trimmedQuery = deferredSubmissionText.trim();
+    const trimmedQuery = submissionText.trim();
     if (trimmedQuery.length < MIN_SEARCH_QUERY_LENGTH) {
       setSearchResults([]);
       return;
@@ -794,16 +844,66 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       return;
     }
 
+    const normalizedQuery = normalizeSearchInput(trimmedQuery);
+    if (!normalizedQuery) {
+      setSearchResults([]);
+      return;
+    }
+
+    const exactCached = searchCacheRef.current.get(normalizedQuery);
+    if (exactCached) {
+      setSearchResults(exactCached);
+      return;
+    }
+
+    let prefixCandidates: MatchPlayerSearchCandidate[] | null = null;
+    let longestPrefixLength = 0;
+    for (const [cachedQuery, cachedCandidates] of searchCacheRef.current.entries()) {
+      if (cachedQuery.length < MIN_SEARCH_QUERY_LENGTH || normalizedQuery.length < cachedQuery.length) {
+        continue;
+      }
+
+      if (!normalizedQuery.startsWith(cachedQuery) || cachedQuery.length < longestPrefixLength) {
+        continue;
+      }
+
+      const filteredCandidates = filterCachedCandidates(cachedCandidates, normalizedQuery);
+      if (filteredCandidates.length === 0) {
+        continue;
+      }
+
+      prefixCandidates = filteredCandidates;
+      longestPrefixLength = cachedQuery.length;
+    }
+
+    if (prefixCandidates) {
+      setSearchResults(prefixCandidates);
+    }
+
     let cancelled = false;
+    const activeRequestId = latestSearchRequestIdRef.current + 1;
+    latestSearchRequestIdRef.current = activeRequestId;
 
     async function loadSuggestions() {
       try {
         const candidates = await searchMatchPlayers(matchId, trimmedQuery, activeSessionContext);
-        if (!cancelled) {
+        if (
+          !cancelled &&
+          activeRequestId === latestSearchRequestIdRef.current
+        ) {
+          const cache = searchCacheRef.current;
+          cache.set(normalizedQuery, candidates);
+          if (cache.size > SEARCH_CACHE_MAX_ENTRIES) {
+            const oldestKey = cache.keys().next().value;
+            if (typeof oldestKey === 'string') {
+              cache.delete(oldestKey);
+            }
+          }
+
           setSearchResults(candidates);
         }
       } catch {
-        if (!cancelled) {
+        if (!cancelled && activeRequestId === latestSearchRequestIdRef.current) {
           setSearchResults([]);
         }
       }
@@ -817,7 +917,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [deferredSubmissionText, isSubmitting, matchId, readOnly, result?.kind, sessionContext]);
+  }, [isSubmitting, matchId, readOnly, result?.kind, sessionContext, submissionText]);
 
   useEffect(() => {
     function handleDocumentInteraction(event: MouseEvent | KeyboardEvent) {
@@ -847,6 +947,19 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       document.removeEventListener('keydown', handleDocumentInteraction);
     };
   }, []);
+
+  useEffect(() => {
+    const panelElement = panelRef.current;
+    if (!panelElement) {
+      setTimeoutModalHost(null);
+      return;
+    }
+
+    const nearestPrivateLobbyCard = panelElement.closest('.private-lobby-card');
+    setTimeoutModalHost(
+      nearestPrivateLobbyCard instanceof HTMLElement ? nearestPrivateLobbyCard : null
+    );
+  }, [matchId]);
 
   const statusMessage = useMemo(() => {
     if (timeoutResult) {
@@ -976,7 +1089,29 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
   }
 
-  async function handleSubmit(submittedPlayerText = submissionText) {
+  function resolveCanonicalCandidateIdFromText(submittedPlayerText: string) {
+    const exactVisibleCandidate = findExactCandidateMatch(submittedPlayerText, searchResults);
+    if (exactVisibleCandidate) {
+      return exactVisibleCandidate.canonicalPlayerId;
+    }
+
+    for (const cachedCandidates of searchCacheRef.current.values()) {
+      const exactCachedCandidate = findExactCandidateMatch(submittedPlayerText, cachedCandidates);
+      if (exactCachedCandidate) {
+        return exactCachedCandidate.canonicalPlayerId;
+      }
+    }
+
+    return null;
+  }
+
+  async function handleSubmit({
+    submittedCanonicalPlayerId,
+    submittedPlayerText = submissionText
+  }: {
+    submittedCanonicalPlayerId?: string;
+    submittedPlayerText?: string;
+  } = {}) {
     if (readOnly || !sessionContext) {
       return;
     }
@@ -989,12 +1124,20 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     setIsSubmitting(true);
     setRequestErrorMessage(null);
     const nextSubmissionId = submissionId ?? buildSubmissionId();
+    const candidateIdFromText =
+      submittedCanonicalPlayerId ??
+      resolveCanonicalCandidateIdFromText(normalizedSubmissionText);
 
     try {
       const nextResult = await submitTurnSubmission(
         matchId,
         {
           submissionId: nextSubmissionId,
+          ...(candidateIdFromText
+            ? {
+                submittedCanonicalPlayerId: candidateIdFromText
+              }
+            : {}),
           submittedPlayerText: normalizedSubmissionText,
           turnId: turnIdRef.current
         },
@@ -1103,6 +1246,88 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     latestRecordProfile
       ? `${latestRecordProfile.wins}-${latestRecordProfile.losses}`
       : null;
+  const timeoutModalMarkup =
+    showTimeoutModal && timeoutResult ? (
+      <div
+        aria-modal="true"
+        className={`turn-timeout-modal-overlay ${timeoutOutcomeToneClass}`}
+        data-testid="turn-timeout-modal-overlay"
+        role="dialog"
+      >
+        <section className={`turn-timeout-modal ${timeoutOutcomeToneClass}`} data-testid="turn-timeout-modal">
+          <header className="turn-timeout-modal__header">
+            <p className="turn-submission-turn-eyebrow">Turn timer expired</p>
+            <h3 data-testid="turn-timeout-modal-outcome">{timeoutOutcomeLabel}</h3>
+            <p data-testid="turn-timeout-modal-resolution">
+              Resolved at {timeoutResult.resolvedAt}
+            </p>
+          </header>
+
+          <div className="turn-timeout-modal__stats">
+            <article>
+              <p className="turn-submission-section-label">Old ELO</p>
+              <strong data-testid="turn-timeout-modal-old-elo">
+                {typeof oldEloValue === 'number' ? oldEloValue : 'N/A'}
+              </strong>
+            </article>
+            <article>
+              <p className="turn-submission-section-label">New ELO</p>
+              <strong data-testid="turn-timeout-modal-new-elo">
+                {typeof newEloValue === 'number' ? newEloValue : 'N/A'}
+              </strong>
+            </article>
+            <article>
+              <p className="turn-submission-section-label">New Record</p>
+              <strong data-testid="turn-timeout-modal-new-record">{newRecordValue ?? 'N/A'}</strong>
+            </article>
+          </div>
+
+          {isLoadingPostMatchProfile ? (
+            <p data-testid="turn-timeout-modal-stats-loading">Refreshing post-match profile stats...</p>
+          ) : null}
+
+          {lobbyIdForRematchAndChat && resolvedProfileSessionContext ? (
+            <section className="turn-timeout-modal__chat" data-testid="turn-timeout-modal-chat">
+              <p className="turn-submission-section-label">Lobby Chat</p>
+              <LobbyChatPanel
+                lobbyId={lobbyIdForRematchAndChat}
+                sessionContext={resolvedProfileSessionContext}
+              />
+            </section>
+          ) : null}
+
+          {timeoutActionError ? (
+            <p data-testid="turn-timeout-modal-action-error" role="alert">
+              {timeoutActionError}
+            </p>
+          ) : null}
+
+          <div className="turn-timeout-modal__actions">
+            {onRequestRematch && lobbyIdForRematchAndChat ? (
+              <button
+                disabled={isRequestingRematch}
+                onClick={() => {
+                  void handleRequestRematchClick();
+                }}
+                type="button"
+              >
+                {isRequestingRematch ? 'Requesting Rematch...' : 'Request Rematch'}
+              </button>
+            ) : null}
+            {onLeaveAfterMatchEnd ? (
+              <button
+                className="turn-timeout-modal__leave-button"
+                disabled={isRequestingRematch}
+                onClick={onLeaveAfterMatchEnd}
+                type="button"
+              >
+                Leave to Home
+              </button>
+            ) : null}
+          </div>
+        </section>
+      </div>
+    ) : null;
 
   async function handleRequestRematchClick() {
     if (!onRequestRematch) {
@@ -1127,13 +1352,56 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       data-testid="turn-submission-panel"
       ref={panelRef}
     >
-      <div
-        className={`turn-submission-turn-banner ${turnState?.isCurrentUsersTurn ? 'turn-submission-turn-banner--active' : 'turn-submission-turn-banner--waiting'}`}
-        data-testid="turn-submission-turn-banner"
-      >
-        <p className="turn-submission-turn-eyebrow">Current turn</p>
-        <strong data-testid="turn-submission-current-turn">{turnBannerLabel}</strong>
-        <span data-testid="turn-submission-turn-id">{turnId}</span>
+      <ParticipantList participants={turnIndicatorState.participants} />
+      <div className="turn-submission-top-row">
+        <div
+          className={`turn-submission-turn-banner ${turnState?.isCurrentUsersTurn ? 'turn-submission-turn-banner--active' : 'turn-submission-turn-banner--waiting'}`}
+          data-testid="turn-submission-turn-banner"
+        >
+          <p className="turn-submission-turn-eyebrow">Current turn</p>
+          <strong data-testid="turn-submission-current-turn">{turnBannerLabel}</strong>
+          <span data-testid="turn-submission-turn-id">{turnId}</span>
+        </div>
+        <div className="turn-submission-summary-grid turn-submission-player-grid turn-submission-player-grid--top-row">
+          <article className="turn-submission-player-card">
+            <div className="turn-submission-player-card__media">
+              <img
+                alt={`${startingPlayerName} headshot`}
+                onError={handlePlayerImageError}
+                src={buildPlayerImageUrl(turnState?.startingPlayer?.canonicalPlayerId)}
+              />
+            </div>
+            <div className="turn-submission-player-card__body">
+              <p className="turn-submission-section-label">Starting player</p>
+              <strong data-testid="turn-submission-starting-player">{startingPlayerName}</strong>
+              {turnState?.startingPlayer?.canonicalPlayerId ? (
+                <span>#{formatCandidateId(turnState.startingPlayer.canonicalPlayerId)}</span>
+              ) : null}
+            </div>
+          </article>
+          <article className="turn-submission-player-card">
+            <div className="turn-submission-player-card__media">
+              <img
+                alt={`${currentPlayerName} headshot`}
+                onError={handlePlayerImageError}
+                src={buildPlayerImageUrl(turnState?.currentPlayer?.canonicalPlayerId)}
+              />
+            </div>
+            <div className="turn-submission-player-card__body">
+              <p className="turn-submission-section-label">Current player</p>
+              <strong data-testid="turn-submission-current-player">{currentPlayerName}</strong>
+              {turnState?.currentPlayer?.canonicalPlayerId ? (
+                <span>#{formatCandidateId(turnState.currentPlayer.canonicalPlayerId)}</span>
+              ) : null}
+            </div>
+          </article>
+        </div>
+        <TurnIndicator
+          onRetryResync={() => {
+            void refreshAfterSuccessfulStateChange();
+          }}
+          state={turnIndicatorState}
+        />
       </div>
       <ResyncBanner
         errorMessage={effectiveResyncError}
@@ -1142,265 +1410,158 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         }}
         resyncState={effectiveResyncState}
       />
-      <TurnIndicator
-        onRetryResync={() => {
-          void refreshAfterSuccessfulStateChange();
-        }}
-        state={turnIndicatorState}
-      />
-      <ParticipantList participants={turnIndicatorState.participants} />
       <SpectatorInputOverlay isSpectator={isSpectator} />
 
-      {showTimeoutModal && timeoutResult ? (
-        <div
-          aria-modal="true"
-          className={`turn-timeout-modal-overlay ${timeoutOutcomeToneClass}`}
-          data-testid="turn-timeout-modal-overlay"
-          role="dialog"
-        >
-          <section className={`turn-timeout-modal ${timeoutOutcomeToneClass}`} data-testid="turn-timeout-modal">
-            <header className="turn-timeout-modal__header">
-              <p className="turn-submission-turn-eyebrow">Turn timer expired</p>
-              <h3 data-testid="turn-timeout-modal-outcome">{timeoutOutcomeLabel}</h3>
-              <p data-testid="turn-timeout-modal-resolution">
-                Resolved at {timeoutResult.resolvedAt}
-              </p>
-            </header>
+      {timeoutModalHost && timeoutModalMarkup
+        ? createPortal(timeoutModalMarkup, timeoutModalHost)
+        : timeoutModalMarkup}
 
-            <div className="turn-timeout-modal__stats">
-              <article>
-                <p className="turn-submission-section-label">Old ELO</p>
-                <strong data-testid="turn-timeout-modal-old-elo">
-                  {typeof oldEloValue === 'number' ? oldEloValue : 'N/A'}
-                </strong>
-              </article>
-              <article>
-                <p className="turn-submission-section-label">New ELO</p>
-                <strong data-testid="turn-timeout-modal-new-elo">
-                  {typeof newEloValue === 'number' ? newEloValue : 'N/A'}
-                </strong>
-              </article>
-              <article>
-                <p className="turn-submission-section-label">New Record</p>
-                <strong data-testid="turn-timeout-modal-new-record">{newRecordValue ?? 'N/A'}</strong>
-              </article>
-            </div>
-
-            {isLoadingPostMatchProfile ? (
-              <p data-testid="turn-timeout-modal-stats-loading">Refreshing post-match profile stats...</p>
-            ) : null}
-
-            {lobbyIdForRematchAndChat && resolvedProfileSessionContext ? (
-              <section className="turn-timeout-modal__chat" data-testid="turn-timeout-modal-chat">
-                <p className="turn-submission-section-label">Lobby Chat</p>
-                <LobbyChatPanel
-                  lobbyId={lobbyIdForRematchAndChat}
-                  sessionContext={resolvedProfileSessionContext}
-                />
-              </section>
-            ) : null}
-
-            {timeoutActionError ? (
-              <p data-testid="turn-timeout-modal-action-error" role="alert">
-                {timeoutActionError}
-              </p>
-            ) : null}
-
-            <div className="turn-timeout-modal__actions">
-              {onRequestRematch && lobbyIdForRematchAndChat ? (
-                <button
-                  disabled={isRequestingRematch}
-                  onClick={() => {
-                    void handleRequestRematchClick();
-                  }}
-                  type="button"
-                >
-                  {isRequestingRematch ? 'Requesting Rematch...' : 'Request Rematch'}
-                </button>
-              ) : null}
-              {onLeaveAfterMatchEnd ? (
-                <button
-                  className="turn-timeout-modal__leave-button"
-                  disabled={isRequestingRematch}
-                  onClick={onLeaveAfterMatchEnd}
-                  type="button"
-                >
-                  Leave to Home
-                </button>
-              ) : null}
-            </div>
-          </section>
-        </div>
-      ) : null}
-
-      <div className="turn-submission-summary-grid turn-submission-player-grid">
-        <article className="turn-submission-player-card">
-          <div className="turn-submission-player-card__media">
-            <img
-              alt={`${startingPlayerName} headshot`}
-              onError={handlePlayerImageError}
-              src={buildPlayerImageUrl(turnState?.startingPlayer?.canonicalPlayerId)}
-            />
-          </div>
-          <div className="turn-submission-player-card__body">
-            <p className="turn-submission-section-label">Starting player</p>
-            <strong data-testid="turn-submission-starting-player">{startingPlayerName}</strong>
-            {turnState?.startingPlayer?.canonicalPlayerId ? (
-              <span>#{formatCandidateId(turnState.startingPlayer.canonicalPlayerId)}</span>
-            ) : null}
-          </div>
-        </article>
-        <article className="turn-submission-player-card">
-          <div className="turn-submission-player-card__media">
-            <img
-              alt={`${currentPlayerName} headshot`}
-              onError={handlePlayerImageError}
-              src={buildPlayerImageUrl(turnState?.currentPlayer?.canonicalPlayerId)}
-            />
-          </div>
-          <div className="turn-submission-player-card__body">
-            <p className="turn-submission-section-label">Current player</p>
-            <strong data-testid="turn-submission-current-player">{currentPlayerName}</strong>
-            {turnState?.currentPlayer?.canonicalPlayerId ? (
-              <span>#{formatCandidateId(turnState.currentPlayer.canonicalPlayerId)}</span>
-            ) : null}
-          </div>
-        </article>
-      </div>
-
-      {sessionContext && chainSessionContext ? (
-        <div className="turn-submission-chain-list" data-testid="turn-submission-chain-panel">
-          <p className="turn-submission-section-label">Chain of guessed players</p>
-          <ChainPanel
-            matchId={matchId}
-            participantId={sessionContext.participantId}
-            participantRole={isSpectator ? 'spectator' : 'active'}
-            refreshToken={`${matchId}:${chainRefreshToken}`}
-            sessionContext={chainSessionContext}
-            showHeading={false}
-          />
-        </div>
-      ) : null}
-
-      <h3>Submit Teammate</h3>
-      <label htmlFor="turn-submission-input">Player full name (player name)</label>
-      <input
-        aria-controls="turn-submission-suggestions"
-        aria-expanded={searchResults.length > 0}
-        aria-readonly={readOnly}
-        autoComplete="off"
-        disabled={
-          readOnly ||
-          isSubmitting ||
-          turnState?.isCurrentUsersTurn === false ||
-          isSpectator ||
-          isSubmissionLockedByTimeout
-        }
-        id="turn-submission-input"
-        maxLength={60}
-        onChange={(event) => {
-          setSubmissionText(event.target.value);
-          setRequestErrorMessage(null);
-        }}
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Enter' &&
-            !readOnly &&
-            !isSubmitting &&
-            !isSpectator &&
-            turnState?.isCurrentUsersTurn !== false &&
-            !isSubmissionLockedByTimeout &&
-            submissionText.trim().length > 0
-          ) {
-            event.preventDefault();
-            void handleSubmit(submissionText);
-          }
-        }}
-        placeholder="Type a full NHL player name"
-        type="search"
-        value={submissionText}
-      />
-
-      {!readOnly && searchResults.length > 0 ? (
-        <div
-          className="turn-submission-suggestions"
-          data-testid="turn-submission-suggestions"
-          id="turn-submission-suggestions"
-          role="listbox"
-        >
-          {searchResults.map((candidate) => {
-            const meta = buildSuggestionMeta(candidate);
-
-            return (
-              <button
-                className="turn-submission-suggestion"
-                disabled={
-                  isSubmitting ||
-                  turnState?.isCurrentUsersTurn === false ||
-                  isSpectator ||
-                  isSubmissionLockedByTimeout
+      <div className="turn-submission-workspace">
+        <section className="turn-submission-input-pane" data-testid="turn-submission-input-pane">
+          <h3>Submit Teammate</h3>
+          <label htmlFor="turn-submission-input">Player full name (player name)</label>
+          <div className="turn-submission-search-field">
+            <input
+              aria-controls="turn-submission-suggestions"
+              aria-expanded={searchResults.length > 0}
+              aria-readonly={readOnly}
+              autoComplete="off"
+              disabled={
+                readOnly ||
+                isSubmitting ||
+                turnState?.isCurrentUsersTurn === false ||
+                isSpectator ||
+                isSubmissionLockedByTimeout
+              }
+              id="turn-submission-input"
+              maxLength={60}
+              onChange={(event) => {
+                setSubmissionText(event.target.value);
+                setRequestErrorMessage(null);
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Enter' &&
+                  !readOnly &&
+                  !isSubmitting &&
+                  !isSpectator &&
+                  turnState?.isCurrentUsersTurn !== false &&
+                  !isSubmissionLockedByTimeout &&
+                  submissionText.trim().length > 0
+                ) {
+                  event.preventDefault();
+                  void handleSubmit({
+                    submittedPlayerText: submissionText
+                  });
                 }
-                key={candidate.canonicalPlayerId}
-                onClick={() => {
-                  setSubmissionText(candidate.displayName);
-                  setSearchResults([]);
-                  void handleSubmit(candidate.displayName);
-                }}
-                role="option"
-                type="button"
+              }}
+              placeholder="Type a full NHL player name"
+              type="search"
+              value={submissionText}
+            />
+
+            {!readOnly && searchResults.length > 0 ? (
+              <div
+                className="turn-submission-suggestions"
+                data-testid="turn-submission-suggestions"
+                id="turn-submission-suggestions"
+                role="listbox"
               >
-                <img
-                  alt={`${candidate.displayName} headshot`}
-                  onError={handlePlayerImageError}
-                  src={buildPlayerImageUrl(candidate.canonicalPlayerId)}
-                />
-                <span className="turn-submission-suggestion-copy">
-                  <strong>{candidate.displayName}</strong>
-                  {meta ? <small>{meta}</small> : null}
-                </span>
-                <small>#{formatCandidateId(candidate.canonicalPlayerId)}</small>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+                {searchResults.map((candidate) => {
+                  const meta = buildSuggestionMeta(candidate);
 
-      <p data-testid="turn-submission-status">{statusMessage}</p>
-      {priorOccurrenceMessage ? (
-        <p data-testid="turn-submission-prior-occurrence">{priorOccurrenceMessage}</p>
-      ) : null}
+                  return (
+                    <button
+                      className="turn-submission-suggestion"
+                      disabled={
+                        isSubmitting ||
+                        turnState?.isCurrentUsersTurn === false ||
+                        isSpectator ||
+                        isSubmissionLockedByTimeout
+                      }
+                      key={candidate.canonicalPlayerId}
+                      onClick={() => {
+                        setSubmissionText(candidate.displayName);
+                        setSearchResults([]);
+                        void handleSubmit({
+                          submittedCanonicalPlayerId: candidate.canonicalPlayerId,
+                          submittedPlayerText: candidate.displayName
+                        });
+                      }}
+                      role="option"
+                      type="button"
+                    >
+                      <img
+                        alt={`${candidate.displayName} headshot`}
+                        onError={handlePlayerImageError}
+                        src={buildPlayerImageUrl(candidate.canonicalPlayerId)}
+                      />
+                      <span className="turn-submission-suggestion-copy">
+                        <strong>{candidate.displayName}</strong>
+                        {meta ? <small>{meta}</small> : null}
+                        <small className="turn-submission-suggestion-id">
+                          #{formatCandidateId(candidate.canonicalPlayerId)}
+                        </small>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
 
-      {!readOnly && result?.kind === 'ambiguous' && submissionId ? (
-        <div className="turn-submission-ambiguity" data-testid="turn-submission-ambiguity">
-          <p>Select the correct player identity:</p>
-          {result.disambiguation.candidates.map((candidate) => {
-            const ambiguityMeta = buildAmbiguityMeta(candidate);
-            const fallbackMeta = `#${formatCandidateId(candidate.candidateId)}`;
+          <p data-testid="turn-submission-status">{statusMessage}</p>
+          {priorOccurrenceMessage ? (
+            <p data-testid="turn-submission-prior-occurrence">{priorOccurrenceMessage}</p>
+          ) : null}
 
-            return (
-              <button
-                className="turn-submission-ambiguity-option"
-                disabled={isSubmissionLockedByTimeout}
-                key={candidate.candidateId}
-                onClick={() => {
-                  void handleResolveAmbiguity(submissionId, candidate.candidateId);
-                }}
-                type="button"
-              >
-                <img
-                  alt={`${candidate.displayName} headshot`}
-                  onError={handlePlayerImageError}
-                  src={buildPlayerImageUrl(candidate.candidateId)}
-                />
-                <span>
-                  <strong>{candidate.displayName}</strong>
-                  <small>{ambiguityMeta || fallbackMeta}</small>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+          {!readOnly && result?.kind === 'ambiguous' && submissionId ? (
+            <div className="turn-submission-ambiguity" data-testid="turn-submission-ambiguity">
+              <p>Select the correct player identity:</p>
+              {result.disambiguation.candidates.map((candidate) => {
+                const ambiguityMeta = buildAmbiguityMeta(candidate);
+                const fallbackMeta = `#${formatCandidateId(candidate.candidateId)}`;
+
+                return (
+                  <button
+                    className="turn-submission-ambiguity-option"
+                    disabled={isSubmissionLockedByTimeout}
+                    key={candidate.candidateId}
+                    onClick={() => {
+                      void handleResolveAmbiguity(submissionId, candidate.candidateId);
+                    }}
+                    type="button"
+                  >
+                    <img
+                      alt={`${candidate.displayName} headshot`}
+                      onError={handlePlayerImageError}
+                      src={buildPlayerImageUrl(candidate.candidateId)}
+                    />
+                    <span>
+                      <strong>{candidate.displayName}</strong>
+                      <small>{ambiguityMeta || fallbackMeta}</small>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </section>
+
+        {sessionContext && chainSessionContext ? (
+          <div className="turn-submission-chain-list" data-testid="turn-submission-chain-panel">
+            <p className="turn-submission-section-label">Chain of guessed players</p>
+            <ChainPanel
+              matchId={matchId}
+              participantId={sessionContext.participantId}
+              participantRole={isSpectator ? 'spectator' : 'active'}
+              refreshToken={`${matchId}:${chainRefreshToken}`}
+              sessionContext={chainSessionContext}
+              showHeading={false}
+            />
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }

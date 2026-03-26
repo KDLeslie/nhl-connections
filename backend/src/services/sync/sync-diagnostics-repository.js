@@ -1,7 +1,17 @@
 /* Purpose: Store UC-42 reconnect and desynchronization diagnostics in memory for testable observability flows. */
 
 function cloneArray(items) {
-  return items.map((item) => structuredClone(item));
+  return items.map((item) => structuredClone(omitFunctionProperties(item)));
+}
+
+function omitFunctionProperties(item) {
+  if (!item || typeof item !== 'object') {
+    return item;
+  }
+
+  return Object.fromEntries(
+    Object.entries(item).filter(([, value]) => typeof value !== 'function')
+  );
 }
 
 /**
@@ -35,20 +45,23 @@ export function createSyncDiagnosticsRepository() {
       );
     },
     recordReconnectAttempt(record) {
-      reconnectAttempts.push(structuredClone(record));
-      return structuredClone(record);
+      const sanitizedRecord = omitFunctionProperties(record);
+      reconnectAttempts.push(structuredClone(sanitizedRecord));
+      return structuredClone(sanitizedRecord);
     },
     recordIncident(incident) {
-      incidents.push(structuredClone(incident));
-      return structuredClone(incident);
+      const sanitizedIncident = omitFunctionProperties(incident);
+      incidents.push(structuredClone(sanitizedIncident));
+      return structuredClone(sanitizedIncident);
     },
     updateIncident(updatedIncident) {
+      const sanitizedIncident = omitFunctionProperties(updatedIncident);
       const index = incidents.findIndex((incident) => incident.incidentId === updatedIncident.incidentId);
       if (index >= 0) {
-        incidents[index] = structuredClone(updatedIncident);
+        incidents[index] = structuredClone(sanitizedIncident);
       }
 
-      return structuredClone(updatedIncident);
+      return structuredClone(sanitizedIncident);
     },
     getSummary(matchId, persistentDesyncThresholdMs) {
       const scopedIncidents = incidents.filter((incident) => incident.matchId === matchId);

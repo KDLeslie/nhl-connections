@@ -6,6 +6,7 @@ import type { MatchSessionContext } from './connectionValidationApi';
 
 export interface TurnSubmissionPayload {
   submissionId: string;
+  submittedCanonicalPlayerId?: string;
   submittedPlayerText: string;
   turnId: string;
 }

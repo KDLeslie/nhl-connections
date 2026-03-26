@@ -53,6 +53,9 @@ function createCandidateSearchIndex() {
   }
 
   return {
+    clear() {
+      entriesByCanonicalPlayerId.clear();
+    },
     get(candidate) {
       const candidateId = candidate?.canonicalPlayerId;
       if (typeof candidateId !== 'string' || candidateId.trim().length === 0) {
@@ -228,6 +231,43 @@ function scoreCompactFuzzyMatch(compactCandidate, compactQuery) {
   return distance;
 }
 
+function compareScoredCandidates(left, right) {
+  if (left.score.value !== right.score.value) {
+    return left.score.value - right.score.value;
+  }
+
+  if (left.score.fuzzyDistance !== right.score.fuzzyDistance) {
+    return left.score.fuzzyDistance - right.score.fuzzyDistance;
+  }
+
+  if (left.score.teammateBoost !== right.score.teammateBoost) {
+    return left.score.teammateBoost - right.score.teammateBoost;
+  }
+
+  return left.displayName.localeCompare(right.displayName);
+}
+
+function insertTopCandidate(candidates, nextCandidate, limit) {
+  if (limit <= 0) {
+    return;
+  }
+
+  const insertAt = candidates.findIndex(
+    (existingCandidate) => compareScoredCandidates(nextCandidate, existingCandidate) < 0
+  );
+  if (insertAt < 0) {
+    if (candidates.length < limit) {
+      candidates.push(nextCandidate);
+    }
+    return;
+  }
+
+  candidates.splice(insertAt, 0, nextCandidate);
+  if (candidates.length > limit) {
+    candidates.pop();
+  }
+}
+
 /**
  * Create read models for active turn state and fuzzy-search player suggestions.
  * @param {{
@@ -271,6 +311,13 @@ export function createMatchTurnStateService({
 }) {
   const snapshotAvailabilityByMatchId = new Map();
   const resyncStatusByScope = new Map();
+  const candidateSearchIndex = createCandidateSearchIndex();
+  const searchCacheState = {
+    canonicalPlayers: [],
+    canonicalPlayersRevision: null,
+    teammateIdsByPlayerId: new Map(),
+    teammateRevision: null
+  };
 
   function toResyncScope(matchId, participantId) {
     return `${matchId}::${participantId}`;
@@ -374,30 +421,99 @@ export function createMatchTurnStateService({
     return participantLabels;
   }
 
+  function readSearchRevisions() {
+    if (typeof playerRelationshipRepository.getSearchRevisions !== 'function') {
+      return null;
+    }
+
+    const revisions = playerRelationshipRepository.getSearchRevisions();
+    if (!revisions || typeof revisions !== 'object') {
+      return null;
+    }
+
+    return revisions;
+  }
+
+  function readCanonicalPlayersForSearch() {
+    const revisions = readSearchRevisions();
+    const revision =
+      revisions && Number.isInteger(revisions.canonicalPlayersRevision)
+        ? revisions.canonicalPlayersRevision
+        : null;
+
+    if (revision === null) {
+      return playerRelationshipRepository.listCanonicalPlayers();
+    }
+
+    if (searchCacheState.canonicalPlayersRevision !== revision) {
+      searchCacheState.canonicalPlayers = playerRelationshipRepository.listCanonicalPlayers();
+      searchCacheState.canonicalPlayersRevision = revision;
+      candidateSearchIndex.clear();
+    }
+
+    return searchCacheState.canonicalPlayers;
+  }
+
   function resolveCurrentPlayerTeammateIds(currentPlayerId) {
     if (typeof currentPlayerId !== 'string' || currentPlayerId.trim().length === 0) {
       return new Set();
     }
 
     const normalizedCurrentPlayerId = currentPlayerId.trim();
-    const teammateIds = new Set();
-    const relationships = playerRelationshipRepository.listRelationships({
-      includeInactive: false,
-      readMode: VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE
-    });
+    const revisions = readSearchRevisions();
+    const relationshipsRevision =
+      revisions && Number.isInteger(revisions.relationshipsRevision)
+        ? revisions.relationshipsRevision
+        : null;
+    const canUseTeammateCache = relationshipsRevision !== null;
 
-    relationships.forEach((relationship) => {
-      if (relationship.playerAId === normalizedCurrentPlayerId) {
-        teammateIds.add(relationship.playerBId);
-      } else if (relationship.playerBId === normalizedCurrentPlayerId) {
-        teammateIds.add(relationship.playerAId);
+    if (
+      canUseTeammateCache &&
+      searchCacheState.teammateRevision !== relationshipsRevision
+    ) {
+      searchCacheState.teammateIdsByPlayerId.clear();
+      searchCacheState.teammateRevision = relationshipsRevision;
+    }
+
+    if (
+      canUseTeammateCache &&
+      searchCacheState.teammateIdsByPlayerId.has(normalizedCurrentPlayerId)
+    ) {
+      return searchCacheState.teammateIdsByPlayerId.get(normalizedCurrentPlayerId);
+    }
+
+    if (typeof playerRelationshipRepository.listTeammateIdsForPlayer === 'function') {
+      const teammateIds = new Set(
+        playerRelationshipRepository.listTeammateIdsForPlayer({
+          playerId: normalizedCurrentPlayerId,
+          readMode: VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE
+        })
+      );
+      if (canUseTeammateCache) {
+        searchCacheState.teammateIdsByPlayerId.set(normalizedCurrentPlayerId, teammateIds);
       }
-    });
+      return teammateIds;
+    }
 
+    const teammateIds = new Set();
+    playerRelationshipRepository
+      .listRelationships({
+        includeInactive: false,
+        readMode: VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE
+      })
+      .forEach((relationship) => {
+        if (relationship.playerAId === normalizedCurrentPlayerId) {
+          teammateIds.add(relationship.playerBId);
+        } else if (relationship.playerBId === normalizedCurrentPlayerId) {
+          teammateIds.add(relationship.playerAId);
+        }
+      });
+
+    if (canUseTeammateCache) {
+      searchCacheState.teammateIdsByPlayerId.set(normalizedCurrentPlayerId, teammateIds);
+    }
     return teammateIds;
   }
-
-  const candidateSearchIndex = createCandidateSearchIndex();
 
   function buildTurnState(
     match,
@@ -656,23 +772,25 @@ export function createMatchTurnStateService({
       const queryTokens = normalizedQuery.split(' ').filter(Boolean);
       const currentPlayerTeammateIds = resolveCurrentPlayerTeammateIds(match.currentPlayerId);
       const usedPlayerIds = new Set(match.chainPlayerIds);
-      const candidates = playerRelationshipRepository
-        .listCanonicalPlayers()
-        .map((candidate) => {
-          const score = scoreCandidate({
-            candidate,
-            compactQuery,
-            currentPlayerTeammateIds,
-            queryTokens,
-            rawQuery: normalizedQuery,
-            usedPlayerIds
-          });
+      const normalizedLimit = clampLimit(limit);
+      const topCandidates = [];
 
-          if (!score) {
-            return null;
-          }
+      readCanonicalPlayersForSearch().forEach((candidate) => {
+        const score = scoreCandidate({
+          candidate,
+          compactQuery,
+          currentPlayerTeammateIds,
+          queryTokens,
+          rawQuery: normalizedQuery,
+          usedPlayerIds
+        });
+        if (!score) {
+          return;
+        }
 
-          return {
+        insertTopCandidate(
+          topCandidates,
+          {
             birthYear: Number.isInteger(candidate.sourceAttributes?.birthYear)
               ? candidate.sourceAttributes.birthYear
               : undefined,
@@ -691,30 +809,16 @@ export function createMatchTurnStateService({
               typeof candidate.sourceAttributes?.teamDisplayName === 'string'
                 ? candidate.sourceAttributes.teamDisplayName
                 : undefined
-          };
-        })
-        .filter(Boolean)
-        .sort((left, right) => {
-          if (left.score.value !== right.score.value) {
-            return left.score.value - right.score.value;
-          }
+          },
+          normalizedLimit
+        );
+      });
 
-          if (left.score.fuzzyDistance !== right.score.fuzzyDistance) {
-            return left.score.fuzzyDistance - right.score.fuzzyDistance;
-          }
-
-          if (left.score.teammateBoost !== right.score.teammateBoost) {
-            return left.score.teammateBoost - right.score.teammateBoost;
-          }
-
-          return left.displayName.localeCompare(right.displayName);
-        })
-        .slice(0, clampLimit(limit))
-        .map((scoredCandidate) => {
-          const candidate = { ...scoredCandidate };
-          delete candidate.score;
-          return candidate;
-        });
+      const candidates = topCandidates.map((scoredCandidate) => {
+        const candidate = { ...scoredCandidate };
+        delete candidate.score;
+        return candidate;
+      });
 
       return {
         candidates

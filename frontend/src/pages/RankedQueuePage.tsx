@@ -4,12 +4,16 @@ import { MatchAssignmentNotice } from '../components/matchmaking/MatchAssignment
 import { RankedQueueStatus } from '../components/matchmaking/RankedQueueStatus/RankedQueueStatus';
 import type { ProfileSessionContext } from '../services/profileApiClient';
 import {
+  connectRankedMatchmakingWebSocket
+} from '../services/matchmaking/rankedMatchmakingWebSocket';
+import {
   createRankedMatchmakingStore,
   type RankedMatchmakingState
 } from '../state/matchmaking/rankedMatchmakingState';
 
 export interface RankedQueuePageProps {
-  pollIntervalMs?: number;
+  fallbackPollIntervalMs?: number;
+  connectRealtime?: typeof connectRankedMatchmakingWebSocket;
   sessionContext?: ProfileSessionContext | null;
   store?: ReturnType<typeof createRankedMatchmakingStore>;
 }
@@ -18,25 +22,47 @@ export interface RankedQueuePageProps {
  * Render ranked queue entry, queue lifecycle, and assignment-recovery flow.
  */
 export function RankedQueuePage({
-  pollIntervalMs = 3000,
+  connectRealtime = connectRankedMatchmakingWebSocket,
+  fallbackPollIntervalMs = 3000,
   sessionContext = null,
   store
 }: RankedQueuePageProps) {
   const rankedQueueStore = useMemo(() => store ?? createRankedMatchmakingStore(), [store]);
   const [queueState, setQueueState] = useState<RankedMatchmakingState>(rankedQueueStore.getState());
+  const isRegisteredSession = sessionContext?.playerType === 'registered_user';
 
   useEffect(() => rankedQueueStore.subscribe(setQueueState), [rankedQueueStore]);
 
   useEffect(() => {
-    if (sessionContext) {
-      void rankedQueueStore.setRealtimeConnected(true);
+    if (!isRegisteredSession || !sessionContext) {
+      void rankedQueueStore.reset();
       return;
     }
 
-    void rankedQueueStore.reset();
-  }, [rankedQueueStore, sessionContext]);
+    void rankedQueueStore.setRealtimeConnected(false);
+    const connection = connectRealtime({
+      onClose() {
+        void rankedQueueStore.setRealtimeConnected(false);
+      },
+      onError() {
+        void rankedQueueStore.setRealtimeConnected(false);
+      },
+      onEvent(event) {
+        void rankedQueueStore.applyRealtimeEvent(event);
+      },
+      onOpen() {
+        void rankedQueueStore.setRealtimeConnected(true);
+        void rankedQueueStore.resync(sessionContext);
+      },
+      sessionId: sessionContext.sessionId
+    });
 
-  const isRegisteredSession = sessionContext?.playerType === 'registered_user';
+    return () => {
+      connection.close();
+      void rankedQueueStore.setRealtimeConnected(false);
+    };
+  }, [connectRealtime, isRegisteredSession, rankedQueueStore, sessionContext]);
+
   const hasActiveRequest =
     Boolean(queueState.requestId) &&
     queueState.viewState !== 'matched' &&
@@ -47,18 +73,30 @@ export function RankedQueuePage({
     queueState.viewState !== 'loading';
 
   useEffect(() => {
-    if (!isRegisteredSession || !sessionContext || !hasActiveRequest) {
+    if (
+      !isRegisteredSession ||
+      !sessionContext ||
+      !hasActiveRequest ||
+      queueState.isRealtimeConnected
+    ) {
       return;
     }
 
     const pollHandle = window.setInterval(() => {
       void rankedQueueStore.refreshStatus(sessionContext);
-    }, pollIntervalMs);
+    }, fallbackPollIntervalMs);
 
     return () => {
       window.clearInterval(pollHandle);
     };
-  }, [hasActiveRequest, isRegisteredSession, pollIntervalMs, rankedQueueStore, sessionContext]);
+  }, [
+    fallbackPollIntervalMs,
+    hasActiveRequest,
+    isRegisteredSession,
+    queueState.isRealtimeConnected,
+    rankedQueueStore,
+    sessionContext
+  ]);
 
   const handleEnterQueue = useCallback(() => {
     void rankedQueueStore.enterQueue(sessionContext);

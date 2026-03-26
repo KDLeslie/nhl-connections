@@ -93,6 +93,38 @@ test('turn submission controller returns service responses for valid submissions
   assert.equal(response._getJSONData().echoed, 'submission-valid');
 });
 
+test('turn submission controller forwards optional submittedCanonicalPlayerId to the validation service', async () => {
+  let receivedInput = null;
+  const controller = createController({
+    submitConnection(input) {
+      receivedInput = input;
+      return {
+        body: {
+          validationStatus: 'accepted'
+        },
+        status: 202
+      };
+    }
+  });
+  const response = createMockResponse();
+
+  await controller.submit(
+    createRequest({
+      body: {
+        submissionId: 'submission-valid-canonical',
+        submittedCanonicalPlayerId: '8475786',
+        submittedPlayerText: 'Zach Hyman',
+        turnId: 'turn-1'
+      }
+    }),
+    response,
+    () => {}
+  );
+
+  assert.equal(receivedInput?.submittedCanonicalPlayerId, '8475786');
+  assert.equal(response.statusCode, 202);
+});
+
 test('turn submission controller forwards service exceptions through next', async () => {
   const controller = createController({
     submitConnection() {

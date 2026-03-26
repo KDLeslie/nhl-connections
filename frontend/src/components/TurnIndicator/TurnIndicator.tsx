@@ -20,25 +20,38 @@ export function TurnIndicator({
   state
 }: TurnIndicatorProps) {
   const remainingSeconds = formatRemainingSeconds(state.remainingMs);
+  const progressPercent = Math.max(0, Math.min(100, Math.round((Math.min(remainingSeconds, 30) / 30) * 100)));
 
   return (
-    <section aria-live="polite" data-testid="turn-indicator">
-      <p>{TURN_INDICATOR_MESSAGES.currentTurn}</p>
-      <strong data-testid="turn-indicator-player">{state.activePlayerName}</strong>
-      <p data-testid="turn-indicator-timer">{remainingSeconds}s remaining</p>
+    <section aria-live="polite" className="turn-indicator-card" data-testid="turn-indicator">
+      <p className="turn-indicator-card__label">{TURN_INDICATOR_MESSAGES.currentTurn}</p>
+      <strong className="turn-indicator-card__player" data-testid="turn-indicator-player">
+        {state.activePlayerName}
+      </strong>
+      <div
+        className="turn-indicator-card__timer-visual"
+        style={{ '--turn-progress': `${progressPercent}%` } as React.CSSProperties}
+      >
+        <span>{remainingSeconds}s</span>
+      </div>
+      <p className="turn-indicator-card__timer-copy" data-testid="turn-indicator-timer">
+        {remainingSeconds}s remaining
+      </p>
 
       {state.isPaused ? (
-        <p data-testid="turn-indicator-paused">
+        <p className="turn-indicator-card__notice" data-testid="turn-indicator-paused">
           {state.statusMessage ?? TURN_INDICATOR_MESSAGES.pausedDefault}
         </p>
       ) : null}
 
       {state.resyncState === 'resyncing' ? (
-        <p data-testid="turn-indicator-resyncing">{TURN_INDICATOR_MESSAGES.resyncing}</p>
+        <p className="turn-indicator-card__notice" data-testid="turn-indicator-resyncing">
+          {TURN_INDICATOR_MESSAGES.resyncing}
+        </p>
       ) : null}
 
       {state.resyncState === 'failed' ? (
-        <div data-testid="turn-indicator-resync-failed">
+        <div className="turn-indicator-card__error" data-testid="turn-indicator-resync-failed">
           <p>
             {TURN_INDICATOR_MESSAGES.resyncFailedPrefix} {state.errorMessage ?? 'Unknown error'}
           </p>

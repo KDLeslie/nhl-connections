@@ -29,6 +29,7 @@ export function createSubmissionsController({
           matchId: request.params.matchId,
           participantId: request.matchParticipant.participantId,
           submissionId: validation.input.submissionId,
+          submittedCanonicalPlayerId: validation.input.submittedCanonicalPlayerId,
           submittedPlayerText: validation.input.submittedPlayerText,
           turnId: validation.input.turnId
         });
