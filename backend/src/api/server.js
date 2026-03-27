@@ -19,6 +19,8 @@ import { createCompetitiveLeaderboardController } from './leaderboards/index.js'
 import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createMatchParticipantRatingsController } from './matches/matchParticipantRatingsController.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
+import { createAuthoritativeAuthz } from './middleware/authoritativeAuthz.js';
+import { createAuthoritativeStateGuard } from './middleware/authoritativeStateGuard.js';
 import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
 import { createMatchSessionGuard } from './middleware/matchSessionGuard.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
@@ -39,6 +41,8 @@ import { createConnectionExplanationSupportingRecordsApi } from './connectionExp
 import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
 import { createConnectionMetadataHistoryApi } from './connectionMetadataHistoryApi.js';
 import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
+import { createGetSuspiciousAuditFeedController } from './matches/getSuspiciousAuditFeed.js';
+import { createGetSuspiciousAuditSummaryController } from './matches/getSuspiciousAuditSummary.js';
 import { createGetOperationalSignalsController } from './matches/getOperationalSignals.js';
 import { createGetReliabilitySummaryController } from './matches/getReliabilitySummary.js';
 import { createJoinMatchSessionController } from './matches/joinMatchSession.js';
@@ -236,6 +240,7 @@ import { createRetryWindowPolicy } from '../services/guest/retryWindowPolicy.js'
 import { createOperationalSignalRepository } from '../services/realtime/operationalSignalRepository.js';
 import { createOperationalSignalEmitter } from '../services/realtime/operationalSignalEmitter.js';
 import { createRealtimeMatchService } from '../services/realtime/realtimeMatchService.js';
+import { createValidateCanonicalRelationship } from '../validation/authoritative-state/validateCanonicalRelationship.js';
 import { createMatchStateOrderingService } from '../services/realtime/matchStateOrderingService.js';
 import { createMatchStateBroadcastService } from '../services/realtime/matchStateBroadcastService.js';
 import { createRapidUpdateBatchDispatcher } from '../services/realtime/rapidUpdateBatchDispatcher.js';
@@ -763,6 +768,13 @@ export function createApp(options = {}) {
   const rejoinResyncService = createRejoinResyncService();
   const outageActionRejectionService = createOutageActionRejectionService();
   const reliabilitySummaryService = createReliabilitySummaryService();
+  const canonicalRelationshipValidator = createValidateCanonicalRelationship({
+    playerRelationshipQueryService: {
+      queryRelationship(options) {
+        return playerRelationshipQueryService.queryRelationship(options);
+      }
+    }
+  });
   const actionValidityEvaluator = createActionValidityEvaluator({
     canonicalRelationshipValidator: {
       validateAction({ action }) {
@@ -791,11 +803,70 @@ export function createApp(options = {}) {
     outageActionRejectionService,
     rapidUpdateBatchDispatcher,
     rejoinResyncService,
-    reliabilitySummaryService
+    reliabilitySummaryService,
+    validateAuthoritativeAction: {
+      validate({ action, match, participantId }) {
+        if (action?.gameplayRuleValid === false) {
+          return {
+            reasonCode: 'gameplay_rule_invalid',
+            validationStatus: 'rejected_invalid',
+            valid: false
+          };
+        }
+
+        if (!canonicalRelationshipValidator.validate({ action, match })) {
+          return {
+            reasonCode: 'canonical_relationship_invalid',
+            validationStatus: 'rejected_invalid',
+            valid: false
+          };
+        }
+
+        if (action?.actorParticipantId && action.actorParticipantId !== participantId) {
+          return {
+            reasonCode: 'participant_spoof_detected',
+            validationStatus: 'rejected_suspicious',
+            valid: false
+          };
+        }
+
+        if (action?.payload && typeof action.payload !== 'object') {
+          return {
+            reasonCode: 'action_payload_invalid',
+            validationStatus: 'rejected_invalid',
+            valid: false
+          };
+        }
+
+        if (action?.payload?.forceSuspicious === true || Number(action?.timerRemainingMs) < 0) {
+          return {
+            reasonCode: 'suspicious_payload_detected',
+            validationStatus: 'rejected_suspicious',
+            valid: false
+          };
+        }
+
+        if (match.state.turnOwnerParticipantId !== participantId) {
+          return {
+            reasonCode: 'turn_not_owned_by_participant',
+            validationStatus: 'rejected_out_of_turn',
+            valid: false
+          };
+        }
+
+        return {
+          reasonCode: null,
+          validationStatus: 'accepted',
+          valid: true
+        };
+      }
+    }
   });
   const subscribeMatchUpdates = createSubscribeMatchUpdates({
     realtimeMatchService
   });
+  const authoritativeAuthz = createAuthoritativeAuthz();
+  const authoritativeStateGuard = createAuthoritativeStateGuard();
   const joinFlowLogger = createJoinFlowLogger();
   const turnSubmissionLogger = createTurnSubmissionLogger();
   const spectateInviteRetryPolicy = createSpectateInviteRetryPolicy();
@@ -1478,6 +1549,12 @@ export function createApp(options = {}) {
   const postMatchActionController = createPostMatchActionController({
     realtimeMatchService
   });
+  const getSuspiciousAuditSummaryController = createGetSuspiciousAuditSummaryController({
+    realtimeMatchService
+  });
+  const getSuspiciousAuditFeedController = createGetSuspiciousAuditFeedController({
+    realtimeMatchService
+  });
   const getOperationalSignalsController = createGetOperationalSignalsController({
     operationalSignalRepository
   });
@@ -1622,12 +1699,16 @@ export function createApp(options = {}) {
     refreshResponseMapper
   }));
   app.use('/api/matches', createMatchRouter({
+    authoritativeAuthz,
+    authoritativeStateGuard,
     chainResyncService,
     connectionExplanationHistoryApi,
     connectionExplanationSupportingRecordsApi,
     connectionMetadataContextsApi,
     connectionMetadataHistoryApi,
     evidenceReferenceController,
+    getSuspiciousAuditFeedController,
+    getSuspiciousAuditSummaryController,
     getOperationalSignalsController,
     getReliabilitySummaryController,
     joinMatchSessionController,

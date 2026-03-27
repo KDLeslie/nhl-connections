@@ -4,6 +4,8 @@ import test from 'node:test';
 import { ApiError } from '../../src/api/error-handler.js';
 import { createGetOperationalSignalsController } from '../../src/api/matches/getOperationalSignals.js';
 import { createGetReliabilitySummaryController } from '../../src/api/matches/getReliabilitySummary.js';
+import { createGetSuspiciousAuditFeedController } from '../../src/api/matches/getSuspiciousAuditFeed.js';
+import { createGetSuspiciousAuditSummaryController } from '../../src/api/matches/getSuspiciousAuditSummary.js';
 import { createJoinMatchSessionController } from '../../src/api/matches/joinMatchSession.js';
 import { createPostMatchActionController } from '../../src/api/matches/postMatchAction.js';
 import { createSubscribeMatchUpdates } from '../../src/api/matches/subscribeMatchUpdates.js';
@@ -206,6 +208,138 @@ test('realtime controllers normalize inputs, describe subscriptions, and forward
     }
   );
   assert.equal(forwardedError, reliabilityFailure);
+
+  const suspiciousFeedCalls = [];
+  const suspiciousFeedController = createGetSuspiciousAuditFeedController({
+    realtimeMatchService: {
+      getSuspiciousAuditFeed(matchId, filters) {
+        suspiciousFeedCalls.push({
+          filters,
+          matchId
+        });
+        return [
+          {
+            actionId: 'audit-1',
+            severity: 'normal'
+          }
+        ];
+      }
+    }
+  });
+  const suspiciousFeedResponse = createMockResponse();
+  forwardedError = null;
+  suspiciousFeedController.get(
+    {
+      params: {
+        matchId: 'match-audit'
+      },
+      query: {
+        from: '2026-03-27T12:00:00.000Z',
+        participantId: 'participant-1',
+        sessionId: 'session-1',
+        to: '2026-03-27T12:05:00.000Z'
+      }
+    },
+    suspiciousFeedResponse,
+    (error) => {
+      forwardedError = error ?? null;
+    }
+  );
+  assert.equal(forwardedError, null);
+  assert.deepEqual(suspiciousFeedCalls, [
+    {
+      filters: {
+        from: '2026-03-27T12:00:00.000Z',
+        participantId: 'participant-1',
+        sessionId: 'session-1',
+        to: '2026-03-27T12:05:00.000Z'
+      },
+      matchId: 'match-audit'
+    }
+  ]);
+  assert.equal(suspiciousFeedResponse.statusCode, 200);
+  assert.deepEqual(suspiciousFeedResponse.body, {
+    matchId: 'match-audit',
+    records: [
+      {
+        actionId: 'audit-1',
+        severity: 'normal'
+      }
+    ]
+  });
+
+  const suspiciousFeedFailure = new Error('audit feed unavailable');
+  createGetSuspiciousAuditFeedController({
+    realtimeMatchService: {
+      getSuspiciousAuditFeed() {
+        throw suspiciousFeedFailure;
+      }
+    }
+  }).get(
+    {
+      params: {
+        matchId: 'match-audit'
+      },
+      query: {}
+    },
+    createMockResponse(),
+    (error) => {
+      forwardedError = error ?? null;
+    }
+  );
+  assert.equal(forwardedError, suspiciousFeedFailure);
+
+  const suspiciousSummaryCalls = [];
+  const suspiciousSummaryController = createGetSuspiciousAuditSummaryController({
+    realtimeMatchService: {
+      getSuspiciousAuditSummary(matchId) {
+        suspiciousSummaryCalls.push(matchId);
+        return {
+          matchId,
+          suspiciousRejectionCount: 1
+        };
+      }
+    }
+  });
+  const suspiciousSummaryResponse = createMockResponse();
+  forwardedError = null;
+  suspiciousSummaryController.get(
+    {
+      params: {
+        matchId: 'match-audit'
+      }
+    },
+    suspiciousSummaryResponse,
+    (error) => {
+      forwardedError = error ?? null;
+    }
+  );
+  assert.equal(forwardedError, null);
+  assert.deepEqual(suspiciousSummaryCalls, ['match-audit']);
+  assert.deepEqual(suspiciousSummaryResponse.body, {
+    matchId: 'match-audit',
+    suspiciousRejectionCount: 1
+  });
+
+  const suspiciousSummaryFailure = new Error('audit summary unavailable');
+  createGetSuspiciousAuditSummaryController({
+    realtimeMatchService: {
+      getSuspiciousAuditSummary() {
+        throw suspiciousSummaryFailure;
+      }
+    }
+  }).get(
+    {
+      params: {
+        matchId: 'match-audit'
+      }
+    },
+    createMockResponse(),
+    (error) => {
+      forwardedError = error ?? null;
+    }
+  );
+  assert.equal(forwardedError, suspiciousSummaryFailure);
 
   const joinCalls = [];
   const joinController = createJoinMatchSessionController({

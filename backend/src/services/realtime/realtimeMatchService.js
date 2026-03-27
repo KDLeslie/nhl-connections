@@ -6,6 +6,18 @@ import {
   PARTICIPANT_CONNECTION_STATE
 } from '../../models/realtime/participantConnectionState.js';
 import { ROLES } from '../../security/roles.js';
+import { createActionFingerprint } from '../../validation/authoritative-state/actionFingerprint.js';
+import { createValidateAction } from '../../validation/authoritative-state/validateAction.js';
+import { createApplyAcceptedAction } from '../authoritative-state/applyAcceptedAction.js';
+import { createAuthoritativeStateRepository } from '../authoritative-state/authoritativeStateRepository.js';
+import { createBuildResyncSnapshot } from '../authoritative-state/buildResyncSnapshot.js';
+import { createClassifyRejection } from '../authoritative-state/classifyRejection.js';
+import { createDisconnectTimeoutPolicy } from '../authoritative-state/disconnectTimeoutPolicy.js';
+import { createNextActionGuidanceResolver } from '../authoritative-state/nextActionGuidanceResolver.js';
+import { createProcessSubmissionQueue } from '../authoritative-state/processSubmissionQueue.js';
+import { createReplayDetectionService } from '../authoritative-state/replayDetectionService.js';
+import { createSuspiciousAuditService } from '../authoritative-state/suspiciousAuditService.js';
+import { createValidationOutcomeSchema } from '../authoritative-state/validationOutcomeSchema.js';
 import { createConflictResolutionService } from './conflictResolutionService.js';
 import { createDisconnectionTimerPolicyService } from './disconnectionTimerPolicyService.js';
 import { createMatchStateBroadcastService } from './matchStateBroadcastService.js';
@@ -64,14 +76,20 @@ function buildAdminRealtimeForbiddenError() {
  */
 export function createRealtimeMatchService({
   actionValidityEvaluator = createActionValidityEvaluator(),
+  applyAcceptedAction = null,
+  authoritativeStateRepository = null,
   broadcastService = createMatchStateBroadcastService(),
+  buildResyncSnapshot = createBuildResyncSnapshot(),
+  classifyRejection = createClassifyRejection(),
   clock = {
     now: () => new Date()
   },
   conflictResolutionService = createConflictResolutionService(),
+  disconnectTimeoutPolicy = null,
   disconnectionTimerPolicyService = createDisconnectionTimerPolicyService({
     clock
   }),
+  nextActionGuidanceResolver = createNextActionGuidanceResolver(),
   operationalSignalRepository = {
     listByMatch() {
       return [];
@@ -85,11 +103,50 @@ export function createRealtimeMatchService({
     clock
   }),
   outageActionRejectionService = createOutageActionRejectionService(),
+  processSubmissionQueue = createProcessSubmissionQueue(),
   rapidUpdateBatchDispatcher = createRapidUpdateBatchDispatcher(),
+  replayDetectionService = null,
   rejoinResyncService = createRejoinResyncService(),
-  reliabilitySummaryService = createReliabilitySummaryService()
+  reliabilitySummaryService = createReliabilitySummaryService(),
+  suspiciousAuditService = null,
+  validateAuthoritativeAction = null,
+  validationOutcomeSchema = createValidationOutcomeSchema()
 } = {}) {
   const matches = new Map();
+  const authoritativeRepository =
+    authoritativeStateRepository ?? createAuthoritativeStateRepository({
+      realtimeMatchService: {
+        getMatch(matchId) {
+          return matches.get(matchId);
+        }
+      }
+    });
+  const acceptedActionApplier =
+    applyAcceptedAction ?? createApplyAcceptedAction({
+      orderingService
+    });
+  const replayService =
+    replayDetectionService ?? createReplayDetectionService({
+      clock
+    });
+  const auditService =
+    suspiciousAuditService ?? createSuspiciousAuditService({
+      clock
+    });
+  const authoritativeValidator =
+    validateAuthoritativeAction ?? createValidateAction({
+      canonicalRelationshipValidator: {
+        validate({ action }) {
+          return action?.canonicalRelationshipValid !== false;
+        }
+      }
+    });
+  const disconnectPolicy =
+    disconnectTimeoutPolicy ?? createDisconnectTimeoutPolicy({
+      clock
+    });
+
+  let ingressSequence = 0;
 
   function getMatch(matchId) {
     const match = matches.get(matchId);
@@ -215,10 +272,12 @@ export function createRealtimeMatchService({
           degradedNetworkRecoveries: [],
           latencySamplesMs: [],
           outageRecoveryDurationsMs: [],
+          rejectionCountsByClass: {},
           resyncRecoveryDurationsMs: []
         },
         participants: initialParticipants,
         serverAvailability: 'available',
+        submissionHistory: [],
         state: {
           matchId,
           phase,
@@ -258,6 +317,14 @@ export function createRealtimeMatchService({
       return reliabilitySummaryService.summarize({
         match: getMatch(matchId)
       });
+    },
+    getSuspiciousAuditFeed(matchId, filters = {}) {
+      getMatch(matchId);
+      return auditService.list(matchId, filters);
+    },
+    getSuspiciousAuditSummary(matchId) {
+      getMatch(matchId);
+      return auditService.summarize(matchId);
     },
     joinOrResync({ actor, matchId, participantId, mode = 'join', resyncDelayMs = 0 }) {
       const match = getMatch(matchId);
@@ -307,6 +374,13 @@ export function createRealtimeMatchService({
           PARTICIPANT_CONNECTION_STATE.CONNECTED
         )
       );
+
+      if (mode === 'resync') {
+        return {
+          ...response,
+          ...buildResyncSnapshot.build(match)
+        };
+      }
 
       return response;
     },
@@ -364,27 +438,106 @@ export function createRealtimeMatchService({
           reason: 'service temporarily unavailable',
           retryCondition: 'retry after service recovery is confirmed'
         });
-        throw outageActionRejectionService.createApiError();
+        const error = outageActionRejectionService.createApiError();
+        error.details = {
+          ...error.details,
+          ...validationOutcomeSchema.unavailable({
+            actionId: action?.actionId ?? null
+          })
+        };
+        throw error;
       }
 
       const actionId = action.actionId ?? randomUUID();
       const expectedVersion = action.expectedVersion ?? match.state.stateVersion;
+      const serverReceivedAt = clock.now().toISOString();
+      ingressSequence += 1;
+      const sessionId = actor.sessionId ?? actor.guestSessionId ?? actor.role;
+      const fingerprint = createActionFingerprint({
+        actionType: action.actionType ?? 'state_change',
+        matchId,
+        participantId,
+        payload: action.payload ?? action,
+        sessionId
+      });
+      const queuedSubmissions = processSubmissionQueue.next([
+        {
+          action,
+          actionId,
+          expectedVersion,
+          fingerprint,
+          ingressSequence,
+          participantId,
+          serverReceivedAt
+        }
+      ]);
       const evaluation = actionValidityEvaluator.evaluate({
         action,
         actionId,
         match: {
-          now: clock.now().toISOString(),
+          now: serverReceivedAt,
           state: match.state
         },
         participantId,
         sessionValid: true
       });
 
-      if (!evaluation.valid) {
+      if (replayService.wasReplay(fingerprint)) {
+        const reasonCode = 'replay_window_duplicate';
+        match.metrics.rejectionCountsByClass.rejected_replay =
+          (match.metrics.rejectionCountsByClass.rejected_replay ?? 0) + 1;
         return {
-          actionId,
+          ...validationOutcomeSchema.rejected({
+            actionId,
+            nextActionGuidance: nextActionGuidanceResolver.resolve(reasonCode),
+            reasonCode,
+            validationStatus: 'rejected_replay'
+          }),
           evaluation,
-          validationStatus: 'rejected_invalid'
+          ordering: queuedSubmissions[0]
+        };
+      }
+
+      const authoritativeValidation = authoritativeValidator.validate({
+        action,
+        match: authoritativeRepository.getMatch(matchId),
+        participantId
+      });
+
+      if (!evaluation.valid || !authoritativeValidation.valid) {
+        const rejection = classifyRejection.fromValidation(
+          authoritativeValidation.valid
+            ? {
+              reasonCode: evaluation.reasons[0] ?? 'action_payload_invalid',
+              validationStatus:
+                evaluation.reasons[0] === 'turn_not_owned_by_participant'
+                  ? 'rejected_out_of_turn'
+                  : 'rejected_invalid'
+            }
+            : authoritativeValidation
+        );
+        const outcome = validationOutcomeSchema.rejected({
+          actionId,
+          nextActionGuidance: nextActionGuidanceResolver.resolve(rejection.reasonCode),
+          reasonCode: rejection.reasonCode,
+          validationStatus: rejection.validationStatus
+        });
+        match.metrics.rejectionCountsByClass[rejection.validationStatus] =
+          (match.metrics.rejectionCountsByClass[rejection.validationStatus] ?? 0) + 1;
+        if (rejection.validationStatus === 'rejected_suspicious') {
+          auditService.record({
+            actionId,
+            actionPayload: action,
+            matchId,
+            participantId,
+            reasonCode: rejection.reasonCode,
+            sessionId
+          });
+        }
+        return {
+          ...outcome,
+          evaluation,
+          ordering: queuedSubmissions[0]
         };
       }
 
@@ -392,8 +545,11 @@ export function createRealtimeMatchService({
       const nextAction = {
         actionId,
         expectedVersion,
+        fingerprint,
+        ingressSequence,
         participantId,
-        submittedAtServer: clock.now().toISOString()
+        serverReceivedAt,
+        submittedAtServer: serverReceivedAt
       };
       const resolved = conflictResolutionService.resolve({
         existingAcceptedAction,
@@ -410,23 +566,18 @@ export function createRealtimeMatchService({
         return {
           actionId,
           evaluation,
+          ordering: queuedSubmissions[0],
           validationStatus: 'rejected_conflict',
           winningActionId: resolved.winningAction.actionId
         };
       }
 
       match.actionsByExpectedVersion.set(expectedVersion, nextAction);
-      const orderedState = orderingService.advance({
-        appliedFromActionId: actionId,
-        currentState: match.state,
-        patch: {
-          lastActionSummary: action.summary ?? null,
-          phase: action.nextPhase ?? match.state.phase,
-          scores: action.scores ?? match.state.scores,
-          timerRemainingMs: action.timerRemainingMs ?? match.state.timerRemainingMs,
-          turnOwnerParticipantId:
-            action.nextTurnOwnerParticipantId ?? match.state.turnOwnerParticipantId
-        }
+      replayService.rememberAccepted(fingerprint);
+      const orderedState = acceptedActionApplier.apply({
+        action,
+        actionId,
+        currentState: match.state
       });
       rapidUpdateBatchDispatcher.enqueue({
         matchId,
@@ -434,13 +585,32 @@ export function createRealtimeMatchService({
       });
       const event = publishPendingBatch(match);
       match.recordedStateVersion = match.state.stateVersion;
+      match.submissionHistory.push(nextAction);
       return {
-        actionId,
+        ...validationOutcomeSchema.accepted({
+          actionId,
+          stateVersion: match.state.stateVersion
+        }),
         evaluation,
         event,
-        stateVersion: match.state.stateVersion,
-        validationStatus: 'accepted'
+        ordering: queuedSubmissions[0]
       };
+    },
+    resolveDisconnectTimeout({ matchId, participantId, withinTimeoutWindow = true }) {
+      const match = getMatch(matchId);
+      const outcome = disconnectPolicy.resolve({
+        matchId,
+        participantId,
+        withinTimeoutWindow
+      });
+      if (!withinTimeoutWindow) {
+        match.state = {
+          ...match.state,
+          phase: 'timeout_resolved',
+          updatedAt: outcome.resolvedAt
+        };
+      }
+      return outcome;
     },
     subscribe(matchId, listener) {
       getMatch(matchId);

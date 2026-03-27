@@ -954,3 +954,61 @@ test('createApp applies positive direct-message environment overrides', () => {
     }
   }
 });
+
+test('createApp inline authoritative validator rejects gameplay and canonical failures', () => {
+  const app = createApp({
+    databasePath: ':memory:'
+  });
+
+  try {
+    const realtimeMatchService = app.locals.realtimeMatchContext.services.realtimeMatchService;
+    const participants = [
+      {
+        accountId: 'account-host',
+        displayName: 'Host',
+        participantId: 'participant-host',
+        role: 'registered_user'
+      }
+    ];
+
+    realtimeMatchService.createMatch({
+      matchId: 'match-inline-gameplay',
+      participants,
+      turnOwnerParticipantId: 'participant-host'
+    });
+    const gameplayRejected = realtimeMatchService.submitAction({
+      action: {
+        gameplayRuleValid: false
+      },
+      actor: {
+        accountId: 'account-host',
+        role: 'registered_user'
+      },
+      matchId: 'match-inline-gameplay',
+      participantId: 'participant-host'
+    });
+    assert.equal(gameplayRejected.validationStatus, 'rejected_invalid');
+    assert.equal(gameplayRejected.reasonCode, 'gameplay_rule_invalid');
+
+    realtimeMatchService.createMatch({
+      matchId: 'match-inline-canonical',
+      participants,
+      turnOwnerParticipantId: 'participant-host'
+    });
+    const canonicalRejected = realtimeMatchService.submitAction({
+      action: {
+        canonicalRelationshipValid: false
+      },
+      actor: {
+        accountId: 'account-host',
+        role: 'registered_user'
+      },
+      matchId: 'match-inline-canonical',
+      participantId: 'participant-host'
+    });
+    assert.equal(canonicalRejected.validationStatus, 'rejected_invalid');
+    assert.equal(canonicalRejected.reasonCode, 'canonical_relationship_invalid');
+  } finally {
+    app.locals.registrationContext.db.close();
+  }
+});

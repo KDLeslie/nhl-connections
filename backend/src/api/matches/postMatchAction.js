@@ -24,7 +24,10 @@ export function createPostMatchActionController({
             ? 202
             : result.validationStatus === 'rejected_conflict'
               ? 409
-              : 422;
+              : result.validationStatus === 'rejected_replay' ||
+                  result.validationStatus === 'rejected_out_of_turn'
+                ? 409
+                : 422;
 
         response.status(status).json(result);
       } catch (error) {

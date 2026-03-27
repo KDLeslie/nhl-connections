@@ -609,18 +609,20 @@ test('realtime match service covers authorization, lifecycle, invalid actions, c
 
   const invalidActionResult = service.submitAction({
     action: {
-      actionId: 'guest-out-of-turn',
-      expectedVersion: 0
+      actionId: 'host-invalid-payload',
+      expectedVersion: 0,
+      payload: 'not-an-object'
     },
     actor: {
-      guestSessionId: 'guest-session-1',
-      role: ROLES.GUEST_USER
+      accountId: 'account-host',
+      role: ROLES.REGISTERED_USER
     },
     matchId: 'match-service',
-    participantId: 'participant-guest'
+    participantId: 'participant-host'
   });
   assert.equal(invalidActionResult.validationStatus, 'rejected_invalid');
-  assert.equal(invalidActionResult.evaluation.valid, false);
+  assert.equal(invalidActionResult.reasonCode, 'action_payload_invalid');
+  assert.equal(invalidActionResult.evaluation.valid, true);
 
   const acceptedActionResult = service.submitAction({
     action: {
@@ -842,4 +844,273 @@ test('realtime match service covers default create-match and submit-action fallb
     service.getReliabilitySummary('match-defaults').review.degradedIntervalObservedMinutes,
     5
   );
+});
+
+test('realtime match service maps evaluator-only invalid and out-of-turn rejections', () => {
+  const service = createRealtimeMatchService({
+    actionValidityEvaluator: {
+      evaluate({ action, actionId, participantId }) {
+        return action.rejectionReason === 'turn_not_owned_by_participant'
+          ? {
+            actionId,
+            canonicalRelationshipValid: true,
+            evaluatedAt: '2026-03-25T12:00:00.000Z',
+            gameplayRuleValid: true,
+            participantId,
+            reasons: ['turn_not_owned_by_participant'],
+            sessionValid: true,
+            timerStateEligible: true,
+            turnOwnershipValid: false,
+            valid: false
+          }
+          : {
+            actionId,
+            canonicalRelationshipValid: true,
+            evaluatedAt: '2026-03-25T12:00:00.000Z',
+            gameplayRuleValid: false,
+            participantId,
+            reasons: ['gameplay_rule_invalid'],
+            sessionValid: true,
+            timerStateEligible: true,
+            turnOwnershipValid: true,
+            valid: false
+          };
+      }
+    },
+    validateAuthoritativeAction: {
+      validate() {
+        return {
+          reasonCode: null,
+          validationStatus: 'accepted',
+          valid: true
+        };
+      }
+    }
+  });
+
+  service.createMatch({
+    matchId: 'match-evaluator-rejection',
+    participants: createBaseParticipants(),
+    turnOwnerParticipantId: 'participant-host'
+  });
+
+  const invalidResult = service.submitAction({
+    action: {
+      rejectionReason: 'gameplay_rule_invalid'
+    },
+    actor: {
+      accountId: 'account-host',
+      role: ROLES.REGISTERED_USER
+    },
+    matchId: 'match-evaluator-rejection',
+    participantId: 'participant-host'
+  });
+  assert.equal(invalidResult.validationStatus, 'rejected_invalid');
+  assert.equal(invalidResult.reasonCode, 'gameplay_rule_invalid');
+
+  const outOfTurnResult = service.submitAction({
+    action: {
+      rejectionReason: 'turn_not_owned_by_participant'
+    },
+    actor: {
+      accountId: 'account-host',
+      role: ROLES.REGISTERED_USER
+    },
+    matchId: 'match-evaluator-rejection',
+    participantId: 'participant-host'
+  });
+  assert.equal(outOfTurnResult.validationStatus, 'rejected_out_of_turn');
+  assert.equal(outOfTurnResult.reasonCode, 'turn_not_owned_by_participant');
+});
+
+test('realtime match service covers outage action-id fallback and empty evaluator-reason fallback', () => {
+  const fakeClock = createFakeClock('2026-03-25T12:00:00.000Z');
+  const operationalSignalRepository = createOperationalSignalRepository({
+    clock: {
+      now: () => fakeClock.now()
+    }
+  });
+  const service = createRealtimeMatchService({
+    clock: {
+      now: () => fakeClock.now()
+    },
+    operationalSignalRepository
+  });
+
+  service.createMatch({
+    matchId: 'match-outage-fallback',
+    participants: createBaseParticipants(),
+    turnOwnerParticipantId: 'participant-host'
+  });
+
+  service.setServerAvailability({
+    matchId: 'match-outage-fallback',
+    status: 'degraded'
+  });
+
+  assert.throws(
+    () =>
+      service.submitAction({
+        actor: {
+          accountId: 'account-host',
+          role: ROLES.REGISTERED_USER
+        },
+        matchId: 'match-outage-fallback',
+        participantId: 'participant-host'
+      }),
+    (error) =>
+      error instanceof ApiError &&
+      error.details?.actionId === null &&
+      error.details?.validationStatus === 'rejected_unavailable'
+  );
+  assert.throws(
+    () =>
+      service.submitAction({
+        action: {},
+        actor: {
+          accountId: 'account-host',
+          role: ROLES.REGISTERED_USER
+        },
+        matchId: 'match-outage-fallback',
+        participantId: 'participant-host'
+      }),
+    (error) =>
+      error instanceof ApiError &&
+      error.details?.actionId === null &&
+      error.details?.validationStatus === 'rejected_unavailable'
+  );
+
+  const fallbackReasonService = createRealtimeMatchService({
+    actionValidityEvaluator: {
+      evaluate({ actionId, participantId }) {
+        return {
+          actionId,
+          canonicalRelationshipValid: true,
+          evaluatedAt: '2026-03-25T12:00:00.000Z',
+          gameplayRuleValid: true,
+          participantId,
+          reasons: [],
+          sessionValid: true,
+          timerStateEligible: true,
+          turnOwnershipValid: true,
+          valid: false
+        };
+      }
+    },
+    validateAuthoritativeAction: {
+      validate() {
+        return {
+          reasonCode: null,
+          validationStatus: 'accepted',
+          valid: true
+        };
+      }
+    }
+  });
+
+  fallbackReasonService.createMatch({
+    matchId: 'match-empty-reasons',
+    participants: createBaseParticipants(),
+    turnOwnerParticipantId: 'participant-host'
+  });
+
+  const fallbackResult = fallbackReasonService.submitAction({
+    action: {},
+    actor: {
+      accountId: 'account-host',
+      role: ROLES.REGISTERED_USER
+    },
+    matchId: 'match-empty-reasons',
+    participantId: 'participant-host'
+  });
+  assert.equal(fallbackResult.validationStatus, 'rejected_invalid');
+  assert.equal(fallbackResult.reasonCode, 'action_payload_invalid');
+
+  const explicitReasonService = createRealtimeMatchService({
+    actionValidityEvaluator: {
+      evaluate({ actionId, participantId }) {
+        return {
+          actionId,
+          canonicalRelationshipValid: true,
+          evaluatedAt: '2026-03-25T12:00:00.000Z',
+          gameplayRuleValid: false,
+          participantId,
+          reasons: ['gameplay_rule_invalid'],
+          sessionValid: true,
+          timerStateEligible: true,
+          turnOwnershipValid: true,
+          valid: false
+        };
+      }
+    },
+    validateAuthoritativeAction: {
+      validate() {
+        return {
+          reasonCode: null,
+          validationStatus: 'accepted',
+          valid: true
+        };
+      }
+    }
+  });
+  explicitReasonService.createMatch({
+    matchId: 'match-explicit-reason',
+    participants: createBaseParticipants(),
+    turnOwnerParticipantId: 'participant-host'
+  });
+  const explicitReasonResult = explicitReasonService.submitAction({
+    action: {},
+    actor: {
+      accountId: 'account-host',
+      role: ROLES.REGISTERED_USER
+    },
+    matchId: 'match-explicit-reason',
+    participantId: 'participant-host'
+  });
+  assert.equal(explicitReasonResult.validationStatus, 'rejected_invalid');
+  assert.equal(explicitReasonResult.reasonCode, 'gameplay_rule_invalid');
+
+  const turnReasonService = createRealtimeMatchService({
+    actionValidityEvaluator: {
+      evaluate({ actionId, participantId }) {
+        return {
+          actionId,
+          canonicalRelationshipValid: true,
+          evaluatedAt: '2026-03-25T12:00:00.000Z',
+          gameplayRuleValid: true,
+          participantId,
+          reasons: ['turn_not_owned_by_participant'],
+          sessionValid: true,
+          timerStateEligible: true,
+          turnOwnershipValid: false,
+          valid: false
+        };
+      }
+    },
+    validateAuthoritativeAction: {
+      validate() {
+        return {
+          reasonCode: null,
+          validationStatus: 'accepted',
+          valid: true
+        };
+      }
+    }
+  });
+  turnReasonService.createMatch({
+    matchId: 'match-turn-reason',
+    participants: createBaseParticipants(),
+    turnOwnerParticipantId: 'participant-host'
+  });
+  const turnReasonResult = turnReasonService.submitAction({
+    action: {},
+    actor: {
+      accountId: 'account-host',
+      role: ROLES.REGISTERED_USER
+    },
+    matchId: 'match-turn-reason',
+    participantId: 'participant-host'
+  });
+  assert.equal(turnReasonResult.validationStatus, 'rejected_out_of_turn');
+  assert.equal(turnReasonResult.reasonCode, 'turn_not_owned_by_participant');
 });

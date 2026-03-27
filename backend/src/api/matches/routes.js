@@ -9,11 +9,15 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  * Create the UC-35 match router.
  * @param {{
  *   chainResyncService: ReturnType<import('../../services/chain/chainResyncService.js').createChainResyncService>,
+ *   authoritativeAuthz: ReturnType<import('../middleware/authoritativeAuthz.js').createAuthoritativeAuthz>,
+ *   authoritativeStateGuard: ReturnType<import('../middleware/authoritativeStateGuard.js').createAuthoritativeStateGuard>,
  *   connectionExplanationHistoryApi: ReturnType<import('../connectionExplanationHistoryApi.js').createConnectionExplanationHistoryApi>,
  *   connectionExplanationSupportingRecordsApi: ReturnType<import('../connectionExplanationSupportingRecordsApi.js').createConnectionExplanationSupportingRecordsApi>,
  *   connectionMetadataContextsApi: ReturnType<import('../connectionMetadataContextsApi.js').createConnectionMetadataContextsApi>,
  *   connectionMetadataHistoryApi: ReturnType<import('../connectionMetadataHistoryApi.js').createConnectionMetadataHistoryApi>,
  *   evidenceReferenceController: ReturnType<import('./evidenceReferenceController.js').createEvidenceReferenceController>,
+ *   getSuspiciousAuditFeedController: ReturnType<import('./getSuspiciousAuditFeed.js').createGetSuspiciousAuditFeedController>,
+ *   getSuspiciousAuditSummaryController: ReturnType<import('./getSuspiciousAuditSummary.js').createGetSuspiciousAuditSummaryController>,
  *   getOperationalSignalsController: ReturnType<import('./getOperationalSignals.js').createGetOperationalSignalsController>,
  *   getReliabilitySummaryController: ReturnType<import('./getReliabilitySummary.js').createGetReliabilitySummaryController>,
  *   joinMatchSessionController: ReturnType<import('./joinMatchSession.js').createJoinMatchSessionController>,
@@ -39,11 +43,15 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  */
 export function createMatchRouter({
   chainResyncService,
+  authoritativeAuthz,
+  authoritativeStateGuard,
   connectionExplanationHistoryApi,
   connectionExplanationSupportingRecordsApi,
   connectionMetadataContextsApi,
   connectionMetadataHistoryApi,
   evidenceReferenceController,
+  getSuspiciousAuditFeedController,
+  getSuspiciousAuditSummaryController,
   getOperationalSignalsController,
   getReliabilitySummaryController,
   joinMatchSessionController,
@@ -150,8 +158,22 @@ export function createMatchRouter({
   );
   router.post(
     '/:matchId/actions',
-    matchSessionGuard.requireParticipant(),
+    matchSessionGuard.requireReviewAccess(),
+    authoritativeAuthz.requireActionRole(),
+    authoritativeStateGuard,
     postMatchActionController.post
+  );
+  router.get(
+    '/:matchId/suspicious-actions/summary',
+    matchSessionGuard.requireReviewAccess(),
+    authoritativeAuthz.requireAdminAuditRole(),
+    getSuspiciousAuditSummaryController.get
+  );
+  router.get(
+    '/:matchId/suspicious-actions',
+    matchSessionGuard.requireReviewAccess(),
+    authoritativeAuthz.requireAdminAuditRole(),
+    getSuspiciousAuditFeedController.get
   );
   router.get(
     '/:matchId/operational-signals',

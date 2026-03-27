@@ -898,7 +898,7 @@ export function createConnectionValidationService({
         matchId,
         playerId: participantId,
         serverTimestamp: clock.now().toISOString(),
-        turnId: 'submission-validation'
+        turnId: existingSubmission.turnId
       });
       if (!rateLimitDecision.allowed) {
         return rejectRateLimited({
@@ -976,7 +976,7 @@ export function createConnectionValidationService({
         matchId,
         playerId: participantId,
         serverTimestamp: receivedAt,
-        turnId: 'submission-validation'
+        turnId
       });
       const inputValidation = turnInputService.validateSubmittedPlayerText(submittedPlayerText);
       const timerState = timerService.ensureTimer({
