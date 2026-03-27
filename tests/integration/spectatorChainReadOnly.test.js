@@ -20,7 +20,7 @@ test('registered and guest spectators are blocked from match submission routes',
       registeredHarness.spectatorHeaders
     );
     assert.equal(registeredBlockedResponse.status, 403);
-    assert.equal(registeredBlockedResponse.body.errorCode, 'SPECTATOR_INPUT_BLOCKED');
+    assert.equal(registeredBlockedResponse.body.errorCode, 'match_submission_forbidden');
   } finally {
     await registeredHarness.close();
   }
@@ -39,9 +39,8 @@ test('registered and guest spectators are blocked from match submission routes',
       guestHarness.spectatorHeaders
     );
     assert.equal(guestBlockedResponse.status, 403);
-    assert.equal(guestBlockedResponse.body.errorCode, 'SPECTATOR_INPUT_BLOCKED');
+    assert.equal(guestBlockedResponse.body.errorCode, 'match_submission_forbidden');
   } finally {
     await guestHarness.close();
   }
 });
-

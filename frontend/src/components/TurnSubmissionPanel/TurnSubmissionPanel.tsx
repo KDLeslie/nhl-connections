@@ -1060,7 +1060,18 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
 
     if (feedbackState.activeErrorGroup) {
-      return feedbackState.activeErrorGroup.errors[0]?.message ?? TURN_STATUS_COPY.rejected;
+      const firstError = Array.isArray(feedbackState.activeErrorGroup.errors)
+        ? feedbackState.activeErrorGroup.errors[0]
+        : null;
+      if (!firstError) {
+        return TURN_STATUS_COPY.rejected;
+      }
+
+      if (typeof firstError.reasonCode === 'string' && firstError.reasonCode.trim().length > 0) {
+        return TURN_REASON_COPY[firstError.reasonCode] ?? firstError.message;
+      }
+
+      return firstError.message ?? TURN_STATUS_COPY.rejected;
     }
 
     if (!result) {

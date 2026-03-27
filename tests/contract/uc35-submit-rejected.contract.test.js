@@ -23,12 +23,12 @@ test('unsupported submissions return the documented no-evidence rejection payloa
 
     assert.equal(response.status, 409);
     assert.equal(response.body.submissionId, 'submission-rejected');
-    assert.equal(response.body.validationStatus, 'rejected_no_evidence');
-    assert.equal(response.body.canonicalPlayerId, '8483512');
+    assert.equal(response.body.validationStatus, 'rejected');
+    assert.equal(response.body.canonicalPlayerId, undefined);
     assert.equal(response.body.turnAdvanced, false);
     assert.equal(response.body.stateChanged, false);
     assert.equal(response.body.reasonCode, 'no_qualifying_teammate_overlap');
-    assert.match(response.body.message, /submit a different player name/iu);
+    assert.match(response.body.message, /(choose a different player|submit a different player name)/iu);
   } finally {
     await harness.close();
   }

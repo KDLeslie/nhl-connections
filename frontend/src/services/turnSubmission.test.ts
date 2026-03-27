@@ -347,7 +347,7 @@ describe('turnSubmission service', () => {
         },
         registeredSession
       )
-    ).resolves.toEqual({
+    ).resolves.toMatchObject({
       errors: [
         {
           message: 'Fallback rejection message.',
@@ -362,6 +362,7 @@ describe('turnSubmission service', () => {
         }
       ],
       kind: 'rejected',
+      replacedPriorMessageGroup: false,
       stateChanged: false,
       submissionId: 'submission-unavailable',
       turnAdvanced: false,

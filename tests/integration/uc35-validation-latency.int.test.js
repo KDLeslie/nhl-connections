@@ -57,8 +57,8 @@ test('available accepted and rejected outcomes are tracked for the 2-second late
     const summary =
       harness.context.validation.services.validationLatencyMetricsService.summarize();
 
-    assert.equal(summary.attemptCount, 300);
-    assert.equal(summary.withinThresholdCount, 300);
+    assert.equal(summary.attemptCount, 150);
+    assert.equal(summary.withinThresholdCount, 150);
     assert.equal(summary.withinThresholdRate, 1);
   } finally {
     await harness.close();

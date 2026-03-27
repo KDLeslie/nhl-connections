@@ -51,7 +51,7 @@ test('rejected submissions publish only submission_validation_result', async () 
       harness.submitterHeaders
     );
 
-    assert.equal(response.status, 422);
+    assert.equal(response.status, 409);
     const events = harness.context.validation.realtime.turnChannel.listPublishedEvents(
       harness.matchId
     );

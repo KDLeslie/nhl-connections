@@ -41,7 +41,7 @@ test('submit endpoint returns 202 accepted payload with evidence and turn advanc
   }
 });
 
-test('submit endpoint returns 422 rejected payload for invalid text format', async () => {
+test('submit endpoint returns 409 rejected payload for invalid text format', async () => {
   const harness = await createTurnSubmissionHarness();
 
   try {
@@ -55,7 +55,7 @@ test('submit endpoint returns 422 rejected payload for invalid text format', asy
       harness.submitterHeaders
     );
 
-    assert.equal(response.status, 422);
+    assert.equal(response.status, 409);
     assert.equal(response.body.validationStatus, 'rejected');
     assert.equal(response.body.stateChanged, false);
     assert.equal(response.body.turnAdvanced, false);

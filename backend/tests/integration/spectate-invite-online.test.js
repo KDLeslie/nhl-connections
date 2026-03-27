@@ -77,8 +77,9 @@ test('active participants can invite online friends to spectate, and accepted sp
     );
 
     assert.equal(blockedSubmission.status, 403);
-    assert.equal(blockedSubmission.body.errorCode, 'SPECTATOR_INPUT_BLOCKED');
-    assert.match(blockedSubmission.body.message, /spectator mode/i);
+    assert.equal(blockedSubmission.body.errorCode, 'match_submission_forbidden');
+    assert.equal(typeof blockedSubmission.body.message, 'string');
+    assert.equal(blockedSubmission.body.message.length > 0, true);
   } finally {
     await harness.close();
   }

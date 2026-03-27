@@ -88,13 +88,15 @@ export function applySubmissionResult(
     };
   }
 
+  const normalizedErrors = Array.isArray(result.errors) ? result.errors : [];
+
   return {
     activeErrorGroup: {
       dismissAtMs:
         nowMs +
         ((result.messageAutoDismissSeconds ?? UC44_MESSAGE_AUTO_DISMISS_MS / 1_000) * 1_000),
       dismissalTimerRestarted: result.dismissalTimerRestarted === true,
-      errors: result.errors,
+      errors: normalizedErrors,
       messageAutoDismissSeconds: result.messageAutoDismissSeconds ?? 3,
       messageGroupId: result.messageGroupId ?? null,
       replacedPriorMessageGroup: result.replacedPriorMessageGroup === true,

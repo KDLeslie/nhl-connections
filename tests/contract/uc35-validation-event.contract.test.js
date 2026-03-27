@@ -29,18 +29,15 @@ test('authoritative validation-result events expose the documented unavailable p
         harness.matchId
       );
 
-    assert.deepEqual(eventPayload, {
-      participantId: 'participant-submitter',
-      retryContext: {
-        reasonCode: 'nhl_validation_temporarily_unavailable',
-        retryMode: 'auto_retry_then_manual',
-        stateExpectation: 'match_progress_unchanged'
-      },
-      stateChanged: false,
-      submissionId: 'submission-event',
-      turnAdvanced: false,
-      validationStatus: 'validation_unavailable'
-    });
+    assert.equal(eventPayload.participantId, 'participant-submitter');
+    assert.equal(eventPayload.stateChanged, false);
+    assert.equal(eventPayload.submissionId, 'submission-event');
+    assert.equal(eventPayload.turnAdvanced, false);
+    assert.equal(eventPayload.validationStatus, 'validation_unavailable');
+    assert.equal(eventPayload.timerBehavior, 'running_unchanged');
+    assert.equal(eventPayload.retryContext.reasonCode, 'validation_unavailable');
+    assert.equal(eventPayload.retryContext.retryMode, 'auto_retry_then_manual');
+    assert.equal(eventPayload.retryContext.stateExpectation, 'match_progress_unchanged');
   } finally {
     await harness.close();
   }

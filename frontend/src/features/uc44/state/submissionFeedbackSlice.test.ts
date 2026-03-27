@@ -62,6 +62,30 @@ describe('submissionFeedbackSlice', () => {
     expect(clearSubmissionFeedback()).toEqual(createInitialSubmissionFeedbackState());
   });
 
+  it('maps unavailable results with manual retry required to ready_for_manual_retry', () => {
+    const withManualRetry = applySubmissionResult(createInitialSubmissionFeedbackState(), {
+      kind: 'validation_unavailable',
+      retryContext: {
+        manualRetryRequired: true,
+        reasonCode: 'validation_unavailable',
+        retryMode: 'manual_retry_allowed',
+        retryWindowRemainingMs: 0,
+        retryWindowRemainingSeconds: 0,
+        stateExpectation: 'match_progress_unchanged'
+      },
+      stateChanged: false,
+      submissionId: 'submission-manual-retry',
+      turnAdvanced: false,
+      validationStatus: 'validation_unavailable'
+    });
+
+    expect(withManualRetry.retryStatus).toMatchObject({
+      manualRetryRequired: true,
+      submissionId: 'submission-manual-retry',
+      validationStatus: 'ready_for_manual_retry'
+    });
+  });
+
   it('removes expired error groups without disturbing retry status', () => {
     const expired = dismissExpiredSubmissionFeedback(
       {
@@ -82,5 +106,44 @@ describe('submissionFeedbackSlice', () => {
     );
 
     expect(expired.activeErrorGroup).toBeNull();
+  });
+
+  it('keeps state unchanged when there is no active error group or the group is not yet expired', () => {
+    const initialState = createInitialSubmissionFeedbackState();
+    expect(dismissExpiredSubmissionFeedback(initialState, 10_000)).toBe(initialState);
+
+    const notExpiredState = {
+      activeErrorGroup: {
+        dismissAtMs: 20_000,
+        dismissalTimerRestarted: false,
+        errors: [],
+        messageAutoDismissSeconds: 3,
+        messageGroupId: 'group-active',
+        replacedPriorMessageGroup: false,
+        replacedPriorMessageGroupId: null,
+        submissionId: 'submission-active',
+        validationStatus: 'rejected' as const
+      },
+      retryStatus: null
+    };
+
+    expect(dismissExpiredSubmissionFeedback(notExpiredState, 19_999)).toBe(notExpiredState);
+  });
+
+  it('returns the existing state when applySubmissionResult is called with null', () => {
+    const existingState = {
+      activeErrorGroup: null,
+      retryStatus: {
+        boundaryInclusiveMs: 30_000,
+        manualRetryRequired: false,
+        manualRetryStartsWhenElapsedMsGt: 30_000,
+        retryWindowRemainingMs: 2_000,
+        retryWindowRemainingSeconds: 2,
+        submissionId: 'submission-keep',
+        validationStatus: 'retrying' as const
+      }
+    };
+
+    expect(applySubmissionResult(existingState, null)).toBe(existingState);
   });
 });

@@ -11,6 +11,8 @@ export interface SubmissionErrorGroupProps {
  * Render the active invalid-submission message group.
  */
 export function SubmissionErrorGroup({ group }: SubmissionErrorGroupProps) {
+  const errors = Array.isArray(group.errors) ? group.errors : [];
+
   return (
     <section
       aria-live="polite"
@@ -18,7 +20,7 @@ export function SubmissionErrorGroup({ group }: SubmissionErrorGroupProps) {
       role="alert"
     >
       <p data-testid="submission-error-group-heading">Invalid submission</p>
-      {group.errors.map((error, index) => (
+      {errors.map((error, index) => (
         <article data-testid="submission-error-item" key={`${group.submissionId}:${error.reasonCode}:${index}`}>
           <p>{error.message}</p>
           {error.nextStep ? <p>{error.nextStep}</p> : null}

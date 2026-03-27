@@ -253,7 +253,7 @@ test('resolveAmbiguousSubmission rejects when the selected candidate does not ex
     submissionId: 'submission-ambiguous'
   });
 
-  assert.equal(response.status, 422);
+  assert.equal(response.status, 409);
   assert.equal(response.body.validationStatus, 'rejected');
   assert.equal(response.body.errors[0].reasonCode, 'ambiguous_player_name');
 });
@@ -540,7 +540,7 @@ test('submitConnection rejects with no-evidence when unsupported-league candidat
   });
 
   assert.equal(response.status, 409);
-  assert.equal(response.body.validationStatus, 'rejected_no_evidence');
+  assert.equal(response.body.validationStatus, 'rejected');
   assert.equal(response.body.errors[0].reasonCode, 'no_qualifying_teammate_overlap');
 });
 

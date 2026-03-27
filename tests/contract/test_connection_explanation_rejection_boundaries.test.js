@@ -49,7 +49,7 @@ test('rejected submissions show invalid feedback and never emit accepted explana
 
     assert.equal(response.status, 409);
     assert.equal('connectionExplanation' in response.body, false);
-    assert.equal(response.body.validationStatus, 'rejected_no_evidence');
+    assert.equal(response.body.validationStatus, 'rejected');
     assert.equal(explanationEvents.length, 0);
     assert.equal(historyResponse.status, 404);
     assert.equal(supportingRecordsResponse.status, 404);

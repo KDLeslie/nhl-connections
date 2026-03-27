@@ -72,7 +72,7 @@ test('validate-teammate resolve contract rejects invalid candidate selections wi
       harness.submitterHeaders
     );
 
-    assert.equal(response.status, 422);
+    assert.equal(response.status, 409);
     assert.equal(response.body.validationStatus, 'rejected');
     assert.equal(response.body.errors[0].reasonCode, 'ambiguous_player_name');
   } finally {

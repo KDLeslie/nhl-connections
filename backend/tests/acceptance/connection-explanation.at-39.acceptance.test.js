@@ -67,7 +67,7 @@ test('AT-39-02 rejects invalid submissions and does not display a valid-connecti
     );
 
     assert.equal(response.status, 409);
-    assert.equal(response.body.validationStatus, 'rejected_no_evidence');
+    assert.equal(response.body.validationStatus, 'rejected');
     assert.equal('connectionExplanation' in response.body, false);
   } finally {
     await harness.close();

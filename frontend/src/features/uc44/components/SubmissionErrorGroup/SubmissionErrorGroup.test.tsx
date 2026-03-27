@@ -38,4 +38,28 @@ describe('SubmissionErrorGroup', () => {
     expect(screen.getByText(/check the spelling/i)).toBeInTheDocument();
     expect(screen.getByText(/choose a different player/i)).toBeInTheDocument();
   });
+
+  it('renders safely when errors is not an array', () => {
+    render(
+      <SubmissionErrorGroup
+        group={{
+          dismissAtMs: Date.now() + 3_000,
+          dismissalTimerRestarted: false,
+          errors: {} as unknown as Array<{
+            message: string;
+            reasonCode: string;
+          }>,
+          messageAutoDismissSeconds: 3,
+          messageGroupId: 'group-non-array',
+          replacedPriorMessageGroup: false,
+          replacedPriorMessageGroupId: null,
+          submissionId: 'submission-non-array',
+          validationStatus: 'rejected'
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('submission-error-group-heading')).toBeInTheDocument();
+    expect(screen.queryAllByTestId('submission-error-item')).toHaveLength(0);
+  });
 });

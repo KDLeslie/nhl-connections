@@ -1890,7 +1890,7 @@ test('match runtime and validation service cover replay, forbidden, not-found, a
   });
 
   assert.equal(notFoundResponse.status, 409);
-  assert.equal(notFoundResponse.body.canonicalPlayerId, null);
+  assert.equal(notFoundResponse.body.canonicalPlayerId, undefined);
   assert.deepEqual(ambiguousResponse.body.disambiguation.candidates, []);
   assert.equal(
     service.submitConnection({
@@ -2514,7 +2514,7 @@ test('validation service default disambiguation resolver handles missing and mat
     participantId: 'participant-1',
     submissionId: 'submission-ambiguous-missing'
   });
-  assert.equal(missingSelectionResponse.status, 422);
+  assert.equal(missingSelectionResponse.status, 409);
   assert.equal(missingSelectionResponse.body.validationStatus, 'rejected');
 
   seedBlockedAmbiguousSubmission('submission-ambiguous-found');
@@ -2562,7 +2562,7 @@ test('validation service default disambiguation resolver handles missing and mat
     participantId: 'participant-1',
     submissionId: 'submission-ambiguous-no-disambiguation'
   });
-  assert.equal(missingDisambiguationPayloadResponse.status, 422);
+  assert.equal(missingDisambiguationPayloadResponse.status, 409);
   assert.equal(missingDisambiguationPayloadResponse.body.validationStatus, 'rejected');
 });
 

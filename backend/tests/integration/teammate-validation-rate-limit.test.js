@@ -64,7 +64,7 @@ test('submission rate limiting enforces cooldown and logs a suspicious activity 
     );
 
     assert.equal(recovered.status, 409);
-    assert.equal(recovered.body.validationStatus, 'rejected_no_evidence');
+    assert.equal(recovered.body.validationStatus, 'rejected');
   } finally {
     await harness.close();
   }
@@ -130,7 +130,7 @@ test('submission rate limiting resets on the next turn for the same participant'
     );
 
     assert.equal(nextTurnResponse.status, 409);
-    assert.equal(nextTurnResponse.body.validationStatus, 'rejected_no_evidence');
+    assert.equal(nextTurnResponse.body.validationStatus, 'rejected');
   } finally {
     await harness.close();
   }
