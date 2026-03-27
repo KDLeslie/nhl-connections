@@ -10,7 +10,8 @@
  *   refreshRunAuditService: ReturnType<import('../../services/datasetRefresh/refreshRunAuditService.js').createRefreshRunAuditService>,
  *   sourceFailureClassifier: ReturnType<import('../../services/datasetRefresh/sourceFailureClassifier.js').createSourceFailureClassifier>,
  *   sourceIngestionClient: ReturnType<import('../../services/datasetRefresh/sourceIngestionClient.js').createSourceIngestionClient>,
- *   sourceNormalizationService: ReturnType<import('../../services/datasetRefresh/sourceNormalizationService.js').createSourceNormalizationService>
+ *   sourceNormalizationService: ReturnType<import('../../services/datasetRefresh/sourceNormalizationService.js').createSourceNormalizationService>,
+ *   waitForActiveSnapshot?: () => Promise<void>
  * }} options
  */
 export function createRunScheduledDatasetRefreshJob({
@@ -21,7 +22,8 @@ export function createRunScheduledDatasetRefreshJob({
   refreshRunAuditService,
   sourceFailureClassifier,
   sourceIngestionClient,
-  sourceNormalizationService
+  sourceNormalizationService,
+  waitForActiveSnapshot = async () => {}
 }) {
   return {
     async run(refreshRunId) {
@@ -45,6 +47,7 @@ export function createRunScheduledDatasetRefreshJob({
         const normalizedRecords = sourceNormalizationService.normalizeRecords(sourceChanges);
 
         refreshRunAuditService.markRunStatus(refreshRunId, 'applying_updates');
+        await waitForActiveSnapshot();
         const candidateDataset = candidateDatasetService.createCandidateDataset({
           normalizedRecords,
           refreshRunId,

@@ -1466,6 +1466,98 @@ test('sqlite-backed dataset-version repository publishCandidate falls back to em
   }
 });
 
+test('sqlite-backed dataset-version repository can keep refresh snapshots out of SQLite while hydrating the active dataset from the graph snapshot provider', () => {
+  const db = createSqliteConnection({
+    databasePath: ':memory:'
+  });
+
+  try {
+    const clock = {
+      now: () => new Date('2026-03-15T12:00:00.000Z')
+    };
+    const activeGraphSnapshot = [
+      {
+        playerAId: '8477934',
+        playerBId: '8478402',
+        relationshipId: '8477934::8478402::22::2025-2026::2025021001::regular_season',
+        supportingGameId: '2025021001',
+        supportingGameType: 'regular_season',
+        supportingSeasonLabel: '2025-2026',
+        supportingTeamId: '22'
+      }
+    ];
+
+    const repository = createDatasetVersionRepository({
+      clock,
+      db,
+      loadCurrentRelationshipSnapshot: () => activeGraphSnapshot,
+      maxDatasetStalenessHours: 24,
+      persistRelationshipSnapshots: false
+    });
+    const refreshRunRepository = createRefreshRunRepository({ db });
+
+    refreshRunRepository.createRun({
+      activeDatasetStateAfterRun: 'last_known_good',
+      activeDatasetVersionAfterRun: repository.getCurrentDatasetOrThrow().datasetVersionId,
+      actualStartAt: '2026-03-15T12:00:00.000Z',
+      refreshRunId: 'refresh-metadata-only',
+      runStatus: DAILY_REFRESH_RUN_STATUSES.SCHEDULED,
+      scheduledStartAt: '2026-03-15T12:00:00.000Z',
+      sourceCutoffAt: '2026-03-15T12:00:00.000Z',
+      triggerType: 'scheduled_daily'
+    });
+
+    const candidate = repository.createCandidateVersion({
+      appliedAt: '2026-03-15T12:00:00.000Z',
+      candidateVersionId: 'candidate-metadata-only',
+      changeRecordCount: 1,
+      integrityStatus: 'passed',
+      refreshRunId: 'refresh-metadata-only',
+      relationshipSnapshot: activeGraphSnapshot,
+      sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+      sourceWindowStartAt: '2026-03-15T00:00:00.000Z',
+      validationStatus: 'validated'
+    });
+    assert.deepEqual(candidate.relationshipSnapshot, activeGraphSnapshot);
+
+    repository.publishCandidate({
+      candidateVersionId: 'candidate-metadata-only',
+      datasetVersionId: 'dataset-metadata-only',
+      publishedAt: '2026-03-15T12:05:00.000Z',
+      publishedFromRefreshRunId: 'refresh-metadata-only',
+      sourceCutoffAt: '2026-03-15T12:05:00.000Z'
+    });
+
+    const storedCandidateSnapshot = db.prepare(`
+      SELECT relationship_snapshot
+      FROM dataset_refresh_candidate_versions
+      WHERE candidate_version_id = ?
+    `).get('candidate-metadata-only');
+    const storedPublishedSnapshot = db.prepare(`
+      SELECT relationship_snapshot
+      FROM dataset_refresh_published_versions
+      WHERE dataset_version_id = ?
+    `).get('dataset-metadata-only');
+
+    assert.equal(storedCandidateSnapshot.relationship_snapshot, '[]');
+    assert.equal(storedPublishedSnapshot.relationship_snapshot, '[]');
+
+    const restartedRepository = createDatasetVersionRepository({
+      clock,
+      db,
+      loadCurrentRelationshipSnapshot: () => activeGraphSnapshot,
+      maxDatasetStalenessHours: 24,
+      persistRelationshipSnapshots: false
+    });
+    assert.deepEqual(
+      restartedRepository.getCurrentDatasetOrThrow().relationshipSnapshot,
+      activeGraphSnapshot
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test('sqlite and in-memory refresh-run repositories cover uniqueness, listing, and in-progress branches', () => {
   const db = createSqliteConnection({
     databasePath: ':memory:'

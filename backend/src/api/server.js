@@ -398,6 +398,14 @@ export function createApp(options = {}) {
   const joinMatchEnv = getJoinMatchEnv();
   const turnSubmissionEnv = getTurnSubmissionEnv();
   const graphMaintenanceConfig = getGraphMaintenanceConfig();
+  const persistRelationshipSnapshotsInSqlite =
+    typeof datasetRefreshEnv.persistRelationshipSnapshotsInSqlite === 'boolean'
+      ? datasetRefreshEnv.persistRelationshipSnapshotsInSqlite
+      : graphMaintenanceConfig.neo4jEnabled !== true;
+  const datasetRefreshConfig = Object.freeze({
+    ...datasetRefreshEnv,
+    persistRelationshipSnapshotsInSqlite
+  });
   const directMessagePolicy = createDirectMessageRetentionPolicy({
     dedupeWindowSeconds: parsePositiveInteger(
       process.env.DIRECT_MESSAGES_DEDUPE_WINDOW_SECONDS,
@@ -442,7 +450,9 @@ export function createApp(options = {}) {
   const datasetVersionRepository = createDatasetVersionRepository({
     clock,
     db,
-    maxDatasetStalenessHours: datasetRefreshEnv.maxDatasetStalenessHours
+    loadCurrentRelationshipSnapshot: () => playerRelationshipRepository.listRelationships(),
+    maxDatasetStalenessHours: datasetRefreshConfig.maxDatasetStalenessHours,
+    persistRelationshipSnapshots: datasetRefreshConfig.persistRelationshipSnapshotsInSqlite
   });
   const matchValidationBindingRepository = createMatchValidationBindingRepository();
   const refreshErrorMapper = createRefreshErrorMapper();
@@ -1239,7 +1249,7 @@ export function createApp(options = {}) {
     logger: console
   });
   const refreshRetryPolicy = createRefreshRetryPolicy({
-    maxFetchRetries: datasetRefreshEnv.maxFetchRetries
+    maxFetchRetries: datasetRefreshConfig.maxFetchRetries
   });
   const sourceFailureClassifier = createSourceFailureClassifier();
   const refreshFailureAlertService = createRefreshFailureAlertService({
@@ -1263,8 +1273,8 @@ export function createApp(options = {}) {
     refreshRunRepository
   });
   const datasetRefreshMetricsService = createDatasetRefreshMetricsService({
-    maxDatasetStalenessHours: datasetRefreshEnv.maxDatasetStalenessHours,
-    publicationTargetMinutes: datasetRefreshEnv.publicationTargetMinutes
+    maxDatasetStalenessHours: datasetRefreshConfig.maxDatasetStalenessHours,
+    publicationTargetMinutes: datasetRefreshConfig.publicationTargetMinutes
   });
   const datasetBindingService = createDatasetBindingService({
     clock,
@@ -1282,7 +1292,8 @@ export function createApp(options = {}) {
     refreshRunAuditService,
     sourceFailureClassifier,
     sourceIngestionClient,
-    sourceNormalizationService
+    sourceNormalizationService,
+    waitForActiveSnapshot: () => playerRelationshipRepository.waitForIdle()
   });
   const dailySnapshotPruningJob = createDailySnapshotPruningJob({
     snapshotPruningService,
@@ -2115,7 +2126,7 @@ export function createApp(options = {}) {
     }
   };
   app.locals.datasetRefreshContext = {
-    config: datasetRefreshEnv,
+    config: datasetRefreshConfig,
     jobs: {
       dailySnapshotPruningJob,
       scheduledDatasetRefreshJob
