@@ -3,11 +3,17 @@
 /**
  * Create the realtime join/resync controller.
  * @param {{
- *   realtimeMatchService: ReturnType<import('../../services/realtime/realtimeMatchService.js').createRealtimeMatchService>
+ *   realtimeMatchService: ReturnType<import('../../services/realtime/realtimeMatchService.js').createRealtimeMatchService>,
+ *   playerSubmissionValidationService?: ReturnType<import('../../services/playerSubmissionValidationService.js').createPlayerSubmissionValidationService>
  * }} options
  */
 export function createJoinMatchSessionController({
-  realtimeMatchService
+  realtimeMatchService,
+  playerSubmissionValidationService = {
+    getReconnectContext() {
+      return null;
+    }
+  }
 }) {
   return {
     join(request, response, next) {
@@ -20,7 +26,13 @@ export function createJoinMatchSessionController({
           resyncDelayMs:
             typeof request.body?.resyncDelayMs === 'number' ? request.body.resyncDelayMs : 0
         });
-        response.status(200).json(result);
+        response.status(200).json({
+          ...result,
+          invalidSubmissionContext: playerSubmissionValidationService.getReconnectContext({
+            matchId: request.params.matchId,
+            participantId: request.matchParticipant.participantId
+          })
+        });
       } catch (error) {
         next(error);
       }
@@ -35,7 +47,13 @@ export function createJoinMatchSessionController({
           resyncDelayMs:
             typeof request.body?.resyncDelayMs === 'number' ? request.body.resyncDelayMs : 0
         });
-        response.status(200).json(result);
+        response.status(200).json({
+          ...result,
+          invalidSubmissionContext: playerSubmissionValidationService.getReconnectContext({
+            matchId: request.params.matchId,
+            participantId: request.matchParticipant.participantId
+          })
+        });
       } catch (error) {
         next(error);
       }

@@ -9,6 +9,9 @@ import {
   createTurnValidationError,
   createUnavailableTurnResponse
 } from '../../api/errors/turnSubmissionErrors.js';
+import { selectGuidance } from '../../validation/uc44/guidance-policy.js';
+import { normalizePlayerSubmissionText } from '../../validation/uc44/normalization.js';
+import { aggregateValidationErrors } from '../../validation/uc44/reason-aggregation.js';
 
 function buildAcceptedEvent({
   canonicalPlayerId,
@@ -33,13 +36,25 @@ function buildAcceptedEvent({
   };
 }
 
-function buildRejectedEvent({ canonicalPlayerId, errors, participantId, submissionId, validationStatus }) {
+function buildRejectedEvent({
+  canonicalPlayerId,
+  participantId,
+  responseBody,
+  submissionId,
+  validationStatus
+}) {
   return {
     canonicalPlayerId,
-    errors,
+    dismissalTimerRestarted: responseBody.dismissalTimerRestarted ?? false,
+    errors: responseBody.errors,
+    messageAutoDismissSeconds: responseBody.messageAutoDismissSeconds ?? null,
+    messageGroupId: responseBody.messageGroupId ?? null,
     participantId,
+    replacedPriorMessageGroup: responseBody.replacedPriorMessageGroup ?? false,
+    replacedPriorMessageGroupId: responseBody.replacedPriorMessageGroupId ?? null,
     stateChanged: false,
     submissionId,
+    timerBehavior: responseBody.timerBehavior ?? 'running_unchanged',
     turnAdvanced: false,
     validationStatus
   };
@@ -56,12 +71,18 @@ function buildAmbiguousEvent({ disambiguation, participantId, submissionId }) {
   };
 }
 
-function buildUnavailableEvent({ participantId, retryContext, submissionId }) {
+function buildUnavailableEvent({ participantId, responseBody, submissionId }) {
   return {
+    dismissalTimerRestarted: responseBody.dismissalTimerRestarted ?? false,
+    messageAutoDismissSeconds: responseBody.messageAutoDismissSeconds ?? null,
+    messageGroupId: responseBody.messageGroupId ?? null,
     participantId,
-    retryContext,
+    replacedPriorMessageGroup: responseBody.replacedPriorMessageGroup ?? false,
+    replacedPriorMessageGroupId: responseBody.replacedPriorMessageGroupId ?? null,
+    retryContext: responseBody.retryContext,
     stateChanged: false,
     submissionId,
+    timerBehavior: responseBody.timerBehavior ?? 'running_unchanged',
     turnAdvanced: false,
     validationStatus: 'validation_unavailable'
   };
@@ -251,6 +272,7 @@ export function createConnectionValidationService({
       return null;
     }
   },
+  playerSubmissionValidationService,
   timeoutResolutionService = {
     resolveTimeout() {
       return null;
@@ -274,28 +296,53 @@ export function createConnectionValidationService({
   validationEvidenceService,
   validationLatencyMetricsService
 }) {
-  function createLegacyNoEvidenceBody({ canonicalPlayerId, submissionId }) {
-    const errors = [
-      createTurnValidationError({
-        canonicalPlayerId,
-        message: 'No qualifying NHL teammate overlap was found. Submit a different player name.',
-        nextStep: 'Submit a different player name.',
-        nextStepClass: TURN_NEXT_STEP_CLASS.CHOOSE_DIFFERENT_PLAYER,
-        reasonCategory: TURN_REASON_CATEGORY.INVALID_CONNECTION,
-        reasonCode: TURN_REASON_CODE.NO_QUALIFYING_TEAMMATE_OVERLAP
-      })
-    ];
+  const uc44ValidationService = playerSubmissionValidationService ?? {
+    buildRejectedResponse({ errors, status = 409, submissionId, validationStatus = 'rejected' }) {
+      const response = createRejectedTurnResponse({
+        errors,
+        status,
+        submissionId,
+        validationStatus
+      });
+      response.body.message = errors[0]?.message ?? null;
+      response.body.reasonCode = errors[0]?.reasonCode ?? null;
+      return response;
+    },
+    buildUnavailableResponse({ submissionId }) {
+      const response = createUnavailableTurnResponse({
+        retryContext: turnAvailabilityService.buildRetryContext(),
+        submissionId
+      });
+      response.body.message =
+        'NHL validation is temporarily unavailable. Match progress is unchanged and you can resubmit once service recovers.';
+      response.body.reasonCode = TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE;
+      return response;
+    },
+    clearParticipantContext() {
+      return null;
+    }
+  };
+
+  function resolveCurrentPlayerName(match) {
+    return (
+      playerIdentityResolutionService.getCanonicalPlayerDisplayName?.(match.currentPlayerId) ??
+      match.currentPlayerId
+    );
+  }
+
+  function resolveBlockingPolicy(match, canonicalPlayerId, participantId, submittedPlayerName) {
+    const policy = (match.blockedPlayerPolicies ?? []).find(
+      (candidate) =>
+        candidate.blockedCanonicalPlayerId === canonicalPlayerId &&
+        (!candidate.participantId || candidate.participantId === participantId)
+    );
+    if (!policy) {
+      return null;
+    }
 
     return {
-      canonicalPlayerId,
-      errors,
-      message: errors[0].message,
-      reasonCode: TURN_REASON_CODE.NO_QUALIFYING_TEAMMATE_OVERLAP,
-      stateChanged: false,
-      submissionId,
-      timerBehavior: 'running_unchanged',
-      turnAdvanced: false,
-      validationStatus: 'rejected_no_evidence'
+      blockedPlayerName: policy.blockedPlayerName ?? submittedPlayerName,
+      blockingOpponentDisplayName: policy.blockingOpponentDisplayName ?? 'the opponent'
     };
   }
 
@@ -382,67 +429,42 @@ export function createConnectionValidationService({
     return finalizedSubmission.response;
   }
 
-  function rejectNoEvidence({ canonicalPlayerId, matchId, participantId, receivedAt, submissionId }) {
+  function rejectInvalid({
+    canonicalPlayerId,
+    errors,
+    matchId,
+    participantId,
+    receivedAt,
+    submissionId,
+    validationStatus = 'rejected'
+  }) {
     const validatedAt = clock.now().toISOString();
-    const response = {
-      body: createLegacyNoEvidenceBody({
-        canonicalPlayerId,
-        submissionId
-      }),
-      status: 409
-    };
-    const eventPayload = buildRejectedEvent({
-      canonicalPlayerId,
-      errors: response.body.errors,
+    const response = uc44ValidationService.buildRejectedResponse({
+      errors,
+      matchId,
       participantId,
+      serverTimestamp: validatedAt,
       submissionId,
-      validationStatus: 'rejected'
+      validationStatus
     });
+
     validationLatencyMetricsService.recordOutcome({
-      outcome: 'rejected_no_evidence',
+      outcome: validationStatus === 'rejected_no_evidence' ? validationStatus : 'rejected',
       receivedAt,
       submissionId,
       validatedAt
     });
 
     return finalizeAndPublish({
-      eventPayload,
-      matchId,
-      outcome: 'rejected_no_evidence',
-      response,
-      submissionId
-    });
-  }
-
-  function rejectDuplicate({ canonicalPlayerId, duplicate, matchId, participantId, submissionId }) {
-    const errors = [
-      createTurnValidationError({
+      eventPayload: buildRejectedEvent({
         canonicalPlayerId,
-        message: 'That player already appears in the chain. Choose a different teammate.',
-        nextStep: 'Choose a different player who is not already in the chain.',
-        nextStepClass: TURN_NEXT_STEP_CLASS.CHOOSE_DIFFERENT_PLAYER,
-        priorChainEntryId: duplicate.priorChainEntryId,
-        priorOrderIndex: duplicate.priorOrderIndex,
-        reasonCategory: TURN_REASON_CATEGORY.DUPLICATE_SUBMISSION,
-        reasonCode: TURN_REASON_CODE.DUPLICATE_PLAYER_IN_CHAIN
-      })
-    ];
-    const response = createRejectedTurnResponse({
-      errors,
-      submissionId
-    });
-    const eventPayload = buildRejectedEvent({
-      canonicalPlayerId,
-      errors,
-      participantId,
-      submissionId,
-      validationStatus: 'rejected'
-    });
-
-    return finalizeAndPublish({
-      eventPayload,
+        participantId,
+        responseBody: response.body,
+        submissionId,
+        validationStatus: response.body.validationStatus
+      }),
       matchId,
-      outcome: 'rejected',
+      outcome: validationStatus,
       response,
       submissionId
     });
@@ -452,18 +474,15 @@ export function createConnectionValidationService({
     const occurredAt = clock.now().toISOString();
     turnAvailabilityService.markUnavailable(matchId, occurredAt);
 
-    const retryContext = turnAvailabilityService.buildRetryContext();
-    const response = createUnavailableTurnResponse({
-      retryContext,
+    const response = uc44ValidationService.buildUnavailableResponse({
+      matchId,
+      participantId,
+      serverTimestamp: occurredAt,
       submissionId
     });
-    response.body.message =
-      'NHL validation is temporarily unavailable. Match progress is unchanged and you can resubmit once service recovers.';
-    response.body.reasonCode = TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE;
-
     const eventPayload = buildUnavailableEvent({
       participantId,
-      retryContext,
+      responseBody: response.body,
       submissionId
     });
 
@@ -471,37 +490,6 @@ export function createConnectionValidationService({
       eventPayload,
       matchId,
       outcome: 'validation_unavailable',
-      response,
-      submissionId
-    });
-  }
-
-  function rejectUnsupportedLeague({ canonicalPlayerId, matchId, participantId, submissionId }) {
-    const errors = [
-      createTurnValidationError({
-        canonicalPlayerId,
-        message: 'That relationship exists only outside the supported NHL validation scope.',
-        nextStep: 'Submit a different player whose overlap is in the supported NHL dataset.',
-        nextStepClass: TURN_NEXT_STEP_CLASS.CHOOSE_DIFFERENT_PLAYER,
-        reasonCategory: TURN_REASON_CATEGORY.INVALID_CONNECTION,
-        reasonCode: TURN_REASON_CODE.UNSUPPORTED_LEAGUE
-      })
-    ];
-    const response = createRejectedTurnResponse({
-      errors,
-      submissionId
-    });
-
-    return finalizeAndPublish({
-      eventPayload: buildRejectedEvent({
-        canonicalPlayerId,
-        errors,
-        participantId,
-        submissionId,
-        validationStatus: 'rejected'
-      }),
-      matchId,
-      outcome: 'rejected',
       response,
       submissionId
     });
@@ -640,6 +628,10 @@ export function createConnectionValidationService({
       });
     }
     turnAvailabilityService.clearUnavailable(matchId, validatedAt);
+    uc44ValidationService.clearParticipantContext({
+      matchId,
+      participantId
+    });
     validationLatencyMetricsService.recordOutcome({
       outcome: 'accepted',
       receivedAt,
@@ -677,21 +669,13 @@ export function createConnectionValidationService({
     participantId,
     receivedAt,
     submissionId,
+    submittedPlayerName,
     turnId
   }) {
     const duplicate = turnDuplicateService.findDuplicate({
       canonicalPlayerId,
       chainPlayerIds: match.chainPlayerIds
     });
-    if (duplicate) {
-      return rejectDuplicate({
-        canonicalPlayerId,
-        duplicate,
-        matchId,
-        participantId,
-        submissionId
-      });
-    }
 
     try {
       const lookupResult = teammateValidationService.findTeammateEvidence({
@@ -699,18 +683,26 @@ export function createConnectionValidationService({
         submittedCanonicalPlayerId: canonicalPlayerId
       });
 
-      if (lookupResult.qualifyingCandidates.length === 0) {
-        if ((lookupResult.unsupportedLeagueCandidates ?? []).length > 0) {
-          return rejectUnsupportedLeague({
-            canonicalPlayerId,
-            matchId,
-            participantId,
-            submissionId
-          });
-        }
+      const invalidConnection = lookupResult.qualifyingCandidates.length === 0;
+      const powerupBlock = resolveBlockingPolicy(
+        match,
+        canonicalPlayerId,
+        participantId,
+        submittedPlayerName
+      );
 
-        return rejectNoEvidence({
+      if (invalidConnection || duplicate || powerupBlock) {
+        return rejectInvalid({
           canonicalPlayerId,
+          errors: aggregateValidationErrors({
+            canonicalPlayerId,
+            currentPlayerName: resolveCurrentPlayerName(match),
+            duplicate,
+            invalidConnection,
+            powerupBlock,
+            submittedPlayerName,
+            unsupportedLeague: (lookupResult.unsupportedLeagueCandidates ?? []).length > 0
+          }),
           matchId,
           participantId,
           receivedAt,
@@ -726,6 +718,7 @@ export function createConnectionValidationService({
         participantId,
         receivedAt,
         submissionId,
+        submittedPlayerName,
         turnId
       });
     } catch (error) {
@@ -773,6 +766,7 @@ export function createConnectionValidationService({
           participantId,
           receivedAt,
           submissionId,
+          submittedPlayerName: submittedPlayerText,
           turnId
         });
       }
@@ -814,12 +808,28 @@ export function createConnectionValidationService({
     }
 
     if (resolutionResult.resolutionStatus === 'not_found') {
-      return rejectNoEvidence({
+      const guidance = selectGuidance({
+        normalization: normalizePlayerSubmissionText(submittedPlayerText),
+        reasonCategory: TURN_REASON_CATEGORY.PLAYER_NOT_FOUND
+      });
+
+      return rejectInvalid({
         canonicalPlayerId: null,
+        errors: [
+          createTurnValidationError({
+            canonicalPlayerId: null,
+            message: `Player not found: ${submittedPlayerText}. ${guidance.nextStep}`,
+            nextStep: guidance.nextStep,
+            nextStepClass: guidance.nextStepClass,
+            reasonCategory: TURN_REASON_CATEGORY.PLAYER_NOT_FOUND,
+            reasonCode: TURN_REASON_CODE.PLAYER_NOT_RECOGNIZED
+          })
+        ],
         matchId,
         participantId,
         receivedAt,
-        submissionId
+        submissionId,
+        validationStatus: 'rejected_no_evidence'
       });
     }
 
@@ -830,6 +840,7 @@ export function createConnectionValidationService({
       participantId,
       receivedAt,
       submissionId,
+      submittedPlayerName: submittedPlayerText,
       turnId
     });
   }
@@ -914,7 +925,8 @@ export function createConnectionValidationService({
       });
 
       if (!selectedCandidate) {
-        const response = createRejectedTurnResponse({
+        return rejectInvalid({
+          canonicalPlayerId: null,
           errors: [
             createTurnValidationError({
               message: 'Select one disambiguation candidate before continuing validation.',
@@ -924,21 +936,9 @@ export function createConnectionValidationService({
               reasonCode: TURN_REASON_CODE.AMBIGUOUS_PLAYER_NAME
             })
           ],
-          submissionId,
-          status: 422
-        });
-
-        return finalizeAndPublish({
-          eventPayload: buildRejectedEvent({
-            canonicalPlayerId: null,
-            errors: response.body.errors,
-            participantId,
-            submissionId,
-            validationStatus: 'rejected'
-          }),
           matchId,
-          outcome: 'rejected',
-          response,
+          participantId,
+          receivedAt: existingSubmission.receivedAt,
           submissionId
         });
       }
@@ -950,6 +950,7 @@ export function createConnectionValidationService({
         participantId,
         receivedAt: existingSubmission.receivedAt,
         submissionId,
+        submittedPlayerName: existingSubmission.submittedPlayerText,
         turnId: existingSubmission.turnId
       });
     },
@@ -1025,23 +1026,12 @@ export function createConnectionValidationService({
       }
 
       if (!inputValidation.isValid) {
-        const response = createRejectedTurnResponse({
+        return rejectInvalid({
+          canonicalPlayerId: null,
           errors: [inputValidation.error],
-          submissionId,
-          status: 422
-        });
-
-        return finalizeAndPublish({
-          eventPayload: buildRejectedEvent({
-            canonicalPlayerId: null,
-            errors: response.body.errors,
-            participantId,
-            submissionId,
-            validationStatus: 'rejected'
-          }),
           matchId,
-          outcome: 'rejected',
-          response,
+          participantId,
+          receivedAt,
           submissionId
         });
       }

@@ -225,6 +225,15 @@ export function createPlayerIdentityResolutionService({
   }
 
   return {
+    getCanonicalPlayerDisplayName(canonicalPlayerId) {
+      const normalizedCanonicalPlayerId = normalizeOptionalString(canonicalPlayerId);
+      if (!normalizedCanonicalPlayerId) {
+        return null;
+      }
+
+      const { playersByCanonicalId } = readIdentityIndex();
+      return normalizeOptionalString(playersByCanonicalId.get(normalizedCanonicalPlayerId)?.displayName);
+    },
     normalizePlayerSearchText,
     resolveSelectedCanonicalPlayer({
       occurredAt,

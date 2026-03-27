@@ -44,9 +44,13 @@ function canTransitionSubmissionOutcome(previousOutcome, nextOutcome) {
   }
 
   if (previousOutcome === 'blocked_ambiguous_identity') {
-    return ['accepted', 'rejected', 'rejected_no_evidence', 'validation_unavailable'].includes(
-      nextOutcome
-    );
+    return [
+      'accepted',
+      'canceled',
+      'rejected',
+      'rejected_no_evidence',
+      'validation_unavailable'
+    ].includes(nextOutcome);
   }
 
   return false;
@@ -238,6 +242,7 @@ export function createMatchRuntimeService({
         matchInput.activeTurnParticipantId ?? participants[0].participantId;
       const match = {
         activeTurnParticipantId,
+        blockedPlayerPolicies: [...(matchInput.blockedPlayerPolicies ?? [])],
         chainPlayerIds: [...(matchInput.chainPlayerIds ?? [matchInput.currentPlayerId])],
         createdAt:
           typeof matchInput.createdAt === 'string' && matchInput.createdAt.trim().length > 0
@@ -326,6 +331,11 @@ export function createMatchRuntimeService({
     setMatchStatus(matchId, status) {
       const match = assertMatch(matchId);
       match.status = status;
+      return cloneMatch(match);
+    },
+    setBlockedPlayerPolicies(matchId, blockedPlayerPolicies) {
+      const match = assertMatch(matchId);
+      match.blockedPlayerPolicies = [...(blockedPlayerPolicies ?? [])];
       return cloneMatch(match);
     },
     setSpectatorChainVisibility(matchId, spectatorChainVisibility) {

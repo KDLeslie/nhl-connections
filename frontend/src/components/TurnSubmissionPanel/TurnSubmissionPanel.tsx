@@ -28,11 +28,25 @@ import { getMatchTimeoutResult, resolveMatchTimeout } from '../../services/timeo
 import type { TimeoutResultViewState } from '../../services/timeout/timeoutViewState';
 import type { TurnIndicatorState } from '../../types/turnIndicator';
 import {
-  resolveTurnSubmissionAmbiguity,
-  submitTurnSubmission,
   type TurnSubmissionResult
 } from '../../services/turnSubmission';
 import { type TurnStateRealtimeEvent } from '../../services/turnStateEvents';
+import { SubmissionErrorGroup } from '../../features/uc44/components/SubmissionErrorGroup/SubmissionErrorGroup';
+import { ValidationRetryStatus } from '../../features/uc44/components/ValidationRetryStatus/ValidationRetryStatus';
+import { UC44_RETRY_POLL_MS } from '../../features/uc44/constants';
+import {
+  cancelSubmission as cancelSubmissionRequest,
+  getSubmissionRetryStatus,
+  resolveSubmissionAmbiguity,
+  submitSubmission
+} from '../../features/uc44/services/submissionApi';
+import {
+  applySubmissionResult,
+  clearSubmissionFeedback,
+  createInitialSubmissionFeedbackState,
+  dismissExpiredSubmissionFeedback,
+  updateSubmissionRetryStatus
+} from '../../features/uc44/state/submissionFeedbackSlice';
 
 export interface TurnSubmissionPanelProps {
   enableTimeoutEndgameFeedback?: boolean;
@@ -293,6 +307,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const [turnId, setTurnId] = useState(initialTurnId);
   const [turnState, setTurnState] = useState<MatchTurnState | null>(null);
   const [result, setResult] = useState<TurnSubmissionResult | null>(null);
+  const [feedbackState, setFeedbackState] = useState(createInitialSubmissionFeedbackState);
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchResults, setSearchResults] = useState<MatchPlayerSearchCandidate[]>([]);
@@ -920,6 +935,68 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   }, [isSubmitting, matchId, readOnly, result?.kind, sessionContext, submissionText]);
 
   useEffect(() => {
+    if (!feedbackState.activeErrorGroup) {
+      return;
+    }
+
+    const timeoutDelay = Math.max(feedbackState.activeErrorGroup.dismissAtMs - Date.now(), 0);
+    const timeoutId = window.setTimeout(() => {
+      setFeedbackState((current) => dismissExpiredSubmissionFeedback(current, Date.now()));
+      setResult((current) => (current?.kind === 'rejected' ? null : current));
+    }, timeoutDelay);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [feedbackState.activeErrorGroup]);
+
+  useEffect(() => {
+    const activeRetryStatus = feedbackState.retryStatus;
+    const activeSessionContext = sessionContext;
+    const unavailableResult = result?.kind === 'validation_unavailable' ? result : null;
+
+    if (!activeRetryStatus || !activeSessionContext || readOnly || !unavailableResult) {
+      return;
+    }
+
+    const retryStatus = activeRetryStatus;
+    const currentSessionContext: MatchSessionContext = activeSessionContext;
+    const validationUnavailableResult: Extract<
+      TurnSubmissionResult,
+      { kind: 'validation_unavailable' }
+    > = unavailableResult;
+
+    let cancelled = false;
+
+    async function pollRetryStatus() {
+      try {
+        const nextRetryStatus = await getSubmissionRetryStatus(
+          matchId,
+          retryStatus.submissionId ?? validationUnavailableResult.submissionId,
+          currentSessionContext
+        );
+        if (!cancelled) {
+          setFeedbackState((current) => updateSubmissionRetryStatus(current, nextRetryStatus));
+        }
+      } catch {
+        if (!cancelled) {
+          setFeedbackState((current) => current);
+        }
+      }
+    }
+
+    void pollRetryStatus();
+    const intervalId = window.setInterval(() => {
+      void pollRetryStatus();
+    }, UC44_RETRY_POLL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [feedbackState.retryStatus, matchId, readOnly, result, sessionContext]);
+
+  useEffect(() => {
     function handleDocumentInteraction(event: MouseEvent | KeyboardEvent) {
       if (event instanceof KeyboardEvent && event.key === 'Escape') {
         setSearchResults([]);
@@ -982,6 +1059,10 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       return requestErrorMessage;
     }
 
+    if (feedbackState.activeErrorGroup) {
+      return feedbackState.activeErrorGroup.errors[0]?.message ?? TURN_STATUS_COPY.rejected;
+    }
+
     if (!result) {
       if (readOnly) {
         return readOnlyMessage;
@@ -995,7 +1076,15 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
 
     return TURN_STATUS_COPY[result.validationStatus] ?? TURN_STATUS_COPY.rejected;
-  }, [isResolvingTimeout, readOnly, readOnlyMessage, requestErrorMessage, result, timeoutResult]);
+  }, [
+    feedbackState.activeErrorGroup,
+    isResolvingTimeout,
+    readOnly,
+    readOnlyMessage,
+    requestErrorMessage,
+    result,
+    timeoutResult
+  ]);
 
   const priorOccurrenceMessage = useMemo(() => {
     if (!result || result.kind !== 'rejected') {
@@ -1129,7 +1218,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       resolveCanonicalCandidateIdFromText(normalizedSubmissionText);
 
     try {
-      const nextResult = await submitTurnSubmission(
+      const nextResult = await submitSubmission(
         matchId,
         {
           submissionId: nextSubmissionId,
@@ -1146,10 +1235,12 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
       setSubmissionId(nextResult.kind === 'ambiguous' ? nextSubmissionId : null);
       setResult(nextResult);
+      setFeedbackState((current) => applySubmissionResult(current, nextResult));
 
       if (nextResult.kind === 'accepted') {
         setSubmissionText('');
         setSearchResults([]);
+        setFeedbackState(clearSubmissionFeedback());
         await refreshAfterSuccessfulStateChange();
         setChainRefreshToken((current) => current + 1);
       }
@@ -1183,7 +1274,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     setRequestErrorMessage(null);
 
     try {
-      const nextResult = await resolveTurnSubmissionAmbiguity(
+      const nextResult = await resolveSubmissionAmbiguity(
         matchId,
         activeSubmissionId,
         {
@@ -1194,10 +1285,12 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
       setSubmissionId(null);
       setResult(nextResult);
+      setFeedbackState((current) => applySubmissionResult(current, nextResult));
 
       if (nextResult.kind === 'accepted') {
         setSubmissionText('');
         setSearchResults([]);
+        setFeedbackState(clearSubmissionFeedback());
         await refreshAfterSuccessfulStateChange();
         setChainRefreshToken((current) => current + 1);
       }
@@ -1343,6 +1436,31 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     } finally {
       setIsRequestingRematch(false);
     }
+  }
+
+  async function handleCancelSubmission() {
+    if (readOnly) {
+      return;
+    }
+
+    setRequestErrorMessage(null);
+
+    if (submissionId && result?.kind === 'ambiguous' && sessionContext) {
+      try {
+        await cancelSubmissionRequest(matchId, submissionId, sessionContext);
+      } catch (error) {
+        setRequestErrorMessage(
+          error instanceof Error ? error.message : 'Submission cancel failed unexpectedly.'
+        );
+        return;
+      }
+    }
+
+    setSubmissionId(null);
+    setSubmissionText('');
+    setSearchResults([]);
+    setResult(null);
+    setFeedbackState(clearSubmissionFeedback());
   }
 
   return (
@@ -1513,6 +1631,33 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
           <p data-testid="turn-submission-status">{statusMessage}</p>
           {priorOccurrenceMessage ? (
             <p data-testid="turn-submission-prior-occurrence">{priorOccurrenceMessage}</p>
+          ) : null}
+          {feedbackState.activeErrorGroup ? (
+            <SubmissionErrorGroup group={feedbackState.activeErrorGroup} />
+          ) : null}
+          {feedbackState.retryStatus ? (
+            <ValidationRetryStatus
+              onRetryNow={() => {
+                void handleSubmit({
+                  submittedPlayerText: submissionText
+                });
+              }}
+              retryStatus={feedbackState.retryStatus}
+            />
+          ) : null}
+          {!readOnly &&
+          (submissionText.trim().length > 0 ||
+            result?.kind === 'ambiguous' ||
+            feedbackState.retryStatus !== null) ? (
+            <button
+              disabled={isSubmitting}
+              onClick={() => {
+                void handleCancelSubmission();
+              }}
+              type="button"
+            >
+              Cancel
+            </button>
           ) : null}
 
           {!readOnly && result?.kind === 'ambiguous' && submissionId ? (

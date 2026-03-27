@@ -28,6 +28,8 @@ import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.j
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireSession } from './middleware/requireSession.js';
 import { createRequireRole } from './middleware/requireRole.js';
+import { createUc44SignalAccessGuard } from './middleware/uc44SignalAccessGuard.js';
+import { createUc44SubmissionAuthGuard } from './middleware/uc44SubmissionAuthGuard.js';
 import { createMatchRouter } from './matches/routes.js';
 import { createJoinMatchController } from './controllers/joinMatchController.js';
 import { createMatchPlayerSearchController } from './controllers/matchPlayerSearchController.js';
@@ -36,6 +38,9 @@ import { createSpectatorTurnStateController } from './controllers/spectatorTurnS
 import { createTurnDisambiguateController } from './controllers/turnDisambiguateController.js';
 import { createTurnGuessesController } from './controllers/turnGuessesController.js';
 import { createTurnSubmissionController } from './controllers/turnSubmissionController.js';
+import { createOperationalSignalsController } from './operationalSignalsController.js';
+import { createSubmissionCancelController } from './submissionCancelController.js';
+import { createSubmissionRetryController } from './submissionRetryController.js';
 import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
 import { createConnectionExplanationSupportingRecordsApi } from './connectionExplanationSupportingRecordsApi.js';
 import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
@@ -192,6 +197,8 @@ import {
   createLobbyChatSocket
 } from '../realtime/lobby/index.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
+import { createOperationalSignalsService } from '../services/operationalSignalsService.js';
+import { createPlayerSubmissionValidationService } from '../services/playerSubmissionValidationService.js';
 import { createChainEventMapper } from '../services/chain/chainEventMapper.js';
 import { createChainRealtimeService } from '../services/chain/chainRealtimeService.js';
 import { createChainResyncService } from '../services/chain/chainResyncService.js';
@@ -1386,6 +1393,13 @@ export function createApp(options = {}) {
     alertThresholdSeconds: turnSubmissionEnv.validationUnavailableAlertSeconds,
     logger: turnSubmissionLogger
   });
+  const submissionOperationalSignalsService = createOperationalSignalsService();
+  const playerSubmissionValidationService = createPlayerSubmissionValidationService({
+    clock,
+    matchRuntimeService,
+    operationalSignalsService: submissionOperationalSignalsService,
+    turnAvailabilityService
+  });
   const validationLatencyMetricsService = createValidationLatencyMetricsService();
   const matchTurnStateService = createMatchTurnStateService({
     clock,
@@ -1451,6 +1465,7 @@ export function createApp(options = {}) {
     matchRuntimeService,
     nhlEvidenceLookupService,
     observabilityLogger: turnSubmissionLogger,
+    playerSubmissionValidationService,
     playerIdentityResolutionService,
     spectatorChainUpdatePublisher,
     submissionRateLimitService: validationSubmissionRateLimitService,
@@ -1495,6 +1510,14 @@ export function createApp(options = {}) {
     matchRuntimeService,
     spectatorInputGuard
   });
+  const uc44SubmissionAuthGuard = createUc44SubmissionAuthGuard({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchRuntimeService
+  });
+  const uc44SignalAccessGuard = createUc44SignalAccessGuard({
+    matchRuntimeService
+  });
   const timeoutAuthz = createTimeoutAuthz({
     authenticatedSessionModel,
     guestSessionModel,
@@ -1525,6 +1548,15 @@ export function createApp(options = {}) {
   const turnDisambiguateController = createTurnDisambiguateController({
     connectionValidationService
   });
+  const submissionRetryController = createSubmissionRetryController({
+    playerSubmissionValidationService
+  });
+  const submissionCancelController = createSubmissionCancelController({
+    playerSubmissionValidationService
+  });
+  const operationalSignalsController = createOperationalSignalsController({
+    playerSubmissionValidationService
+  });
   const evidenceReferenceController = createEvidenceReferenceController({
     connectionValidationService
   });
@@ -1544,6 +1576,7 @@ export function createApp(options = {}) {
     matchTurnStateService
   });
   const joinMatchSessionController = createJoinMatchSessionController({
+    playerSubmissionValidationService,
     realtimeMatchService
   });
   const postMatchActionController = createPostMatchActionController({
@@ -1719,17 +1752,22 @@ export function createApp(options = {}) {
     postMatchActionController,
     matchSubmissionAuthGuard,
     matchTurnStateController,
+    operationalSignalsController,
     spectatorAccessGuard,
     spectatorChainEvidenceController,
     spectatorChainHttpController,
     spectatorTurnStateController,
+    submissionCancelController,
+    submissionRetryController,
     timeoutAuthz,
     timeoutRealtimeService,
     timeoutResolutionService,
     timerResyncService,
     turnGuessesController,
     turnDisambiguateController,
-    turnSubmissionController
+    turnSubmissionController,
+    uc44SignalAccessGuard,
+    uc44SubmissionAuthGuard
   }));
   app.use('/api/players', createRegistrationRouter({
     clock,
@@ -2136,6 +2174,7 @@ export function createApp(options = {}) {
       matchRuntimeService,
       matchSubmissionAuthGuard,
       nhlEvidenceLookupService,
+      playerSubmissionValidationService,
       playerIdentityResolutionService,
       rateLimitService,
       validationSubmissionRateLimitService,
@@ -2148,6 +2187,7 @@ export function createApp(options = {}) {
       spectatorChainRetryPolicy,
       spectatorChainSnapshotService,
       spectatorChainUpdatePublisher,
+      submissionOperationalSignalsService,
       teammateValidationService,
       timeoutAuthz,
       timeoutRealtimeService,
@@ -2158,6 +2198,8 @@ export function createApp(options = {}) {
       turnGuessService,
       turnInputService,
       turnTimerService,
+      uc44SignalAccessGuard,
+      uc44SubmissionAuthGuard,
       validationEvidenceService,
       validationFeedbackService,
       validationLatencyMetricsService

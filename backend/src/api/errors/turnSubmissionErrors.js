@@ -3,6 +3,7 @@
 export const TURN_REASON_CATEGORY = Object.freeze({
   DUPLICATE_SUBMISSION: 'duplicate_submission',
   INVALID_CONNECTION: 'invalid_connection',
+  POWERUP_BLOCKED: 'powerup_blocked',
   PLAYER_NOT_FOUND: 'player_not_found',
   RULE_VIOLATION: 'rule_violation'
 });
@@ -13,6 +14,8 @@ export const TURN_REASON_CODE = Object.freeze({
   INVALID_SUBMITTED_PLAYER_TEXT: 'invalid_submitted_player_text',
   NO_QUALIFYING_TEAMMATE_OVERLAP: 'no_qualifying_teammate_overlap',
   NHL_VALIDATION_TEMPORARILY_UNAVAILABLE: 'nhl_validation_temporarily_unavailable',
+  PLAYER_BLOCKED_BY_OPPONENT: 'player_blocked_by_opponent',
+  PLAYER_NOT_RECOGNIZED: 'player_not_recognized',
   RATE_LIMITED: 'rate_limited',
   UNSUPPORTED_LEAGUE: 'unsupported_league'
 });
@@ -33,6 +36,7 @@ export const TURN_NEXT_STEP_CLASS = Object.freeze({
  *   nextStep: string,
  *   nextStepClass: string,
  *   blockedPlayerName?: string,
+ *   blockingOpponentDisplayName?: string,
  *   canonicalPlayerId?: string | null,
  *   priorChainEntryId?: string,
  *   priorOrderIndex?: number
@@ -43,6 +47,11 @@ export function createTurnValidationError(input) {
     ...(input.blockedPlayerName
       ? {
           blockedPlayerName: input.blockedPlayerName
+        }
+      : {}),
+    ...(input.blockingOpponentDisplayName
+      ? {
+          blockingOpponentDisplayName: input.blockingOpponentDisplayName
         }
       : {}),
     ...(typeof input.canonicalPlayerId === 'string' || input.canonicalPlayerId === null

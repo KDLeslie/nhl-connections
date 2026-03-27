@@ -899,6 +899,60 @@ export async function postMatchSubmissionResolveAmbiguity(
 }
 
 /**
+ * Fetch the UC-44 retry status for a submission-scoped unavailable flow.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchSubmissionRetryStatus(baseUrl, matchId, submissionId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/retry-status`
+  });
+}
+
+/**
+ * Cancel one active submission-scoped UC-44 flow.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchSubmissionCancel(baseUrl, matchId, submissionId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/cancel`
+  });
+}
+
+/**
+ * Fetch UC-44 submission-level operational signals.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchSubmissionOperationalSignals(
+  baseUrl,
+  matchId,
+  submissionId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/operational-signals`
+  });
+}
+
+/**
  * Fetch the presentation-ready turn state for an authorized match participant.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

@@ -1,0 +1,49 @@
+{
+  "rejected": {
+    "dismissalTimerRestarted": true,
+    "errors": [
+      {
+        "message": "Player not found: Conor McDvid. Check the spelling of the player name and submit again.",
+        "nextStep": "Check the spelling of the player name and submit again.",
+        "nextStepClass": "correct_input",
+        "reasonCategory": "player_not_found",
+        "reasonCode": "player_not_recognized"
+      }
+    ],
+    "messageAutoDismissSeconds": 3,
+    "messageGroupId": "group-1",
+    "replacedPriorMessageGroup": false,
+    "replacedPriorMessageGroupId": null,
+    "stateChanged": false,
+    "submissionId": "submission-1",
+    "timerBehavior": "running_unchanged",
+    "turnAdvanced": false,
+    "validationStatus": "rejected_no_evidence"
+  },
+  "signal": {
+    "signals": [
+      {
+        "recordedAt": "2026-03-27T18:00:00.000Z",
+        "signalType": "rejected_reason_category",
+        "signalValue": "player_not_found"
+      }
+    ],
+    "submissionId": "submission-1"
+  },
+  "unavailable": {
+    "retryContext": {
+      "autoRetryWindowSeconds": 30,
+      "boundaryInclusiveMs": 30000,
+      "manualRetryRequired": false,
+      "manualRetryStartsWhenElapsedMsGt": 30000,
+      "reasonCode": "validation_unavailable",
+      "retryMode": "auto_retry_then_manual",
+      "stateExpectation": "match_progress_unchanged"
+    },
+    "stateChanged": false,
+    "submissionId": "submission-2",
+    "timerBehavior": "running_unchanged",
+    "turnAdvanced": false,
+    "validationStatus": "validation_unavailable"
+  }
+}
