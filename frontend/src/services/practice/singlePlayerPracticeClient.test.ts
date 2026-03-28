@@ -1,0 +1,752 @@
+/* Purpose: Verify UC-30 single-player practice client mappings across success, rejection, access, and error branches. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  exitSinglePlayerPractice,
+  getSinglePlayerPracticeState,
+  searchSinglePlayerPracticePlayers,
+  startSinglePlayerPractice,
+  submitSinglePlayerConnection
+} from './singlePlayerPracticeClient';
+
+describe('singlePlayerPracticeClient', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('maps start responses for success, generation failures, timeouts, and access denial', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            chain: [
+              {
+                displayName: 'Start Skater',
+                playerId: 'player-start'
+              }
+            ],
+            currentPlayer: {
+              displayName: 'Start Skater',
+              playerId: 'player-start'
+            },
+            endPlayer: {
+              displayName: 'Finish Skater',
+              playerId: 'player-finish'
+            },
+            practiceAttemptId: 'practice-1',
+            shortestPathLengthRevealed: false,
+            startPlayer: {
+              displayName: 'Start Skater',
+              playerId: 'player-start'
+            },
+            status: 'active',
+            stepCount: 0
+          }),
+          {
+            status: 201
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            automaticAttempts: 3,
+            message: 'Playable challenge unavailable.',
+            retryAction: 'manual_try_again',
+            status: 'challenge_generation_failed'
+          }),
+          {
+            status: 503
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            automaticAttempts: 1,
+            message: 'Challenge generation timed out.',
+            retryAction: 'manual_try_again',
+            status: 'challenge_generation_timeout',
+            timeoutMs: 15000
+          }),
+          {
+            status: 504
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_session_invalid',
+            message: 'Start a new guest session.'
+          }),
+          {
+            status: 401
+          }
+        )
+      );
+
+    await expect(
+      startSinglePlayerPractice({
+        guestSessionId: 'guest-1',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      attemptState: {
+        practiceAttemptId: 'practice-1',
+        stepCount: 0
+      },
+      kind: 'started'
+    });
+
+    await expect(
+      startSinglePlayerPractice({
+        guestSessionId: 'guest-1',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      automaticAttempts: 3,
+      kind: 'generation_failed'
+    });
+
+    await expect(
+      startSinglePlayerPractice({
+        playerType: 'registered_user',
+        sessionId: 'session-1'
+      })
+    ).resolves.toMatchObject({
+      kind: 'generation_timeout',
+      timeoutMs: 15000
+    });
+
+    await expect(
+      startSinglePlayerPractice({
+        guestSessionId: 'guest-1',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      kind: 'access_denied',
+      recoveryAction: 'start_new_guest_session'
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/practice/single-player/start',
+      expect.objectContaining({
+        headers: {
+          'content-type': 'application/json',
+          'x-guest-session-id': 'guest-1',
+          'x-player-role': 'guest_user'
+        },
+        method: 'POST'
+      })
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/practice/single-player/start',
+      expect.objectContaining({
+        headers: {
+          'content-type': 'application/json',
+          'x-session-id': 'session-1'
+        },
+        method: 'POST'
+      })
+    );
+  });
+
+  it('maps state loading, submissions, and exit responses across all documented result branches', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            chain: [
+              {
+                displayName: 'Start Skater',
+                playerId: 'player-start'
+              }
+            ],
+            completionResult: null,
+            currentPlayer: {
+              displayName: 'Start Skater',
+              playerId: 'player-start'
+            },
+            endPlayer: {
+              displayName: 'Finish Skater',
+              playerId: 'player-finish'
+            },
+            practiceAttemptId: 'practice-restore',
+            startPlayer: {
+              displayName: 'Start Skater',
+              playerId: 'player-start'
+            },
+            status: 'active',
+            stepCount: 0
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_not_found',
+            message: 'Missing attempt.'
+          }),
+          {
+            status: 404
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_forbidden',
+            message: 'Sign in again.'
+          }),
+          {
+            status: 403
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            attemptStatus: 'active',
+            chain: [
+              {
+                displayName: 'Start Skater',
+                playerId: 'player-start'
+              },
+              {
+                displayName: 'Mid Skater',
+                playerId: 'player-mid'
+              }
+            ],
+            currentPlayer: {
+              displayName: 'Mid Skater',
+              playerId: 'player-mid'
+            },
+            stepCount: 1,
+            submissionOutcome: 'accepted'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'That player is not recognized.',
+            nextStep: 'submit_recognized_player',
+            progressUnchanged: true,
+            reasonCategory: 'invalid_player',
+            stateChanged: false,
+            submissionOutcome: 'rejected_invalid_player'
+          }),
+          {
+            status: 400
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            completionResult: {
+              completedAt: '2026-03-27T12:05:00.000Z',
+              shortestPathLength: 2,
+              stepCount: 2
+            },
+            errorCode: 'practice_attempt_not_active',
+            message: 'Attempt already completed.',
+            status: 'completed'
+          }),
+          {
+            status: 409
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_not_found',
+            message: 'Missing attempt.'
+          }),
+          {
+            status: 404
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_forbidden',
+            message: 'Session expired.'
+          }),
+          {
+            status: 401
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            completionShown: false,
+            practiceAttemptId: 'practice-restore',
+            status: 'abandoned'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_not_found',
+            message: 'Missing attempt.'
+          }),
+          {
+            status: 404
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_session_invalid',
+            message: 'Start a new guest session.'
+          }),
+          {
+            status: 403
+          }
+        )
+      );
+
+    await expect(
+      getSinglePlayerPracticeState('practice-restore', {
+        guestSessionId: 'guest-2',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      attemptState: {
+        practiceAttemptId: 'practice-restore',
+        status: 'active'
+      },
+      kind: 'loaded'
+    });
+
+    await expect(
+      getSinglePlayerPracticeState('practice-missing', {
+        guestSessionId: 'guest-2',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      kind: 'not_found'
+    });
+
+    await expect(
+      getSinglePlayerPracticeState('practice-denied', {
+        playerType: 'registered_user',
+        sessionId: 'session-2'
+      })
+    ).resolves.toMatchObject({
+      kind: 'access_denied',
+      recoveryAction: 'relogin'
+    });
+
+    await expect(
+      submitSinglePlayerConnection({
+        practiceAttemptId: 'practice-restore',
+        sessionContext: {
+          guestSessionId: 'guest-2',
+          playerType: 'guest_user'
+        },
+        submittedPlayerText: 'Mid Skater'
+      })
+    ).resolves.toMatchObject({
+      attemptStatus: 'active',
+      kind: 'accepted',
+      stepCount: 1
+    });
+
+    await expect(
+      submitSinglePlayerConnection({
+        practiceAttemptId: 'practice-restore',
+        sessionContext: {
+          guestSessionId: 'guest-2',
+          playerType: 'guest_user'
+        },
+        submittedPlayerText: 'Unknown'
+      })
+    ).resolves.toMatchObject({
+      kind: 'rejected',
+      reasonCategory: 'invalid_player'
+    });
+
+    await expect(
+      submitSinglePlayerConnection({
+        practiceAttemptId: 'practice-restore',
+        sessionContext: {
+          guestSessionId: 'guest-2',
+          playerType: 'guest_user'
+        },
+        submittedPlayerText: 'Finish Skater'
+      })
+    ).resolves.toMatchObject({
+      kind: 'attempt_not_active',
+      status: 'completed'
+    });
+
+    await expect(
+      submitSinglePlayerConnection({
+        practiceAttemptId: 'practice-missing',
+        sessionContext: {
+          guestSessionId: 'guest-2',
+          playerType: 'guest_user'
+        },
+        submittedPlayerText: 'Finish Skater'
+      })
+    ).resolves.toMatchObject({
+      kind: 'not_found'
+    });
+
+    await expect(
+      submitSinglePlayerConnection({
+        practiceAttemptId: 'practice-denied',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-2'
+        },
+        submittedPlayerText: 'Finish Skater'
+      })
+    ).resolves.toMatchObject({
+      kind: 'access_denied'
+    });
+
+    await expect(
+      exitSinglePlayerPractice({
+        practiceAttemptId: 'practice-restore',
+        sessionContext: {
+          guestSessionId: 'guest-2',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      kind: 'exited',
+      status: 'abandoned'
+    });
+
+    await expect(
+      exitSinglePlayerPractice({
+        practiceAttemptId: 'practice-missing',
+        sessionContext: {
+          guestSessionId: 'guest-2',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      kind: 'not_found'
+    });
+
+    await expect(
+      exitSinglePlayerPractice({
+        practiceAttemptId: 'practice-denied',
+        sessionContext: {
+          guestSessionId: 'guest-2',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      kind: 'access_denied'
+    });
+  });
+
+  it('throws for unexpected start, state, submission, and exit responses', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }));
+
+    await expect(
+      startSinglePlayerPractice({
+        playerType: 'registered_user',
+        sessionId: 'session-3'
+      })
+    ).rejects.toThrow(/Unexpected single-player practice start response/i);
+
+    await expect(
+      getSinglePlayerPracticeState('practice-1', {
+        playerType: 'registered_user',
+        sessionId: 'session-3'
+      })
+    ).rejects.toThrow(/Unexpected single-player practice state response/i);
+
+    await expect(
+      submitSinglePlayerConnection({
+        practiceAttemptId: 'practice-1',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-3'
+        },
+        submittedPlayerText: 'Player'
+      })
+    ).rejects.toThrow(/Unexpected single-player practice submission response/i);
+
+    await expect(
+      exitSinglePlayerPractice({
+        practiceAttemptId: 'practice-1',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-3'
+        }
+      })
+    ).rejects.toThrow(/Unexpected single-player practice exit response/i);
+  });
+
+  it('maps player-search responses and includes submittedCanonicalPlayerId when provided', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                canonicalPlayerId: '8477934',
+                displayName: 'Leon Draisaitl',
+                position: 'L',
+                seasonLabel: '2025-2026',
+                teamDisplayName: 'Edmonton Oilers'
+              }
+            ]
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            attemptStatus: 'active',
+            chain: [
+              {
+                displayName: 'Start Skater',
+                playerId: 'player-start'
+              },
+              {
+                displayName: 'Leon Draisaitl',
+                playerId: '8477934'
+              }
+            ],
+            currentPlayer: {
+              displayName: 'Leon Draisaitl',
+              playerId: '8477934'
+            },
+            stepCount: 1,
+            submissionOutcome: 'accepted'
+          }),
+          {
+            status: 200
+          }
+        )
+      );
+
+    await expect(
+      searchSinglePlayerPracticePlayers(
+        'practice-1',
+        'leon',
+        {
+          guestSessionId: 'guest-search',
+          playerType: 'guest_user'
+        }
+      )
+    ).resolves.toEqual([
+      {
+        canonicalPlayerId: '8477934',
+        displayName: 'Leon Draisaitl',
+        position: 'L',
+        seasonLabel: '2025-2026',
+        teamDisplayName: 'Edmonton Oilers'
+      }
+    ]);
+
+    await expect(
+      submitSinglePlayerConnection({
+        practiceAttemptId: 'practice-1',
+        sessionContext: {
+          guestSessionId: 'guest-search',
+          playerType: 'guest_user'
+        },
+        submittedCanonicalPlayerId: '8477934',
+        submittedPlayerText: 'Leon Draisaitl'
+      })
+    ).resolves.toMatchObject({
+      attemptStatus: 'active',
+      kind: 'accepted',
+      stepCount: 1
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/practice/single-player/practice-1/player-search?q=leon',
+      expect.objectContaining({
+        headers: {
+          'x-guest-session-id': 'guest-search',
+          'x-player-role': 'guest_user'
+        },
+        method: 'GET'
+      })
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/practice/single-player/practice-1/submissions',
+      expect.objectContaining({
+        body: JSON.stringify({
+          submittedCanonicalPlayerId: '8477934',
+          submittedPlayerText: 'Leon Draisaitl'
+        }),
+        headers: {
+          'content-type': 'application/json',
+          'x-guest-session-id': 'guest-search',
+          'x-player-role': 'guest_user'
+        },
+        method: 'POST'
+      })
+    );
+  });
+
+  it('throws a stable error when player search returns an undocumented response shape', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          message: 'Unexpected status.'
+        }),
+        {
+          status: 202
+        }
+      )
+    );
+
+    await expect(
+      searchSinglePlayerPracticePlayers(
+        'practice-1',
+        'leon',
+        {
+          guestSessionId: 'guest-search',
+          playerType: 'guest_user'
+        }
+      )
+    ).rejects.toThrow(/Unexpected single-player practice player search response/i);
+  });
+
+  it('omits the query string for undefined search input and falls back to an empty candidate list for malformed success payloads', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: {
+            canonicalPlayerId: '8477934'
+          }
+        }),
+        {
+          status: 200
+        }
+      )
+    );
+
+    await expect(
+      searchSinglePlayerPracticePlayers(
+        'practice-1',
+        undefined as unknown as string,
+        {
+          guestSessionId: 'guest-search',
+          playerType: 'guest_user'
+        }
+      )
+    ).resolves.toEqual([]);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/practice/single-player/practice-1/player-search',
+      expect.objectContaining({
+        headers: {
+          'x-guest-session-id': 'guest-search',
+          'x-player-role': 'guest_user'
+        },
+        method: 'GET'
+      })
+    );
+  });
+
+  it('uses fallback messaging when submit and exit errors omit optional fields', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ errorCode: 'practice_attempt_not_active' }), { status: 409 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 404 }));
+
+    await expect(
+      startSinglePlayerPractice({
+        guestSessionId: 'guest-fallback',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      errorCode: 'practice_session_invalid',
+      kind: 'access_denied',
+      message: 'Single-player practice access is currently unavailable.'
+    });
+
+    await expect(
+      getSinglePlayerPracticeState('practice-missing', {
+        guestSessionId: 'guest-fallback',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      kind: 'not_found',
+      message: 'That practice attempt is no longer available.'
+    });
+
+    await expect(
+      submitSinglePlayerConnection({
+        practiceAttemptId: 'practice-fallback',
+        sessionContext: {
+          guestSessionId: 'guest-fallback',
+          playerType: 'guest_user'
+        },
+        submittedPlayerText: 'Fallback Player'
+      })
+    ).resolves.toMatchObject({
+      kind: 'attempt_not_active',
+      message: 'This practice attempt is no longer active.',
+      status: 'completed'
+    });
+
+    await expect(
+      submitSinglePlayerConnection({
+        practiceAttemptId: 'practice-missing',
+        sessionContext: {
+          guestSessionId: 'guest-fallback',
+          playerType: 'guest_user'
+        },
+        submittedPlayerText: 'Fallback Player'
+      })
+    ).resolves.toMatchObject({
+      kind: 'not_found',
+      message: 'That practice attempt is no longer available.'
+    });
+
+    await expect(
+      exitSinglePlayerPractice({
+        practiceAttemptId: 'practice-missing',
+        sessionContext: {
+          guestSessionId: 'guest-fallback',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      kind: 'not_found',
+      message: 'That practice attempt is no longer available.'
+    });
+  });
+});

@@ -17,10 +17,10 @@
 
 **Purpose**: Initialize UC-30 implementation scaffolding and test layout.
 
-- [ ] T001 Create backend practice feature directories in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/`
-- [ ] T002 Create frontend practice feature directories in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/practice/`, `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/`, and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/practice/`
-- [ ] T003 [P] Create UC-30 contract/integration test directories in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/`
-- [ ] T004 [P] Create traceability matrix file `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md` with sections for US/FR/UC/SC/AT mapping
+- [X] T001 Create backend practice feature directories in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/`
+- [X] T002 Create frontend practice feature directories in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/practice/`, `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/`, and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/practice/`
+- [X] T003 [P] Create UC-30 contract/integration test directories in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/`
+- [X] T004 [P] Create traceability matrix file `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md` with sections for US/FR/UC/SC/AT mapping
 
 ---
 
@@ -30,14 +30,14 @@
 
 **⚠️ CRITICAL**: No user story implementation starts until this phase is complete.
 
-- [ ] T005 Define shared practice domain types and enums in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/types.ts`
-- [ ] T006 [P] Implement session-scoped practice repository primitives in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/repository/practiceRepository.ts`
-- [ ] T007 [P] Implement NHL validation gateway abstraction in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/nhlValidationGateway.ts`
-- [ ] T008 Implement challenge generation policy service (3 retries, 15-second timeout) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/challengeGenerationPolicy.ts`
-- [ ] T009 Implement FR-008a structured rejection payload builder in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/rejectionPayloadBuilder.ts`
-- [ ] T010 Implement practice API auth/access guard for guest-safe practice endpoints in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/middleware/requirePracticeAccess.ts`
-- [ ] T011 [P] Add shared contract payload schemas for UC-30 in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/schemas/practiceSchemas.ts`
-- [ ] T012 Create integration test fixtures/mocks for start, submit, timeout, and dependency-unavailable paths in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/helpers/practiceFixtures.ts`
+- [X] T005 Define shared practice domain types and enums in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/types.ts`
+- [X] T006 [P] Implement session-scoped practice repository primitives in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/repository/practiceRepository.ts`
+- [X] T007 [P] Implement NHL validation gateway abstraction in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/nhlValidationGateway.ts`
+- [X] T008 Implement challenge generation policy service (3 retries, 15-second timeout) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/challengeGenerationPolicy.ts`
+- [X] T009 Implement FR-008a structured rejection payload builder in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/rejectionPayloadBuilder.ts`
+- [X] T010 Implement practice API auth/access guard for guest-safe practice endpoints in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/middleware/requirePracticeAccess.ts`
+- [X] T011 [P] Add shared contract payload schemas for UC-30 in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/schemas/practiceSchemas.ts`
+- [X] T012 Create integration test fixtures/mocks for start, submit, timeout, and dependency-unavailable paths in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/helpers/practiceFixtures.ts`
 
 **Checkpoint**: Foundation is ready; user stories can be implemented and tested independently.
 
@@ -51,19 +51,19 @@
 
 ### Tests for User Story 1 (REQUIRED) ⚠️
 
-- [ ] T013 [P] [US1] Add contract test for start success, generation failure, and timeout responses in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/start-practice.contract.test.ts`
-- [ ] T014 [P] [US1] Add contract test for current-state payload field completeness (FR-018) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/get-practice-state.contract.test.ts`
-- [ ] T015 [P] [US1] Add integration test for startup retry/timeout lifecycle in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/us1-start-practice.integration.test.ts`
-- [ ] T045 [P] [US1] Add contract/integration access-control tests for unauthorized practice endpoint access in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/practice-access-control.contract.test.ts` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/practice-access-control.integration.test.ts`
+- [X] T013 [P] [US1] Add contract test for start success, generation failure, and timeout responses in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/start-practice.contract.test.ts`
+- [X] T014 [P] [US1] Add contract test for current-state payload field completeness (FR-018) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/get-practice-state.contract.test.ts`
+- [X] T015 [P] [US1] Add integration test for startup retry/timeout lifecycle in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/us1-start-practice.integration.test.ts`
+- [X] T045 [P] [US1] Add contract/integration access-control tests for unauthorized practice endpoint access in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/practice-access-control.contract.test.ts` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/practice-access-control.integration.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Implement start-attempt orchestration service in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/startPracticeAttemptService.ts`
-- [ ] T017 [US1] Implement start endpoint handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/startSinglePlayerPractice.ts`
-- [ ] T018 [US1] Implement current-state endpoint handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/getSinglePlayerPracticeState.ts`
-- [ ] T019 [P] [US1] Implement frontend API client methods for start/get state in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/practice/singlePlayerPracticeClient.ts`
-- [ ] T020 [P] [US1] Implement practice startup/in-progress page rendering Start/End/current/chain/step fields in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/practice/SinglePlayerPracticeStartPage.tsx`
-- [ ] T021 [US1] Update only the Startup & In-Progress sections in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md` for US1/FR-001..FR-003/FR-017/FR-018
+- [X] T016 [US1] Implement start-attempt orchestration service in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/startPracticeAttemptService.ts`
+- [X] T017 [US1] Implement start endpoint handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/startSinglePlayerPractice.ts`
+- [X] T018 [US1] Implement current-state endpoint handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/getSinglePlayerPracticeState.ts`
+- [X] T019 [P] [US1] Implement frontend API client methods for start/get state in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/practice/singlePlayerPracticeClient.ts`
+- [X] T020 [P] [US1] Implement practice startup/in-progress page rendering Start/End/current/chain/step fields in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/practice/SinglePlayerPracticeStartPage.tsx`
+- [X] T021 [US1] Update only the Startup & In-Progress sections in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md` for US1/FR-001..FR-003/FR-017/FR-018
 
 **Checkpoint**: User Story 1 is independently functional and testable (MVP).
 
@@ -77,19 +77,19 @@
 
 ### Tests for User Story 2 (REQUIRED) ⚠️
 
-- [ ] T022 [P] [US2] Add contract test for accepted submission and completion responses in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/submit-connection-accept-complete.contract.test.ts`
-- [ ] T023 [P] [US2] Add integration test for chain progression and completion metrics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/us2-chain-completion.integration.test.ts`
+- [X] T022 [P] [US2] Add contract test for accepted submission and completion responses in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/submit-connection-accept-complete.contract.test.ts`
+- [X] T023 [P] [US2] Add integration test for chain progression and completion metrics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/us2-chain-completion.integration.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T024 [US2] Implement submission command service for valid teammate acceptance in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/submitConnectionService.ts`
-- [ ] T025 [P] [US2] Implement chain progression and step counter logic in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/chainProgressService.ts`
-- [ ] T026 [P] [US2] Implement completion finalization service (FR-010/FR-015) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/completionResultService.ts`
-- [ ] T027 [US2] Implement submit endpoint handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/submitSinglePlayerConnection.ts`
-- [ ] T028 [P] [US2] Implement frontend chain/progress component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/ConnectionChainPanel/ConnectionChainPanel.tsx`
-- [ ] T029 [P] [US2] Implement frontend completion metrics component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/CompletionResultPanel/CompletionResultPanel.tsx`
-- [ ] T030 [US2] Integrate accepted/completed submission state flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/practice/SinglePlayerPracticePage.tsx`
-- [ ] T031 [US2] Update only the Submission Progression & Completion sections in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md` for US2/FR-004..FR-011/FR-015
+- [X] T024 [US2] Implement submission command service for valid teammate acceptance in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/submitConnectionService.ts`
+- [X] T025 [P] [US2] Implement chain progression and step counter logic in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/chainProgressService.ts`
+- [X] T026 [P] [US2] Implement completion finalization service (FR-010/FR-015) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/completionResultService.ts`
+- [X] T027 [US2] Implement submit endpoint handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/submitSinglePlayerConnection.ts`
+- [X] T028 [P] [US2] Implement frontend chain/progress component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/ConnectionChainPanel/ConnectionChainPanel.tsx`
+- [X] T029 [P] [US2] Implement frontend completion metrics component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/CompletionResultPanel/CompletionResultPanel.tsx`
+- [X] T030 [US2] Integrate accepted/completed submission state flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/practice/SinglePlayerPracticePage.tsx`
+- [X] T031 [US2] Update only the Submission Progression & Completion sections in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md` for US2/FR-004..FR-011/FR-015
 
 **Checkpoint**: User Story 2 is independently functional and testable.
 
@@ -103,18 +103,18 @@
 
 ### Tests for User Story 3 (REQUIRED) ⚠️
 
-- [ ] T032 [P] [US3] Add contract test for structured rejection payload fields including dependency-unavailable path in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/submit-connection-rejections.contract.test.ts`
-- [ ] T033 [P] [US3] Add contract test for exit behavior on active vs completed attempts in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/exit-practice.contract.test.ts`
-- [ ] T034 [P] [US3] Add integration test for invalid inputs, unchanged-state guarantees, and exit safety in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/us3-invalid-and-exit.integration.test.ts`
+- [X] T032 [P] [US3] Add contract test for structured rejection payload fields including dependency-unavailable path in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/submit-connection-rejections.contract.test.ts`
+- [X] T033 [P] [US3] Add contract test for exit behavior on active vs completed attempts in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc30/exit-practice.contract.test.ts`
+- [X] T034 [P] [US3] Add integration test for invalid inputs, unchanged-state guarantees, and exit safety in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc30/us3-invalid-and-exit.integration.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T035 [US3] Implement rejection evaluation service for invalid/non-teammate/repeated/dependency-unavailable outcomes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/rejectionEvaluationService.ts`
-- [ ] T036 [US3] Implement exit-attempt service preserving completed status (FR-019) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/exitPracticeAttemptService.ts`
-- [ ] T037 [US3] Implement exit endpoint handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/exitSinglePlayerPractice.ts`
-- [ ] T038 [P] [US3] Implement frontend structured rejection message banner in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/SubmissionErrorBanner/SubmissionErrorBanner.tsx`
-- [ ] T039 [US3] Integrate rejection and exit flows in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/practice/SinglePlayerPracticePage.tsx`
-- [ ] T040 [US3] Update only the Rejections, Exit, and Dependency-Failure sections in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md` for US3/FR-008/FR-008a/FR-012/FR-016/FR-019/FR-020
+- [X] T035 [US3] Implement rejection evaluation service for invalid/non-teammate/repeated/dependency-unavailable outcomes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/rejectionEvaluationService.ts`
+- [X] T036 [US3] Implement exit-attempt service preserving completed status (FR-019) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/exitPracticeAttemptService.ts`
+- [X] T037 [US3] Implement exit endpoint handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/practice/exitSinglePlayerPractice.ts`
+- [X] T038 [P] [US3] Implement frontend structured rejection message banner in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/SubmissionErrorBanner/SubmissionErrorBanner.tsx`
+- [X] T039 [US3] Integrate rejection and exit flows in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/pages/practice/SinglePlayerPracticePage.tsx`
+- [X] T040 [US3] Update only the Rejections, Exit, and Dependency-Failure sections in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md` for US3/FR-008/FR-008a/FR-012/FR-016/FR-019/FR-020
 
 **Checkpoint**: User Story 3 is independently functional and testable.
 
@@ -124,19 +124,19 @@
 
 **Purpose**: Final consistency, documentation, and cross-story validation.
 
-- [ ] T041 [P] Update quickstart execution notes with final validation commands in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/quickstart.md`
-- [ ] T042 Execute `npm run test -- tests/contract/uc30` and `npm run test -- tests/integration/uc30` from `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09` and record command output in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/implementation-notes.md` with pass criteria "both commands exit 0"
-- [ ] T043 [P] Reconcile contract/spec/data-model congruence notes for FR-008a and FR-018..FR-020 in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/plans.md`
-- [ ] T044 Finalize checklist and traceability status in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/checklists/review.md` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md`
-- [ ] T046 [P] Create `ConnectionChainPanel` component test in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/ConnectionChainPanel/ConnectionChainPanel.test.tsx` and Storybook story in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/ConnectionChainPanel/ConnectionChainPanel.stories.tsx`
-- [ ] T047 [P] Create `CompletionResultPanel` component test in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/CompletionResultPanel/CompletionResultPanel.test.tsx` and Storybook story in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/CompletionResultPanel/CompletionResultPanel.stories.tsx`
-- [ ] T048 [P] Create `SubmissionErrorBanner` component test in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/SubmissionErrorBanner/SubmissionErrorBanner.test.tsx` and Storybook story in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/SubmissionErrorBanner/SubmissionErrorBanner.stories.tsx`
-- [ ] T049 Add CI workflow step to run UC-30 contract/integration suites on every push and every pull request merge in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/.github/workflows/ci.yml`
-- [ ] T050 Produce SC-001 startup reliability evidence (30-day/500 starts) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/evidence/sc-001-start-reliability.md` from aggregated start-attempt logs
-- [ ] T051 Produce SC-005 moderated first-time-player usability run evidence in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/evidence/sc-005-usability.md`
-- [ ] T052 Implement submission-outcome latency instrumentation in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/submissionOutcomeTimingService.ts`
-- [ ] T053 Produce SC-007 latency-threshold evidence (>=95% within 2 seconds across >=300 outcomes) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/evidence/sc-007-latency.md`
-- [ ] T054 Update user-facing gameplay guidance for start flow, submission rules, rejection-message interpretation, and completion metrics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/user-guidance.md`
+- [X] T041 [P] Update quickstart execution notes with final validation commands in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/quickstart.md`
+- [X] T042 Execute `npm run test -- tests/contract/uc30` and `npm run test -- tests/integration/uc30` from `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09` and record command output in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/implementation-notes.md` with pass criteria "both commands exit 0"
+- [X] T043 [P] Reconcile contract/spec/data-model congruence notes for FR-008a and FR-018..FR-020 in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/plans.md`
+- [X] T044 Finalize checklist and traceability status in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/checklists/review.md` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/traceability.md`
+- [X] T046 [P] Create `ConnectionChainPanel` component test in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/ConnectionChainPanel/ConnectionChainPanel.test.tsx` and Storybook story in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/ConnectionChainPanel/ConnectionChainPanel.stories.tsx`
+- [X] T047 [P] Create `CompletionResultPanel` component test in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/CompletionResultPanel/CompletionResultPanel.test.tsx` and Storybook story in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/CompletionResultPanel/CompletionResultPanel.stories.tsx`
+- [X] T048 [P] Create `SubmissionErrorBanner` component test in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/SubmissionErrorBanner/SubmissionErrorBanner.test.tsx` and Storybook story in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/practice/SubmissionErrorBanner/SubmissionErrorBanner.stories.tsx`
+- [X] T049 Add CI workflow step to run UC-30 contract/integration suites on every push and every pull request merge in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/.github/workflows/ci.yml`
+- [X] T050 Produce SC-001 startup reliability evidence (30-day/500 starts) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/evidence/sc-001-start-reliability.md` from aggregated start-attempt logs
+- [X] T051 Produce SC-005 moderated first-time-player usability run evidence in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/evidence/sc-005-usability.md`
+- [X] T052 Implement submission-outcome latency instrumentation in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/practice/services/submissionOutcomeTimingService.ts`
+- [X] T053 Produce SC-007 latency-threshold evidence (>=95% within 2 seconds across >=300 outcomes) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/evidence/sc-007-latency.md`
+- [X] T054 Update user-facing gameplay guidance for start flow, submission rules, rejection-message interpretation, and completion metrics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/030-single-player-practice/user-guidance.md`
 
 ---
 
@@ -144,7 +144,7 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T055 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [X] T055 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
 
 ## Dependencies & Execution Order
 

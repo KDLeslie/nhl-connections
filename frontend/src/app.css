@@ -660,6 +660,179 @@ textarea {
   gap: 1rem;
 }
 
+.practice-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.practice-header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.practice-state-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.practice-player-summary-card {
+  min-height: 100%;
+}
+
+.practice-chain-panel,
+.practice-completion-panel,
+.practice-error-banner {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.practice-chain-list {
+  display: grid;
+  gap: 0.6rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.practice-chain-item {
+  align-items: center;
+  background: rgba(9, 17, 27, 0.45);
+  border: 1px solid rgba(243, 200, 106, 0.14);
+  border-radius: 0.9rem;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 0.75rem 0.9rem;
+}
+
+.practice-chain-item--current {
+  border-color: rgba(243, 200, 106, 0.42);
+  box-shadow: 0 0 0 1px rgba(243, 200, 106, 0.12);
+}
+
+.practice-chain-order {
+  color: #ffe1a1;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.practice-chain-copy {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.practice-chain-copy strong,
+.practice-chain-copy span {
+  margin: 0;
+}
+
+.practice-chain-copy strong {
+  color: #f9fafb;
+  display: block;
+  font-size: 0.92rem;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.practice-chain-copy span {
+  color: #9ab2c7;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.practice-chain-player-card {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.practice-chain-badge {
+  background: rgba(243, 200, 106, 0.16);
+  border: 1px solid rgba(243, 200, 106, 0.4);
+  border-radius: 999px;
+  color: #ffe1a1;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.28rem 0.6rem;
+}
+
+.practice-submission-form {
+  background: rgba(11, 20, 31, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.practice-submission-form label {
+  color: rgba(245, 242, 232, 0.82);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.practice-submission-form input[type='search'] {
+  background: rgba(8, 14, 24, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.8rem;
+  box-sizing: border-box;
+  color: #f5f2e8;
+  padding: 0.7rem 0.82rem;
+  width: 100%;
+}
+
+.practice-submission-form input[type='search']:focus {
+  border-color: rgba(100, 231, 198, 0.5);
+  box-shadow: 0 0 0 3px rgba(100, 231, 198, 0.18);
+  outline: none;
+}
+
+.practice-completion-panel h2,
+.practice-error-banner h2,
+.practice-chain-panel h2 {
+  margin: 0;
+}
+
+.practice-completion-panel p,
+.practice-error-banner p,
+.practice-chain-panel p {
+  margin: 0;
+}
+
+.practice-completion-metrics {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  margin: 0;
+}
+
+.practice-completion-metrics div {
+  background: rgba(9, 17, 27, 0.45);
+  border-radius: 0.9rem;
+  padding: 0.85rem;
+}
+
+.practice-completion-metrics dt {
+  color: #9ab2c7;
+  font-size: 0.9rem;
+  margin: 0 0 0.35rem;
+}
+
+.practice-completion-metrics dd {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+
 .guest-entry-controls {
   display: grid;
   gap: 0.75rem;

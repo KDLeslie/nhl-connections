@@ -171,6 +171,62 @@ vi.mock('./pages/guest/GuestEntryPage', () => ({
   }
 }));
 
+vi.mock('./pages/practice/SinglePlayerPracticePage', () => ({
+  SinglePlayerPracticePage({
+    initialPracticeAttemptId,
+    onContinueAsGuest,
+    onContinueAsRegistered,
+    onPracticeAttemptChange,
+    sessionContext
+  }: {
+    initialPracticeAttemptId?: string | null;
+    onContinueAsGuest?: () => void;
+    onContinueAsRegistered?: () => void;
+    onPracticeAttemptChange?: (practiceAttemptId: string | null) => void;
+    sessionContext?:
+      | {
+          guestSessionId?: string;
+          playerType: 'guest_user' | 'registered_user';
+          sessionId?: string;
+        }
+      | null;
+  }) {
+    return (
+      <section data-testid="practice-page">
+        <h1>Single-Player Practice</h1>
+        <p data-testid="practice-attempt-id">{initialPracticeAttemptId ?? 'none'}</p>
+        <p data-testid="practice-session-context">
+          {sessionContext ? JSON.stringify(sessionContext) : 'none'}
+        </p>
+        <button
+          onClick={() => {
+            onContinueAsGuest?.();
+          }}
+          type="button"
+        >
+          Open Practice Guest Entry
+        </button>
+        <button
+          onClick={() => {
+            onContinueAsRegistered?.();
+          }}
+          type="button"
+        >
+          Open Practice Login
+        </button>
+        <button
+          onClick={() => {
+            onPracticeAttemptChange?.('practice-updated');
+          }}
+          type="button"
+        >
+          Save Practice Attempt
+        </button>
+      </section>
+    );
+  }
+}));
+
 vi.mock('./pages/MatchmakingPage', () => ({
   MatchmakingPage({
     onOpenRankedQueue,
@@ -426,12 +482,13 @@ describe('App', () => {
     window.history.pushState({}, '', '/');
   });
 
-  it('renders a two-card home dashboard with auth buttons and corner tabs', () => {
+  it('renders a three-card home dashboard with auth buttons and corner tabs', () => {
     render(<App />);
 
     expect(screen.getByRole('heading', { level: 1, name: /nhl connections/i })).toBeInTheDocument();
     expect(screen.getByTestId('public-lobby-card')).toBeInTheDocument();
     expect(screen.getByTestId('private-lobby-card')).toBeInTheDocument();
+    expect(screen.getByTestId('practice-card')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^login$/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: /^register$/i }).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /^leaderboard$/i })).toBeInTheDocument();
@@ -564,6 +621,46 @@ describe('App', () => {
 
     expect(screen.getByTestId('public-lobby-page')).toBeInTheDocument();
     expect(screen.getByTestId('public-lobby-context')).toHaveTextContent('"playerType":"guest_user"');
+  });
+
+  it('routes guest and registered practice intents into the dedicated practice page', () => {
+    render(<App />);
+
+    const practiceCard = screen.getByTestId('practice-card');
+    fireEvent.click(within(practiceCard).getByRole('button', { name: /play as guest/i }));
+
+    expect(screen.getByTestId('guest-page')).toBeInTheDocument();
+    expect(screen.getByTestId('guest-initial-mode')).toHaveTextContent('practice');
+
+    fireEvent.click(screen.getByRole('button', { name: /activate guest/i }));
+
+    expect(screen.getByTestId('practice-page')).toBeInTheDocument();
+    expect(screen.getByTestId('practice-session-context')).toHaveTextContent('"playerType":"guest_user"');
+
+    fireEvent.click(screen.getByRole('button', { name: /save practice attempt/i }));
+    expect(screen.getByTestId('practice-attempt-id')).toHaveTextContent('practice-updated');
+
+    fireEvent.click(screen.getByRole('button', { name: /back to home/i }));
+    fireEvent.click(within(screen.getByTestId('practice-card')).getByRole('button', { name: /^login$/i }));
+
+    expect(screen.getByTestId('login-page')).toBeInTheDocument();
+    expect(screen.getByText(/log in to start single-player practice/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+
+    expect(screen.getByTestId('practice-page')).toBeInTheDocument();
+    expect(screen.getByTestId('practice-session-context')).toHaveTextContent(
+      '"playerType":"registered_user"'
+    );
+  });
+
+  it('renders the practice route and attempt query from browser location', () => {
+    window.history.pushState({}, '', '/practice/single-player?attempt=practice-42');
+
+    render(<App />);
+
+    expect(screen.getByTestId('practice-page')).toBeInTheDocument();
+    expect(screen.getByTestId('practice-attempt-id')).toHaveTextContent('practice-42');
   });
 
   it('shows the active public match gameplay shell when matchmaking hands off a full lobby assignment', () => {

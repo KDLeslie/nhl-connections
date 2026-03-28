@@ -129,3 +129,21 @@ Expected:
 - Research: `specs/030-single-player-practice/research.md`
 - Data model: `specs/030-single-player-practice/data-model.md`
 - Contract: `specs/030-single-player-practice/contracts/single-player-practice-api.md`
+
+## Final Validation Commands
+
+Use the following repo-root commands to validate the implemented UC-30 flow and final workspace gate:
+
+```bash
+node --test tests/contract/uc30/*.test.js
+node --test tests/integration/uc30/*.test.js
+npm run coverage -w backend
+npm run coverage -w frontend
+npm run prepush
+```
+
+Verified on 2026-03-27:
+
+- `node --test tests/contract/uc30/*.test.js` exited `0` with 6 passing contract suites.
+- `node --test tests/integration/uc30/*.test.js` exited `0` with 4 passing integration suites.
+- `npm run prepush` exited `0`, including successful build, lint, backend coverage, and frontend coverage at 100%.

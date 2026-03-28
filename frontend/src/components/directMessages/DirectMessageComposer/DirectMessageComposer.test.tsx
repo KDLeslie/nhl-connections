@@ -1,6 +1,6 @@
 /* Purpose: Verify the UC-24 composer validates draft input and preserves drafts on retry-safe failures. */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DirectMessageComposer } from './DirectMessageComposer';
@@ -32,7 +32,11 @@ describe('DirectMessageComposer', () => {
 
     render(<DirectMessageComposer onSend={onSend} />);
 
-    await user.type(screen.getByLabelText(/message/i), 'x'.repeat(501));
+    fireEvent.change(screen.getByLabelText(/message/i), {
+      target: {
+        value: 'x'.repeat(501)
+      }
+    });
     await user.click(screen.getByRole('button', { name: /^send$/i }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(/maximum 500 characters/i);

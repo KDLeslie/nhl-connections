@@ -1424,3 +1424,92 @@ export async function deletePublicLobbyParticipant(baseUrl, lobbyId, participant
     url: `/api/lobbies/public/${lobbyId}/participants/${participantId}`
   });
 }
+
+/**
+ * Start a new single-player practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function postStartSinglePlayerPractice(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: '/api/practice/single-player/start'
+  });
+}
+
+/**
+ * Read the current single-player practice state.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function getSinglePlayerPracticeState(baseUrl, practiceAttemptId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/practice/single-player/${practiceAttemptId}`
+  });
+}
+
+/**
+ * Search player suggestions for an active single-player practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {{ limit?: number, q?: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getSinglePlayerPracticePlayerSearch(
+  baseUrl,
+  practiceAttemptId,
+  query,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/practice/single-player/${practiceAttemptId}/player-search${createQueryString(query)}`
+  });
+}
+
+/**
+ * Submit one single-player practice connection guess.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {{ submittedCanonicalPlayerId?: string, submittedPlayerText: string }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postSinglePlayerPracticeSubmission(
+  baseUrl,
+  practiceAttemptId,
+  payload,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/practice/single-player/${practiceAttemptId}/submissions`
+  });
+}
+
+/**
+ * Exit one single-player practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function postExitSinglePlayerPractice(baseUrl, practiceAttemptId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/practice/single-player/${practiceAttemptId}/exit`
+  });
+}

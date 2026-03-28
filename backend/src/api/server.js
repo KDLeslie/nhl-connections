@@ -24,11 +24,13 @@ import { createAuthoritativeStateGuard } from './middleware/authoritativeStateGu
 import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
 import { createMatchSessionGuard } from './middleware/matchSessionGuard.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
+import { createRequirePracticeAccess } from './middleware/requirePracticeAccess.js';
 import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.js';
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireSession } from './middleware/requireSession.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createMatchRouter } from './matches/routes.js';
+import { createPracticeRouter } from './practice/routes.js';
 import { createJoinMatchController } from './controllers/joinMatchController.js';
 import { createMatchPlayerSearchController } from './controllers/matchPlayerSearchController.js';
 import { createMatchTurnStateController } from './controllers/matchTurnStateController.js';
@@ -36,6 +38,11 @@ import { createSpectatorTurnStateController } from './controllers/spectatorTurnS
 import { createTurnDisambiguateController } from './controllers/turnDisambiguateController.js';
 import { createTurnGuessesController } from './controllers/turnGuessesController.js';
 import { createTurnSubmissionController } from './controllers/turnSubmissionController.js';
+import { createStartSinglePlayerPracticeHandler } from './practice/startSinglePlayerPractice.js';
+import { createGetSinglePlayerPracticeStateHandler } from './practice/getSinglePlayerPracticeState.js';
+import { createSearchSinglePlayerPlayersHandler } from './practice/searchSinglePlayerPlayers.js';
+import { createSubmitSinglePlayerConnectionHandler } from './practice/submitSinglePlayerConnection.js';
+import { createExitSinglePlayerPracticeHandler } from './practice/exitSinglePlayerPractice.js';
 import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
 import { createConnectionExplanationSupportingRecordsApi } from './connectionExplanationSupportingRecordsApi.js';
 import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
@@ -251,6 +258,7 @@ import { createReliabilitySummaryService } from '../services/realtime/reliabilit
 import { createActionValidityEvaluator } from '../services/realtime/actionValidityEvaluator.js';
 import { createConflictResolutionService } from '../services/realtime/conflictResolutionService.js';
 import { createDisconnectionTimerPolicyService } from '../services/realtime/disconnectionTimerPolicyService.js';
+import { createPlayerSearchService } from '../services/validation/playerSearchService.js';
 import { createChatHistoryService } from '../lobby/chat/chatHistoryService.js';
 import { createChatIdempotencyStore } from '../lobby/chat/chatIdempotencyStore.js';
 import { createChatMetrics } from '../lobby/chat/chatMetrics.js';
@@ -258,6 +266,32 @@ import { createChatModerationAuditStore } from '../lobby/chat/chatModerationAudi
 import { createChatModerationService } from '../lobby/chat/chatModerationService.js';
 import { createChatPolicyService } from '../lobby/chat/chatPolicy.js';
 import { createChatRateLimiter } from '../lobby/chat/chatRateLimiter.js';
+import { createPracticeRepository } from '../practice/repository/practiceRepository.js';
+import { createChainProgressService } from '../practice/services/chainProgressService.js';
+import {
+  createChallengeGenerationPolicy
+} from '../practice/services/challengeGenerationPolicy.js';
+import {
+  createCompletionResultService
+} from '../practice/services/completionResultService.js';
+import { createExitPracticeAttemptService } from '../practice/services/exitPracticeAttemptService.js';
+import { createNhlValidationGateway } from '../practice/services/nhlValidationGateway.js';
+import {
+  createRejectionEvaluationService
+} from '../practice/services/rejectionEvaluationService.js';
+import {
+  createRejectionPayloadBuilder
+} from '../practice/services/rejectionPayloadBuilder.js';
+import {
+  createStartPracticeAttemptService
+} from '../practice/services/startPracticeAttemptService.js';
+import {
+  createSubmissionOutcomeTimingService
+} from '../practice/services/submissionOutcomeTimingService.js';
+import {
+  createSubmitConnectionService
+} from '../practice/services/submitConnectionService.js';
+import { createSearchPracticePlayersService } from '../practice/services/searchPracticePlayersService.js';
 import { createChatSendService } from '../lobby/chat/chatSendService.js';
 import { createChatError } from './errors/chatErrorResponse.js';
 import { createFriendRequestExpiryWorker } from '../services/friends/friendRequestExpiryWorker.js';
@@ -1363,6 +1397,51 @@ export function createApp(options = {}) {
   const teammateValidationService = createTeammateValidationService({
     nhlEvidenceLookupService
   });
+  const practiceRepository = createPracticeRepository();
+  const playerSearchService = createPlayerSearchService({
+    playerRelationshipRepository
+  });
+  const nhlValidationGateway = createNhlValidationGateway({
+    playerIdentityResolutionService,
+    playerRelationshipRepository,
+    teammateValidationService
+  });
+  const challengeGenerationPolicy = createChallengeGenerationPolicy({
+    clock,
+    nhlValidationGateway
+  });
+  const rejectionPayloadBuilder = createRejectionPayloadBuilder();
+  const rejectionEvaluationService = createRejectionEvaluationService({
+    rejectionPayloadBuilder
+  });
+  const chainProgressService = createChainProgressService();
+  const completionResultService = createCompletionResultService();
+  const submissionOutcomeTimingService = createSubmissionOutcomeTimingService({
+    clock
+  });
+  const startPracticeAttemptService = createStartPracticeAttemptService({
+    challengeGenerationPolicy,
+    clock,
+    nhlValidationGateway,
+    practiceRepository
+  });
+  const submitConnectionService = createSubmitConnectionService({
+    chainProgressService,
+    clock,
+    completionResultService,
+    nhlValidationGateway,
+    practiceRepository,
+    rejectionEvaluationService,
+    submissionOutcomeTimingService
+  });
+  const searchPracticePlayersService = createSearchPracticePlayersService({
+    playerSearchService,
+    practiceRepository
+  });
+  const exitPracticeAttemptService = createExitPracticeAttemptService({
+    clock,
+    practiceRepository
+  });
   const turnDuplicateService = createTurnDuplicateService();
   const chainService = createChainService();
   const chainSnapshotService = createChainSnapshotService({
@@ -1495,6 +1574,10 @@ export function createApp(options = {}) {
     matchRuntimeService,
     spectatorInputGuard
   });
+  const requirePracticeAccess = createRequirePracticeAccess({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
   const timeoutAuthz = createTimeoutAuthz({
     authenticatedSessionModel,
     guestSessionModel,
@@ -1524,6 +1607,22 @@ export function createApp(options = {}) {
   });
   const turnDisambiguateController = createTurnDisambiguateController({
     connectionValidationService
+  });
+  const startSinglePlayerPracticeHandler = createStartSinglePlayerPracticeHandler({
+    startPracticeAttemptService
+  });
+  const getSinglePlayerPracticeStateHandler = createGetSinglePlayerPracticeStateHandler({
+    nhlValidationGateway,
+    practiceRepository
+  });
+  const searchSinglePlayerPlayersHandler = createSearchSinglePlayerPlayersHandler({
+    searchPracticePlayersService
+  });
+  const submitSinglePlayerConnectionHandler = createSubmitSinglePlayerConnectionHandler({
+    submitConnectionService
+  });
+  const exitSinglePlayerPracticeHandler = createExitSinglePlayerPracticeHandler({
+    exitPracticeAttemptService
   });
   const evidenceReferenceController = createEvidenceReferenceController({
     connectionValidationService
@@ -1613,6 +1712,14 @@ export function createApp(options = {}) {
     profileErrorStateService,
     profileSessionValidationService,
     profileSummaryService
+  }));
+  app.use('/api', createPracticeRouter({
+    exitSinglePlayerPracticeHandler,
+    getSinglePlayerPracticeStateHandler,
+    requirePracticeAccess,
+    searchSinglePlayerPlayersHandler,
+    startSinglePlayerPracticeHandler,
+    submitSinglePlayerConnectionHandler
   }));
   app.use('/api/competitive-rating', createCompetitiveRatingRouter({
     competitiveRatingAccessService,
@@ -2161,6 +2268,27 @@ export function createApp(options = {}) {
       validationEvidenceService,
       validationFeedbackService,
       validationLatencyMetricsService
+    }
+  };
+  app.locals.practiceContext = {
+    clock,
+    repositories: {
+      practiceRepository
+    },
+    services: {
+      chainProgressService,
+      challengeGenerationPolicy,
+      completionResultService,
+      exitPracticeAttemptService,
+      nhlValidationGateway,
+      playerSearchService,
+      rejectionEvaluationService,
+      rejectionPayloadBuilder,
+      requirePracticeAccess,
+      searchPracticePlayersService,
+      startPracticeAttemptService,
+      submissionOutcomeTimingService,
+      submitConnectionService
     }
   };
 

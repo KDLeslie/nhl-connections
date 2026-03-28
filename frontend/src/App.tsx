@@ -14,6 +14,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
+import { SinglePlayerPracticePage } from './pages/practice/SinglePlayerPracticePage';
 import { TurnSubmissionPanel } from './components/TurnSubmissionPanel/TurnSubmissionPanel';
 import {
   acceptLobbyInvite,
@@ -38,6 +39,7 @@ type AppRouteKind =
   | 'home'
   | 'leaderboard'
   | 'login'
+  | 'practice'
   | 'profile'
   | 'private_invite'
   | 'private_lobby'
@@ -51,6 +53,7 @@ interface AppRouteState {
   inviteCode: string | null;
   kind: AppRouteKind;
   message: string | null;
+  practiceAttemptId?: string | null;
   redirectTo: string | null;
 }
 
@@ -157,6 +160,17 @@ function buildGuestRoutePath({
   return `/guest?${params.toString()}`;
 }
 
+function buildPracticeRoutePath(practiceAttemptId?: string | null) {
+  if (!practiceAttemptId || practiceAttemptId.trim().length === 0) {
+    return '/practice/single-player';
+  }
+
+  const params = new URLSearchParams({
+    attempt: practiceAttemptId.trim()
+  });
+  return `/practice/single-player?${params.toString()}`;
+}
+
 function readRouteState(): AppRouteState {
   const { pathname, search } = readCurrentLocation();
   const params = new URLSearchParams(search);
@@ -235,6 +249,18 @@ function readRouteState(): AppRouteState {
       inviteCode: null,
       kind: 'leaderboard',
       message: params.get('message'),
+      redirectTo: null
+    };
+  }
+
+  if (/^\/practice\/single-player$/i.test(normalizedPathname)) {
+    return {
+      autoCreatePrivateLobby: false,
+      guestMode: 'practice',
+      inviteCode: null,
+      kind: 'practice',
+      message: params.get('message'),
+      practiceAttemptId: params.get('attempt'),
       redirectTo: null
     };
   }
@@ -706,6 +732,27 @@ export function App() {
     });
   }
 
+  function handleOpenPracticeAsGuest() {
+    setDashboardNotice(null);
+    openGuestRoute({
+      mode: 'practice',
+      redirectTo: '/practice/single-player'
+    });
+  }
+
+  function handleOpenPracticeAsRegistered() {
+    setDashboardNotice(null);
+    if (isRegisteredSession) {
+      navigateTo('/practice/single-player');
+      return;
+    }
+
+    openLoginRoute({
+      message: 'Log in to start single-player practice.',
+      redirectTo: '/practice/single-player'
+    });
+  }
+
   function handlePrivateGuestFlow() {
     const sanitizedInviteCode = privateCodeInput.trim();
     const redirectTo = sanitizedInviteCode
@@ -750,7 +797,7 @@ export function App() {
         <header className="dashboard-header">
           <p className="eyebrow">Dashboard</p>
           <h1>NHL Connections</h1>
-          <p>Choose public or private lobby play. Everything else now lives on dedicated pages.</p>
+          <p>Choose public, private, or solo practice play. Everything else now lives on dedicated pages.</p>
         </header>
 
         <div className="dashboard-grid">
@@ -801,6 +848,22 @@ export function App() {
                 <button type="submit">Join</button>
               </div>
             </form>
+          </article>
+
+          <article className="dashboard-card" data-testid="practice-card">
+            <h2>Single-Player Practice</h2>
+            <p>
+              Start a random NHL teammate puzzle, build the chain step by step, and compare your
+              result against the known shortest path after completion.
+            </p>
+            <div className="dashboard-actions">
+              <button onClick={handleOpenPracticeAsGuest} type="button">
+                Play as Guest
+              </button>
+              <button onClick={handleOpenPracticeAsRegistered} type="button">
+                {isRegisteredSession ? 'Play' : 'Login'}
+              </button>
+            </div>
           </article>
         </div>
       </section>
@@ -930,6 +993,27 @@ export function App() {
           <section className="panel-card page-shell" data-testid="leaderboard-page-shell">
             {renderPageToolbar()}
             <CompetitiveLeaderboardPage sessionContext={profileSessionContext} />
+          </section>
+        );
+      case 'practice':
+        return (
+          <section className="panel-card page-shell" data-testid="practice-page-shell">
+            {renderPageToolbar()}
+            <SinglePlayerPracticePage
+              initialPracticeAttemptId={routeState.practiceAttemptId ?? null}
+              onActiveExit={() => {
+                setDashboardNotice('Practice attempt ended. Return whenever you want another challenge.');
+                navigateHome();
+              }}
+              onContinueAsGuest={handleOpenPracticeAsGuest}
+              onContinueAsRegistered={handleOpenPracticeAsRegistered}
+              onPracticeAttemptChange={(practiceAttemptId) => {
+                navigateTo(buildPracticeRoutePath(practiceAttemptId), {
+                  replace: true
+                });
+              }}
+              sessionContext={profileSessionContext}
+            />
           </section>
         );
       case 'profile':

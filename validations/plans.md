@@ -259,6 +259,50 @@ Data model in data_model.md and interfaces in ./contracts/ are congruent to func
 
 Validation result: Pass.
 
+## UC-30
+
+### plan.md check
+
+Technical context matches the constitution intent: JavaScript/TypeScript React frontend, Node.js backend, guest-safe session handling, and Neo4j-backed teammate/path validation reused through a dedicated practice gateway instead of duplicating gameplay graph logic.
+
+Architecture decisions are consistent with the repository layout. The implementation keeps the UI route, session-scoped orchestration, authoritative submission handling, and NHL validation concerns separated across `frontend/src/pages/practice`, `backend/src/practice`, and `backend/src/api/practice`.
+
+No constitution violations were identified in the UC-30 plan or implementation structure.
+
+### data_model.md check
+
+The data model is congruent with the implemented feature:
+
+- FR-008a is explicit through `ConnectionSubmission.reasonCategory`, `nextStepCode`, and `progressUnchanged`.
+- FR-018 is explicit through `InProgressDisplayState` and the startup/current-state payload shape.
+- FR-019 is explicit through `PracticeAttempt.status` and `CompletionResult` preservation rules.
+- FR-020 is explicit through `rejected_dependency_unavailable` and retry guidance fields.
+
+No unresolved data-model congruence gaps remain for the implemented UC-30 scope.
+
+### contracts interfaces check
+
+The contract is congruent with the shipped endpoints and tests:
+
+- Start/current-state routes cover FR-001 through FR-003, FR-013, FR-017, and FR-018.
+- Submission responses cover accepted, invalid-player, non-teammate, repeated-player, dependency-unavailable, and completed-attempt cases across FR-004 through FR-011, FR-015, FR-016, and FR-020.
+- Exit behavior preserves completed attempts and completed metrics per FR-012 and FR-019.
+- Access-control tests verify guest and registered session isolation for practice attempts.
+
+Validation result: **pass**.
+
+### implementation validation
+
+Status: **pass on 2026-03-27**
+
+- `node --test tests/contract/uc30/*.test.js` exited `0` with 6 passing contract suites.
+- `node --test tests/integration/uc30/*.test.js` exited `0` with 4 passing integration suites.
+- Focused UC-30 backend coverage reached 100% statements, branches, functions, and lines.
+- Focused UC-30 frontend coverage reached 100% statements, branches, functions, and lines.
+- `npm run prepush` exited `0`, including repo-wide build, lint, backend coverage, and frontend coverage at 100%.
+
+Remaining non-code follow-up is limited to real-world evidence tasks SC-001, SC-005, and SC-007, which require production or study data that is not available in the local repository.
+
 ## UC-08
 
 Architectural decisions and tech stack in plan.md match the constitution intent: JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, session/token validation utilities, casual matchmaking service, opponent availability matching service.

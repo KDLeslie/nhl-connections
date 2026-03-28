@@ -16,6 +16,7 @@ on:
       - 'specs/023-lobby-chat/**'
       - 'specs/025-maintain-player-elo/**'
       - 'specs/029-competitive-leaderboard/**'
+      - 'specs/030-single-player-practice/**'
       - 'specs/039-explain-valid-connection/**'
       - 'specs/042-synchronize-turn-timers/**'
       - 'specs/037-player-relationship-graph/**'
@@ -24,6 +25,8 @@ on:
       - 'specs/008-show-current-turn/**'
       - 'specs/009-view-chain-history/**'
       - 'specs/010-turn-timeout-loss/**'
+      - 'tests/contract/uc30/**'
+      - 'tests/integration/uc30/**'
       - '.github/workflows/ci.yml'
   push:
     branches:
@@ -155,6 +158,13 @@ jobs:
           src/components/leaderboard/LeaderboardStatusNotice/LeaderboardStatusNotice.test.tsx
           src/components/leaderboard/CompetitiveLeaderboard/CompetitiveLeaderboard.test.tsx
           src/pages/CompetitiveLeaderboardPage.test.tsx
+
+      - name: Run UC-30 single-player practice backend suites
+        run: >
+          node --test
+          backend/tests/unit/uc30-practice-services.test.js
+          tests/contract/uc30/*.test.js
+          tests/integration/uc30/*.test.js
 
       - name: Run UC-19 invite backend suites
         run: >

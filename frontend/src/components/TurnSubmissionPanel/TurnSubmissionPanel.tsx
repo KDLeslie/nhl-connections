@@ -4,12 +4,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';
+import { PlayerSummaryCard } from '../player/PlayerSummaryCard';
+import { PlayerSearchSuggestions } from '../player-search/PlayerSearchSuggestions';
 import { LobbyChatPanel } from '../lobby-chat/LobbyChatPanel/LobbyChatPanel';
 import { ParticipantList } from '../ParticipantList/ParticipantList';
 import { ResyncBanner } from '../ResyncBanner/ResyncBanner';
 import { SpectatorInputOverlay } from '../SpectatorInputOverlay/SpectatorInputOverlay';
 import { TurnIndicator } from '../TurnIndicator/TurnIndicator';
 import { ChainPanel } from '../chain-panel/ChainPanel';
+import {
+  filterCachedCandidates,
+  findExactCandidateMatch,
+  formatCandidateId,
+  normalizeSearchInput
+} from '../player-search/playerSearchPresentation';
 import type { MatchSessionContext } from '../../services/connectionValidationApi';
 import {
   getMatchTurnState,
@@ -33,6 +41,7 @@ import {
   type TurnSubmissionResult
 } from '../../services/turnSubmission';
 import { type TurnStateRealtimeEvent } from '../../services/turnStateEvents';
+import { buildPlayerImageUrl, handlePlayerImageError } from '../../utils/playerHeadshots';
 
 export interface TurnSubmissionPanelProps {
   enableTimeoutEndgameFeedback?: boolean;
@@ -50,7 +59,6 @@ export interface TurnSubmissionPanelProps {
   sessionContext?: MatchSessionContext;
 }
 
-const DEFAULT_PLAYER_IMAGE_URL = 'https://assets.nhle.com/mugs/nhl/default-skater.png';
 const MIN_SEARCH_QUERY_LENGTH = 3;
 const POST_MATCH_PROFILE_MAX_ATTEMPTS = 5;
 const POST_MATCH_PROFILE_RETRY_DELAY_MS = 800;
@@ -64,36 +72,6 @@ function buildSubmissionId() {
 function parseTurnSequence(turnId: string) {
   const match = /^turn-(\d+)$/u.exec(turnId.trim());
   return match ? Number(match[1]) : null;
-}
-
-function normalizeCanonicalPlayerId(canonicalPlayerId?: string | null) {
-  if (!canonicalPlayerId || typeof canonicalPlayerId !== 'string') {
-    return '';
-  }
-
-  return canonicalPlayerId.replace(/\D+/g, '');
-}
-
-function buildPlayerImageUrl(canonicalPlayerId?: string | null) {
-  const normalizedPlayerId = normalizeCanonicalPlayerId(canonicalPlayerId);
-  if (!normalizedPlayerId) {
-    return DEFAULT_PLAYER_IMAGE_URL;
-  }
-
-  return `https://assets.nhle.com/mugs/nhl/latest/${normalizedPlayerId}.png`;
-}
-
-function handlePlayerImageError(event: React.SyntheticEvent<HTMLImageElement>) {
-  if (event.currentTarget.src === DEFAULT_PLAYER_IMAGE_URL) {
-    return;
-  }
-
-  event.currentTarget.src = DEFAULT_PLAYER_IMAGE_URL;
-}
-
-function formatCandidateId(canonicalPlayerId: string) {
-  const normalizedPlayerId = normalizeCanonicalPlayerId(canonicalPlayerId);
-  return normalizedPlayerId || canonicalPlayerId;
 }
 
 function firstErrorMessage(result: Extract<TurnSubmissionResult, { kind: 'rejected' }>) {
@@ -133,55 +111,6 @@ function buildPriorOccurrenceMessage(result: Extract<TurnSubmissionResult, { kin
   }
 
   return null;
-}
-
-function buildSuggestionMeta(candidate: MatchPlayerSearchCandidate) {
-  return [candidate.teamDisplayName, candidate.seasonLabel, candidate.position]
-    .filter((value) => typeof value === 'string' && value.trim().length > 0)
-    .join(' · ');
-}
-
-function normalizeSearchInput(value: string) {
-  return String(value ?? '')
-    .normalize('NFKD')
-    .replace(/['’`-]/gu, ' ')
-    .replace(/[^a-z0-9 ]/giu, ' ')
-    .replace(/\s+/gu, ' ')
-    .trim()
-    .toLowerCase();
-}
-
-function findExactCandidateMatch(
-  submittedPlayerText: string,
-  candidates: MatchPlayerSearchCandidate[]
-) {
-  const normalizedSubmittedText = normalizeSearchInput(submittedPlayerText);
-  if (!normalizedSubmittedText) {
-    return null;
-  }
-
-  return (
-    candidates.find((candidate) => normalizeSearchInput(candidate.displayName) === normalizedSubmittedText) ?? null
-  );
-}
-
-function filterCachedCandidates(
-  cachedCandidates: MatchPlayerSearchCandidate[],
-  normalizedQuery: string
-) {
-  const compactQuery = normalizedQuery.replace(/\s+/gu, '');
-  if (!normalizedQuery || !compactQuery) {
-    return cachedCandidates;
-  }
-
-  return cachedCandidates.filter((candidate) => {
-    const normalizedCandidate = normalizeSearchInput(candidate.displayName);
-    const compactCandidate = normalizedCandidate.replace(/\s+/gu, '');
-    return (
-      normalizedCandidate.includes(normalizedQuery) ||
-      compactCandidate.includes(compactQuery)
-    );
-  });
 }
 
 function normalizeAmbiguityMetaValue(value: string | undefined) {
@@ -1363,38 +1292,28 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
           <span data-testid="turn-submission-turn-id">{turnId}</span>
         </div>
         <div className="turn-submission-summary-grid turn-submission-player-grid turn-submission-player-grid--top-row">
-          <article className="turn-submission-player-card">
-            <div className="turn-submission-player-card__media">
-              <img
-                alt={`${startingPlayerName} headshot`}
-                onError={handlePlayerImageError}
-                src={buildPlayerImageUrl(turnState?.startingPlayer?.canonicalPlayerId)}
-              />
-            </div>
-            <div className="turn-submission-player-card__body">
-              <p className="turn-submission-section-label">Starting player</p>
-              <strong data-testid="turn-submission-starting-player">{startingPlayerName}</strong>
-              {turnState?.startingPlayer?.canonicalPlayerId ? (
-                <span>#{formatCandidateId(turnState.startingPlayer.canonicalPlayerId)}</span>
-              ) : null}
-            </div>
-          </article>
-          <article className="turn-submission-player-card">
-            <div className="turn-submission-player-card__media">
-              <img
-                alt={`${currentPlayerName} headshot`}
-                onError={handlePlayerImageError}
-                src={buildPlayerImageUrl(turnState?.currentPlayer?.canonicalPlayerId)}
-              />
-            </div>
-            <div className="turn-submission-player-card__body">
-              <p className="turn-submission-section-label">Current player</p>
-              <strong data-testid="turn-submission-current-player">{currentPlayerName}</strong>
-              {turnState?.currentPlayer?.canonicalPlayerId ? (
-                <span>#{formatCandidateId(turnState.currentPlayer.canonicalPlayerId)}</span>
-              ) : null}
-            </div>
-          </article>
+          <PlayerSummaryCard
+            displayName={startingPlayerName}
+            label="Starting player"
+            playerId={turnState?.startingPlayer?.canonicalPlayerId}
+            subtitle={
+              turnState?.startingPlayer?.canonicalPlayerId
+                ? `#${formatCandidateId(turnState.startingPlayer.canonicalPlayerId)}`
+                : null
+            }
+            testId="turn-submission-starting-player"
+          />
+          <PlayerSummaryCard
+            displayName={currentPlayerName}
+            label="Current player"
+            playerId={turnState?.currentPlayer?.canonicalPlayerId}
+            subtitle={
+              turnState?.currentPlayer?.canonicalPlayerId
+                ? `#${formatCandidateId(turnState.currentPlayer.canonicalPlayerId)}`
+                : null
+            }
+            testId="turn-submission-current-player"
+          />
         </div>
         <TurnIndicator
           onRetryResync={() => {
@@ -1460,53 +1379,26 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
               value={submissionText}
             />
 
-            {!readOnly && searchResults.length > 0 ? (
-              <div
-                className="turn-submission-suggestions"
-                data-testid="turn-submission-suggestions"
-                id="turn-submission-suggestions"
-                role="listbox"
-              >
-                {searchResults.map((candidate) => {
-                  const meta = buildSuggestionMeta(candidate);
-
-                  return (
-                    <button
-                      className="turn-submission-suggestion"
-                      disabled={
-                        isSubmitting ||
-                        turnState?.isCurrentUsersTurn === false ||
-                        isSpectator ||
-                        isSubmissionLockedByTimeout
-                      }
-                      key={candidate.canonicalPlayerId}
-                      onClick={() => {
-                        setSubmissionText(candidate.displayName);
-                        setSearchResults([]);
-                        void handleSubmit({
-                          submittedCanonicalPlayerId: candidate.canonicalPlayerId,
-                          submittedPlayerText: candidate.displayName
-                        });
-                      }}
-                      role="option"
-                      type="button"
-                    >
-                      <img
-                        alt={`${candidate.displayName} headshot`}
-                        onError={handlePlayerImageError}
-                        src={buildPlayerImageUrl(candidate.canonicalPlayerId)}
-                      />
-                      <span className="turn-submission-suggestion-copy">
-                        <strong>{candidate.displayName}</strong>
-                        {meta ? <small>{meta}</small> : null}
-                        <small className="turn-submission-suggestion-id">
-                          #{formatCandidateId(candidate.canonicalPlayerId)}
-                        </small>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+            {!readOnly ? (
+              <PlayerSearchSuggestions
+                candidates={searchResults}
+                disabled={
+                  isSubmitting ||
+                  turnState?.isCurrentUsersTurn === false ||
+                  isSpectator ||
+                  isSubmissionLockedByTimeout
+                }
+                onSelect={(candidate) => {
+                  setSubmissionText(candidate.displayName);
+                  setSearchResults([]);
+                  void handleSubmit({
+                    submittedCanonicalPlayerId: candidate.canonicalPlayerId,
+                    submittedPlayerText: candidate.displayName
+                  });
+                }}
+                suggestionsId="turn-submission-suggestions"
+                testId="turn-submission-suggestions"
+              />
             ) : null}
           </div>
 

@@ -82,6 +82,7 @@ export function createTestApp(options = {}) {
   const graphContext = app.locals.graphContext;
   const datasetRefreshContext = app.locals.datasetRefreshContext;
   const validationContext = app.locals.validationContext;
+  const practiceContext = app.locals.practiceContext;
 
   return {
     app,
@@ -116,6 +117,7 @@ export function createTestApp(options = {}) {
       competitiveRating: competitiveRatingContext,
       matchParticipantRatings: matchParticipantRatingsContext,
       validation: validationContext,
+      practice: practiceContext,
       models: {
         ...authContext.models,
         ...competitiveRatingContext.models,
@@ -134,7 +136,8 @@ export function createTestApp(options = {}) {
         ...graphContext.services,
         ...validationContext.services,
         ...profileContext.services,
-        ...guestContext.services
+        ...guestContext.services,
+        ...practiceContext.services
       }
     }
   };
