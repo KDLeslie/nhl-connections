@@ -1,6 +1,7 @@
 /* Purpose: Start private-lobby matches and seed authoritative runtime turn state. */
 import { randomInt } from 'node:crypto';
 import { LOBBY_ERROR_CODES, LOBBY_STATUS } from '../types/lobby.js';
+import { SETUP_WINDOW_STATE } from '../models/matchSetup/upcomingMatchSetupSession.js';
 
 const DEFAULT_STARTING_PLAYER_ID = '8478402';
 const DEFAULT_STARTING_TURN_ID = 'turn-1';
@@ -8,6 +9,22 @@ const GUEST_PLAYER_ID_PREFIX = 'guest:';
 
 function listActiveParticipants(lobby) {
   return lobby.participants.filter((participant) => !participant.removedAt);
+}
+
+function toPrematchParticipantRole(participant) {
+  return participant.accountId ? 'registered_user' : 'guest_user';
+}
+
+function toPrematchParticipantIdentity(participant) {
+  if (typeof participant.playerId === 'string' && participant.playerId.trim().length > 0) {
+    return participant.playerId;
+  }
+
+  if (participant.accountId) {
+    return `account:${participant.accountId}`;
+  }
+
+  return null;
 }
 
 function toMatchParticipant(participant) {
@@ -82,6 +99,7 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
  *   matchRuntimeService: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
+ *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null,
  *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
  *   timerService?: { clearTimersForMatch: (options: { matchId: string }) => number },
  *   timeoutResolutionService?: { clearForMatch: (options: { matchId: string }) => number },
@@ -95,6 +113,7 @@ export function createPrivateLobbyStartService({
   lobbyEventsPublisher,
   lobbyRepository,
   matchRuntimeService,
+  prematchPowerupLoadoutService = null,
   playerRelationshipRepository,
   timerService = {
     clearTimersForMatch() {
@@ -146,6 +165,34 @@ export function createPrivateLobbyStartService({
     });
   }
 
+  function finalizePrematchForLobby(lobby) {
+    if (!prematchPowerupLoadoutService) {
+      return;
+    }
+
+    for (const participant of listActiveParticipants(lobby)) {
+      const participantIdentity = toPrematchParticipantIdentity(participant);
+      if (!participantIdentity) {
+        continue;
+      }
+
+      prematchPowerupLoadoutService.ensureSetupSession({
+        matchId: lobby.lobbyId,
+        participantId: participantIdentity,
+        participantRole: toPrematchParticipantRole(participant)
+      });
+      prematchPowerupLoadoutService.setSetupWindowState({
+        matchId: lobby.lobbyId,
+        participantId: participantIdentity,
+        setupWindowState: SETUP_WINDOW_STATE.LOCKED
+      });
+      prematchPowerupLoadoutService.recordMatchStartLoadoutAssignment({
+        matchId: lobby.lobbyId,
+        participantId: participantIdentity
+      });
+    }
+  }
+
   return {
     startMatch({ lobbyId, sessionAccountId }) {
       const lobby = getLobbyOrThrow(lobbyId);
@@ -178,6 +225,7 @@ export function createPrivateLobbyStartService({
       ensureMatchRuntime(startedLobby, {
         forceReset: true
       });
+      finalizePrematchForLobby(startedLobby);
       lobbyEventsPublisher.publish({
         eventType: 'lobby.match_started',
         lobbyId,

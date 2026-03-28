@@ -955,6 +955,29 @@ test('createApp applies positive direct-message environment overrides', () => {
   }
 });
 
+test('createApp honors explicit dataset snapshot persistence override from environment', () => {
+  const envKey = 'DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE';
+  const originalValue = process.env[envKey];
+  process.env[envKey] = 'true';
+
+  try {
+    const app = createApp({
+      databasePath: ':memory:'
+    });
+    assert.equal(
+      app.locals.datasetRefreshContext.config.persistRelationshipSnapshotsInSqlite,
+      true
+    );
+    app.locals.registrationContext.db.close();
+  } finally {
+    if (originalValue === undefined) {
+      delete process.env[envKey];
+    } else {
+      process.env[envKey] = originalValue;
+    }
+  }
+});
+
 test('createApp inline authoritative validator rejects gameplay and canonical failures', () => {
   const app = createApp({
     databasePath: ':memory:'

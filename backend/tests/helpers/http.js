@@ -33,7 +33,7 @@ async function sendJsonRequest({
     body,
     headers: {
       ...headers,
-      ...(method === 'POST' ? { 'content-type': 'application/json' } : {})
+      ...((method === 'POST' || method === 'PUT') ? { 'content-type': 'application/json' } : {})
     },
     method,
     url
@@ -67,6 +67,38 @@ export async function getJson(baseUrl, url, headers = {}) {
     headers,
     method: 'GET',
     url
+  });
+}
+
+/**
+ * Fetch one participant-scoped pre-match powerup selection state snapshot.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getPrematchPowerupSelection(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/pre-match/powerups`
+  });
+}
+
+/**
+ * Save or replace one participant-scoped pre-match powerup loadout candidate.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ selectedPowerupIds: string[] }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function putPrematchPowerupLoadout(baseUrl, matchId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'PUT',
+    url: `/api/matches/${matchId}/pre-match/powerups/loadout`
   });
 }
 

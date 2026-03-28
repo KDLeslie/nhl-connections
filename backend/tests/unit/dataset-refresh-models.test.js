@@ -36,6 +36,12 @@ test('dataset refresh env reads defaults and environment overrides', () => {
     assert.equal(config.persistRelationshipSnapshotsInSqlite, false);
     assert.equal(config.publicationTargetMinutes, 20);
     assert.equal(config.retryDelayMilliseconds, 15);
+
+    process.env.DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE = 'true';
+    assert.equal(getDatasetRefreshEnv().persistRelationshipSnapshotsInSqlite, true);
+
+    process.env.DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE = 'maybe';
+    assert.equal(getDatasetRefreshEnv().persistRelationshipSnapshotsInSqlite, null);
   } finally {
     Object.keys(process.env).forEach((key) => {
       if (!(key in originalEnv)) {

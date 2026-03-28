@@ -16,6 +16,7 @@ on:
       - 'specs/023-lobby-chat/**'
       - 'specs/025-maintain-player-elo/**'
       - 'specs/029-competitive-leaderboard/**'
+      - 'specs/012-select-prematch-powerups/**'
       - 'specs/039-explain-valid-connection/**'
       - 'specs/042-synchronize-turn-timers/**'
       - 'specs/037-player-relationship-graph/**'
@@ -51,6 +52,22 @@ jobs:
 
       - name: Lint repository
         run: npm run lint
+
+      - name: Run UC-12 pre-match powerup backend suites
+        run: >
+          node --test
+          backend/tests/unit/uc12-prematch-loadout-coverage.test.js
+          backend/tests/contract/prematchPowerupLoadout.*.contract.test.js
+          backend/tests/integration/prematchPowerupLoadout.*.integration.test.js
+          backend/tests/acceptance/prematch-powerups.at-12.acceptance.test.js
+
+      - name: Run UC-12 pre-match powerup frontend suites
+        run: >
+          npm run test -w frontend --
+          src/services/prematchPowerupLoadoutService.test.ts
+          src/components/lobby/PowerupOptionCard/PowerupOptionCard.test.tsx
+          src/components/lobby/LoadoutSaveStatusBanner/LoadoutSaveStatusBanner.test.tsx
+          src/components/lobby/PowerupLoadoutPicker/PowerupLoadoutPicker.test.tsx
 
       - name: Run secure-login backend suites
         run: >

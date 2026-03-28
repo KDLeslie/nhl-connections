@@ -29,7 +29,8 @@ function createFieldError(field, reason, message) {
  *   inviteCodeService: ReturnType<import('./inviteCodeService.js').createInviteCodeService>,
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
  *   lobbyIdService: ReturnType<import('./lobbyIdService.js').createLobbyIdService>,
- *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>
+ *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null
  * }} options
  */
 export function createLobbyCreateService({
@@ -38,7 +39,8 @@ export function createLobbyCreateService({
   inviteCodeService,
   lobbyEventsPublisher,
   lobbyIdService,
-  lobbyRepository
+  lobbyRepository,
+  prematchPowerupLoadoutService = null
 }) {
   function buildFingerprint(settings) {
     return createHash('sha256')
@@ -211,6 +213,11 @@ export function createLobbyCreateService({
       });
 
       lobbyRepository.createLobby(lobby);
+      prematchPowerupLoadoutService?.ensureSetupSession({
+        matchId: lobbyId,
+        participantId: hostParticipant.playerId,
+        participantRole: 'registered_user'
+      });
       lobbyRepository.storeCreationAttempt({
         createdAt: now.toISOString(),
         idempotencyKey,

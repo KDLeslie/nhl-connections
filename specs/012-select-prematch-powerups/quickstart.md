@@ -128,3 +128,44 @@ Expected:
 - Research: `specs/012-select-prematch-powerups/research.md`
 - Data model: `specs/012-select-prematch-powerups/data-model.md`
 - Contract: `specs/012-select-prematch-powerups/contracts/prematch-powerup-loadout-api.md`
+
+## Implementation Follow-Up Notes
+
+- Automated acceptance coverage for AT-12 is implemented in `backend/tests/acceptance/prematch-powerups.at-12.acceptance.test.js`.
+- Automated contract coverage for US1-US3 is implemented in:
+  - `backend/tests/contract/prematchPowerupLoadout.us1.contract.test.js`
+  - `backend/tests/contract/prematchPowerupLoadout.us2.contract.test.js`
+  - `backend/tests/contract/prematchPowerupLoadout.us3.contract.test.js`
+- Automated backend integration coverage for US1-US3 and latency evidence is implemented in:
+  - `backend/tests/integration/prematchPowerupLoadout.us1.integration.test.js`
+  - `backend/tests/integration/prematchPowerupLoadout.us2.integration.test.js`
+  - `backend/tests/integration/prematchPowerupLoadout.us3.integration.test.js`
+  - `backend/tests/integration/prematchPowerupLoadout.performance.integration.test.js`
+- Automated frontend selection, warning, retry, and lock-state coverage is implemented in:
+  - `frontend/src/components/lobby/PowerupOptionCard/PowerupOptionCard.test.tsx`
+  - `frontend/src/components/lobby/PowerupLoadoutPicker/PowerupLoadoutPicker.test.tsx`
+  - `frontend/src/components/lobby/LoadoutSaveStatusBanner/LoadoutSaveStatusBanner.test.tsx`
+  - `frontend/src/services/prematchPowerupLoadoutService.test.ts`
+
+## Moderated Usability Review Steps
+
+1. Recruit at least 20 participants split across `guest_user` and `registered_user`.
+2. Run each participant through both lobby and matchmaking entry points.
+3. Ask participants to complete:
+   - valid save flow
+   - over-limit correction flow
+   - mode-ineligible correction flow
+   - retry-required flow
+4. Record first-attempt completion rate, confusion points, and keyboard-only feedback comprehension.
+5. Capture evidence artifacts:
+   - session recordings (or structured observer notes)
+   - completion timing sheet
+   - issue log mapped to FR-002c, FR-005, FR-006, FR-009, and FR-013a
+
+## Player-Facing Guidance Checklist
+
+- Selection limit feedback explicitly states the configured limit and that extra choices are not added.
+- Mode-ineligible powerups remain visible with text explanation and blocked new selection.
+- Setup-window lock messaging states when edits/retries are no longer accepted.
+- Replacement-save messaging states that the latest confirmed loadout is the active saved choice.
+- Save-failure messaging states whether an earlier confirmed loadout remains current or no loadout is currently saved.

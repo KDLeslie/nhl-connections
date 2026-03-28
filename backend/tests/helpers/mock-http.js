@@ -24,8 +24,10 @@ export function createMockRequest({
   url = '/'
 } = {}) {
   const normalizedHeaders = normalizeHeaders(headers);
+  const normalizedMethod = String(method).toUpperCase();
+  const bodyMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
   const payload =
-    method === 'POST' ? Buffer.from(JSON.stringify(body), 'utf8') : null;
+    bodyMethods.has(normalizedMethod) ? Buffer.from(JSON.stringify(body), 'utf8') : null;
 
   if (payload && !normalizedHeaders['content-type']) {
     normalizedHeaders['content-type'] = 'application/json';
@@ -63,7 +65,7 @@ export function createMockRequest({
     httpVersion: '1.1',
     httpVersionMajor: 1,
     httpVersionMinor: 1,
-    method,
+    method: normalizedMethod,
     originalUrl: url,
     socket,
     url

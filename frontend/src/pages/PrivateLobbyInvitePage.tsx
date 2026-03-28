@@ -4,6 +4,7 @@
 import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { LobbyChatPanel } from '../components/lobby-chat/LobbyChatPanel/LobbyChatPanel';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
+import { PrematchPowerupLoadoutPage } from './PrematchPowerupLoadoutPage';
 import { PrivateLobbyParticipants } from '../components/PrivateLobbyParticipants/PrivateLobbyParticipants';
 import { PrivateLobbyStatusBanner } from '../components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner';
 import {
@@ -14,6 +15,7 @@ import {
   startPrivateLobbyMatch as startPrivateLobbyMatchRequest
 } from '../services/privateLobbyService';
 import type { ProfileSessionContext } from '../services/profileApiClient';
+import type { MatchSessionContext } from '../services/connectionValidationApi';
 import type {
   PrivateLobbyBannerKind,
   PrivateLobbyJoinPayload,
@@ -171,6 +173,20 @@ export function PrivateLobbyInvitePage({
         participantCount: activeParticipantCount
       })
     : null;
+  const invitePrematchSessionContext: MatchSessionContext | null =
+    joinedLobby && sessionContext
+      ? sessionContext.playerType === 'registered_user'
+        ? {
+            participantId: joinedLobby.participantId,
+            playerType: 'registered_user',
+            sessionId: sessionContext.sessionId
+          }
+        : {
+            guestSessionId: sessionContext.guestSessionId,
+            participantId: joinedLobby.participantId,
+            playerType: 'guest_user'
+          }
+      : null;
 
   useEffect(() => {
     if (joinedLobby) {
@@ -493,6 +509,19 @@ export function PrivateLobbyInvitePage({
               <p role="status">Waiting for the host to start the match.</p>
             ) : null}
           </section>
+          {!joinedLobby.matchStartedAt ? (
+            <section
+              className="private-lobby-card"
+              data-testid="private-lobby-invite-prematch-powerup-card"
+            >
+              <h2>Pre-Match Powerups</h2>
+              <p>Default starter loadout is saved automatically if you do not make changes.</p>
+              <PrematchPowerupLoadoutPage
+                matchId={joinedLobby.lobbyId}
+                sessionContext={invitePrematchSessionContext}
+              />
+            </section>
+          ) : null}
           <section className="private-lobby-card">
             <h2>Lobby Status</h2>
             <p>

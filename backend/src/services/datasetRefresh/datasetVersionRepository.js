@@ -188,9 +188,10 @@ function createSqliteBackedDatasetVersionRepository({
 
   function getPublishedDatasetOrThrow(datasetVersionId) {
     const row = selectPublishedByIdStatement.get(datasetVersionId);
-    const publishedDataset = row
+    const mappedRow = mapPublishedRowToRecord(row);
+    const publishedDataset = mappedRow
       ? {
-        ...mapPublishedRowToRecord(row),
+        ...mappedRow,
         relationshipSnapshot: resolvePublishedSnapshot(row)
       }
       : null;
@@ -312,11 +313,12 @@ function createSqliteBackedDatasetVersionRepository({
           WHERE candidate_version_id = ?
         `)
         .get(candidateVersionId);
+      const candidateRecord = mapCandidateRowToRecord(row);
 
       return cloneRecord(
-        row
+        candidateRecord
           ? {
-            ...mapCandidateRowToRecord(row),
+            ...candidateRecord,
             relationshipSnapshot: resolveCandidateSnapshot(
               row.candidate_version_id,
               row.relationship_snapshot

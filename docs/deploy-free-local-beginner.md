@@ -610,3 +610,19 @@ WHERE r.relationshipStatus = 'active'
 ```cypher
 MATCH (n) DETACH DELETE n;
 ```
+
+## 21. SQLite queries to see why things are so slow
+
+```sqlite
+SELECT
+  r.refresh_run_id,
+  ROUND((julianday(r.completed_at)-julianday(r.actual_start_at))*86400.0, 1) AS duration_s,
+  ROUND(LENGTH(p.relationship_snapshot)/1024.0/1024.0, 2) AS snapshot_mb,
+  p.source_cutoff_at
+FROM dataset_refresh_runs r
+JOIN dataset_refresh_published_versions p
+  ON p.published_from_refresh_run_id = r.refresh_run_id
+WHERE r.run_status = 'published'
+ORDER BY r.actual_start_at DESC
+LIMIT 20;
+```

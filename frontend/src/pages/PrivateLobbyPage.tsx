@@ -5,6 +5,7 @@ import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
 import { InviteFriends } from '../components/InviteFriends/InviteFriends';
 import { LobbyChatPanel } from '../components/lobby-chat/LobbyChatPanel/LobbyChatPanel';
+import { PrematchPowerupLoadoutPage } from './PrematchPowerupLoadoutPage';
 import { PrivateLobbyCreateForm } from '../components/PrivateLobbyCreateForm/PrivateLobbyCreateForm';
 import { PrivateLobbyInvitePanel } from '../components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel';
 import { PrivateLobbyParticipants } from '../components/PrivateLobbyParticipants/PrivateLobbyParticipants';
@@ -278,6 +279,13 @@ export function PrivateLobbyPage({
         maxPlayers: lobby.settings.maxPlayers,
         participantCount: activeParticipantCount
       })
+    : null;
+  const hostPrematchSessionContext = lobby && registeredSessionId
+    ? {
+        participantId: lobby.hostParticipantId,
+        playerType: 'registered_user' as const,
+        sessionId: registeredSessionId
+      }
     : null;
 
   function isLatestRegisteredSession(sessionId: string) {
@@ -1047,6 +1055,14 @@ export function PrivateLobbyPage({
                 Players in lobby: {activeParticipantCount}/{lobby.settings.maxPlayers}
               </p>
               <p>{openSlotSummary}</p>
+            </section>
+            <section className="private-lobby-card" data-testid="private-lobby-prematch-powerup-card">
+              <h2>Pre-Match Powerups</h2>
+              <p>Default starter loadout is already saved; update it if you want a different setup.</p>
+              <PrematchPowerupLoadoutPage
+                matchId={lobby.lobbyId}
+                sessionContext={hostPrematchSessionContext}
+              />
             </section>
             <PrivateLobbyInvitePanel
               errorMessage={inviteErrorMessage}

@@ -20,6 +20,20 @@ vi.mock('../components/lobby-chat/LobbyChatPanel/LobbyChatPanel', () => ({
   }
 }));
 
+vi.mock('./PrematchPowerupLoadoutPage', () => ({
+  PrematchPowerupLoadoutPage({
+    matchId
+  }: {
+    matchId: string;
+  }) {
+    return (
+      <section data-testid="mock-invite-prematch-powerup-page">
+        <p>{matchId}</p>
+      </section>
+    );
+  }
+}));
+
 type PrivateLobbyInvitePageProps = React.ComponentProps<typeof PrivateLobbyInvitePage>;
 type InviteCloseResult = Awaited<
   ReturnType<NonNullable<PrivateLobbyInvitePageProps['closeLobby']>>
@@ -204,6 +218,59 @@ describe('PrivateLobbyInvitePage', () => {
     await user.click(screen.getByRole('button', { name: /^join match$/i }));
 
     expect(onJoinMatch).toHaveBeenCalledWith('INVITE123');
+  });
+
+  it('renders pre-match powerup selection in the invite lobby while waiting for host start', async () => {
+    const joinLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: {
+        connectedAt: '2026-03-15T18:00:05.000Z',
+        hostParticipantId: 'participant-host',
+        lobbyId: 'LOBBY123',
+        matchStartedAt: null,
+        participantId: 'participant-guest',
+        participants: [
+          {
+            joinedAt: '2026-03-15T18:00:00.000Z',
+            participantId: 'participant-host',
+            playerLabel: 'Host',
+            removedAt: null,
+            role: 'host'
+          },
+          {
+            joinedAt: '2026-03-15T18:00:05.000Z',
+            participantId: 'participant-guest',
+            playerLabel: 'Guest-join',
+            removedAt: null,
+            role: 'invited'
+          }
+        ],
+        settings: {
+          matchTimerMinutes: 15,
+          maxPlayers: 4,
+          ruleVariants: [],
+          turnTimerSeconds: 45
+        },
+        status: 'active',
+        visibility: 'private'
+      }
+    });
+
+    render(
+      <PrivateLobbyInvitePage
+        inviteCode="INVITE123"
+        joinLobby={joinLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('private-lobby-invite-prematch-powerup-card')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('mock-invite-prematch-powerup-page')).toHaveTextContent('LOBBY123');
   });
 
   it('renders host controls for a host-owned invite session and closes the lobby', async () => {

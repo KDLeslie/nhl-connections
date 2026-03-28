@@ -22,6 +22,20 @@ vi.mock('../components/lobby-chat/LobbyChatPanel/LobbyChatPanel', () => ({
   }
 }));
 
+vi.mock('./PrematchPowerupLoadoutPage', () => ({
+  PrematchPowerupLoadoutPage({
+    matchId
+  }: {
+    matchId: string;
+  }) {
+    return (
+      <section data-testid="mock-private-lobby-prematch-powerup-page">
+        <p>{matchId}</p>
+      </section>
+    );
+  }
+}));
+
 type CreateLobbyResult = Awaited<ReturnType<NonNullable<PrivateLobbyPageProps['createLobby']>>>;
 type ConnectLobbyResult = Awaited<ReturnType<NonNullable<PrivateLobbyPageProps['connectLobby']>>>;
 type RegenerateInviteResult = Awaited<
@@ -257,6 +271,38 @@ describe('PrivateLobbyPage', () => {
       sessionId: 'session-1'
     });
     expect(onJoinMatch).toHaveBeenCalledWith('INVITE123');
+  });
+
+  it('renders pre-match powerup selection directly in the lobby before the match starts', async () => {
+    const user = userEvent.setup();
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+
+    render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('private-lobby-prematch-powerup-card')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('mock-private-lobby-prematch-powerup-page')).toHaveTextContent(
+      'LOBBY123'
+    );
   });
 
   it('shows form validation errors without rendering retry UI when creation fails non-retryably', async () => {

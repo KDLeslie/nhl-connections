@@ -72,6 +72,32 @@ vi.mock('./pages/MatchPage', () => ({
   }
 }));
 
+vi.mock('./pages/PrematchPowerupLoadoutPage', () => ({
+  PrematchPowerupLoadoutPage({
+    matchId,
+    sessionContext
+  }: {
+    matchId: string;
+    sessionContext?:
+      | {
+          guestSessionId?: string;
+          participantId: string;
+          playerType: 'guest_user' | 'registered_user';
+          sessionId?: string;
+        }
+      | null;
+  }) {
+    return (
+      <section data-testid="prematch-powerup-page">
+        <p data-testid="prematch-powerup-page-match-id">{matchId}</p>
+        <p data-testid="prematch-powerup-page-session-context">
+          {sessionContext ? JSON.stringify(sessionContext) : 'none'}
+        </p>
+      </section>
+    );
+  }
+}));
+
 vi.mock('./components/RegisterPage/RegisterPage', () => ({
   RegisterPage({ onRegistered }: { onRegistered?: () => void }) {
     return (
@@ -633,6 +659,47 @@ describe('App', () => {
     expect(screen.getByTestId('match-page-participant-context')).toHaveTextContent(
       '"participantId":"participant-private-1"'
     );
+  });
+
+  it('mounts the pre-match powerup page when a private match is joined before becoming active', async () => {
+    joinMatchMock.mockResolvedValue({
+      currentPlayerId: 'participant-private-1',
+      matchId: 'PRIVATE-MATCH-PRE',
+      matchStatus: 'forming',
+      playerSlotId: 'participant-private-1',
+      status: 'accepted',
+      turnId: 'turn-private-pre'
+    });
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/join with private code/i), {
+      target: {
+        value: 'INVITE-PRE'
+      }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^join$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('private-invite-context')).toHaveTextContent(
+        '"playerType":"guest_user"'
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /join private match/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('active-private-match-shell')).toBeInTheDocument();
+    });
+
+    expect(screen.getByTestId('prematch-powerup-page')).toBeInTheDocument();
+    expect(screen.getByTestId('prematch-powerup-page-match-id')).toHaveTextContent(
+      'PRIVATE-MATCH-PRE'
+    );
+    expect(screen.getByTestId('prematch-powerup-page-session-context')).toHaveTextContent(
+      '"participantId":"participant-private-1"'
+    );
+    expect(screen.queryByTestId('turn-submission-panel')).not.toBeInTheDocument();
   });
 
   it('renders the ranked queue route from browser location', () => {

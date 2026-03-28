@@ -11,6 +11,7 @@ import { RankedQueuePage } from './pages/RankedQueuePage';
 import { CompetitiveLeaderboardPage } from './pages/CompetitiveLeaderboardPage';
 import { MatchPage } from './pages/MatchPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { PrematchPowerupLoadoutPage } from './pages/PrematchPowerupLoadoutPage';
 import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
@@ -1097,10 +1098,16 @@ export function App() {
                 />
               </>
             ) : (
-              <p role="status">
-                This match is currently {activePrivateMatch!.matchStatus}. Turn submissions will
-                unlock once the match becomes active.
-              </p>
+              <>
+                <p role="status">
+                  This match is currently {activePrivateMatch!.matchStatus}. Turn submissions will
+                  unlock once the match becomes active.
+                </p>
+                <PrematchPowerupLoadoutPage
+                  matchId={activePrivateMatch!.matchId}
+                  sessionContext={activeMatchSessionContext!}
+                />
+              </>
             )}
           </section>
         </section>
@@ -1181,10 +1188,16 @@ export function App() {
                 />
               </>
             ) : (
-              <p role="status">
-                This match is currently {activePrivateMatch.matchStatus}. Turn submissions will
-                unlock once the match becomes active.
-              </p>
+              <>
+                <p role="status">
+                  This match is currently {activePrivateMatch.matchStatus}. Turn submissions will
+                  unlock once the match becomes active.
+                </p>
+                <PrematchPowerupLoadoutPage
+                  matchId={activePrivateMatch.matchId}
+                  sessionContext={activeMatchSessionContext}
+                />
+              </>
             )}
           </section>
         </section>

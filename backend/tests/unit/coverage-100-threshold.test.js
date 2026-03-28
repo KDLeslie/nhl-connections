@@ -1558,6 +1558,120 @@ test('sqlite-backed dataset-version repository can keep refresh snapshots out of
   }
 });
 
+test('sqlite-backed dataset-version repository falls back safely when current-graph snapshot provider is missing or throws', () => {
+  const db = createSqliteConnection({
+    databasePath: ':memory:'
+  });
+
+  try {
+    const clock = {
+      now: () => new Date('2026-03-15T12:00:00.000Z')
+    };
+
+    const repositoryWithWarmCache = createDatasetVersionRepository({
+      clock,
+      db,
+      maxDatasetStalenessHours: 24,
+      persistRelationshipSnapshots: false
+    });
+    repositoryWithWarmCache.seedPublishedDataset({
+      datasetVersionId: 'dataset-superseded-no-cache',
+      publicationStatus: 'superseded',
+      publishedAt: '2026-03-15T11:00:00.000Z',
+      publishedFromRefreshRunId: 'refresh-superseded',
+      relationshipSnapshot: [],
+      sourceCutoffAt: '2026-03-15T10:59:00.000Z',
+      stalenessDeadlineAt: '2026-03-16T11:00:00.000Z'
+    });
+
+    // Recreate repository to ensure current-row resolution executes without an in-memory cache.
+    const repositoryWithoutProvider = createDatasetVersionRepository({
+      clock,
+      db,
+      maxDatasetStalenessHours: 24,
+      persistRelationshipSnapshots: false
+    });
+    assert.deepEqual(
+      repositoryWithoutProvider.getCurrentDatasetOrThrow().relationshipSnapshot,
+      []
+    );
+
+    const repositoryWithThrowingProvider = createDatasetVersionRepository({
+      clock,
+      db,
+      loadCurrentRelationshipSnapshot: () => {
+        throw new Error('graph snapshot unavailable');
+      },
+      maxDatasetStalenessHours: 24,
+      persistRelationshipSnapshots: false
+    });
+    assert.deepEqual(
+      repositoryWithThrowingProvider.getCurrentDatasetOrThrow().relationshipSnapshot,
+      []
+    );
+
+    const repositoryWithNonArrayProvider = createDatasetVersionRepository({
+      clock,
+      db,
+      loadCurrentRelationshipSnapshot: () => ({
+        relationshipCount: 2
+      }),
+      maxDatasetStalenessHours: 24,
+      persistRelationshipSnapshots: false
+    });
+    assert.deepEqual(
+      repositoryWithNonArrayProvider.getCurrentDatasetOrThrow().relationshipSnapshot,
+      []
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test('sqlite-backed dataset-version repository clone snapshot fallback branch tolerates non-array detection outcomes', () => {
+  const db = createSqliteConnection({
+    databasePath: ':memory:'
+  });
+
+  try {
+    const clock = {
+      now: () => new Date('2026-03-15T12:00:00.000Z')
+    };
+    const repository = createDatasetVersionRepository({
+      clock,
+      db,
+      maxDatasetStalenessHours: 24
+    });
+
+    repository.seedPublishedDataset({
+      datasetVersionId: 'dataset-clone-snapshot-fallback',
+      publicationStatus: 'active',
+      publishedAt: '2026-03-15T12:10:00.000Z',
+      publishedFromRefreshRunId: 'refresh-clone-snapshot-fallback',
+      relationshipSnapshot: [
+        {
+          canonicalPlayerId: 'player-1'
+        }
+      ],
+      sourceCutoffAt: '2026-03-15T12:05:00.000Z',
+      stalenessDeadlineAt: '2026-03-16T12:10:00.000Z'
+    });
+
+    const originalArrayIsArray = Array.isArray;
+    Array.isArray = () => false;
+    try {
+      assert.deepEqual(
+        repository.getDatasetById('dataset-clone-snapshot-fallback').relationshipSnapshot,
+        []
+      );
+    } finally {
+      Array.isArray = originalArrayIsArray;
+    }
+  } finally {
+    db.close();
+  }
+});
+
 test('sqlite and in-memory refresh-run repositories cover uniqueness, listing, and in-progress branches', () => {
   const db = createSqliteConnection({
     databasePath: ':memory:'

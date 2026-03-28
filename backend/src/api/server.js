@@ -18,6 +18,8 @@ import { createCompetitiveRatingRouter } from './competitiveRating/competitiveRa
 import { createCompetitiveLeaderboardController } from './leaderboards/index.js';
 import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createMatchParticipantRatingsController } from './matches/matchParticipantRatingsController.js';
+import { createPrematchPowerupLoadoutController } from './prematch/powerupLoadoutController.js';
+import { createPrematchPowerupLoadoutRouter } from './prematch/powerupLoadoutRoutes.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
 import { createAuthoritativeAuthz } from './middleware/authoritativeAuthz.js';
 import { createAuthoritativeStateGuard } from './middleware/authoritativeStateGuard.js';
@@ -26,6 +28,7 @@ import { createMatchSessionGuard } from './middleware/matchSessionGuard.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
 import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.js';
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
+import { createRequireMatchParticipant } from './prematch/requireMatchParticipant.js';
 import { createRequireSession } from './middleware/requireSession.js';
 import { createRequireRole } from './middleware/requireRole.js';
 import { createUc44SignalAccessGuard } from './middleware/uc44SignalAccessGuard.js';
@@ -154,6 +157,10 @@ import { createLobbyParticipantService } from '../services/lobbyParticipantServi
 import { createLobbyRepository } from '../services/lobbyRepository.js';
 import { createPrivateLobbyJoinService } from '../services/privateLobbyJoinService.js';
 import { createMatchmakingService } from '../services/matchmakingService.js';
+import { createMatchStartLoadoutAssignmentService } from '../services/matchSetup/matchStartLoadoutAssignmentService.js';
+import { createPrematchPowerupLoadoutService } from '../services/matchSetup/prematchPowerupLoadoutService.js';
+import { createPrematchPowerupLoadoutValidationService } from '../services/matchSetup/prematchPowerupLoadoutValidationService.js';
+import { createPrematchPowerupSaveRecoveryService } from '../services/matchSetup/prematchPowerupSaveRecoveryService.js';
 import { createRankedMatchmakingRecoveryService } from '../services/matchmaking/rankedMatchmakingRecoveryService.js';
 import { createRankedMatchmakingRequestPolicy } from '../services/matchmaking/rankedMatchmakingRequestPolicy.js';
 import { createRankedMatchmakingSelectionService } from '../services/matchmaking/rankedMatchmakingSelectionService.js';
@@ -600,6 +607,22 @@ export function createApp(options = {}) {
     operationalEventService: competitiveRatingOperationalEventService,
     repository: competitiveRatingRepository
   });
+  const prematchPowerupLoadoutValidationService = createPrematchPowerupLoadoutValidationService({
+    clock
+  });
+  const prematchPowerupSaveRecoveryService = createPrematchPowerupSaveRecoveryService({
+    clock
+  });
+  const matchStartLoadoutAssignmentService = createMatchStartLoadoutAssignmentService({
+    clock
+  });
+  const prematchPowerupLoadoutService = createPrematchPowerupLoadoutService({
+    clock,
+    matchStartLoadoutAssignmentService,
+    saveRecoveryService: prematchPowerupSaveRecoveryService,
+    testControls: options.testControls,
+    validationService: prematchPowerupLoadoutValidationService
+  });
   const rankedMatchmakingRepository = createRankedMatchmakingRepository({
     connectionQualityByPair: options.testControls?.rankedMatchmakingConnectionQualityByPair
   });
@@ -617,6 +640,14 @@ export function createApp(options = {}) {
   const idempotencyKeyMiddleware = createIdempotencyKeyMiddleware();
   const requireRole = createRequireRole({
     authenticatedSessionModel
+  });
+  const requireMatchParticipant = createRequireMatchParticipant({
+    authenticatedSessionModel,
+    guestSessionModel,
+    prematchPowerupLoadoutService
+  });
+  const prematchPowerupLoadoutController = createPrematchPowerupLoadoutController({
+    prematchPowerupLoadoutService
   });
   const publicLobbyAuthGuard = createPublicLobbyAuthGuard({
     authenticatedSessionModel,
@@ -988,7 +1019,8 @@ export function createApp(options = {}) {
     inviteCodeService,
     lobbyEventsPublisher,
     lobbyIdService,
-    lobbyRepository
+    lobbyRepository,
+    prematchPowerupLoadoutService
   });
   let lobbyInviteService;
   const lobbyParticipantService = createLobbyParticipantService({
@@ -1014,19 +1046,22 @@ export function createApp(options = {}) {
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
     lobbyRepository,
-    matchRuntimeService
+    matchRuntimeService,
+    prematchPowerupLoadoutService
   });
   const privateLobbyJoinService = createPrivateLobbyJoinService({
     clock,
     errorCatalog: lobbyErrorCatalog,
     inviteCodeService,
     lobbyConnectionService,
-    lobbyRepository
+    lobbyRepository,
+    prematchPowerupLoadoutService
   });
   const privateLobbyStateService = createPrivateLobbyStateService({
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
-    lobbyRepository
+    lobbyRepository,
+    prematchPowerupLoadoutService
   });
   const chatSendService = createChatSendService({
     chatHistoryService,
@@ -1511,6 +1546,7 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyRepository,
     matchRuntimeService,
+    prematchPowerupLoadoutService,
     playerRelationshipRepository,
     timerService,
     timeoutResolutionService
@@ -1669,6 +1705,10 @@ export function createApp(options = {}) {
     competitiveLeaderboardPolicy,
     competitiveLeaderboardService,
     guestSessionModel
+  }));
+  app.use('/api', createPrematchPowerupLoadoutRouter({
+    prematchPowerupLoadoutController,
+    requireMatchParticipant
   }));
   app.use('/api', createJoinMatchRouter({
     joinMatchController,
@@ -1848,6 +1888,15 @@ export function createApp(options = {}) {
       matchParticipantRatingsResponseMapper,
       matchParticipantRatingsRetryService,
       matchParticipantRatingsVisibilityPolicyService
+    }
+  };
+  app.locals.prematchContext = {
+    clock,
+    services: {
+      matchStartLoadoutAssignmentService,
+      prematchPowerupLoadoutService,
+      prematchPowerupLoadoutValidationService,
+      prematchPowerupSaveRecoveryService
     }
   };
   app.locals.rankedMatchmakingContext = {
