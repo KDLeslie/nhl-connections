@@ -56,4 +56,27 @@ describe('CompletionResultPanel', () => {
     );
     expect(screen.getByRole('button', { name: /start new challenge/i })).toBeDisabled();
   });
+
+  it('renders a clearly labeled positive step count for single-step solutions', () => {
+    render(
+      <CompletionResultPanel
+        completionResult={{
+          completedAt: '2026-03-27T12:05:00.000Z',
+          shortestPathLength: 4,
+          stepCount: 1
+        }}
+        endPlayer={{
+          displayName: 'One Step Away',
+          playerId: 'player-one-step'
+        }}
+      />
+    );
+
+    const completionPanel = screen.getByTestId('practice-completion-panel');
+
+    expect(completionPanel).toHaveTextContent('Your Steps');
+    expect(completionPanel).toHaveTextContent('1');
+    expect(completionPanel).toHaveTextContent('Known Shortest Path');
+    expect(completionPanel).toHaveTextContent('4');
+  });
 });

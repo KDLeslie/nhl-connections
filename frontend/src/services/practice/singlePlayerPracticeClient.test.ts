@@ -463,6 +463,66 @@ describe('singlePlayerPracticeClient', () => {
     });
   });
 
+  it('maps completed practice-state payloads into the existing solution-step review shape', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          chain: [
+            {
+              displayName: 'Mid Skater',
+              playerId: 'player-mid'
+            },
+            {
+              displayName: 'Finish Skater',
+              playerId: 'player-finish'
+            }
+          ],
+          completionResult: {
+            completedAt: '2026-03-27T12:05:00.000Z',
+            shortestPathLength: 2,
+            stepCount: 1
+          },
+          currentPlayer: {
+            displayName: 'Finish Skater',
+            playerId: 'player-finish'
+          },
+          endPlayer: {
+            displayName: 'Finish Skater',
+            playerId: 'player-finish'
+          },
+          practiceAttemptId: 'practice-completed',
+          startPlayer: {
+            displayName: 'Mid Skater',
+            playerId: 'player-mid'
+          },
+          status: 'completed',
+          stepCount: 1
+        }),
+        {
+          status: 200
+        }
+      )
+    );
+
+    await expect(
+      getSinglePlayerPracticeState('practice-completed', {
+        guestSessionId: 'guest-completed',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      attemptState: {
+        completionResult: {
+          shortestPathLength: 2,
+          stepCount: 1
+        },
+        practiceAttemptId: 'practice-completed',
+        status: 'completed',
+        stepCount: 1
+      },
+      kind: 'loaded'
+    });
+  });
+
   it('throws for unexpected start, state, submission, and exit responses', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))

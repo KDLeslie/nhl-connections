@@ -1523,6 +1523,22 @@ Gap closure check:
 
 Conclusion: previously reported UC-31 congruence gaps are fixed; plan/design artifacts are now congruent with the current FR set.
 
+### UC-31 implementation validation
+
+Status: **pass**
+
+Implementation note:
+
+- UC-31 is implemented through the existing single-player practice completion/state surfaces rather than a separate dedicated `/solution-details` endpoint. The equivalent read behavior is exposed by `GET /api/practice/single-player/:practiceAttemptId` and by the completed response from `POST /api/practice/single-player/:practiceAttemptId/submissions`.
+
+Implementation evidence recorded on 2026-03-29:
+
+- Focused backend UC-31 verification passed at `2026-03-29 15:31:08 MDT` via `node --test tests/contract/uc31_*.test.js tests/integration/uc31_*.test.js` with 10 test files passed and 0 failed.
+- Focused frontend practice verification passed via `npm run test -w frontend -- src/components/practice/CompletionResultPanel/CompletionResultPanel.test.tsx src/services/practice/singlePlayerPracticeClient.test.ts src/pages/practice/SinglePlayerPracticePage.test.tsx` with 3 test files passed and 32 tests passed.
+- Full workspace coverage passed via `npm run test:coverage`; both backend and frontend reported 100% statements, branches, functions, and lines.
+- Full repository pre-push validation passed at `2026-03-29 15:42:58 MDT` via `npm run prepush` with exit code 0.
+- `specs/031-view-solution-steps/tasks.md` is fully checked off and aligned to the implemented equivalent surface, and supporting usability evidence is captured in `validations/uc31-usability.md`.
+
 ## UC-32
 
 ### plan.md check

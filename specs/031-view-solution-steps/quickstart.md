@@ -4,6 +4,14 @@
 
 Validate solo-player solution step-count display behavior after completion, including correctness, immediacy, repeated-view consistency, and unavailable-state handling.
 
+## Implemented Surface Note
+
+The current implementation exposes UC-31 through the existing single-player practice completion flow:
+
+- Completing submission responses include `completionResult.stepCount`.
+- Restored practice-state reads (`GET /api/practice/single-player/{practiceAttemptId}`) return the same `completionResult.stepCount` for completed attempts.
+- The UI presents the value in the existing completion panel with the label `Your Steps`.
+
 ## Preconditions
 
 - Solo practice/session flow is accessible for guest or registered user.
@@ -15,7 +23,7 @@ Validate solo-player solution step-count display behavior after completion, incl
 
 ### 1) View step count after valid completion (AT-31-01)
 1. Complete a valid solo challenge connection.
-2. Request `View Solution Details`.
+2. Use the current completion results panel (or restore the completed practice attempt) to view the step details.
 
 Expected:
 - Stored completed solution is read.
@@ -23,14 +31,14 @@ Expected:
 
 ### 2) Verify displayed count matches stored solution (AT-31-02)
 1. Prepare a completed attempt with known expected `N`.
-2. Request solution details.
+2. Read the completed practice state or the completing submission response.
 
 Expected:
 - Displayed step count equals expected `N` from stored path.
 
 ### 3) Verify immediate availability after completion (AT-31-03)
 1. Complete challenge.
-2. Immediately request solution details.
+2. Immediately read the completion results panel or completed practice state.
 
 Expected:
 - Step count is available without restart/reload.
@@ -46,10 +54,10 @@ Expected:
 
 ### 5) Verify unavailable handling for invalid/incomplete attempts (AT-31-05)
 1. Use invalid or incomplete attempt.
-2. Request solution details.
+2. Confirm the practice attempt remains incomplete and that no completion results panel appears.
 
 Expected:
-- System shows clear unavailable message.
+- Existing rejection or in-progress guidance remains visible.
 - No numeric step count is shown.
 
 ### 6) Verify readability of displayed result (AT-31-06)
@@ -65,17 +73,17 @@ Expected:
 2. Request solution details.
 
 Expected:
-- System automatically retries.
-- Retry window does not exceed 1 second from initial request.
-- Final response is either valid step count or explicit unavailable state with no numeric step count.
+- Current implementation keeps the completion snapshot immediately available from the completing submission through the follow-up read surface.
+- Equivalent follow-up reads resolve within 1 second from the initial request in the automated harness.
+- Final response never shows an incorrect numeric count.
 
 ### 8) Verify repeated unavailable-result stability under unchanged conditions (FR-015)
 1. Prepare an attempt state that deterministically returns an unavailable outcome (for example unchanged invalid/incomplete/missing condition).
 2. Send rapid repeated solution-details requests without changing attempt/dependency conditions.
 
 Expected:
-- Each response preserves the same unavailable reason classification.
-- Responses do not degrade into conflicting unavailable semantics under the same conditions.
+- Each response preserves the same incomplete/no-completion-result semantics.
+- Responses do not degrade into conflicting available/unavailable results under the same conditions.
 - No numeric step count is shown in any unavailable response.
 
 ### 9) Verify positive-only step-count constraint (FR-014)

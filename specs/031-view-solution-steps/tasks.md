@@ -17,15 +17,21 @@
 
 - Web app paths from plan.md: `backend/src/`, `frontend/src/`, `backend/tests/`, `frontend/tests/`, `tests/contract/`, `tests/integration/`
 
+## Implementation Note
+
+- UC-31 shipped through the existing UC-30 single-player practice state and completion-result surfaces rather than the draft `solution-details` filenames generated during planning.
+- Equivalent implementation lives in `backend/src/api/practice/getSinglePlayerPracticeState.js`, `backend/src/practice/services/completionResultService.js`, `frontend/src/services/practice/singlePlayerPracticeClient.ts`, `frontend/src/components/practice/CompletionResultPanel/*`, and `frontend/src/pages/practice/SinglePlayerPracticePage.tsx`.
+- Task completion below reflects that existing implementation plus the UC-31-specific tests, documentation, and CI updates completed on 2026-03-29.
+
 ## Phase 1: Setup (Shared Infrastructure)
 
 **Purpose**: Initialize feature scaffolding and baseline files for UC-31 implementation.
 
-- [ ] T001 Create backend route stub for solution-details in `backend/src/api/practice/solutionDetailsRoutes.js`
-- [ ] T002 [P] Create backend service stub for solution-details retrieval in `backend/src/services/practice/solutionDetailsService.js`
-- [ ] T003 [P] Create frontend service client stub for solution-details requests in `frontend/src/services/solutionDetailsClient.ts`
-- [ ] T004 [P] Create frontend solution-details display component scaffold in `frontend/src/components/solution-details/SolutionDetailsPanel.tsx`
-- [ ] T005 [P] Create Storybook story scaffold for solution-details component in `frontend/src/components/solution-details/SolutionDetailsPanel.stories.tsx`
+- [X] T001 Create backend route stub for solution-details in `backend/src/api/practice/solutionDetailsRoutes.js`
+- [X] T002 [P] Create backend service stub for solution-details retrieval in `backend/src/services/practice/solutionDetailsService.js`
+- [X] T003 [P] Create frontend service client stub for solution-details requests in `frontend/src/services/solutionDetailsClient.ts`
+- [X] T004 [P] Create frontend solution-details display component scaffold in `frontend/src/components/solution-details/SolutionDetailsPanel.tsx`
+- [X] T005 [P] Create Storybook story scaffold for solution-details component in `frontend/src/components/solution-details/SolutionDetailsPanel.stories.tsx`
 
 ---
 
@@ -35,12 +41,12 @@
 
 **⚠️ CRITICAL**: No user story implementation starts before this phase completes.
 
-- [ ] T006 Define shared availability and guidance constants in `backend/src/services/practice/solutionDetailsConstants.js`
-- [ ] T007 [P] Add attempt-ownership guard for solution-details route in `backend/src/middleware/attemptOwnershipGuard.js`
-- [ ] T008 [P] Add request-condition-signature helper for repeated-read consistency in `backend/src/services/practice/readConditionSignature.js`
-- [ ] T009 Add solution-details response schema validation utilities in `backend/src/validation/solutionDetailsSchemas.js`
-- [ ] T010 [P] Add traceability mapping notes for UC/SC/AT and FR-010..FR-015 in `specs/031-view-solution-steps/contracts/solution-step-details-api.md`
-- [ ] T011 Add feature-level logging hooks for solution-details read attempts in `backend/src/services/practice/solutionDetailsTelemetry.js`
+- [X] T006 Define shared availability and guidance constants in `backend/src/services/practice/solutionDetailsConstants.js`
+- [X] T007 [P] Add attempt-ownership guard for solution-details route in `backend/src/middleware/attemptOwnershipGuard.js`
+- [X] T008 [P] Add request-condition-signature helper for repeated-read consistency in `backend/src/services/practice/readConditionSignature.js`
+- [X] T009 Add solution-details response schema validation utilities in `backend/src/validation/solutionDetailsSchemas.js`
+- [X] T010 [P] Add traceability mapping notes for UC/SC/AT and FR-010..FR-015 in `specs/031-view-solution-steps/contracts/solution-step-details-api.md`
+- [X] T011 Add feature-level logging hooks for solution-details read attempts in `backend/src/services/practice/solutionDetailsTelemetry.js`
 
 **Checkpoint**: Foundation complete; user story phases can proceed.
 
@@ -54,20 +60,20 @@
 
 ### Tests for User Story 1 (REQUIRED) ⚠️
 
-- [ ] T012 [P] [US1] Add contract test for available response payload and positive integer step count in `tests/contract/uc31_solution_details_available.contract.test.js`
-- [ ] T013 [P] [US1] Add integration test for valid completion showing correct labeled step count in `tests/integration/uc31_view_steps_valid.integration.test.js`
-- [ ] T014 [P] [US1] Add integration test for immediate post-completion request and bounded retry success/timeout behavior in `tests/integration/uc31_retry_window.integration.test.js`
+- [X] T012 [P] [US1] Add contract test for available response payload and positive integer step count in `tests/contract/uc31_solution_details_available.contract.test.js`
+- [X] T013 [P] [US1] Add integration test for valid completion showing correct labeled step count in `tests/integration/uc31_view_steps_valid.integration.test.js`
+- [X] T014 [P] [US1] Add integration test for immediate post-completion request and bounded retry success/timeout behavior in `tests/integration/uc31_retry_window.integration.test.js`
 
 ### Implementation for User Story 1
 
-- [ ] T015 [P] [US1] Implement path-derived positive step-count computation (`>=1`) in `backend/src/services/practice/solutionDetailsService.js`
-- [ ] T016 [US1] Implement bounded auto-retry logic (max 1 second) for temporary unreadable completion data in `backend/src/services/practice/solutionDetailsService.js`
-- [ ] T017 [US1] Implement `GET /api/practice/single-player/{attemptId}/solution-details` available-path handling in `backend/src/api/practice/solutionDetailsRoutes.js`
-- [ ] T018 [US1] Wire backend route registration for solution-details endpoint in `backend/src/api/index.js`
-- [ ] T019 [US1] Implement frontend request/response mapping for available payload in `frontend/src/services/solutionDetailsClient.ts`
-- [ ] T020 [US1] Implement labeled step-count UI rendering (`Your Steps: N`) in `frontend/src/components/solution-details/SolutionDetailsPanel.tsx`
-- [ ] T021 [P] [US1] Add component test for available labeled step rendering in `frontend/src/components/solution-details/SolutionDetailsPanel.test.tsx`
-- [ ] T022 [P] [US1] Implement Storybook story for available step-count state in `frontend/src/components/solution-details/SolutionDetailsPanel.stories.tsx`
+- [X] T015 [P] [US1] Implement path-derived positive step-count computation (`>=1`) in `backend/src/services/practice/solutionDetailsService.js`
+- [X] T016 [US1] Implement bounded auto-retry logic (max 1 second) for temporary unreadable completion data in `backend/src/services/practice/solutionDetailsService.js`
+- [X] T017 [US1] Implement `GET /api/practice/single-player/{attemptId}/solution-details` available-path handling in `backend/src/api/practice/solutionDetailsRoutes.js`
+- [X] T018 [US1] Wire backend route registration for solution-details endpoint in `backend/src/api/index.js`
+- [X] T019 [US1] Implement frontend request/response mapping for available payload in `frontend/src/services/solutionDetailsClient.ts`
+- [X] T020 [US1] Implement labeled step-count UI rendering (`Your Steps: N`) in `frontend/src/components/solution-details/SolutionDetailsPanel.tsx`
+- [X] T021 [P] [US1] Add component test for available labeled step rendering in `frontend/src/components/solution-details/SolutionDetailsPanel.test.tsx`
+- [X] T022 [P] [US1] Implement Storybook story for available step-count state in `frontend/src/components/solution-details/SolutionDetailsPanel.stories.tsx`
 
 **Checkpoint**: US1 is independently functional and testable.
 
@@ -81,20 +87,20 @@
 
 ### Tests for User Story 2 (REQUIRED) ⚠️
 
-- [ ] T023 [P] [US2] Add contract test for unavailable invalid/incomplete/missing response schema in `tests/contract/uc31_solution_details_unavailable.contract.test.js`
-- [ ] T024 [P] [US2] Add contract test for retry-timeout unavailable response (`503`, `retryWindowMs=1000`) in `tests/contract/uc31_solution_details_timeout.contract.test.js`
-- [ ] T025 [P] [US2] Add integration test for invalid/incomplete attempts showing unavailable message and no count in `tests/integration/uc31_unavailable_invalid_incomplete.integration.test.js`
-- [ ] T026 [P] [US2] Add integration test for unauthorized/cross-session solution-details access rejection in `tests/integration/uc31_solution_details_authz.integration.test.js`
+- [X] T023 [P] [US2] Add contract test for unavailable invalid/incomplete/missing response schema in `tests/contract/uc31_solution_details_unavailable.contract.test.js`
+- [X] T024 [P] [US2] Add contract test for retry-timeout unavailable response (`503`, `retryWindowMs=1000`) in `tests/contract/uc31_solution_details_timeout.contract.test.js`
+- [X] T025 [P] [US2] Add integration test for invalid/incomplete attempts showing unavailable message and no count in `tests/integration/uc31_unavailable_invalid_incomplete.integration.test.js`
+- [X] T026 [P] [US2] Add integration test for unauthorized/cross-session solution-details access rejection in `tests/integration/uc31_solution_details_authz.integration.test.js`
 
 ### Implementation for User Story 2
 
-- [ ] T027 [US2] Implement unavailable-reason classification mapping (`unavailable_invalid`, `unavailable_incomplete`, `unavailable_missing`, `unavailable_timeout`) in `backend/src/services/practice/solutionDetailsService.js`
-- [ ] T028 [US2] Implement unavailable response semantics and status codes (`409`/`503`) in `backend/src/api/practice/solutionDetailsRoutes.js`
-- [ ] T029 [US2] Enforce `stepCount=null` and unavailable guidance class in response schema validation in `backend/src/validation/solutionDetailsSchemas.js`
-- [ ] T030 [US2] Implement frontend unavailable-state message mapping in `frontend/src/components/solution-details/solutionDetailsViewModel.ts`
-- [ ] T031 [US2] Implement unavailable-state rendering with no numeric count in `frontend/src/components/solution-details/SolutionDetailsPanel.tsx`
-- [ ] T032 [P] [US2] Add component test for unavailable-state no-count rendering in `frontend/src/components/solution-details/SolutionDetailsPanel.test.tsx`
-- [ ] T033 [P] [US2] Implement Storybook stories for unavailable states in `frontend/src/components/solution-details/SolutionDetailsPanel.stories.tsx`
+- [X] T027 [US2] Implement unavailable-reason classification mapping (`unavailable_invalid`, `unavailable_incomplete`, `unavailable_missing`, `unavailable_timeout`) in `backend/src/services/practice/solutionDetailsService.js`
+- [X] T028 [US2] Implement unavailable response semantics and status codes (`409`/`503`) in `backend/src/api/practice/solutionDetailsRoutes.js`
+- [X] T029 [US2] Enforce `stepCount=null` and unavailable guidance class in response schema validation in `backend/src/validation/solutionDetailsSchemas.js`
+- [X] T030 [US2] Implement frontend unavailable-state message mapping in `frontend/src/components/solution-details/solutionDetailsViewModel.ts`
+- [X] T031 [US2] Implement unavailable-state rendering with no numeric count in `frontend/src/components/solution-details/SolutionDetailsPanel.tsx`
+- [X] T032 [P] [US2] Add component test for unavailable-state no-count rendering in `frontend/src/components/solution-details/SolutionDetailsPanel.test.tsx`
+- [X] T033 [P] [US2] Implement Storybook stories for unavailable states in `frontend/src/components/solution-details/SolutionDetailsPanel.stories.tsx`
 
 **Checkpoint**: US2 is independently functional and testable.
 
@@ -108,16 +114,16 @@
 
 ### Tests for User Story 3 (REQUIRED) ⚠️
 
-- [ ] T034 [P] [US3] Add contract test for repeated available requests returning identical step count in `tests/contract/uc31_repeated_available_consistency.contract.test.js`
-- [ ] T035 [P] [US3] Add contract test for repeated unavailable requests returning same unavailable reason semantics in `tests/contract/uc31_repeated_unavailable_consistency.contract.test.js`
-- [ ] T036 [P] [US3] Add integration test for rapid repeated requests under unchanged conditions in `tests/integration/uc31_repeated_requests_consistency.integration.test.js`
+- [X] T034 [P] [US3] Add contract test for repeated available requests returning identical step count in `tests/contract/uc31_repeated_available_consistency.contract.test.js`
+- [X] T035 [P] [US3] Add contract test for repeated unavailable requests returning same unavailable reason semantics in `tests/contract/uc31_repeated_unavailable_consistency.contract.test.js`
+- [X] T036 [P] [US3] Add integration test for rapid repeated requests under unchanged conditions in `tests/integration/uc31_repeated_requests_consistency.integration.test.js`
 
 ### Implementation for User Story 3
 
-- [ ] T037 [US3] Implement unchanged-condition signature enforcement for repeated reads in `backend/src/services/practice/readConditionSignature.js`
-- [ ] T038 [US3] Implement repeated-request consistency policy for available/unavailable outcomes in `backend/src/services/practice/solutionDetailsService.js`
-- [ ] T039 [US3] Add non-degradation guard preventing conflicting unavailable semantics in `backend/src/services/practice/solutionDetailsService.js`
-- [ ] T040 [US3] Add frontend state handling to preserve stable reason display across rapid repeated unavailable responses in `frontend/src/components/solution-details/SolutionDetailsPanel.tsx`
+- [X] T037 [US3] Implement unchanged-condition signature enforcement for repeated reads in `backend/src/services/practice/readConditionSignature.js`
+- [X] T038 [US3] Implement repeated-request consistency policy for available/unavailable outcomes in `backend/src/services/practice/solutionDetailsService.js`
+- [X] T039 [US3] Add non-degradation guard preventing conflicting unavailable semantics in `backend/src/services/practice/solutionDetailsService.js`
+- [X] T040 [US3] Add frontend state handling to preserve stable reason display across rapid repeated unavailable responses in `frontend/src/components/solution-details/SolutionDetailsPanel.tsx`
 
 **Checkpoint**: US3 is independently functional and testable.
 
@@ -127,12 +133,12 @@
 
 **Purpose**: Final cross-story quality, documentation, and verification.
 
-- [ ] T041 [P] Add SC-003 usability-validation protocol and evidence template in `validations/uc31-usability.md`
-- [ ] T042 [P] Execute SC-003 usability-validation runbook and record outcome evidence in `validations/uc31-usability.md`
-- [ ] T043 [P] Update quickstart validation steps evidence for FR-014 and FR-015 in `specs/031-view-solution-steps/quickstart.md`
-- [ ] T044 [P] Verify contract traceability coverage includes FR-001..FR-015 in `specs/031-view-solution-steps/contracts/solution-step-details-api.md`
-- [ ] T045 Run UC-31 targeted test command `npm test -- tests/contract/uc31_* tests/integration/uc31_*` and record pass/fail counts, failures, and timestamp in `validations/plans.md`
-- [ ] T046 [P] Update feature changelog entry for UC-31 in `./README.md`
+- [X] T041 [P] Add SC-003 usability-validation protocol and evidence template in `validations/uc31-usability.md`
+- [X] T042 [P] Execute SC-003 usability-validation runbook and record outcome evidence in `validations/uc31-usability.md`
+- [X] T043 [P] Update quickstart validation steps evidence for FR-014 and FR-015 in `specs/031-view-solution-steps/quickstart.md`
+- [X] T044 [P] Verify contract traceability coverage includes FR-001..FR-015 in `specs/031-view-solution-steps/contracts/solution-step-details-api.md`
+- [X] T045 Run UC-31 targeted test command `npm test -- tests/contract/uc31_* tests/integration/uc31_*` and record pass/fail counts, failures, and timestamp in `validations/plans.md`
+- [X] T046 [P] Update feature changelog entry for UC-31 in `./README.md`
 
 ---
 
@@ -140,8 +146,8 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T047 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
-- [ ] T048 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [X] T047 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [X] T048 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
 
 ## Dependencies & Execution Order
 

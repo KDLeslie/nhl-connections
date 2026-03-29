@@ -647,6 +647,64 @@ describe('SinglePlayerPracticePage', () => {
     expect(onPracticeAttemptChange).toHaveBeenCalledWith(null);
   });
 
+  it('restores a completed practice attempt with the stored solution steps already visible', async () => {
+    render(
+      <SinglePlayerPracticePage
+        getPracticeState={vi.fn().mockResolvedValue({
+          attemptState: {
+            chain: [
+              {
+                displayName: 'Start Skater',
+                playerId: 'player-start'
+              },
+              {
+                displayName: 'Finish Skater',
+                playerId: 'player-finish'
+              }
+            ],
+            completionResult: {
+              completedAt: '2026-03-27T12:05:00.000Z',
+              shortestPathLength: 2,
+              stepCount: 1
+            },
+            currentPlayer: {
+              displayName: 'Finish Skater',
+              playerId: 'player-finish'
+            },
+            endPlayer: {
+              displayName: 'Finish Skater',
+              playerId: 'player-finish'
+            },
+            practiceAttemptId: 'practice-completed',
+            startPlayer: {
+              displayName: 'Start Skater',
+              playerId: 'player-start'
+            },
+            status: 'completed',
+            stepCount: 1
+          },
+          kind: 'loaded'
+        })}
+        initialPracticeAttemptId="practice-completed"
+        onPracticeAttemptChange={vi.fn()}
+        sessionContext={{
+          guestSessionId: 'guest-completed-state',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-completion-panel')).toBeInTheDocument();
+    });
+
+    const completionPanel = screen.getByTestId('practice-completion-panel');
+
+    expect(completionPanel).toHaveTextContent('Your Steps');
+    expect(completionPanel).toHaveTextContent('1');
+    expect(screen.queryByTestId('practice-submission-form')).not.toBeInTheDocument();
+  });
+
   it('reloads the attempt when the session changes so practice state stays session-scoped', async () => {
     const getPracticeState = vi.fn().mockResolvedValue({
       attemptState: {
