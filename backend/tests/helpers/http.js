@@ -118,6 +118,21 @@ export async function getMatchPowerups(baseUrl, matchId, headers = {}) {
 }
 
 /**
+ * Fetch participant-scoped in-match powerup inventory snapshot for one active match.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchPowerupInventory(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/powerups/inventory`
+  });
+}
+
+/**
  * Submit one in-match powerup activation request.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

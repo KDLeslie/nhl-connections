@@ -1,4 +1,4 @@
-/* Purpose: Orchestrate UC-13 list, activate, conflict, and reconnect flows using authoritative runtime state. */
+/* Purpose: Orchestrate UC-13/UC-14 list, activate, consumption finalization, and reconnect flows using authoritative runtime state. */
 import { randomUUID } from 'node:crypto';
 import { createAuthoritativePowerupStateChange } from '../../models/matchPowerups/authoritativePowerupStateChange.js';
 import { createMatchPowerupActivationRequest } from '../../models/matchPowerups/matchPowerupActivationRequest.js';
@@ -33,15 +33,33 @@ function toConflictBody({ activationRequestId }) {
 }
 
 function resolveRejectedStatus(outcome) {
-  if (outcome === 'rejected_target') {
+  if (outcome === 'rejected_target' || outcome === 'rejected_apply_validation') {
     return 422;
   }
 
   return 409;
 }
 
+function cloneStoredResult(result) {
+  return {
+    ...result,
+    ...(result.activationOutcome ? { activationOutcome: structuredClone(result.activationOutcome) } : {}),
+    body: structuredClone(result.body),
+    ...(result.stateChange ? { stateChange: structuredClone(result.stateChange) } : {})
+  };
+}
+
+function readOptionalActivationRequestId(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 /**
- * Create the UC-13 activation orchestration service.
+ * Create the UC-13/UC-14 activation orchestration service.
  * @param {{
  *   clock: { now: () => Date },
  *   matchPowerupAvailabilityService: ReturnType<import('./matchPowerupAvailabilityService.js').createMatchPowerupAvailabilityService>,
@@ -71,12 +89,39 @@ export function createMatchPowerupActivationService({
     return matchRuntime.powerupsByParticipant.get(participantId)?.get(powerupId) ?? null;
   }
 
-  function buildPlayerMessage(outcome) {
+  function getInventoryMeta(matchRuntime, participantId, powerupId) {
+    return matchRuntime.powerupInventoryMetaByParticipant.get(participantId)?.get(powerupId) ?? null;
+  }
+
+  function setInventoryMeta({
+    matchRuntime,
+    participantId,
+    powerupId,
+    lastOutcome
+  }) {
+    const participantMeta =
+      matchRuntime.powerupInventoryMetaByParticipant.get(participantId) ?? new Map();
+    participantMeta.set(powerupId, {
+      lastOutcome,
+      lastUpdatedAt: clock.now().toISOString()
+    });
+    matchRuntime.powerupInventoryMetaByParticipant.set(participantId, participantMeta);
+  }
+
+  function buildPlayerMessage({
+    outcome,
+    remainingUsesCurrent = null,
+    remainingUsesAfter = null
+  }) {
     switch (outcome) {
-      case 'accepted':
-        return 'Powerup activated successfully.';
+      case 'consumed':
+        return `Powerup use finalized and consumed. Remaining uses: ${remainingUsesAfter}.`;
       case 'rejected_no_uses':
-        return 'That powerup has no uses remaining.';
+        return `Powerup exhausted. No use was consumed. Remaining uses: ${remainingUsesCurrent}.`;
+      case 'rejected_apply_validation':
+        return `Powerup validation failed at apply-time. No use was consumed. Remaining uses: ${remainingUsesCurrent}.`;
+      case 'rolled_back_after_failure':
+        return `Powerup effect was rolled back after a finalization failure. Remaining uses stay at ${remainingUsesCurrent}.`;
       case 'rejected_timing':
         return 'That powerup cannot be used right now.';
       case 'rejected_target':
@@ -187,12 +232,18 @@ export function createMatchPowerupActivationService({
 
   function createRejection({
     activationRequest,
+    matchRuntime,
     outcome,
     powerup,
     targetRequired,
     timingWindowType
   }) {
     const resolvedAt = clock.now().toISOString();
+    const remainingUsesCurrent = powerup ? powerup.remainingUses : undefined;
+    const playerMessage = buildPlayerMessage({
+      outcome,
+      remainingUsesCurrent
+    });
     const activationOutcome = createPowerupActivationOutcome({
       activationOutcomeId: `outcome-${randomUUID()}`,
       activationRequestId: activationRequest.activationRequestId,
@@ -200,7 +251,7 @@ export function createMatchPowerupActivationService({
       matchId: activationRequest.matchId,
       outcome,
       participantId: activationRequest.participantId,
-      playerMessage: buildPlayerMessage(outcome),
+      playerMessage,
       resolvedAt
     });
 
@@ -211,8 +262,21 @@ export function createMatchPowerupActivationService({
       ...(powerup ? { powerupId: powerup.powerupId } : {}),
       ...(outcome === 'rejected_timing' ? { timingWindowType } : {}),
       ...(outcome === 'rejected_target' ? { targetRequired } : {}),
-      ...(outcome === 'rejected_conflict' ? { reason: 'first_valid_server_received' } : {})
+      ...(outcome === 'rejected_conflict' ? { reason: 'first_valid_server_received' } : {}),
+      ...((outcome === 'rejected_no_uses' || outcome === 'rejected_apply_validation') &&
+      typeof remainingUsesCurrent === 'number'
+        ? { remainingUsesCurrent }
+        : {})
     };
+
+    if (powerup) {
+      setInventoryMeta({
+        lastOutcome: outcome,
+        matchRuntime,
+        participantId: activationRequest.participantId,
+        powerupId: powerup.powerupId
+      });
+    }
 
     matchPowerupGateway.publishActivationRejected({
       activationRequestId: activationRequest.activationRequestId,
@@ -222,15 +286,65 @@ export function createMatchPowerupActivationService({
       recipientParticipantIds: [activationRequest.participantId]
     });
 
-    return {
+    const result = {
       activationOutcome,
       body,
       httpStatus: resolveRejectedStatus(outcome)
     };
+
+    matchRuntime.finalizedByRequestId.set(activationRequest.activationRequestId, cloneStoredResult(result));
+    return result;
+  }
+
+  function createInventorySnapshot({
+    matchRuntime,
+    participantId
+  }) {
+    const participantPowerups = matchRuntime.powerupsByParticipant.get(participantId) ?? new Map();
+    const powerups = [...participantPowerups.values()].map((powerup) => {
+      const meta = getInventoryMeta(matchRuntime, participantId, powerup.powerupId);
+      return {
+        lastOutcome: meta?.lastOutcome ?? 'none',
+        lastUpdatedAt: meta?.lastUpdatedAt ?? clock.now().toISOString(),
+        powerupId: powerup.powerupId,
+        remainingUses: powerup.remainingUses
+      };
+    });
+
+    return {
+      matchId: matchRuntime.matchId,
+      participantId,
+      powerups
+    };
+  }
+
+  function shouldForceApplyValidationFailure({
+    matchRuntime,
+    powerupId,
+    target
+  }) {
+    if (target && target.forceApplyValidationFailure === true) {
+      return true;
+    }
+
+    return matchRuntime.forcedApplyValidationFailurePowerupIds.has(powerupId);
+  }
+
+  function shouldForcePostApplyFailure({
+    matchRuntime,
+    powerupId,
+    target
+  }) {
+    if (target && target.forcePostApplyFailure === true) {
+      return true;
+    }
+
+    return matchRuntime.forcedPostApplyFailurePowerupIds.has(powerupId);
   }
 
   return {
     activatePowerup({
+      activationRequestId = null,
       matchId,
       participantId,
       powerupId,
@@ -248,9 +362,16 @@ export function createMatchPowerupActivationService({
         };
       }
 
+      const resolvedActivationRequestId =
+        readOptionalActivationRequestId(activationRequestId) ?? `activation-${randomUUID()}`;
+      const replayedResult = matchRuntime.finalizedByRequestId.get(resolvedActivationRequestId);
+      if (replayedResult) {
+        return cloneStoredResult(replayedResult);
+      }
+
       const selectedPowerup = findParticipantPowerup(matchRuntime, participantId, powerupId);
       const activationRequest = createMatchPowerupActivationRequest({
-        activationRequestId: `activation-${randomUUID()}`,
+        activationRequestId: resolvedActivationRequestId,
         matchId,
         participantId,
         powerupId,
@@ -263,6 +384,7 @@ export function createMatchPowerupActivationService({
       if (!selectedPowerup) {
         return createRejection({
           activationRequest,
+          matchRuntime,
           outcome: 'rejected_match_state',
           powerup: null,
           targetRequired: false,
@@ -279,6 +401,7 @@ export function createMatchPowerupActivationService({
       if (availability.availabilityState === 'no_uses_remaining') {
         return createRejection({
           activationRequest,
+          matchRuntime,
           outcome: 'rejected_no_uses',
           powerup: selectedPowerup,
           targetRequired: selectedPowerup.requiresTarget,
@@ -289,6 +412,7 @@ export function createMatchPowerupActivationService({
       if (availability.availabilityState === 'timing_blocked') {
         return createRejection({
           activationRequest,
+          matchRuntime,
           outcome: 'rejected_timing',
           powerup: selectedPowerup,
           targetRequired: selectedPowerup.requiresTarget,
@@ -299,6 +423,7 @@ export function createMatchPowerupActivationService({
       if (availability.availabilityState === 'match_state_blocked') {
         return createRejection({
           activationRequest,
+          matchRuntime,
           outcome: 'rejected_match_state',
           powerup: selectedPowerup,
           targetRequired: selectedPowerup.requiresTarget,
@@ -317,7 +442,25 @@ export function createMatchPowerupActivationService({
       if (!targetEvaluation.targetValid) {
         return createRejection({
           activationRequest,
+          matchRuntime,
           outcome: 'rejected_target',
+          powerup: selectedPowerup,
+          targetRequired: targetEvaluation.targetRequired,
+          timingWindowType: timingWindow.windowType
+        });
+      }
+
+      if (
+        shouldForceApplyValidationFailure({
+          matchRuntime,
+          powerupId: selectedPowerup.powerupId,
+          target
+        })
+      ) {
+        return createRejection({
+          activationRequest,
+          matchRuntime,
+          outcome: 'rejected_apply_validation',
           powerup: selectedPowerup,
           targetRequired: targetEvaluation.targetRequired,
           timingWindowType: timingWindow.windowType
@@ -334,11 +477,12 @@ export function createMatchPowerupActivationService({
         matchPowerupGateway.publishActivationRejected({
           activationRequestId: activationRequest.activationRequestId,
           matchId,
-          message: buildPlayerMessage('rejected_conflict'),
+          message: buildPlayerMessage({ outcome: 'rejected_conflict' }),
           outcome: 'rejected_conflict',
           recipientParticipantIds: [participantId]
         });
-        return {
+
+        const result = {
           activationOutcome: createPowerupActivationOutcome({
             activationOutcomeId: `outcome-${randomUUID()}`,
             activationRequestId: activationRequest.activationRequestId,
@@ -346,7 +490,7 @@ export function createMatchPowerupActivationService({
             matchId,
             outcome: 'rejected_conflict',
             participantId,
-            playerMessage: buildPlayerMessage('rejected_conflict'),
+            playerMessage: buildPlayerMessage({ outcome: 'rejected_conflict' }),
             resolvedAt: clock.now().toISOString()
           }),
           body: toConflictBody({
@@ -354,53 +498,196 @@ export function createMatchPowerupActivationService({
           }),
           httpStatus: 409
         };
+
+        matchRuntime.finalizedByRequestId.set(activationRequest.activationRequestId, cloneStoredResult(result));
+        return result;
       }
 
-      selectedPowerup.remainingUses -= 1;
-
+      const remainingUsesBefore = selectedPowerup.remainingUses;
       const nextVersion = powerupStateVersionService.advance({
         matchId
       });
       matchRuntime.stateVersion = nextVersion;
+
+      const previousState = structuredClone(matchRuntime.state);
       matchRuntime.state = {
         ...matchRuntime.state,
         lastPowerupActivation: {
           activatedByParticipantId: participantId,
           powerupId: selectedPowerup.powerupId,
+          status: 'tentative',
           target: target ? structuredClone(target) : null,
           version: nextVersion
         }
       };
-
-      const activationOutcome = createPowerupActivationOutcome({
-        activationOutcomeId: `outcome-${randomUUID()}`,
-        activationRequestId: activationRequest.activationRequestId,
-        appliedStateVersion: nextVersion,
-        matchId,
-        outcome: 'accepted',
-        participantId,
-        playerMessage: buildPlayerMessage('accepted'),
-        resolvedAt: clock.now().toISOString()
-      });
 
       const affectedParticipantIds = resolveAffectedParticipantIds({
         matchRuntime,
         participantId,
         target
       });
+      updateRealtimeDeliveryAfterAccept({
+        affectedParticipantIds,
+        matchRuntime,
+        nextVersion
+      });
+
+      if (
+        shouldForcePostApplyFailure({
+          matchRuntime,
+          powerupId: selectedPowerup.powerupId,
+          target
+        })
+      ) {
+        matchRuntime.state = {
+          ...previousState,
+          lastPowerupActivation: {
+            activatedByParticipantId: participantId,
+            powerupId: selectedPowerup.powerupId,
+            status: 'rolled_back_after_failure',
+            target: target ? structuredClone(target) : null,
+            version: nextVersion
+          }
+        };
+
+        const recoveryIncident = {
+          alertStatus: 'dispatched',
+          consumptionAttemptId: activationRequest.activationRequestId,
+          failureStage: 'post_effect_pre_decrement',
+          incidentLifecycleState: 'alert_dispatched',
+          matchId,
+          participantId,
+          powerupId: selectedPowerup.powerupId,
+          recoveryAction: 'rollback_effect',
+          recoveryIncidentId: `recovery-${randomUUID()}`,
+          resolvedAt: clock.now().toISOString()
+        };
+        matchRuntime.recoveryIncidents.push(recoveryIncident);
+
+        const alert = {
+          alertId: `alert-${randomUUID()}`,
+          incidentId: recoveryIncident.recoveryIncidentId,
+          matchId,
+          message: `Powerup activation ${activationRequest.activationRequestId} rolled back after finalization failure.`,
+          participantId,
+          powerupId: selectedPowerup.powerupId,
+          sentAt: clock.now().toISOString(),
+          status: 'dispatched'
+        };
+        matchRuntime.operatorAlerts.push(alert);
+
+        const playerMessage = buildPlayerMessage({
+          outcome: 'rolled_back_after_failure',
+          remainingUsesCurrent: remainingUsesBefore
+        });
+
+        setInventoryMeta({
+          lastOutcome: 'rolled_back_after_failure',
+          matchRuntime,
+          participantId,
+          powerupId: selectedPowerup.powerupId
+        });
+
+        matchPowerupResyncService.retainLatestSnapshot({
+          matchId,
+          retainedForParticipantIds: affectedParticipantIds,
+          state: matchRuntime.state,
+          stateVersion: nextVersion
+        });
+
+        matchPowerupGateway.publishConsumptionRolledBack({
+          affectedParticipantIds,
+          dispatchedAt: clock.now().toISOString(),
+          matchId,
+          message: playerMessage,
+          participantId,
+          powerupId: selectedPowerup.powerupId,
+          recoveryAction: 'rollback_effect',
+          remainingUsesCurrent: remainingUsesBefore,
+          state: matchRuntime.state,
+          stateVersion: nextVersion
+        });
+
+        const result = {
+          activationOutcome: createPowerupActivationOutcome({
+            activationOutcomeId: `outcome-${randomUUID()}`,
+            activationRequestId: activationRequest.activationRequestId,
+            appliedStateVersion: null,
+            matchId,
+            outcome: 'rolled_back_after_failure',
+            participantId,
+            playerMessage,
+            resolvedAt: clock.now().toISOString()
+          }),
+          body: {
+            activationRequestId: activationRequest.activationRequestId,
+            message: playerMessage,
+            outcome: 'rolled_back_after_failure',
+            powerupId: selectedPowerup.powerupId,
+            recoveryAction: 'rollback_effect',
+            remainingUsesCurrent: remainingUsesBefore
+          },
+          httpStatus: 409
+        };
+
+        matchRuntime.finalizedByRequestId.set(activationRequest.activationRequestId, cloneStoredResult(result));
+        return result;
+      }
+
+      selectedPowerup.remainingUses -= 1;
+
+      const resolvedAt = clock.now().toISOString();
+      const matchLogEntryId = `powerup-log-${randomUUID()}`;
+      const activationOutcome = createPowerupActivationOutcome({
+        activationOutcomeId: `outcome-${randomUUID()}`,
+        activationRequestId: activationRequest.activationRequestId,
+        appliedStateVersion: nextVersion,
+        matchId,
+        outcome: 'consumed',
+        participantId,
+        playerMessage: buildPlayerMessage({
+          outcome: 'consumed',
+          remainingUsesAfter: selectedPowerup.remainingUses
+        }),
+        resolvedAt
+      });
+
       const stateChange = createAuthoritativePowerupStateChange({
         affectedParticipantIds,
-        createdAt: clock.now().toISOString(),
+        createdAt: resolvedAt,
         effectSummary: selectedPowerup.effectSummary ?? `${selectedPowerup.displayName} activated.`,
         matchId,
         stateVersion: nextVersion,
         triggeringActivationOutcomeId: activationOutcome.activationOutcomeId
       });
 
-      updateRealtimeDeliveryAfterAccept({
-        affectedParticipantIds,
+      matchRuntime.state = {
+        ...matchRuntime.state,
+        lastPowerupActivation: {
+          activatedByParticipantId: participantId,
+          powerupId: selectedPowerup.powerupId,
+          status: 'consumed',
+          target: target ? structuredClone(target) : null,
+          version: nextVersion
+        }
+      };
+
+      const matchLogEntry = {
+        loggedAt: resolvedAt,
+        matchId,
+        matchPowerupLogEntryId: matchLogEntryId,
+        participantId,
+        powerupId: selectedPowerup.powerupId,
+        remainingUsesAfter: selectedPowerup.remainingUses,
+        triggeringActivationRequestId: activationRequest.activationRequestId
+      };
+      matchRuntime.matchPowerupLogEntries.push(matchLogEntry);
+
+      setInventoryMeta({
+        lastOutcome: 'consumed',
         matchRuntime,
-        nextVersion
+        participantId,
+        powerupId: selectedPowerup.powerupId
       });
 
       matchPowerupResyncService.retainLatestSnapshot({
@@ -418,7 +705,7 @@ export function createMatchPowerupActivationService({
 
       matchPowerupGateway.publishStateApplied({
         affectedParticipantIds,
-        dispatchedAt: clock.now().toISOString(),
+        dispatchedAt: resolvedAt,
         effectSummary: stateChange.effectSummary,
         matchId,
         state: matchRuntime.state,
@@ -426,16 +713,37 @@ export function createMatchPowerupActivationService({
         triggeringPowerupId: selectedPowerup.powerupId
       });
 
-      return {
+      matchPowerupGateway.publishPowerupConsumed({
+        affectedParticipantIds,
+        dispatchedAt: resolvedAt,
+        matchId,
+        matchLogEntryId,
+        participantId,
+        powerupId: selectedPowerup.powerupId,
+        remainingUsesAfter: selectedPowerup.remainingUses,
+        state: matchRuntime.state,
+        stateVersion: nextVersion
+      });
+
+      const result = {
         activationOutcome,
         body: {
           activationRequestId: activationRequest.activationRequestId,
+          matchId,
+          matchLogEntryId,
           message: activationOutcome.playerMessage,
-          outcome: 'accepted'
+          outcome: 'consumed',
+          participantId,
+          powerupId: selectedPowerup.powerupId,
+          remainingUsesAfter: selectedPowerup.remainingUses,
+          stateVersion: nextVersion
         },
-        httpStatus: 202,
+        httpStatus: 200,
         stateChange
       };
+
+      matchRuntime.finalizedByRequestId.set(activationRequest.activationRequestId, cloneStoredResult(result));
+      return result;
     },
     getDebugSnapshot({ matchId }) {
       const matchRuntime = findMatchRuntime(matchId);
@@ -450,18 +758,65 @@ export function createMatchPowerupActivationService({
         );
       }
 
+      const powerupInventoryMetaByParticipant = {};
+      for (const [participantId, metaMap] of matchRuntime.powerupInventoryMetaByParticipant.entries()) {
+        powerupInventoryMetaByParticipant[participantId] = Object.fromEntries(
+          [...metaMap.entries()].map(([powerupId, meta]) => [powerupId, structuredClone(meta)])
+        );
+      }
+
       return {
         currentTurnOwnerParticipantId: matchRuntime.currentTurnOwnerParticipantId,
         matchId: matchRuntime.matchId,
+        matchPowerupLogEntries: structuredClone(matchRuntime.matchPowerupLogEntries),
         matchStateAllowsPowerups: matchRuntime.matchStateAllowsPowerups,
+        operatorAlerts: structuredClone(matchRuntime.operatorAlerts),
         participantRealtimeState: [...matchRuntime.participantRealtimeState.values()].map((entry) =>
           structuredClone(entry)
         ),
         participants: [...matchRuntime.participants],
+        powerupInventoryMetaByParticipant,
         powerupsByParticipant,
+        recoveryIncidents: structuredClone(matchRuntime.recoveryIncidents),
         state: structuredClone(matchRuntime.state),
         stateVersion: matchRuntime.stateVersion,
         turnTimerRemainingMs: matchRuntime.turnTimerRemainingMs
+      };
+    },
+    getMatchPowerupLogEntries({ matchId }) {
+      const matchRuntime = findMatchRuntime(matchId);
+      if (!matchRuntime) {
+        return [];
+      }
+
+      return structuredClone(matchRuntime.matchPowerupLogEntries);
+    },
+    getOperatorAlerts({ matchId }) {
+      const matchRuntime = findMatchRuntime(matchId);
+      if (!matchRuntime) {
+        return [];
+      }
+
+      return structuredClone(matchRuntime.operatorAlerts);
+    },
+    getParticipantPowerupInventory({ matchId, participantId }) {
+      const matchRuntime = findMatchRuntime(matchId);
+      if (!matchRuntime || !matchRuntime.participants.has(participantId)) {
+        return {
+          body: {
+            errorCode: 'MATCH_POWERUP_PARTICIPANT_FORBIDDEN',
+            message: 'Only active match participants can view powerup inventory for this match.'
+          },
+          httpStatus: 403
+        };
+      }
+
+      return {
+        body: createInventorySnapshot({
+          matchRuntime,
+          participantId
+        }),
+        httpStatus: 200
       };
     },
     getParticipantPowerups({ matchId, participantId }) {
@@ -483,10 +838,13 @@ export function createMatchPowerupActivationService({
           participantId,
           powerup
         });
+        const meta = getInventoryMeta(matchRuntime, participantId, powerup.powerupId);
 
         return {
           availabilityState: availability.availabilityState,
           displayName: powerup.displayName,
+          lastOutcome: meta?.lastOutcome ?? 'none',
+          lastUpdatedAt: meta?.lastUpdatedAt ?? clock.now().toISOString(),
           powerupId: powerup.powerupId,
           remainingUses: powerup.remainingUses,
           requiresGraphValidation: powerup.requiresGraphValidation,
@@ -506,6 +864,14 @@ export function createMatchPowerupActivationService({
         },
         httpStatus: 200
       };
+    },
+    getRecoveryIncidents({ matchId }) {
+      const matchRuntime = findMatchRuntime(matchId);
+      if (!matchRuntime) {
+        return [];
+      }
+
+      return structuredClone(matchRuntime.recoveryIncidents);
     },
     hasMatchParticipant({ matchId, participantId }) {
       const matchRuntime = findMatchRuntime(matchId);
@@ -616,13 +982,33 @@ export function createMatchPowerupActivationService({
         );
       }
 
+      const powerupInventoryMetaByParticipant = new Map();
+      for (const participantId of participantSet) {
+        const powerupMap = seededPowerupsByParticipant.get(participantId) ?? new Map();
+        const metaMap = new Map();
+        for (const powerupId of powerupMap.keys()) {
+          metaMap.set(powerupId, {
+            lastOutcome: 'none',
+            lastUpdatedAt: nowIso
+          });
+        }
+        powerupInventoryMetaByParticipant.set(participantId, metaMap);
+      }
+
       matchRuntimeById.set(matchId, {
         currentTurnOwnerParticipantId,
+        finalizedByRequestId: new Map(),
+        forcedApplyValidationFailurePowerupIds: new Set(),
+        forcedPostApplyFailurePowerupIds: new Set(),
         matchId,
+        matchPowerupLogEntries: [],
         matchStateAllowsPowerups,
+        operatorAlerts: [],
         participantRealtimeState,
         participants: participantSet,
+        powerupInventoryMetaByParticipant,
         powerupsByParticipant: seededPowerupsByParticipant,
+        recoveryIncidents: [],
         state: structuredClone(state),
         stateVersion,
         turnTimerRemainingMs
@@ -632,6 +1018,23 @@ export function createMatchPowerupActivationService({
         matchId,
         stateVersion
       });
+    },
+    setApplyValidationFailure({
+      matchId,
+      powerupId,
+      value
+    }) {
+      const matchRuntime = findMatchRuntime(matchId);
+      if (!matchRuntime) {
+        return false;
+      }
+
+      if (value) {
+        matchRuntime.forcedApplyValidationFailurePowerupIds.add(powerupId);
+      } else {
+        matchRuntime.forcedApplyValidationFailurePowerupIds.delete(powerupId);
+      }
+      return true;
     },
     setMatchStateAllowsPowerups({
       matchId,
@@ -643,6 +1046,23 @@ export function createMatchPowerupActivationService({
       }
 
       matchRuntime.matchStateAllowsPowerups = value === true;
+      return true;
+    },
+    setPostApplyFailure({
+      matchId,
+      powerupId,
+      value
+    }) {
+      const matchRuntime = findMatchRuntime(matchId);
+      if (!matchRuntime) {
+        return false;
+      }
+
+      if (value) {
+        matchRuntime.forcedPostApplyFailurePowerupIds.add(powerupId);
+      } else {
+        matchRuntime.forcedPostApplyFailurePowerupIds.delete(powerupId);
+      }
       return true;
     },
     setTurnState({

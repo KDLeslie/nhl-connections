@@ -1,4 +1,4 @@
-/* Purpose: Register UC-13 participant-scoped in-match powerup list, activation, and resync API routes. */
+/* Purpose: Register UC-13/UC-14 participant-scoped in-match powerup list, inventory, activation, and resync API routes. */
 import express from 'express';
 
 /**
@@ -19,6 +19,14 @@ export function createMatchPowerupRoutes({
     matchPowerupRequireParticipant,
     (request, response, next) => {
       matchPowerupController.getPowerups(request, response, next);
+    }
+  );
+
+  router.get(
+    '/matches/:matchId/powerups/inventory',
+    matchPowerupRequireParticipant,
+    (request, response, next) => {
+      matchPowerupController.getPowerupInventory(request, response, next);
     }
   );
 

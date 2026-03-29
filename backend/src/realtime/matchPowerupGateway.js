@@ -1,4 +1,4 @@
-/* Purpose: Publish and subscribe UC-13 powerup applied/rejected events on a match-scoped realtime channel. */
+/* Purpose: Publish and subscribe UC-13/UC-14 powerup events on a match-scoped realtime channel. */
 
 /**
  * Create an in-memory realtime gateway for match powerup events.
@@ -41,6 +41,64 @@ export function createMatchPowerupGateway() {
           message,
           outcome,
           recipientParticipantIds: [...recipientParticipantIds]
+        }
+      };
+      emit(matchId, event);
+      return event;
+    },
+    publishConsumptionRolledBack({
+      affectedParticipantIds,
+      dispatchedAt,
+      matchId,
+      message,
+      participantId,
+      powerupId,
+      recoveryAction,
+      remainingUsesCurrent,
+      state,
+      stateVersion
+    }) {
+      const event = {
+        eventType: 'powerup_consumption_rolled_back',
+        payload: {
+          affectedParticipantIds: [...affectedParticipantIds],
+          dispatchedAt,
+          matchId,
+          message,
+          participantId,
+          powerupId,
+          recoveryAction,
+          remainingUsesCurrent,
+          state: structuredClone(state),
+          stateVersion
+        }
+      };
+      emit(matchId, event);
+      return event;
+    },
+    publishPowerupConsumed({
+      affectedParticipantIds,
+      dispatchedAt,
+      matchId,
+      matchLogEntryId,
+      participantId,
+      powerupId,
+      remainingUsesAfter,
+      state,
+      stateVersion
+    }) {
+      const event = {
+        eventType: 'powerup_consumed',
+        payload: {
+          affectedParticipantIds: [...affectedParticipantIds],
+          dispatchedAt,
+          matchId,
+          matchLogEntryId,
+          participantId,
+          powerupId,
+          remainingUsesAfter,
+          state: structuredClone(state),
+          stateVersion
         }
       };
       emit(matchId, event);

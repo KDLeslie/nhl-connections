@@ -1,4 +1,4 @@
-/* Purpose: Manage UC-13 in-match powerup UI state, activation outcomes, realtime sequencing, and reconnect resync. */
+/* Purpose: Manage UC-13/UC-14 in-match powerup UI state, activation outcomes, realtime sequencing, and reconnect resync. */
 import type { MatchSessionContext } from '../services/connectionValidationApi';
 import {
   activateMatchPowerup,
@@ -87,6 +87,48 @@ export function createMatchPowerupStore({
 
   const store = {
     applyRealtimeEvent(event: MatchPowerupRealtimeEvent) {
+      if (event.eventType === 'powerup_consumed') {
+        if (event.payload.stateVersion <= state.stateVersion) {
+          emit({
+            ...state,
+            staleVersionDrops: state.staleVersionDrops + 1
+          });
+          return state;
+        }
+
+        emit({
+          ...state,
+          banner: {
+            message: `Powerup consumed. Remaining uses: ${event.payload.remainingUsesAfter}.`,
+            tone: 'success'
+          },
+          lastActivationOutcome: 'consumed',
+          stateVersion: event.payload.stateVersion
+        });
+        return state;
+      }
+
+      if (event.eventType === 'powerup_consumption_rolled_back') {
+        if (event.payload.stateVersion <= state.stateVersion) {
+          emit({
+            ...state,
+            staleVersionDrops: state.staleVersionDrops + 1
+          });
+          return state;
+        }
+
+        emit({
+          ...state,
+          banner: {
+            message: event.payload.message,
+            tone: 'error'
+          },
+          lastActivationOutcome: 'rolled_back_after_failure',
+          stateVersion: event.payload.stateVersion
+        });
+        return state;
+      }
+
       if (event.eventType === 'powerup_state_applied') {
         if (event.payload.stateVersion <= state.stateVersion) {
           emit({
@@ -219,20 +261,32 @@ export function createMatchPowerupStore({
         return state;
       }
 
+      if (activationResult.kind === 'consumed') {
+        emit({
+          ...state,
+          activationInFlight: false,
+          banner: {
+            message: activationResult.data.message,
+            tone: 'success'
+          },
+          lastActivationOutcome: activationResult.data.outcome,
+          lastActivationRequestId: activationResult.data.activationRequestId
+        });
+
+        await store.load({
+          matchId,
+          session: sessionContext
+        });
+        return state;
+      }
+
       emit({
         ...state,
         activationInFlight: false,
         banner: {
-          message: activationResult.data.message,
-          tone: 'success'
-        },
-        lastActivationOutcome: activationResult.data.outcome,
-        lastActivationRequestId: activationResult.data.activationRequestId
-      });
-
-      await store.load({
-        matchId,
-        session: sessionContext
+          message: 'Unexpected activation response was returned by the server.',
+          tone: 'error'
+        }
       });
       return state;
     },

@@ -1,4 +1,4 @@
-/* Purpose: Share deterministic UC-13 frontend mock payloads across service, store, and component tests. */
+/* Purpose: Share deterministic UC-14 frontend mock payloads across service, store, and component tests. */
 import type {
   MatchPowerupActivationResponse,
   MatchPowerupListResponse,
@@ -27,6 +27,8 @@ export function createMatchPowerupListResponse(): MatchPowerupListResponse {
       {
         availabilityState: 'usable',
         displayName: 'Momentum Boost',
+        lastOutcome: 'none',
+        lastUpdatedAt: '2026-03-28T18:00:00.000Z',
         powerupId: 'powerup-momentum',
         remainingUses: 1,
         requiresGraphValidation: false,
@@ -36,6 +38,8 @@ export function createMatchPowerupListResponse(): MatchPowerupListResponse {
       {
         availabilityState: 'usable',
         displayName: 'Target Lock',
+        lastOutcome: 'none',
+        lastUpdatedAt: '2026-03-28T18:00:00.000Z',
         powerupId: 'powerup-target-lock',
         remainingUses: 1,
         requiresGraphValidation: true,
@@ -47,21 +51,27 @@ export function createMatchPowerupListResponse(): MatchPowerupListResponse {
   };
 }
 
-export function createAcceptedActivationResponse(): MatchPowerupActivationResponse {
+export function createConsumedActivationResponse(): MatchPowerupActivationResponse {
   return {
-    activationRequestId: 'activation-accepted-1',
-    message: 'Powerup activated successfully.',
-    outcome: 'accepted'
+    activationRequestId: 'activation-consumed-1',
+    matchId: 'match-uc13',
+    matchLogEntryId: 'powerup-log-1',
+    message: 'Powerup use finalized and consumed. Remaining uses: 0.',
+    outcome: 'consumed',
+    participantId: registeredMatchSession.participantId,
+    powerupId: 'powerup-momentum',
+    remainingUsesAfter: 0,
+    stateVersion: 1
   };
 }
 
-export function createRejectedTargetResponse(): MatchPowerupActivationResponse {
+export function createRejectedApplyValidationResponse(): MatchPowerupActivationResponse {
   return {
     activationRequestId: 'activation-rejected-1',
-    message: 'That target is not valid for this powerup right now.',
-    outcome: 'rejected_target',
-    powerupId: 'powerup-target-lock',
-    targetRequired: true
+    message: 'Powerup validation failed at apply-time. No use was consumed. Remaining uses: 1.',
+    outcome: 'rejected_apply_validation',
+    powerupId: 'powerup-momentum',
+    remainingUsesCurrent: 1
   };
 }
 
@@ -73,7 +83,8 @@ export function createResyncResponse(): MatchPowerupResyncResponse {
     resyncSource: 'latest_authoritative_snapshot',
     state: {
       lastPowerupActivation: {
-        powerupId: 'powerup-momentum'
+        powerupId: 'powerup-momentum',
+        status: 'consumed'
       }
     },
     stateVersion: 3

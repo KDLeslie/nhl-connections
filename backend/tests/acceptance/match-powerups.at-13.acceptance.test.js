@@ -20,8 +20,8 @@ test('AT-13-01 activates a valid powerup and applies authoritative effect state'
       harness.headers.registeredParticipant
     );
 
-    assert.equal(response.status, 202);
-    assert.equal(response.body.outcome, 'accepted');
+    assert.equal(response.status, 200);
+    assert.equal(response.body.outcome, 'consumed');
     assert.equal(harness.control.getSnapshot().stateVersion, 1);
 
     const appliedEvent = harness.control
@@ -122,7 +122,7 @@ test('AT-13-05 reconnecting client receives latest authoritative snapshot after 
       harness.headers.guestParticipant
     );
 
-    assert.equal(accepted.status, 202);
+    assert.equal(accepted.status, 200);
     assert.equal(resync.status, 200);
     assert.equal(resync.body.stateVersion, 1);
     assert.equal(resync.body.includesMissedEventReplay, false);

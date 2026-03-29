@@ -1,10 +1,13 @@
-/* Purpose: Verify UC-13 US2 integration behavior for rejection-without-state-change and corrected-target retry. */
+/* Purpose: Verify UC-14 US2 integration behavior for rejection-without-consumption branches. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { postMatchPowerupActivation } from '../helpers/http.js';
+import {
+  getMatchPowerupInventory,
+  postMatchPowerupActivation
+} from '../helpers/http.js';
 import { createUc13Harness } from '../helpers/uc13-match-powerups-harness.js';
 
-test('rejections preserve state version and a corrected target retry can succeed', async () => {
+test('exhausted and apply-time-invalid rejections preserve inventory and avoid state-version changes', async () => {
   const harness = await createUc13Harness();
 
   try {
@@ -20,8 +23,8 @@ test('rejections preserve state version and a corrected target retry can succeed
     assert.equal(noUses.body.outcome, 'rejected_no_uses');
     assert.equal(harness.control.getSnapshot().stateVersion, 0);
 
-    harness.control.setTurnOwner(harness.ids.guestParticipantId);
-    const timingBlocked = await postMatchPowerupActivation(
+    harness.control.setApplyValidationFailure('powerup-momentum', true);
+    const applyTimeRejected = await postMatchPowerupActivation(
       harness.app,
       harness.ids.matchId,
       {
@@ -29,39 +32,30 @@ test('rejections preserve state version and a corrected target retry can succeed
       },
       harness.headers.registeredParticipant
     );
-    assert.equal(timingBlocked.status, 409);
-    assert.equal(timingBlocked.body.outcome, 'rejected_timing');
+    assert.equal(applyTimeRejected.status, 422);
+    assert.equal(applyTimeRejected.body.outcome, 'rejected_apply_validation');
     assert.equal(harness.control.getSnapshot().stateVersion, 0);
 
-    harness.control.setTurnOwner(harness.ids.registeredParticipantId);
-    const invalidTarget = await postMatchPowerupActivation(
+    const inventory = await getMatchPowerupInventory(
+      harness.app,
+      harness.ids.matchId,
+      harness.headers.registeredParticipant
+    );
+    const momentum = inventory.body.powerups.find((powerup) => powerup.powerupId === 'powerup-momentum');
+    assert.equal(momentum.remainingUses, 1);
+    assert.equal(momentum.lastOutcome, 'rejected_apply_validation');
+
+    harness.control.setApplyValidationFailure('powerup-momentum', false);
+    const consumed = await postMatchPowerupActivation(
       harness.app,
       harness.ids.matchId,
       {
-        powerupId: 'powerup-target-lock',
-        target: {
-          participantId: 'participant-not-in-match'
-        }
+        powerupId: 'powerup-momentum'
       },
       harness.headers.registeredParticipant
     );
-    assert.equal(invalidTarget.status, 422);
-    assert.equal(invalidTarget.body.outcome, 'rejected_target');
-    assert.equal(harness.control.getSnapshot().stateVersion, 0);
-
-    const correctedTarget = await postMatchPowerupActivation(
-      harness.app,
-      harness.ids.matchId,
-      {
-        powerupId: 'powerup-target-lock',
-        target: {
-          participantId: harness.ids.guestParticipantId
-        }
-      },
-      harness.headers.registeredParticipant
-    );
-    assert.equal(correctedTarget.status, 202);
-    assert.equal(correctedTarget.body.outcome, 'accepted');
+    assert.equal(consumed.status, 200);
+    assert.equal(consumed.body.outcome, 'consumed');
     assert.equal(harness.control.getSnapshot().stateVersion, 1);
 
     harness.control.setMatchStateAllowsPowerups(false);
@@ -69,7 +63,7 @@ test('rejections preserve state version and a corrected target retry can succeed
       harness.app,
       harness.ids.matchId,
       {
-        powerupId: 'powerup-momentum'
+        powerupId: 'powerup-priority-burst'
       },
       harness.headers.registeredParticipant
     );

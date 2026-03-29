@@ -1,16 +1,16 @@
-/* Purpose: Verify UC-13 store behavior for loading, activation outcomes, realtime stale-version handling, and resync flows. */
+/* Purpose: Verify UC-14 store behavior for loading, consumed/rejected outcomes, realtime stale-version handling, and resync flows. */
 import { describe, expect, it, vi } from 'vitest';
 import { createMatchPowerupStore } from './matchPowerupStore';
 import {
-  createAcceptedActivationResponse,
+  createConsumedActivationResponse,
   createMatchPowerupListResponse,
-  createRejectedTargetResponse,
+  createRejectedApplyValidationResponse,
   createResyncResponse,
   registeredMatchSession
 } from '../../tests/matchPowerupMocks';
 
 describe('matchPowerupStore', () => {
-  it('loads powerups, activates accepted requests, and refreshes the list', async () => {
+  it('loads powerups, activates consumed requests, and refreshes the list', async () => {
     const loadPowerups = vi
       .fn()
       .mockResolvedValueOnce({
@@ -25,9 +25,9 @@ describe('matchPowerupStore', () => {
       });
 
     const activatePowerup = vi.fn().mockResolvedValue({
-      data: createAcceptedActivationResponse(),
-      kind: 'accepted',
-      status: 202
+      data: createConsumedActivationResponse(),
+      kind: 'consumed',
+      status: 200
     });
 
     const store = createMatchPowerupStore({
@@ -52,10 +52,10 @@ describe('matchPowerupStore', () => {
       })
     );
     expect(loadPowerups).toHaveBeenCalledTimes(2);
-    expect(store.getState().lastActivationOutcome).toBe('accepted');
+    expect(store.getState().lastActivationOutcome).toBe('consumed');
   });
 
-  it('surfaces rejected-target responses and keeps selected target requirements intact', async () => {
+  it('surfaces rejected apply-validation responses and keeps current inventory state unchanged', async () => {
     const loadPowerups = vi.fn().mockResolvedValue({
       data: createMatchPowerupListResponse(),
       kind: 'loaded',
@@ -63,7 +63,7 @@ describe('matchPowerupStore', () => {
     });
 
     const activatePowerup = vi.fn().mockResolvedValue({
-      data: createRejectedTargetResponse(),
+      data: createRejectedApplyValidationResponse(),
       kind: 'rejected',
       status: 422
     });
@@ -78,48 +78,69 @@ describe('matchPowerupStore', () => {
       matchId: 'match-uc13',
       session: registeredMatchSession
     });
-    store.selectPowerup('powerup-target-lock');
-    store.selectTargetParticipant('invalid-target');
+    store.selectPowerup('powerup-momentum');
     await store.activateSelectedPowerup({
       matchId: 'match-uc13'
     });
 
-    expect(store.getState().lastActivationOutcome).toBe('rejected_target');
+    expect(store.getState().lastActivationOutcome).toBe('rejected_apply_validation');
     expect(store.getState().banner).toMatchObject({
       tone: 'error'
     });
   });
 
-  it('drops stale realtime versions, applies fresh versions, and processes participant-targeted rejection events', () => {
+  it('drops stale realtime versions, applies consumed/rollback updates, and processes participant-targeted rejections', () => {
     const store = createMatchPowerupStore();
 
     store.applyRealtimeEvent({
-      eventType: 'powerup_state_applied',
+      eventType: 'powerup_consumed',
       payload: {
         affectedParticipantIds: ['account:registered-1'],
         dispatchedAt: '2026-03-28T18:00:01.000Z',
-        effectSummary: 'Applied version one.',
         matchId: 'match-uc13',
+        matchLogEntryId: 'powerup-log-1',
+        participantId: 'account:registered-1',
+        powerupId: 'powerup-momentum',
+        remainingUsesAfter: 0,
         state: {},
-        stateVersion: 1,
-        triggeringPowerupId: 'powerup-momentum'
+        stateVersion: 1
       }
     });
     store.applyRealtimeEvent({
-      eventType: 'powerup_state_applied',
+      eventType: 'powerup_consumed',
       payload: {
         affectedParticipantIds: ['account:registered-1'],
         dispatchedAt: '2026-03-28T18:00:02.000Z',
-        effectSummary: 'Stale event.',
         matchId: 'match-uc13',
+        matchLogEntryId: 'powerup-log-1',
+        participantId: 'account:registered-1',
+        powerupId: 'powerup-momentum',
+        remainingUsesAfter: 0,
         state: {},
-        stateVersion: 1,
-        triggeringPowerupId: 'powerup-momentum'
+        stateVersion: 1
       }
     });
 
     expect(store.getState().stateVersion).toBe(1);
     expect(store.getState().staleVersionDrops).toBe(1);
+
+    store.applyRealtimeEvent({
+      eventType: 'powerup_consumption_rolled_back',
+      payload: {
+        affectedParticipantIds: ['account:registered-1'],
+        dispatchedAt: '2026-03-28T18:00:03.000Z',
+        matchId: 'match-uc13',
+        message: 'Powerup effect was rolled back.',
+        participantId: 'account:registered-1',
+        powerupId: 'powerup-momentum',
+        recoveryAction: 'rollback_effect',
+        remainingUsesCurrent: 1,
+        state: {},
+        stateVersion: 2
+      }
+    });
+
+    expect(store.getState().lastActivationOutcome).toBe('rolled_back_after_failure');
 
     store.applyRealtimeEvent({
       eventType: 'powerup_activation_rejected',

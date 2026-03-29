@@ -4,6 +4,8 @@ import { CompetitiveRatingBadge } from '../components/competitiveRating/Competit
 import { CompetitiveRatingWarning } from '../components/competitiveRating/CompetitiveRatingWarning/CompetitiveRatingWarning';
 import { MatchPowerupTray } from '../components/matchPowerups/MatchPowerupTray/MatchPowerupTray';
 import { PowerupActivationBanner } from '../components/matchPowerups/PowerupActivationBanner/PowerupActivationBanner';
+import { PowerupInventoryBadge } from '../components/matchPowerups/PowerupInventoryBadge/PowerupInventoryBadge';
+import { PowerupRecoveryBanner } from '../components/matchPowerups/PowerupRecoveryBanner/PowerupRecoveryBanner';
 import { ParticipantRatingBadge } from '../components/matchRoster/ParticipantRatingBadge/ParticipantRatingBadge';
 import { ParticipantRatingStatusNotice } from '../components/matchRoster/ParticipantRatingStatusNotice/ParticipantRatingStatusNotice';
 import type {
@@ -247,6 +249,10 @@ export function MatchPage({
       label: participant.displayName,
       participantId: participant.participantId
     }));
+  const selectedPowerup =
+    matchPowerupState.powerups.find(
+      (powerup) => powerup.powerupId === matchPowerupState.selectedPowerupId
+    ) ?? null;
   const showCompetitiveRatingSummary = displayMode === 'full';
 
   return (
@@ -295,6 +301,20 @@ export function MatchPage({
         <>
           <section data-testid="match-powerups-panel">
             <PowerupActivationBanner banner={matchPowerupState.banner} />
+            {selectedPowerup ? (
+              <PowerupInventoryBadge
+                lastOutcome={selectedPowerup.lastOutcome ?? null}
+                powerupLabel={selectedPowerup.displayName}
+                remainingUses={selectedPowerup.remainingUses}
+              />
+            ) : null}
+            <PowerupRecoveryBanner
+              message={
+                matchPowerupState.lastActivationOutcome === 'rolled_back_after_failure'
+                  ? matchPowerupState.banner?.message ?? null
+                  : null
+              }
+            />
             <MatchPowerupTray
               activationInFlight={matchPowerupState.activationInFlight}
               matchStateAllowsPowerups={matchPowerupState.matchStateAllowsPowerups}

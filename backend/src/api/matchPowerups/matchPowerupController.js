@@ -1,4 +1,4 @@
-/* Purpose: Handle UC-13 participant-scoped list, activate, and resync HTTP interactions for in-match powerups. */
+/* Purpose: Handle UC-13/UC-14 participant-scoped list, activate, inventory, and resync HTTP interactions for in-match powerups. */
 import { ApiError } from '../error-handler.js';
 
 /**
@@ -22,7 +22,17 @@ export function createMatchPowerupController({
           });
         }
 
+        const activationRequestId = request.body?.activationRequestId;
+        if (activationRequestId != null && typeof activationRequestId !== 'string') {
+          throw new ApiError({
+            errorCode: 'MATCH_POWERUP_INVALID_REQUEST',
+            message: 'activationRequestId must be a string when provided.',
+            status: 400
+          });
+        }
+
         const result = matchPowerupActivationService.activatePowerup({
+          activationRequestId,
           matchId: request.params.matchId,
           participantId: request.matchPowerupParticipant.participantId,
           powerupId: powerupId.trim(),
@@ -31,6 +41,17 @@ export function createMatchPowerupController({
             : null
         });
 
+        response.status(result.httpStatus).json(result.body);
+      } catch (error) {
+        next(error);
+      }
+    },
+    async getPowerupInventory(request, response, next) {
+      try {
+        const result = matchPowerupActivationService.getParticipantPowerupInventory({
+          matchId: request.params.matchId,
+          participantId: request.matchPowerupParticipant.participantId
+        });
         response.status(result.httpStatus).json(result.body);
       } catch (error) {
         next(error);

@@ -1,4 +1,4 @@
-/* Purpose: Verify UC-13 powerup API client mapping for list, activation, and resync responses and headers. */
+/* Purpose: Verify UC-14 powerup API client mapping for list, activation, and resync responses and headers. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   activateMatchPowerup,
@@ -6,9 +6,9 @@ import {
   resyncMatchPowerups
 } from './matchPowerupService';
 import {
-  createAcceptedActivationResponse,
+  createConsumedActivationResponse,
   createMatchPowerupListResponse,
-  createRejectedTargetResponse,
+  createRejectedApplyValidationResponse,
   createResyncResponse,
   guestMatchSession,
   registeredMatchSession
@@ -70,10 +70,10 @@ describe('matchPowerupService', () => {
     );
   });
 
-  it('maps accepted and rejected activation responses', async () => {
+  it('maps consumed and rejected activation responses', async () => {
     vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(new Response(JSON.stringify(createAcceptedActivationResponse()), { status: 202 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(createRejectedTargetResponse()), { status: 422 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify(createConsumedActivationResponse()), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(createRejectedApplyValidationResponse()), { status: 422 }));
 
     await expect(
       activateMatchPowerup({
@@ -83,9 +83,9 @@ describe('matchPowerupService', () => {
       })
     ).resolves.toMatchObject({
       data: {
-        outcome: 'accepted'
+        outcome: 'consumed'
       },
-      kind: 'accepted'
+      kind: 'consumed'
     });
 
     await expect(
@@ -99,7 +99,7 @@ describe('matchPowerupService', () => {
       })
     ).resolves.toMatchObject({
       data: {
-        outcome: 'rejected_target'
+        outcome: 'rejected_apply_validation'
       },
       kind: 'rejected'
     });

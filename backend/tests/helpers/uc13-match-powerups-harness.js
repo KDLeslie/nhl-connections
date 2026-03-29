@@ -188,15 +188,44 @@ export async function createUc13Harness({
           matchId
         });
       },
+      getMatchLogEntries() {
+        return context.matchPowerup.services.matchPowerupActivationService.getMatchPowerupLogEntries({
+          matchId
+        });
+      },
+      getOperatorAlerts() {
+        return context.matchPowerup.services.matchPowerupActivationService.getOperatorAlerts({
+          matchId
+        });
+      },
+      getRecoveryIncidents() {
+        return context.matchPowerup.services.matchPowerupActivationService.getRecoveryIncidents({
+          matchId
+        });
+      },
       markGuestDisconnected() {
         return context.matchPowerup.services.matchPowerupActivationService.markParticipantDisconnected({
           matchId,
           participantId: guestParticipantId
         });
       },
+      setApplyValidationFailure(powerupId, value = true) {
+        return context.matchPowerup.services.matchPowerupActivationService.setApplyValidationFailure({
+          matchId,
+          powerupId,
+          value
+        });
+      },
       setMatchStateAllowsPowerups(value) {
         return context.matchPowerup.services.matchPowerupActivationService.setMatchStateAllowsPowerups({
           matchId,
+          value
+        });
+      },
+      setPostApplyFailure(powerupId, value = true) {
+        return context.matchPowerup.services.matchPowerupActivationService.setPostApplyFailure({
+          matchId,
+          powerupId,
           value
         });
       },

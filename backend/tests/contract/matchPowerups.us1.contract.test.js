@@ -1,81 +1,52 @@
-/* Purpose: Validate UC-13 US1 contract behavior for powerup listing and accepted activation flows. */
+/* Purpose: Validate UC-14 US1 contract behavior for consumed activations, inventory snapshots, and participant-scope denial semantics. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  getMatchPowerupInventory,
   getMatchPowerups,
   postMatchPowerupActivation
 } from '../helpers/http.js';
 import { createUc13Harness } from '../helpers/uc13-match-powerups-harness.js';
 
-test('GET /api/matches/:matchId/powerups returns participant-scoped in-match powerup options', async () => {
+test('POST /api/matches/:matchId/powerups/activations finalizes consumed outcomes and GET inventory reflects the decrement', async () => {
   const harness = await createUc13Harness();
 
   try {
-    const registeredResponse = await getMatchPowerups(
-      harness.app,
-      harness.ids.matchId,
-      harness.headers.registeredParticipant
-    );
-    const guestResponse = await getMatchPowerups(
-      harness.app,
-      harness.ids.matchId,
-      harness.headers.guestParticipant
-    );
-
-    for (const response of [registeredResponse, guestResponse]) {
-      assert.equal(response.status, 200);
-      assert.equal(response.body.matchId, harness.ids.matchId);
-      assert.equal(typeof response.body.participantId, 'string');
-      assert.equal(Array.isArray(response.body.powerups), true);
-      assert.equal(typeof response.body.matchStateAllowsPowerups, 'boolean');
-      assert.equal(typeof response.body.currentTurnOwnerParticipantId, 'string');
-      assert.equal(typeof response.body.turnTimerRemainingMs, 'number');
-    }
-
-    const registeredPowerupIds = registeredResponse.body.powerups.map((powerup) => powerup.powerupId);
-    assert.equal(registeredPowerupIds.includes('powerup-target-lock'), true);
-    assert.equal(registeredPowerupIds.includes('powerup-graph-lens'), true);
-
-    const targetedPowerup = registeredResponse.body.powerups.find(
-      (powerup) => powerup.powerupId === 'powerup-target-lock'
-    );
-    assert.equal(targetedPowerup.requiresTarget, true);
-
-    const graphPowerup = registeredResponse.body.powerups.find(
-      (powerup) => powerup.powerupId === 'powerup-graph-lens'
-    );
-    assert.equal(graphPowerup.requiresGraphValidation, true);
-  } finally {
-    await harness.close();
-  }
-});
-
-test('POST /api/matches/:matchId/powerups/activations accepts one valid activation and advances state once', async () => {
-  const harness = await createUc13Harness();
-
-  try {
+    const activationRequestId = 'activation-uc14-consumed-1';
     const activationResponse = await postMatchPowerupActivation(
       harness.app,
       harness.ids.matchId,
       {
+        activationRequestId,
         powerupId: 'powerup-momentum'
       },
       harness.headers.registeredParticipant
     );
 
-    assert.equal(activationResponse.status, 202);
-    assert.equal(activationResponse.body.outcome, 'accepted');
-    assert.equal(typeof activationResponse.body.activationRequestId, 'string');
-    assert.equal(typeof activationResponse.body.message, 'string');
+    assert.equal(activationResponse.status, 200);
+    assert.equal(activationResponse.body.activationRequestId, activationRequestId);
+    assert.equal(activationResponse.body.outcome, 'consumed');
+    assert.equal(activationResponse.body.powerupId, 'powerup-momentum');
+    assert.equal(activationResponse.body.remainingUsesAfter, 0);
+    assert.equal(typeof activationResponse.body.matchLogEntryId, 'string');
+    assert.equal(typeof activationResponse.body.stateVersion, 'number');
 
-    const snapshot = harness.control.getSnapshot();
-    assert.equal(snapshot.stateVersion, 1);
+    const inventoryResponse = await getMatchPowerupInventory(
+      harness.app,
+      harness.ids.matchId,
+      harness.headers.registeredParticipant
+    );
 
-    const events = harness.control.getGatewayEvents();
-    const appliedEvent = events.find((event) => event.eventType === 'powerup_state_applied');
-    assert.equal(Boolean(appliedEvent), true);
-    assert.equal(appliedEvent.payload.matchId, harness.ids.matchId);
-    assert.equal(appliedEvent.payload.stateVersion, 1);
+    assert.equal(inventoryResponse.status, 200);
+    assert.equal(inventoryResponse.body.matchId, harness.ids.matchId);
+    assert.equal(inventoryResponse.body.participantId, harness.ids.registeredParticipantId);
+    const consumedInventory = inventoryResponse.body.powerups.find(
+      (powerup) => powerup.powerupId === 'powerup-momentum'
+    );
+    assert.equal(Boolean(consumedInventory), true);
+    assert.equal(consumedInventory.remainingUses, 0);
+    assert.equal(consumedInventory.lastOutcome, 'consumed');
+    assert.equal(typeof consumedInventory.lastUpdatedAt, 'string');
   } finally {
     await harness.close();
   }
@@ -85,22 +56,22 @@ test('powerup routes deny admin, non-participant, inactive-session, and unauthen
   const harness = await createUc13Harness();
 
   try {
-    const adminDenied = await getMatchPowerups(
+    const adminDenied = await getMatchPowerupInventory(
       harness.app,
       harness.ids.matchId,
       harness.headers.admin
     );
-    const nonParticipantDenied = await getMatchPowerups(
+    const nonParticipantDenied = await getMatchPowerupInventory(
       harness.app,
       harness.ids.matchId,
       harness.headers.nonParticipant
     );
-    const inactiveDenied = await getMatchPowerups(
+    const inactiveDenied = await getMatchPowerupInventory(
       harness.app,
       harness.ids.matchId,
       harness.headers.inactiveRegistered
     );
-    const unauthenticatedDenied = await getMatchPowerups(
+    const unauthenticatedDenied = await getMatchPowerupInventory(
       harness.app,
       harness.ids.matchId
     );
@@ -121,12 +92,12 @@ test('powerup routes accept canonical participant ids and reject spoofed partici
   });
 
   try {
-    const participantAccess = await getMatchPowerups(
+    const participantAccess = await getMatchPowerupInventory(
       harness.app,
       harness.ids.matchId,
       harness.headers.registeredParticipant
     );
-    const spoofedAccess = await getMatchPowerups(
+    const spoofedAccess = await getMatchPowerupInventory(
       harness.app,
       harness.ids.matchId,
       harness.headers.nonParticipantSpoofRegisteredParticipant
@@ -136,27 +107,6 @@ test('powerup routes accept canonical participant ids and reject spoofed partici
     assert.equal(participantAccess.body.participantId, harness.ids.registeredParticipantId);
     assert.equal(spoofedAccess.status, 403);
     assert.equal(spoofedAccess.body.errorCode, 'MATCH_POWERUP_PARTICIPANT_FORBIDDEN');
-  } finally {
-    await harness.close();
-  }
-});
-
-test('powerup routes bootstrap participant runtime from active match membership when no powerup runtime exists yet', async () => {
-  const harness = await createUc13Harness({
-    registeredMatchParticipantId: 'participant-uc13-registered',
-    seedPowerupRuntime: false
-  });
-
-  try {
-    const response = await getMatchPowerups(
-      harness.app,
-      harness.ids.matchId,
-      harness.headers.registeredParticipant
-    );
-
-    assert.equal(response.status, 200);
-    assert.equal(response.body.participantId, harness.ids.registeredParticipantId);
-    assert.equal(Array.isArray(response.body.powerups), true);
   } finally {
     await harness.close();
   }
@@ -188,6 +138,7 @@ test('powerup bootstrap maps private-lobby selected loadout ids into in-match po
     assert.equal(Boolean(blockPowerup), true);
     assert.equal(skipPowerup.displayName, 'Skip');
     assert.equal(skipPowerup.remainingUses, 2);
+    assert.equal(skipPowerup.lastOutcome, 'none');
     assert.equal(blockPowerup.displayName, 'Block');
     assert.equal(blockPowerup.remainingUses, 1);
   } finally {

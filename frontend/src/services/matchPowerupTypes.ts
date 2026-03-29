@@ -1,4 +1,4 @@
-/* Purpose: Define shared UC-13 frontend types for in-match powerup list, activation, realtime, and resync flows. */
+/* Purpose: Define shared UC-13/UC-14 frontend types for in-match powerup list, activation, realtime, and resync flows. */
 
 export type MatchPowerupAvailabilityState =
   | 'match_state_blocked'
@@ -8,9 +8,21 @@ export type MatchPowerupAvailabilityState =
 
 export type MatchPowerupTimingWindowType = 'custom_powerup_window' | 'default_active_turn';
 
+export type MatchPowerupActivationOutcome =
+  | 'consumed'
+  | 'rejected_apply_validation'
+  | 'rejected_conflict'
+  | 'rejected_match_state'
+  | 'rejected_no_uses'
+  | 'rejected_target'
+  | 'rejected_timing'
+  | 'rolled_back_after_failure';
+
 export interface MatchPowerupOption {
   availabilityState: MatchPowerupAvailabilityState;
   displayName: string;
+  lastOutcome?: MatchPowerupActivationOutcome | 'none';
+  lastUpdatedAt?: string;
   powerupId: string;
   remainingUses: number;
   requiresGraphValidation: boolean;
@@ -27,20 +39,32 @@ export interface MatchPowerupListResponse {
   turnTimerRemainingMs: number;
 }
 
-export type MatchPowerupActivationOutcome =
-  | 'accepted'
-  | 'rejected_conflict'
-  | 'rejected_match_state'
-  | 'rejected_no_uses'
-  | 'rejected_target'
-  | 'rejected_timing';
+export interface MatchPowerupInventoryItem {
+  lastOutcome: MatchPowerupActivationOutcome | 'none';
+  lastUpdatedAt: string;
+  powerupId: string;
+  remainingUses: number;
+}
+
+export interface MatchPowerupInventoryResponse {
+  matchId: string;
+  participantId: string;
+  powerups: MatchPowerupInventoryItem[];
+}
 
 export interface MatchPowerupActivationResponse {
   activationRequestId: string;
+  matchId?: string;
+  matchLogEntryId?: string;
   message: string;
   outcome: MatchPowerupActivationOutcome;
+  participantId?: string;
   powerupId?: string;
   reason?: 'first_valid_server_received';
+  recoveryAction?: 'rollback_effect';
+  remainingUsesAfter?: number;
+  remainingUsesCurrent?: number;
+  stateVersion?: number;
   targetRequired?: boolean;
   timingWindowType?: MatchPowerupTimingWindowType;
 }
@@ -67,12 +91,12 @@ export interface MatchPowerupListSuccess {
   status: 200;
 }
 
-export interface MatchPowerupActivationAccepted {
+export interface MatchPowerupActivationConsumed {
   data: MatchPowerupActivationResponse & {
-    outcome: 'accepted';
+    outcome: 'consumed';
   };
-  kind: 'accepted';
-  status: 202;
+  kind: 'consumed';
+  status: 200;
 }
 
 export interface MatchPowerupActivationRejected {
@@ -89,7 +113,7 @@ export interface MatchPowerupResyncSuccess {
 
 export type MatchPowerupListResult = MatchPowerupListSuccess | MatchPowerupServiceError;
 export type MatchPowerupActivationResult =
-  | MatchPowerupActivationAccepted
+  | MatchPowerupActivationConsumed
   | MatchPowerupActivationRejected
   | MatchPowerupServiceError;
 export type MatchPowerupResyncResult = MatchPowerupResyncSuccess | MatchPowerupServiceError;
@@ -107,17 +131,50 @@ export interface MatchPowerupStateAppliedEvent {
   };
 }
 
+export interface MatchPowerupConsumedEvent {
+  eventType: 'powerup_consumed';
+  payload: {
+    affectedParticipantIds: string[];
+    dispatchedAt: string;
+    matchId: string;
+    matchLogEntryId: string;
+    participantId: string;
+    powerupId: string;
+    remainingUsesAfter: number;
+    state: Record<string, unknown>;
+    stateVersion: number;
+  };
+}
+
+export interface MatchPowerupRollbackEvent {
+  eventType: 'powerup_consumption_rolled_back';
+  payload: {
+    affectedParticipantIds: string[];
+    dispatchedAt: string;
+    matchId: string;
+    message: string;
+    participantId: string;
+    powerupId: string;
+    recoveryAction: 'rollback_effect';
+    remainingUsesCurrent: number;
+    state: Record<string, unknown>;
+    stateVersion: number;
+  };
+}
+
 export interface MatchPowerupActivationRejectedEvent {
   eventType: 'powerup_activation_rejected';
   payload: {
     activationRequestId: string;
     matchId: string;
     message: string;
-    outcome: Exclude<MatchPowerupActivationOutcome, 'accepted'>;
+    outcome: Exclude<MatchPowerupActivationOutcome, 'consumed' | 'rolled_back_after_failure'>;
     recipientParticipantIds: string[];
   };
 }
 
 export type MatchPowerupRealtimeEvent =
   | MatchPowerupActivationRejectedEvent
+  | MatchPowerupConsumedEvent
+  | MatchPowerupRollbackEvent
   | MatchPowerupStateAppliedEvent;

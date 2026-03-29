@@ -1,10 +1,10 @@
-/* Purpose: Measure UC-13 activation and resync latency envelopes against the 2s/5s propagation targets. */
+/* Purpose: Measure UC-14 consumed-event latency envelopes against the 2s/5s propagation targets. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { postMatchPowerupActivation } from '../helpers/http.js';
 import { createUc13Harness } from '../helpers/uc13-match-powerups-harness.js';
 
-test('at least 95% of activations dispatch within 2s and 100% within 5s under deterministic in-memory conditions', async () => {
+test('at least 95% of consumed events dispatch within 2s and 100% within 5s under deterministic in-memory conditions', async () => {
   const harness = await createUc13Harness();
 
   try {
@@ -28,10 +28,11 @@ test('at least 95% of activations dispatch within 2s and 100% within 5s under de
         },
         harness.headers.registeredParticipant
       );
-      assert.equal(response.status, 202);
+      assert.equal(response.status, 200);
+      assert.equal(response.body.outcome, 'consumed');
 
       const latestEvent = harness.control.getGatewayEvents().at(-1);
-      assert.equal(latestEvent.eventType, 'powerup_state_applied');
+      assert.equal(latestEvent.eventType, 'powerup_consumed');
       const dispatchedAt = new Date(latestEvent.payload.dispatchedAt).getTime();
       latenciesMs.push(dispatchedAt - startedAt);
     }

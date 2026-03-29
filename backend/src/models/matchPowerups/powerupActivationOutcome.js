@@ -1,12 +1,15 @@
-/* Purpose: Normalize accepted and rejected UC-13 activation outcomes into consistent API-facing runtime records. */
+/* Purpose: Normalize accepted/consumed/rejected UC-13 and UC-14 activation outcomes into consistent runtime records. */
 
 const VALID_OUTCOMES = new Set([
   'accepted',
+  'consumed',
   'rejected_conflict',
+  'rejected_apply_validation',
   'rejected_match_state',
   'rejected_no_uses',
   'rejected_target',
-  'rejected_timing'
+  'rejected_timing',
+  'rolled_back_after_failure'
 ]);
 
 /**
@@ -16,7 +19,7 @@ const VALID_OUTCOMES = new Set([
  *   activationRequestId: string,
  *   appliedStateVersion?: number | null,
  *   matchId: string,
- *   outcome: 'accepted' | 'rejected_no_uses' | 'rejected_timing' | 'rejected_target' | 'rejected_match_state' | 'rejected_conflict',
+ *   outcome: 'accepted' | 'consumed' | 'rejected_no_uses' | 'rejected_apply_validation' | 'rejected_timing' | 'rejected_target' | 'rejected_match_state' | 'rejected_conflict' | 'rolled_back_after_failure',
  *   participantId: string,
  *   playerMessage: string,
  *   resolvedAt: string
@@ -24,7 +27,7 @@ const VALID_OUTCOMES = new Set([
  */
 export function createPowerupActivationOutcome(input) {
   if (!VALID_OUTCOMES.has(input.outcome)) {
-    throw new TypeError('outcome must be one of the UC-13 supported activation outcomes.');
+    throw new TypeError('outcome must be one of the supported activation outcomes.');
   }
 
   if (
@@ -34,12 +37,13 @@ export function createPowerupActivationOutcome(input) {
     throw new TypeError('appliedStateVersion must be null or a non-negative integer.');
   }
 
-  if (input.outcome === 'accepted' && input.appliedStateVersion == null) {
-    throw new TypeError('accepted outcomes must include appliedStateVersion.');
+  const requiresStateVersion = input.outcome === 'accepted' || input.outcome === 'consumed';
+  if (requiresStateVersion && input.appliedStateVersion == null) {
+    throw new TypeError('accepted and consumed outcomes must include appliedStateVersion.');
   }
 
-  if (input.outcome !== 'accepted' && input.appliedStateVersion != null) {
-    throw new TypeError('rejected outcomes must not include appliedStateVersion.');
+  if (!requiresStateVersion && input.appliedStateVersion != null) {
+    throw new TypeError('non-applied outcomes must not include appliedStateVersion.');
   }
 
   return {

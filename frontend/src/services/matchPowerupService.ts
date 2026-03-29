@@ -1,4 +1,4 @@
-/* Purpose: Call UC-13 in-match powerup list, activation, and resync endpoints with participant-scoped headers. */
+/* Purpose: Call UC-13/UC-14 in-match powerup list, activation, and resync endpoints with participant-scoped headers. */
 import { getJson, postJson } from './apiClient';
 import type { MatchSessionContext } from './connectionValidationApi';
 import type {
@@ -88,17 +88,17 @@ export async function activateMatchPowerup({
     createMatchHeaders(sessionContext)
   );
 
-  if (response.status === 202) {
+  if (response.status === 200 && response.data.outcome === 'consumed') {
     return {
-      data: response.data as MatchPowerupActivationResponse & { outcome: 'accepted' },
-      kind: 'accepted',
-      status: 202
+      data: response.data as MatchPowerupActivationResponse & { outcome: 'consumed' },
+      kind: 'consumed',
+      status: 200
     };
   }
 
   if (response.status === 409 || response.status === 422) {
     const payload = response.data as MatchPowerupActivationResponse;
-    if (payload.outcome === 'accepted') {
+    if (payload.outcome === 'consumed') {
       return toServiceError(
         response.status,
         response.data as Record<string, unknown>,
