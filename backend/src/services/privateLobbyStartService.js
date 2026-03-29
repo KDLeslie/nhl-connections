@@ -28,11 +28,18 @@ function toPrematchParticipantIdentity(participant) {
 }
 
 function toMatchParticipant(participant) {
+  const selectedPowerupIds = Array.isArray(participant.selectedPowerupIds)
+    ? participant.selectedPowerupIds
+        .filter((value) => typeof value === 'string' && value.trim().length > 0)
+        .map((value) => value.trim())
+    : [];
+
   if (participant.accountId) {
     return {
       accountId: participant.accountId,
       participantId: participant.participantId,
-      role: 'registered_user'
+      role: 'registered_user',
+      selectedPowerupIds
     };
   }
 
@@ -40,13 +47,15 @@ function toMatchParticipant(participant) {
     return {
       guestSessionId: participant.playerId.slice(GUEST_PLAYER_ID_PREFIX.length),
       participantId: participant.participantId,
-      role: 'guest_user'
+      role: 'guest_user',
+      selectedPowerupIds
     };
   }
 
   return {
     participantId: participant.participantId,
-    role: 'guest_user'
+    role: 'guest_user',
+    selectedPowerupIds
   };
 }
 
@@ -152,6 +161,12 @@ export function createPrivateLobbyStartService({
     }
 
     const activeParticipants = listActiveParticipants(lobby).map(toMatchParticipant);
+    const settingsSnapshot = {
+      maxPlayers: Number(lobby.settings?.maxPlayers) || activeParticipants.length,
+      powerupSlotsPerPlayer: Number(lobby.settings?.powerupSlotsPerPlayer) || 0,
+      turnTimerSeconds: Number(lobby.settings?.turnTimerSeconds) || 30
+    };
+
     return matchRuntimeService.createMatch({
       activeTurnParticipantId: lobby.hostParticipantId,
       currentPlayerId: resolveStartingPlayerId({
@@ -159,7 +174,10 @@ export function createPrivateLobbyStartService({
         randomIntImplementation
       }),
       matchId: lobby.lobbyId,
+      matchMode: 'private_lobby',
       participants: activeParticipants,
+      settingsSnapshot,
+      turnTimerSeconds: settingsSnapshot.turnTimerSeconds,
       turnId: DEFAULT_STARTING_TURN_ID,
       turnSequence: 1
     });

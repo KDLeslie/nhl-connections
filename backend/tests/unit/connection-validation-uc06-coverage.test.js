@@ -148,6 +148,62 @@ test('submitConnection uses submittedCanonicalPlayerId when selected resolution 
   assert.equal(fallbackResolutionCalls, 0);
 });
 
+test('submitConnection publishes a default 30-second turn timer when runtime turnTimerSeconds is invalid', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-default-turn-timer',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const turnStateEvents = [];
+  const service = createService(runtime, {
+    matchRuntimeService: {
+      ...runtime,
+      getMatch(matchId) {
+        const match = runtime.getMatch(matchId);
+        return match
+          ? {
+              ...match,
+              turnTimerSeconds: 0
+            }
+          : null;
+      }
+    },
+    turnChannel: {
+      publishTurnAdvance() {},
+      publishTurnPause() {},
+      publishTurnState({ payload }) {
+        turnStateEvents.push(payload);
+      },
+      publishValidationResult() {}
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-default-turn-timer',
+    participantId: 'participant-1',
+    submissionId: 'submission-default-turn-timer',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 202);
+  assert.equal(turnStateEvents.length >= 1, true);
+  assert.equal(turnStateEvents[0].timerRemainingSeconds, 30);
+  assert.equal(turnStateEvents[0].remainingMs, 30_000);
+});
+
 test('resolveAmbiguousSubmission throws when submission does not exist', () => {
   const runtime = createMatchRuntimeService({
     clock: createClock()

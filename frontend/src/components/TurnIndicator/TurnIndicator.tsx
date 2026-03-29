@@ -20,7 +20,15 @@ export function TurnIndicator({
   state
 }: TurnIndicatorProps) {
   const remainingSeconds = formatRemainingSeconds(state.remainingMs);
-  const progressPercent = Math.max(0, Math.min(100, Math.round((Math.min(remainingSeconds, 30) / 30) * 100)));
+  const configuredTurnDurationSeconds = Number(state.turnDurationSeconds);
+  const turnDurationSeconds =
+    Number.isInteger(configuredTurnDurationSeconds) && configuredTurnDurationSeconds > 0
+      ? configuredTurnDurationSeconds
+      : 30;
+  const progressPercent = Math.max(
+    0,
+    Math.min(100, Math.round((Math.min(remainingSeconds, turnDurationSeconds) / turnDurationSeconds) * 100))
+  );
 
   return (
     <section aria-live="polite" className="turn-indicator-card" data-testid="turn-indicator">

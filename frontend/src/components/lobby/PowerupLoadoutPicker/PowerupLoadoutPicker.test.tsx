@@ -1,6 +1,6 @@
 /* Purpose: Verify UC-12 picker interactions for selection, empty confirmation, invalid correction, retry messaging, and lock boundaries. */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -9,6 +9,28 @@ import {
   createSelectionStateMock
 } from '../../../../tests/prematchPowerupLoadoutMocks';
 import { PowerupLoadoutPicker } from './PowerupLoadoutPicker';
+
+function invokeReactClick(element: HTMLElement) {
+  const reactPropsKey = Object.keys(element).find((key) => key.startsWith('__reactProps$'));
+  if (!reactPropsKey) {
+    throw new Error('Expected React props to exist on the rendered element.');
+  }
+
+  const reactPropsRecord = element as unknown as Record<string, unknown>;
+  const reactProps = reactPropsRecord[reactPropsKey] as
+    | {
+        onClick?: () => void;
+      }
+    | undefined;
+
+  if (typeof reactProps?.onClick !== 'function') {
+    throw new Error('Expected a React onClick handler for this element.');
+  }
+
+  act(() => {
+    reactProps.onClick?.();
+  });
+}
 
 describe('PowerupLoadoutPicker', () => {
   it('renders selection state and saves a valid loadout', async () => {
@@ -267,5 +289,89 @@ describe('PowerupLoadoutPicker', () => {
       expect(onSaveLoadout).toHaveBeenCalledWith(['powerup-double-down']);
     });
     expect(await screen.findByTestId('loadout-save-status-success')).toHaveTextContent(/confirmed and saved/i);
+  });
+
+  it('supports duplicate selections with plus/minus controls when duplicate mode is enabled', async () => {
+    const user = userEvent.setup();
+    const onSaveLoadout = vi.fn().mockResolvedValue(
+      createSaveResultMock({
+        selectedPowerupIds: ['powerup-double-down', 'powerup-shield'],
+        selectionCount: 2
+      })
+    );
+
+    render(
+      <PowerupLoadoutPicker
+        allowDuplicateSelections
+        onSaveLoadout={onSaveLoadout}
+        selectionState={createSelectionStateMock({
+          powerupOptions: [
+            createPrematchOptionMock({
+              powerupId: 'powerup-double-down'
+            }),
+            createPrematchOptionMock({
+              powerupId: 'powerup-shield'
+            }),
+            createPrematchOptionMock({
+              availabilityState: 'mode_ineligible',
+              powerupId: 'powerup-time-warp',
+              selectable: false,
+              unavailabilityReason: undefined
+            })
+          ],
+          selectionLimit: 3
+        })}
+      />
+    );
+
+    await user.click(screen.getByTestId('powerup-add-powerup-double-down'));
+    await user.click(screen.getByTestId('powerup-add-powerup-double-down'));
+    await user.click(screen.getByTestId('powerup-add-powerup-shield'));
+
+    expect(screen.getByTestId('powerup-count-powerup-double-down')).toHaveTextContent('Selected: 2');
+    expect(screen.getByTestId('powerup-count-powerup-shield')).toHaveTextContent('Selected: 1');
+    expect(screen.getByTestId('powerup-status-powerup-time-warp')).toHaveTextContent(
+      /unavailable in this mode/i
+    );
+
+    await user.click(screen.getByTestId('powerup-remove-powerup-double-down'));
+    expect(screen.getByTestId('powerup-count-powerup-double-down')).toHaveTextContent('Selected: 1');
+
+    await user.click(screen.getByTestId('powerup-loadout-confirm-button'));
+
+    expect(onSaveLoadout).toHaveBeenCalledWith(['powerup-double-down', 'powerup-shield']);
+  });
+
+  it('shows the duplicate-mode over-limit helper when an add is attempted at the selection limit', async () => {
+    const user = userEvent.setup();
+    const onSaveLoadout = vi.fn().mockResolvedValue(createSaveResultMock());
+
+    render(
+      <PowerupLoadoutPicker
+        allowDuplicateSelections
+        onSaveLoadout={onSaveLoadout}
+        selectionState={createSelectionStateMock({
+          powerupOptions: [
+            createPrematchOptionMock({
+              powerupId: 'powerup-double-down'
+            }),
+            createPrematchOptionMock({
+              powerupId: 'powerup-shield'
+            })
+          ],
+          selectionLimit: 1
+        })}
+      />
+    );
+
+    await user.click(screen.getByTestId('powerup-add-powerup-double-down'));
+    const disabledAddButton = screen.getByTestId('powerup-add-powerup-shield');
+    expect(disabledAddButton).toBeDisabled();
+
+    invokeReactClick(disabledAddButton);
+
+    expect(screen.getByTestId('loadout-save-status-helper')).toHaveTextContent(
+      /selection limit is 1/i
+    );
   });
 });

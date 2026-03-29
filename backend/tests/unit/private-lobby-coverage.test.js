@@ -49,9 +49,8 @@ function createPrivateLobbyRecord(overrides = {}) {
       }
     ],
     settings: {
-      matchTimerMinutes: 15,
       maxPlayers: 4,
-      ruleVariants: [],
+      powerupSlotsPerPlayer: 2,
       turnTimerSeconds: 45
     },
     status: 'active',
@@ -656,10 +655,9 @@ test('private-lobby join service covers invite validation, repeat joins, late jo
   fullLobbyRepository.seedLobby(
     createPrivateLobbyRecord({
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 1,
-        ruleVariants: [],
-        turnTimerSeconds: 45
+        powerupSlotsPerPlayer: 2,
+      turnTimerSeconds: 45
       }
     })
   );

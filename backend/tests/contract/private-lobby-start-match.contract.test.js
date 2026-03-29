@@ -55,6 +55,9 @@ test('private-lobby start-match returns a started lobby payload for the host', a
     assert.equal(response.body.status, 'active');
     assert.equal(typeof response.body.matchStartedAt, 'string');
     assert.equal(response.body.participants.length, 2);
+    assert.equal(response.body.settings.maxPlayers, 4);
+    assert.equal(response.body.settings.turnTimerSeconds, 45);
+    assert.equal(response.body.settings.powerupSlotsPerPlayer, 2);
   } finally {
     await harness.close();
   }

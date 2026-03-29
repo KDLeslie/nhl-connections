@@ -4,7 +4,8 @@ import {
   PUBLIC_LOBBY_ALLOWED_RULE_VARIANTS,
   PUBLIC_LOBBY_ALLOWED_TIMER_RULES,
   PUBLIC_LOBBY_CONFIG,
-  PUBLIC_LOBBY_OPTIONS
+  PUBLIC_LOBBY_OPTIONS,
+  PUBLIC_LOBBY_POWERUP_SLOTS_PER_PLAYER
 } from '../config/publicLobbyConfig.js';
 import {
   createPublicLobbyError,
@@ -91,12 +92,12 @@ export function normalizePublicLobbySettings(settings = {}) {
     settings.maxPlayers ?? PUBLIC_LOBBY_CONFIG.defaultPreferences.settings.maxPlayers
   );
 
-  if (!Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 4) {
+  if (!Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 10) {
     throw createPublicLobbyError(PUBLIC_LOBBY_ERROR_CODES.INVALID_PREFERENCES, {
       fieldErrors: [
         {
           field: 'preferences.settings.maxPlayers',
-          message: 'maxPlayers must be an integer between 2 and 4.',
+          message: 'maxPlayers must be an integer between 2 and 10.',
           reason: 'out_of_bounds'
         }
       ]
@@ -121,6 +122,7 @@ export function normalizePublicLobbySettings(settings = {}) {
 
   return {
     maxPlayers,
+    powerupSlotsPerPlayer: PUBLIC_LOBBY_POWERUP_SLOTS_PER_PLAYER,
     ruleVariants: normalizeRuleVariants(settings.ruleVariants ?? []),
     timerRules
   };
@@ -218,6 +220,9 @@ function createDefaultReadyStatus(participants) {
  * }} options
  */
 export function createPublicLobbyRecord({
+  autoStartCountdownDurationSeconds = PUBLIC_LOBBY_CONFIG.autoStart.countdownSeconds,
+  autoStartCountdownExpiresAt = null,
+  autoStartCountdownStartedAt = null,
   createdAt,
   currentPlayers,
   lobbyId,
@@ -241,6 +246,9 @@ export function createPublicLobbyRecord({
     maxPlayers: normalizedSettings.maxPlayers,
     participants: activeParticipants,
     readyStatus: readyStatus ? structuredClone(readyStatus) : createDefaultReadyStatus(activeParticipants),
+    autoStartCountdownDurationSeconds,
+    autoStartCountdownExpiresAt,
+    autoStartCountdownStartedAt,
     region,
     settings: normalizedSettings,
     stateVersion,
@@ -295,10 +303,23 @@ export function createMatchmakingRequest({
  */
 export function createLobbyStateSnapshot(lobby, { capturedAt = new Date().toISOString() } = {}) {
   const activeParticipants = listActiveParticipants(lobby.participants);
+  const countdownExpiresAtMilliseconds =
+    typeof lobby.autoStartCountdownExpiresAt === 'string'
+      ? new Date(lobby.autoStartCountdownExpiresAt).getTime()
+      : NaN;
+  const capturedAtMilliseconds = new Date(capturedAt).getTime();
+  const countdownSecondsRemaining =
+    Number.isFinite(countdownExpiresAtMilliseconds) &&
+    Number.isFinite(capturedAtMilliseconds) &&
+    countdownExpiresAtMilliseconds > capturedAtMilliseconds
+      ? Math.ceil((countdownExpiresAtMilliseconds - capturedAtMilliseconds) / 1000)
+      : null;
 
   return {
+    autoStartCountdownSecondsRemaining: countdownSecondsRemaining,
     capturedAt,
     lobbyId: lobby.lobbyId,
+    lobbyStatus: lobby.status,
     participants: activeParticipants.map((participant) => ({
       displayName: participant.displayName,
       participantId: participant.participantId,

@@ -4,12 +4,14 @@ import {
   closePrivateLobby,
   connectPrivateLobby,
   createPrivateLobby,
+  getPrivateLobbyPowerupLoadout,
   getPrivateLobbyState,
   joinPrivateLobby,
   leavePrivateLobby,
   requestPrivateLobbyRematch,
   regeneratePrivateLobbyInvite,
   removePrivateLobbyParticipant,
+  savePrivateLobbyPowerupLoadout,
   startPrivateLobbyMatch
 } from './privateLobbyService';
 
@@ -39,9 +41,8 @@ describe('privateLobbyService', () => {
             }
           ],
           settings: {
-            matchTimerMinutes: 15,
             maxPlayers: 4,
-            ruleVariants: ['captains_pick'],
+            powerupSlotsPerPlayer: 2,
             turnTimerSeconds: 45
           },
           status: 'pending',
@@ -57,9 +58,8 @@ describe('privateLobbyService', () => {
       idempotencyKey: 'create-private-lobby-1',
       sessionId: 'session-1',
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 4,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     });
@@ -67,9 +67,8 @@ describe('privateLobbyService', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/lobbies/private', {
       body: JSON.stringify({
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: ['captains_pick'],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         }
       }),
@@ -263,9 +262,8 @@ describe('privateLobbyService', () => {
             matchStartedAt: '2026-03-15T18:02:00.000Z',
             participants: [],
             settings: {
-              matchTimerMinutes: 15,
               maxPlayers: 4,
-              ruleVariants: ['captains_pick'],
+              powerupSlotsPerPlayer: 2,
               turnTimerSeconds: 45
             },
             status: 'active',
@@ -317,9 +315,8 @@ describe('privateLobbyService', () => {
         matchStartedAt: '2026-03-15T18:02:00.000Z',
         participants: [],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: ['captains_pick'],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -502,9 +499,8 @@ describe('privateLobbyService', () => {
               }
             ],
             settings: {
-              matchTimerMinutes: 15,
               maxPlayers: 4,
-              ruleVariants: [],
+              powerupSlotsPerPlayer: 2,
               turnTimerSeconds: 45
             },
             status: 'active',
@@ -560,9 +556,8 @@ describe('privateLobbyService', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -650,9 +645,8 @@ describe('privateLobbyService', () => {
             lobbyId: 'LOBBY123',
             participants: [],
             settings: {
-              matchTimerMinutes: 15,
               maxPlayers: 4,
-              ruleVariants: [],
+              powerupSlotsPerPlayer: 2,
               turnTimerSeconds: 45
             },
             status: 'active',
@@ -699,9 +693,8 @@ describe('privateLobbyService', () => {
         lobbyId: 'LOBBY123',
         participants: [],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -983,5 +976,242 @@ describe('privateLobbyService', () => {
         sessionId: 'session-1'
       })
     ).rejects.toThrow(/unexpected private lobby remove response/i);
+  });
+
+  it('maps powerup loadout read and save responses', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            powerupOptions: [
+              {
+                description: 'Skip your turn and immediately pass play to the next player.',
+                displayName: 'Skip',
+                powerupId: 'skip'
+              }
+            ],
+            selectedPowerupIds: ['skip', 'skip'],
+            selectionLimit: 3,
+            setupWindowState: 'open'
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'INVALID_SETTINGS',
+            message: 'The selected powerup loadout is invalid.',
+            retryable: false
+          }),
+          {
+            status: 400
+          }
+        )
+      );
+
+    await expect(
+      getPrivateLobbyPowerupLoadout({
+        lobbyId: 'LOBBY123',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'success',
+      loadout: {
+        powerupOptions: [
+          {
+            description: 'Skip your turn and immediately pass play to the next player.',
+            displayName: 'Skip',
+            powerupId: 'skip'
+          }
+        ],
+        selectedPowerupIds: ['skip', 'skip'],
+        selectionLimit: 3,
+        setupWindowState: 'open'
+      }
+    });
+
+    await expect(
+      savePrivateLobbyPowerupLoadout({
+        lobbyId: 'LOBBY123',
+        selectedPowerupIds: ['skip'],
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      errorCode: 'INVALID_SETTINGS',
+      kind: 'error',
+      message: 'The selected powerup loadout is invalid.',
+      retryable: false
+    });
+  });
+
+  it('maps private-lobby powerup loadout save success responses', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          powerupOptions: [
+            {
+              description: 'Skip your turn and immediately pass play to the next player.',
+              displayName: 'Skip',
+              powerupId: 'skip'
+            },
+            {
+              description: 'Block selected players or teams from being used on this turn.',
+              displayName: 'Block',
+              powerupId: 'block'
+            }
+          ],
+          selectedPowerupIds: ['skip', 'block'],
+          selectionLimit: 3,
+          setupWindowState: 'open'
+        }),
+        {
+          status: 200
+        }
+      )
+    );
+
+    await expect(
+      savePrivateLobbyPowerupLoadout({
+        lobbyId: 'LOBBY123',
+        selectedPowerupIds: ['skip', 'block'],
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      kind: 'success',
+      loadout: {
+        powerupOptions: [
+          {
+            description: 'Skip your turn and immediately pass play to the next player.',
+            displayName: 'Skip',
+            powerupId: 'skip'
+          },
+          {
+            description: 'Block selected players or teams from being used on this turn.',
+            displayName: 'Block',
+            powerupId: 'block'
+          }
+        ],
+        selectedPowerupIds: ['skip', 'block'],
+        selectionLimit: 3,
+        setupWindowState: 'open'
+      }
+    });
+  });
+
+  it('maps and rejects read-loadout responses for expected error statuses and unexpected statuses', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'LOBBY_FORBIDDEN',
+            message: 'Only lobby participants can access this loadout.',
+            retryable: false
+          }),
+          {
+            status: 403
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: 'unexpected loadout response'
+          }),
+          {
+            status: 418
+          }
+        )
+      );
+
+    await expect(
+      getPrivateLobbyPowerupLoadout({
+        lobbyId: 'LOBBY123',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      errorCode: 'LOBBY_FORBIDDEN',
+      kind: 'error',
+      message: 'Only lobby participants can access this loadout.',
+      retryable: false
+    });
+
+    await expect(
+      getPrivateLobbyPowerupLoadout({
+        lobbyId: 'LOBBY123',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected private lobby loadout response/i);
+  });
+
+  it('returns unauthorized when reading private-lobby powerup loadout without a session', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+
+    await expect(
+      getPrivateLobbyPowerupLoadout({
+        lobbyId: 'LOBBY123',
+        sessionContext: null
+      })
+    ).resolves.toEqual({
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before configuring powerups.'
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns unauthorized when saving private-lobby powerup loadout without a session', async () => {
+    await expect(
+      savePrivateLobbyPowerupLoadout({
+        lobbyId: 'LOBBY123',
+        selectedPowerupIds: ['skip'],
+        sessionContext: null
+      })
+    ).resolves.toEqual({
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before configuring powerups.'
+    });
+  });
+
+  it('throws for unexpected private-lobby powerup loadout save statuses', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          message: 'unexpected save payload'
+        }),
+        {
+          status: 418
+        }
+      )
+    );
+
+    await expect(
+      savePrivateLobbyPowerupLoadout({
+        lobbyId: 'LOBBY123',
+        selectedPowerupIds: ['skip'],
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected private lobby loadout save response/i);
   });
 });

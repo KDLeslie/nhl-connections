@@ -353,6 +353,10 @@ export function createConnectionValidationService({
     }
 
     const serverTimestamp = clock.now().toISOString();
+    const timerRemainingSeconds =
+      Number.isInteger(latestMatch.turnTimerSeconds) && latestMatch.turnTimerSeconds > 0
+        ? latestMatch.turnTimerSeconds
+        : 30;
 
     turnChannel.publishTurnState({
       matchId,
@@ -362,9 +366,9 @@ export function createConnectionValidationService({
         currentParticipantId: latestMatch.activeTurnParticipantId,
         matchId,
         mostRecentPlayer: latestMatch.currentPlayerId,
-        remainingMs: 30_000,
+        remainingMs: timerRemainingSeconds * 1000,
         serverTimestamp,
-        timerRemainingSeconds: 30,
+        timerRemainingSeconds,
         turnId: latestMatch.turnId
       }
     });

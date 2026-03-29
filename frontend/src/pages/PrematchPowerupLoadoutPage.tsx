@@ -1,5 +1,5 @@
 /* Purpose: Render the UC-12 pre-match powerup picker in a live app page with load/retry wiring. */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PowerupLoadoutPicker } from '../components/lobby/PowerupLoadoutPicker/PowerupLoadoutPicker';
 import {
   getPrematchPowerupSelectionState,
@@ -13,6 +13,7 @@ import type {
 import type { MatchSessionContext } from '../services/connectionValidationApi';
 
 export interface PrematchPowerupLoadoutPageProps {
+  allowDuplicateSelections?: boolean;
   matchId: string;
   sessionContext?: MatchSessionContext | null;
 }
@@ -25,10 +26,23 @@ function createSessionRequiredResult(): PrematchAccessDeniedResult {
   };
 }
 
+function createSessionSignature(sessionContext: MatchSessionContext | null) {
+  if (!sessionContext) {
+    return 'none';
+  }
+
+  if (sessionContext.playerType === 'registered_user') {
+    return `registered:${sessionContext.sessionId}:${sessionContext.participantId}`;
+  }
+
+  return `guest:${sessionContext.guestSessionId}:${sessionContext.participantId}`;
+}
+
 /**
  * Render the UC-12 pre-match powerup loadout page for one match participant.
  */
 export function PrematchPowerupLoadoutPage({
+  allowDuplicateSelections = false,
   matchId,
   sessionContext = null
 }: PrematchPowerupLoadoutPageProps) {
@@ -38,9 +52,16 @@ export function PrematchPowerupLoadoutPage({
   const [reloadCount, setReloadCount] = useState(0);
 
   const sanitizedMatchId = matchId.trim();
-
+  const sessionSignature = createSessionSignature(sessionContext);
+  const stableSessionContextRef = useRef<MatchSessionContext | null>(sessionContext);
+  const lastSessionSignatureRef = useRef(sessionSignature);
+  if (lastSessionSignatureRef.current !== sessionSignature) {
+    lastSessionSignatureRef.current = sessionSignature;
+    stableSessionContextRef.current = sessionContext;
+  }
   useEffect(() => {
-    if (!sanitizedMatchId || !sessionContext) {
+    const currentSessionContext = stableSessionContextRef.current;
+    if (!sanitizedMatchId || !currentSessionContext) {
       setIsLoading(false);
       setLoadErrorMessage(null);
       setSelectionState(null);
@@ -53,7 +74,7 @@ export function PrematchPowerupLoadoutPage({
 
     void getPrematchPowerupSelectionState({
       matchId: sanitizedMatchId,
-      sessionContext
+      sessionContext: currentSessionContext
     })
       .then((result) => {
         if (!ignore) {
@@ -74,21 +95,22 @@ export function PrematchPowerupLoadoutPage({
     return () => {
       ignore = true;
     };
-  }, [reloadCount, sanitizedMatchId, sessionContext]);
+  }, [reloadCount, sanitizedMatchId, sessionSignature]);
 
   const handleSaveLoadout = useCallback(
     async (selectedPowerupIds: string[]): Promise<PrematchLoadoutSaveResult> => {
-      if (!sanitizedMatchId || !sessionContext) {
+      const currentSessionContext = stableSessionContextRef.current;
+      if (!sanitizedMatchId || !currentSessionContext) {
         return createSessionRequiredResult();
       }
 
       return savePrematchPowerupLoadout({
         matchId: sanitizedMatchId,
         selectedPowerupIds,
-        sessionContext
+        sessionContext: currentSessionContext
       });
     },
-    [sanitizedMatchId, sessionContext]
+    [sanitizedMatchId]
   );
 
   return (
@@ -133,6 +155,7 @@ export function PrematchPowerupLoadoutPage({
 
       {!isLoading && !loadErrorMessage && selectionState ? (
         <PowerupLoadoutPicker
+          allowDuplicateSelections={allowDuplicateSelections}
           onSaveLoadout={handleSaveLoadout}
           selectionState={selectionState}
         />

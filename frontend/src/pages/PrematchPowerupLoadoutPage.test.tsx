@@ -8,8 +8,13 @@ import {
   createSelectionStateMock
 } from '../../tests/prematchPowerupLoadoutMocks';
 
-const { getPrematchPowerupSelectionStateMock, savePrematchPowerupLoadoutMock } = vi.hoisted(() => ({
+const {
+  getPrematchPowerupSelectionStateMock,
+  latestOnSaveLoadoutRef,
+  savePrematchPowerupLoadoutMock
+} = vi.hoisted(() => ({
   getPrematchPowerupSelectionStateMock: vi.fn(),
+  latestOnSaveLoadoutRef: { current: null as null | ((selectedPowerupIds: string[]) => Promise<unknown>) },
   savePrematchPowerupLoadoutMock: vi.fn()
 }));
 
@@ -27,6 +32,7 @@ vi.mock('../components/lobby/PowerupLoadoutPicker/PowerupLoadoutPicker', () => (
     onSaveLoadout: (selectedPowerupIds: string[]) => Promise<unknown>;
     selectionState: { kind: string };
   }) {
+    latestOnSaveLoadoutRef.current = onSaveLoadout;
     return (
       <section data-testid="mock-powerup-loadout-picker">
         <p data-testid="mock-powerup-loadout-picker-kind">{selectionState.kind}</p>
@@ -48,6 +54,7 @@ import { PrematchPowerupLoadoutPage } from './PrematchPowerupLoadoutPage';
 describe('PrematchPowerupLoadoutPage', () => {
   beforeEach(() => {
     getPrematchPowerupSelectionStateMock.mockReset();
+    latestOnSaveLoadoutRef.current = null;
     savePrematchPowerupLoadoutMock.mockReset();
   });
 
@@ -125,6 +132,104 @@ describe('PrematchPowerupLoadoutPage', () => {
     expect(getPrematchPowerupSelectionStateMock.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('refreshes selection state when the refresh button is clicked', async () => {
+    const user = userEvent.setup();
+    getPrematchPowerupSelectionStateMock
+      .mockResolvedValueOnce(createSelectionStateMock())
+      .mockResolvedValueOnce(createSelectionStateMock());
+
+    render(
+      <PrematchPowerupLoadoutPage
+        matchId="match-uc12"
+        sessionContext={{
+          participantId: 'participant-1',
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-powerup-loadout-picker')).toBeInTheDocument();
+    });
+    expect(getPrematchPowerupSelectionStateMock).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /refresh powerup options/i }));
+
+    await waitFor(() => {
+      expect(getPrematchPowerupSelectionStateMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('does not reload selection state when rerendered with a new session object containing the same identity values', async () => {
+    getPrematchPowerupSelectionStateMock.mockResolvedValue(createSelectionStateMock());
+
+    const { rerender } = render(
+      <PrematchPowerupLoadoutPage
+        matchId="match-uc12"
+        sessionContext={{
+          participantId: 'participant-1',
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-powerup-loadout-picker')).toBeInTheDocument();
+    });
+    expect(getPrematchPowerupSelectionStateMock).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <PrematchPowerupLoadoutPage
+        matchId="match-uc12"
+        sessionContext={{
+          participantId: 'participant-1',
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(getPrematchPowerupSelectionStateMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('returns access-denied save results when session context is unavailable at save time', async () => {
+    getPrematchPowerupSelectionStateMock.mockResolvedValue(createSelectionStateMock());
+
+    const { rerender } = render(
+      <PrematchPowerupLoadoutPage
+        matchId="match-uc12"
+        sessionContext={{
+          participantId: 'participant-1',
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mock-powerup-loadout-picker')).toBeInTheDocument();
+    });
+
+    rerender(
+      <PrematchPowerupLoadoutPage
+        matchId="match-uc12"
+        sessionContext={null}
+      />
+    );
+
+    expect(latestOnSaveLoadoutRef.current).toBeTypeOf('function');
+    await expect(latestOnSaveLoadoutRef.current?.(['powerup-double-down'])).resolves.toEqual({
+      errorCode: 'PREMATCH_POWERUP_ACCESS_DENIED',
+      kind: 'access_denied',
+      message: 'Join as a match participant to configure pre-match powerups.'
+    });
+    expect(savePrematchPowerupLoadoutMock).not.toHaveBeenCalled();
+  });
+
   it('shows a session-required message and skips API loading when no participant session is present', () => {
     render(
       <PrematchPowerupLoadoutPage
@@ -134,6 +239,18 @@ describe('PrematchPowerupLoadoutPage', () => {
     );
 
     expect(screen.getByTestId('prematch-powerup-session-required')).toBeInTheDocument();
+    expect(getPrematchPowerupSelectionStateMock).not.toHaveBeenCalled();
+  });
+
+  it('shows an unavailable match id label when the incoming id is blank after trimming', () => {
+    render(
+      <PrematchPowerupLoadoutPage
+        matchId="   "
+        sessionContext={null}
+      />
+    );
+
+    expect(screen.getByTestId('prematch-powerup-match-id')).toHaveTextContent('Match: Unavailable');
     expect(getPrematchPowerupSelectionStateMock).not.toHaveBeenCalled();
   });
 });

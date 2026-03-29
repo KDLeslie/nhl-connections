@@ -13,12 +13,11 @@ import {
  */
 export function normalizeLobbySettings(settings) {
   return {
-    matchTimerMinutes:
-      Number(settings?.matchTimerMinutes ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.matchTimerMinutes),
     maxPlayers: Number(settings?.maxPlayers ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.maxPlayers),
-    ruleVariants: Array.isArray(settings?.ruleVariants)
-      ? [...new Set(settings.ruleVariants.map((value) => String(value)))]
-      : [...DEFAULT_PRIVATE_LOBBY_SETTINGS.ruleVariants],
+    powerupSlotsPerPlayer:
+      Number(
+        settings?.powerupSlotsPerPlayer ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.powerupSlotsPerPlayer
+      ),
     turnTimerSeconds:
       Number(settings?.turnTimerSeconds ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.turnTimerSeconds)
   };
@@ -44,6 +43,7 @@ export function createLobbyParticipant({
   participantId,
   playerLabel,
   playerId = null,
+  selectedPowerupIds = [],
   role,
   removedAt = null
 }) {
@@ -54,6 +54,11 @@ export function createLobbyParticipant({
     participantId,
     playerLabel,
     playerId,
+    selectedPowerupIds: Array.isArray(selectedPowerupIds)
+      ? selectedPowerupIds
+          .filter((value) => typeof value === 'string' && value.trim().length > 0)
+          .map((value) => value.trim())
+      : [],
     removedAt,
     role
   };

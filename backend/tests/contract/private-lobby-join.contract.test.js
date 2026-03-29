@@ -22,9 +22,8 @@ test('private-lobby invite join returns the documented lobby snapshot payload', 
       harness.server.baseUrl,
       {
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: ['captains_pick'],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         }
       },
@@ -55,9 +54,8 @@ test('private-lobby invite join returns the documented lobby snapshot payload', 
     assert.equal(response.body.visibility, 'private');
     assert.equal(response.body.status, 'active');
     assert.equal(response.body.settings.maxPlayers, 4);
+    assert.equal(response.body.settings.powerupSlotsPerPlayer, 2);
     assert.equal(response.body.settings.turnTimerSeconds, 45);
-    assert.equal(response.body.settings.matchTimerMinutes, 15);
-    assert.deepEqual(response.body.settings.ruleVariants, ['captains_pick']);
     assert.equal(response.body.participants.length, 2);
     assert.equal(response.body.participants[1].role, 'invited');
   } finally {

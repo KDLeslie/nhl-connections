@@ -82,9 +82,8 @@ async function createInviteServiceFixture(options = {}) {
       accountId: host.accountId
     },
     settings: {
-      matchTimerMinutes: 15,
       maxPlayers: 4,
-      ruleVariants: ['captains_pick'],
+      powerupSlotsPerPlayer: 2,
       turnTimerSeconds: 45
     }
   });
@@ -373,9 +372,8 @@ test('lobby invite service allows invite-enabled teammates and rejects unauthori
       accountId: host.accountId
     },
     settings: {
-      matchTimerMinutes: 15,
       maxPlayers: 4,
-      ruleVariants: ['captains_pick'],
+      powerupSlotsPerPlayer: 2,
       turnTimerSeconds: 45
     }
   });

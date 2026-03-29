@@ -240,6 +240,10 @@ export function createMatchRuntimeService({
 
       const activeTurnParticipantId =
         matchInput.activeTurnParticipantId ?? participants[0].participantId;
+      const turnTimerSeconds =
+        Number.isInteger(matchInput.turnTimerSeconds) && matchInput.turnTimerSeconds > 0
+          ? matchInput.turnTimerSeconds
+          : 30;
       const match = {
         activeTurnParticipantId,
         blockedPlayerPolicies: [...(matchInput.blockedPlayerPolicies ?? [])],
@@ -259,8 +263,13 @@ export function createMatchRuntimeService({
         privacyRestricted: Boolean(matchInput.privacyRestricted),
         spectatorChainVisibility: matchInput.spectatorChainVisibility ?? 'available',
         spectatorModeEnabled: matchInput.spectatorModeEnabled !== false,
+        settingsSnapshot:
+          matchInput.settingsSnapshot && typeof matchInput.settingsSnapshot === 'object'
+            ? structuredClone(matchInput.settingsSnapshot)
+            : null,
         status: matchInput.status ?? 'active',
         submissions: {},
+        turnTimerSeconds,
         turnId: matchInput.turnId,
         turnSequence: matchInput.turnSequence ?? 1
       };

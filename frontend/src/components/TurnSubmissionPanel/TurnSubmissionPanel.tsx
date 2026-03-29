@@ -1134,6 +1134,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     resyncState: effectiveResyncState,
     serverTimestamp: turnState?.serverTimestamp ?? new Date().toISOString(),
     statusMessage: turnState?.statusMessage ?? null,
+    turnDurationSeconds: turnState?.turnDurationSeconds,
     turnId
   };
   const chainSessionContext: ProfileSessionContext | null = useMemo(() => {

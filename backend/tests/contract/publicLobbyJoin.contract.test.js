@@ -50,6 +50,7 @@ test('public-lobby join returns the documented assignment payload for a compatib
     assert.equal(response.body.assignment.idempotencyWindowSeconds, 30);
     assert.equal(response.body.assignment.stateSnapshot.lobbyId, 'PUBLIC-CONTRACT');
     assert.equal(response.body.assignment.stateSnapshot.settings.maxPlayers, 4);
+    assert.equal(response.body.assignment.stateSnapshot.settings.powerupSlotsPerPlayer, 3);
     assert.equal(response.body.assignment.stateSnapshot.settings.timerRules, 'standard');
     assert.deepEqual(
       response.body.assignment.stateSnapshot.settings.ruleVariants,

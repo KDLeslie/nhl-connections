@@ -618,6 +618,123 @@ test('private lobby start service clears stale timers when an already-started lo
   assert.deepEqual(clearCalls, ['timer:LOBBY-PRIVATE', 'timeout:LOBBY-PRIVATE']);
 });
 
+test('private lobby start service finalizes prematch setup using account fallback identities and skips identity-less participants', () => {
+  const lobbyRepository = createLobbyRepository();
+  lobbyRepository.seedLobby({
+    connectedAt: '2026-03-24T20:00:00.000Z',
+    createdAt: '2026-03-24T18:45:00.000Z',
+    graceWindowExpiresAt: null,
+    graceWindowStartedAt: null,
+    hostAccountId: 'account-host',
+    hostParticipantId: 'participant-host',
+    inviteCode: 'INV-START-PREMATCH',
+    inviteCredentials: [],
+    inviteExpiresAt: '2026-03-25T18:45:00.000Z',
+    inviteLink: '/lobbies/join/INV-START-PREMATCH',
+    lobbyId: 'LOBBY-START-PREMATCH',
+    matchStartedAt: null,
+    participants: [
+      {
+        accountId: 'account-host',
+        canInvite: true,
+        joinedAt: '2026-03-24T18:45:00.000Z',
+        participantId: 'participant-host',
+        playerId: null,
+        playerLabel: 'Host',
+        removedAt: null,
+        role: 'host'
+      },
+      {
+        accountId: null,
+        canInvite: false,
+        joinedAt: '2026-03-24T18:46:00.000Z',
+        participantId: 'participant-guest',
+        playerId: 'guest:guest-player',
+        playerLabel: 'Guest',
+        removedAt: null,
+        role: 'invited'
+      },
+      {
+        accountId: null,
+        canInvite: false,
+        joinedAt: '2026-03-24T18:47:00.000Z',
+        participantId: 'participant-no-identity',
+        playerId: '',
+        playerLabel: 'No Identity',
+        removedAt: null,
+        role: 'invited'
+      }
+    ],
+    settings: {
+      maxPlayers: 4,
+      powerupSlotsPerPlayer: 2,
+      turnTimerSeconds: 45
+    },
+    status: 'active',
+    visibility: 'private'
+  });
+
+  const prematchCalls = [];
+  const startService = createPrivateLobbyStartService({
+    clock: {
+      now() {
+        return new Date('2026-03-24T21:45:00.000Z');
+      }
+    },
+    errorCatalog: createLobbyErrorCatalog(),
+    lobbyConnectionService: {
+      assertLobbyIsRecoverable() {}
+    },
+    lobbyEventsPublisher: {
+      publish() {}
+    },
+    lobbyRepository,
+    matchRuntimeService: {
+      createMatch(payload) {
+        return {
+          ...payload,
+          status: 'active'
+        };
+      },
+      getMatch() {
+        return null;
+      }
+    },
+    prematchPowerupLoadoutService: {
+      ensureSetupSession(payload) {
+        prematchCalls.push({
+          kind: 'ensure',
+          payload
+        });
+      },
+      setSetupWindowState(payload) {
+        prematchCalls.push({
+          kind: 'window',
+          payload
+        });
+      },
+      recordMatchStartLoadoutAssignment(payload) {
+        prematchCalls.push({
+          kind: 'record',
+          payload
+        });
+      }
+    }
+  });
+
+  const startedLobby = startService.startMatch({
+    lobbyId: 'LOBBY-START-PREMATCH',
+    sessionAccountId: 'account-host'
+  });
+  assert.equal(typeof startedLobby.matchStartedAt, 'string');
+
+  const ensuredParticipantIds = prematchCalls
+    .filter((entry) => entry.kind === 'ensure')
+    .map((entry) => entry.payload.participantId)
+    .sort();
+  assert.deepEqual(ensuredParticipantIds, ['account:account-host', 'guest:guest-player']);
+});
+
 test('match outcome profile sync service covers empty active lists and guest fallback updates', () => {
   const guestSessions = new Map([
     [

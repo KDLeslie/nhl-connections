@@ -1706,3 +1706,114 @@ test('UC-12 orchestration service treats dangling currentConfirmedLoadoutId valu
   assert.equal(selectionState.body.currentConfirmedLoadout, null);
   assert.equal(selectionState.body.currentSavedLoadoutMessage, 'No loadout is currently saved.');
 });
+
+test('UC-12 ensureSetupSession supports zero selection limits by seeding an intentionally empty starter default', () => {
+  const clock = createSteppingClock();
+  const validationService = createPrematchPowerupLoadoutValidationService({ clock });
+  const recoveryService = createPrematchPowerupSaveRecoveryService({ clock });
+  const assignmentService = createMatchStartLoadoutAssignmentService({ clock });
+  const prematchService = createPrematchPowerupLoadoutService({
+    clock,
+    matchStartLoadoutAssignmentService: assignmentService,
+    saveRecoveryService: recoveryService,
+    validationService
+  });
+
+  prematchService.ensureSetupSession({
+    matchId: 'match-zero-selection',
+    participantId: 'account:zero',
+    participantRole: 'registered_user',
+    selectionLimit: 0
+  });
+
+  const snapshot = prematchService.getDebugSnapshot({
+    matchId: 'match-zero-selection',
+    participantId: 'account:zero'
+  });
+  assert.equal(snapshot.session?.selectionLimit, 0);
+  assert.deepEqual(snapshot.currentConfirmedLoadout?.selectedPowerupIds, []);
+  assert.equal(snapshot.currentConfirmedLoadout?.selectionCount, 0);
+});
+
+test('UC-12 ensureSetupSession falls back to default option blueprints and selection limit for invalid inputs', () => {
+  const clock = createSteppingClock();
+  const validationService = createPrematchPowerupLoadoutValidationService({ clock });
+  const recoveryService = createPrematchPowerupSaveRecoveryService({ clock });
+  const assignmentService = createMatchStartLoadoutAssignmentService({ clock });
+  const prematchService = createPrematchPowerupLoadoutService({
+    clock,
+    matchStartLoadoutAssignmentService: assignmentService,
+    saveRecoveryService: recoveryService,
+    validationService
+  });
+
+  const createdSession = prematchService.ensureSetupSession({
+    matchId: 'match-default-fallbacks',
+    participantId: 'account:fallback',
+    participantRole: 'registered_user',
+    powerupOptionBlueprints: [
+      {
+        description: 'Valid description.',
+        displayName: '',
+        powerupId: 'custom-empty-name'
+      },
+      {
+        description: '',
+        displayName: 'Missing Description',
+        powerupId: 'custom-empty-description'
+      },
+      {
+        description: 'Valid description.',
+        displayName: 'Missing Id',
+        powerupId: '  '
+      }
+    ],
+    selectionLimit: 'not-an-integer'
+  });
+
+  assert.equal(createdSession.selectionLimit, 2);
+  const selectionState = prematchService.getSelectionState({
+    matchId: 'match-default-fallbacks',
+    participantId: 'account:fallback'
+  });
+  assert.equal(selectionState.httpStatus, 200);
+  assert.equal(selectionState.body.powerupOptions.length, 3);
+  assert.deepEqual(
+    selectionState.body.powerupOptions.map((option) => option.powerupId),
+    ['powerup-double-down', 'powerup-shield', 'powerup-time-warp']
+  );
+
+  const snapshot = prematchService.getDebugSnapshot({
+    matchId: 'match-default-fallbacks',
+    participantId: 'account:fallback'
+  });
+  assert.deepEqual(snapshot.currentConfirmedLoadout?.selectedPowerupIds, ['powerup-double-down']);
+  assert.equal(snapshot.currentConfirmedLoadout?.selectionCount, 1);
+});
+
+test('UC-12 ensureSetupSession returns null when invoked with a custom receiver that does not seed state', () => {
+  const clock = createSteppingClock();
+  const validationService = createPrematchPowerupLoadoutValidationService({ clock });
+  const recoveryService = createPrematchPowerupSaveRecoveryService({ clock });
+  const assignmentService = createMatchStartLoadoutAssignmentService({ clock });
+  const prematchService = createPrematchPowerupLoadoutService({
+    clock,
+    matchStartLoadoutAssignmentService: assignmentService,
+    saveRecoveryService: recoveryService,
+    validationService
+  });
+
+  const detachedEnsureSetupSession = prematchService.ensureSetupSession;
+  const result = detachedEnsureSetupSession.call(
+    {
+      seedSetupSession() {}
+    },
+    {
+      matchId: 'match-missing-seed-state',
+      participantId: 'account:missing-seed',
+      participantRole: 'registered_user'
+    }
+  );
+
+  assert.equal(result, null);
+});

@@ -51,12 +51,12 @@ function arraysEqual(left, right) {
   return left.every((value, index) => value === right[index]);
 }
 
-function normalizeSelectedPowerupIds(selectedPowerupIds) {
+function normalizeSelectedPowerupIds(selectedPowerupIds, { preserveDuplicates = false } = {}) {
   if (!Array.isArray(selectedPowerupIds)) {
     throw new Error('selectedPowerupIds must be an array.');
   }
 
-  const uniqueIds = [];
+  const normalizedIds = [];
   const seen = new Set();
   for (const value of selectedPowerupIds) {
     if (typeof value !== 'string' || value.trim().length === 0) {
@@ -64,15 +64,15 @@ function normalizeSelectedPowerupIds(selectedPowerupIds) {
     }
 
     const normalized = value.trim();
-    if (seen.has(normalized)) {
+    if (!preserveDuplicates && seen.has(normalized)) {
       continue;
     }
 
     seen.add(normalized);
-    uniqueIds.push(normalized);
+    normalizedIds.push(normalized);
   }
 
-  return uniqueIds;
+  return normalizedIds;
 }
 
 function toConfirmedLoadoutView(loadout) {
@@ -100,8 +100,38 @@ function buildCurrentSavedLoadoutMessage(confirmedLoadout) {
   return 'The latest confirmed loadout is currently active.';
 }
 
-function createDefaultPowerupOptions(lastEvaluatedAt) {
-  return DEFAULT_POWERUP_OPTION_BLUEPRINTS.map((blueprint) =>
+function normalizePowerupOptionBlueprints(powerupOptionBlueprints) {
+  if (!Array.isArray(powerupOptionBlueprints) || powerupOptionBlueprints.length === 0) {
+    return DEFAULT_POWERUP_OPTION_BLUEPRINTS;
+  }
+
+  const normalizedBlueprints = powerupOptionBlueprints
+    .filter(
+      (blueprint) =>
+        typeof blueprint?.powerupId === 'string' &&
+        blueprint.powerupId.trim().length > 0 &&
+        typeof blueprint?.displayName === 'string' &&
+        blueprint.displayName.trim().length > 0 &&
+        typeof blueprint?.description === 'string' &&
+        blueprint.description.trim().length > 0
+    )
+    .map((blueprint) =>
+      Object.freeze({
+        description: blueprint.description.trim(),
+        displayName: blueprint.displayName.trim(),
+        powerupId: blueprint.powerupId.trim()
+      })
+    );
+
+  return normalizedBlueprints.length > 0
+    ? normalizedBlueprints
+    : DEFAULT_POWERUP_OPTION_BLUEPRINTS;
+}
+
+function createDefaultPowerupOptions(lastEvaluatedAt, powerupOptionBlueprints = null) {
+  const optionBlueprints = normalizePowerupOptionBlueprints(powerupOptionBlueprints);
+
+  return optionBlueprints.map((blueprint) =>
     createPowerupCatalogOption({
       ...blueprint,
       availabilityState: POWERUP_AVAILABILITY_STATE.AVAILABLE,
@@ -334,6 +364,7 @@ export function createPrematchPowerupLoadoutService({
      *   matchMode?: string,
      *   participantId: string,
      *   participantRole: 'guest_user' | 'registered_user',
+     *   powerupOptionBlueprints?: Array<{ powerupId: string, displayName: string, description: string }> | null,
      *   selectionLimit?: number,
      *   setupWindowState?: 'open' | 'locked' | 'started'
      * }} payload
@@ -343,6 +374,7 @@ export function createPrematchPowerupLoadoutService({
       matchMode = DEFAULT_MATCH_MODE,
       participantId,
       participantRole,
+      powerupOptionBlueprints = null,
       selectionLimit = DEFAULT_SELECTION_LIMIT,
       setupWindowState = SETUP_WINDOW_STATE.OPEN
     }) {
@@ -357,7 +389,10 @@ export function createPrematchPowerupLoadoutService({
         0,
         Number.isInteger(selectionLimit) ? selectionLimit : DEFAULT_SELECTION_LIMIT
       );
-      const defaultPowerupOptions = createDefaultPowerupOptions(updatedAt);
+      const defaultPowerupOptions = createDefaultPowerupOptions(
+        updatedAt,
+        powerupOptionBlueprints
+      );
       const starterDefaultPowerupIds = selectStarterDefaultPowerupIds({
         powerupOptions: defaultPowerupOptions,
         selectionLimit: normalizedSelectionLimit
@@ -568,7 +603,9 @@ export function createPrematchPowerupLoadoutService({
         });
       }
 
-      const normalizedSelection = normalizeSelectedPowerupIds(selectedPowerupIds);
+      const normalizedSelection = normalizeSelectedPowerupIds(selectedPowerupIds, {
+        preserveDuplicates: session.matchMode === 'public_lobby_standard'
+      });
       const optionsByPowerupId = new Map(
         (optionsByMatchParticipant.get(key) ?? []).map((option) => [option.powerupId, option])
       );

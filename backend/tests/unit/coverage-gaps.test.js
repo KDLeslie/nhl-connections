@@ -1035,3 +1035,44 @@ test('createApp inline authoritative validator rejects gameplay and canonical fa
     app.locals.registrationContext.db.close();
   }
 });
+
+test('createApp turn-duration resolver falls back when runtime match data is missing or invalid', () => {
+  const app = createApp({
+    databasePath: ':memory:'
+  });
+
+  try {
+    const matchRuntimeService = app.locals.validationContext.services.matchRuntimeService;
+    const turnTimerService = app.locals.validationContext.services.turnTimerService;
+    const originalGetMatch = matchRuntimeService.getMatch;
+    const startedAt = '2026-03-24T12:00:00.000Z';
+
+    matchRuntimeService.getMatch = () => null;
+    const noMatchTimer = turnTimerService.setTurnTimer({
+      matchId: 'match-missing-runtime',
+      startedAt,
+      turnId: 'turn-1'
+    });
+    assert.equal(
+      Date.parse(noMatchTimer.expiresAt) - Date.parse(noMatchTimer.startedAt),
+      30_000
+    );
+
+    matchRuntimeService.getMatch = () => ({
+      turnTimerSeconds: 0
+    });
+    const invalidDurationTimer = turnTimerService.setTurnTimer({
+      matchId: 'match-invalid-runtime',
+      startedAt,
+      turnId: 'turn-2'
+    });
+    assert.equal(
+      Date.parse(invalidDurationTimer.expiresAt) - Date.parse(invalidDurationTimer.startedAt),
+      30_000
+    );
+
+    matchRuntimeService.getMatch = originalGetMatch;
+  } finally {
+    app.locals.registrationContext.db.close();
+  }
+});

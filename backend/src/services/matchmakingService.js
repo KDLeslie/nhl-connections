@@ -20,6 +20,25 @@ function selectableStatus(status) {
   return status === PUBLIC_LOBBY_STATUS.OPEN || status === PUBLIC_LOBBY_STATUS.FILLING;
 }
 
+function isJoinable(lobby) {
+  return (
+    lobby.visibility === 'public' &&
+    selectableStatus(lobby.status) &&
+    hasCapacity(lobby)
+  );
+}
+
+function sortByCreationThenPopulation(left, right) {
+  const createdAtDelta =
+    new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime();
+
+  if (createdAtDelta !== 0) {
+    return createdAtDelta;
+  }
+
+  return Number(left.currentPlayers) - Number(right.currentPlayers);
+}
+
 /**
  * Create the public-lobby matchmaking service.
  * @param {{
@@ -46,9 +65,7 @@ export function createMatchmakingService({
 
   function isCompatible(lobby, preferences) {
     return (
-      lobby.visibility === 'public' &&
-      selectableStatus(lobby.status) &&
-      hasCapacity(lobby) &&
+      isJoinable(lobby) &&
       lobby.region === preferences.region &&
       Number(lobby.settings?.maxPlayers) === Number(preferences.settings.maxPlayers) &&
       lobby.settings?.timerRules === preferences.settings.timerRules &&
@@ -61,16 +78,14 @@ export function createMatchmakingService({
     return lobbyRepository
       .listPublicLobbies()
       .filter((lobby) => isCompatible(lobby, preferences))
-      .sort((left, right) => {
-        const createdAtDelta =
-          new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime();
+      .sort(sortByCreationThenPopulation);
+  }
 
-        if (createdAtDelta !== 0) {
-          return createdAtDelta;
-        }
-
-        return Number(left.currentPlayers) - Number(right.currentPlayers);
-      });
+  function listJoinableLobbies() {
+    return lobbyRepository
+      .listPublicLobbies()
+      .filter((lobby) => isJoinable(lobby))
+      .sort(sortByCreationThenPopulation);
   }
 
   return {
@@ -116,7 +131,16 @@ export function createMatchmakingService({
 
       return listCompatibleLobbies(preferences)[0] ?? null;
     },
+    findJoinableLobby() {
+      if (useFailureCounter('publicLobbyMatchmakingFailuresRemaining')) {
+        throw createPublicLobbyError(PUBLIC_LOBBY_ERROR_CODES.SERVICE_UNAVAILABLE);
+      }
+
+      return listJoinableLobbies()[0] ?? null;
+    },
+    isJoinable,
     isCompatible,
-    listCompatibleLobbies
+    listCompatibleLobbies,
+    listJoinableLobbies
   };
 }

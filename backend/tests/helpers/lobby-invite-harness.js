@@ -88,9 +88,8 @@ export async function createLobbyInviteHarness(options = {}) {
         idempotencyKey: options.idempotencyKey ?? 'uc19-create-lobby',
         settings:
           options.settings ?? {
-            matchTimerMinutes: 15,
             maxPlayers: 4,
-            ruleVariants: ['captains_pick'],
+            powerupSlotsPerPlayer: 2,
             turnTimerSeconds: 45
           }
       });

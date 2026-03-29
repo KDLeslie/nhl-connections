@@ -4,6 +4,7 @@ import {
   PUBLIC_LOBBY_CONFIG,
   PUBLIC_LOBBY_OPTIONS
 } from '../config/publicLobbyConfig.js';
+import { PRIVATE_LOBBY_POWERUP_OPTIONS } from '../config/lobby.js';
 import {
   buildPublicLobbyPreferencesFingerprint,
   createJoinAttemptRecord,
@@ -21,6 +22,7 @@ import {
   createPublicLobbyError,
   PUBLIC_LOBBY_ERROR_CODES
 } from '../models/publicLobbyErrors.js';
+import { SETUP_WINDOW_STATE } from '../models/matchSetup/upcomingMatchSetupSession.js';
 import { createPublicLobbyStreamId } from './realtime/publicLobbyEvents.js';
 
 function cloneValue(value) {
@@ -51,6 +53,19 @@ const DEFAULT_STARTING_PLAYER_ID = '8478402';
 const DEFAULT_STARTING_TURN_ID = 'turn-1';
 const GUEST_PLAYER_ID_PREFIX = 'guest:';
 const ACCOUNT_PLAYER_ID_PREFIX = 'account:';
+const DEFAULT_PUBLIC_LOBBY_MINIMUM_PLAYERS_TO_START = 2;
+const DEFAULT_PUBLIC_LOBBY_AUTO_START_COUNTDOWN_SECONDS = 20;
+const DEFAULT_PUBLIC_LOBBY_POWERUP_SLOTS_PER_PLAYER = 3;
+const PUBLIC_LOBBY_PREMATCH_POWERUP_OPTION_BLUEPRINTS = Object.freeze(
+  PRIVATE_LOBBY_POWERUP_OPTIONS.map((option) =>
+    Object.freeze({
+      description: option.description,
+      displayName: option.displayName,
+      powerupId: option.powerupId
+    })
+  )
+);
+const JOIN_ANY_PUBLIC_LOBBY_FINGERPRINT = 'join-any-public-lobby';
 
 function toMatchParticipant(participant) {
   if (
@@ -79,6 +94,33 @@ function toMatchParticipant(participant) {
     participantId: participant.participantId,
     role: 'guest_user'
   };
+}
+
+function toPrematchParticipantIdentity(participant) {
+  if (typeof participant.playerId !== 'string') {
+    return null;
+  }
+
+  const normalizedPlayerId = participant.playerId.trim();
+  return normalizedPlayerId.length > 0 ? normalizedPlayerId : null;
+}
+
+function toPrematchParticipantRole(participant) {
+  if (
+    typeof participant.playerId === 'string' &&
+    participant.playerId.startsWith(ACCOUNT_PLAYER_ID_PREFIX)
+  ) {
+    return 'registered_user';
+  }
+
+  if (
+    typeof participant.playerId === 'string' &&
+    participant.playerId.startsWith(GUEST_PLAYER_ID_PREFIX)
+  ) {
+    return 'guest_user';
+  }
+
+  return null;
 }
 
 function listStartingPlayerCandidates(playerRelationshipRepository) {
@@ -128,7 +170,13 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
  *   matchRuntimeService?: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   matchmakingService: ReturnType<import('./matchmakingService.js').createMatchmakingService>,
+ *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null,
  *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
+ *   publicLobbyConfig?: Partial<{
+ *     autoStart: Partial<{ minimumPlayers: number, countdownSeconds: number }>,
+ *     defaultPreferences: Partial<{ settings: Partial<{ powerupSlotsPerPlayer: number }> }>,
+ *     idempotencyWindowSeconds: number
+ *   }>,
  *   publicLobbyEventsPublisher: ReturnType<import('./realtime/publicLobbyEvents.js').createPublicLobbyEventsPublisher>,
  *   randomIntImplementation?: (maxExclusive: number) => number,
  *   testControls?: {
@@ -141,7 +189,9 @@ export function createJoinAttemptService({
   lobbyRepository,
   matchRuntimeService = null,
   matchmakingService,
+  prematchPowerupLoadoutService = null,
   playerRelationshipRepository = null,
+  publicLobbyConfig = PUBLIC_LOBBY_CONFIG,
   publicLobbyEventsPublisher,
   randomIntImplementation = randomInt,
   testControls = {}
@@ -150,11 +200,24 @@ export function createJoinAttemptService({
   const joinAttemptsByIdempotencyKey = new Map();
   const joinAttemptsByOutcome = new Map();
   const matchmakingRequestsById = new Map();
+  const publicLobbyMinimumPlayersToStart = Number(
+    publicLobbyConfig?.autoStart?.minimumPlayers ?? DEFAULT_PUBLIC_LOBBY_MINIMUM_PLAYERS_TO_START
+  );
+  const publicLobbyAutoStartCountdownSeconds = Number(
+    publicLobbyConfig?.autoStart?.countdownSeconds ?? DEFAULT_PUBLIC_LOBBY_AUTO_START_COUNTDOWN_SECONDS
+  );
+  const publicLobbyDefaultPowerupSlotsPerPlayer = Number(
+    publicLobbyConfig?.defaultPreferences?.settings?.powerupSlotsPerPlayer ??
+      DEFAULT_PUBLIC_LOBBY_POWERUP_SLOTS_PER_PLAYER
+  );
+  const idempotencyWindowSeconds = Number(
+    publicLobbyConfig?.idempotencyWindowSeconds ?? PUBLIC_LOBBY_CONFIG.idempotencyWindowSeconds
+  );
 
   function isFresh(createdAt) {
     return (
       clock.now().getTime() - new Date(createdAt).getTime() <
-      (PUBLIC_LOBBY_CONFIG.idempotencyWindowSeconds * 1000)
+      (idempotencyWindowSeconds * 1000)
     );
   }
 
@@ -258,6 +321,59 @@ export function createJoinAttemptService({
     return null;
   }
 
+  function readPublicLobbyPowerupSelectionLimit(lobby) {
+    const configuredSelectionLimit = Number(lobby.settings?.powerupSlotsPerPlayer);
+    if (Number.isInteger(configuredSelectionLimit) && configuredSelectionLimit > 0) {
+      return configuredSelectionLimit;
+    }
+
+    return publicLobbyDefaultPowerupSlotsPerPlayer;
+  }
+
+  function ensurePrematchSetupForLobbyParticipants(
+    lobby,
+    {
+      lockSetupWindow = false
+    } = {}
+  ) {
+    if (!prematchPowerupLoadoutService) {
+      return;
+    }
+
+    const selectionLimit = readPublicLobbyPowerupSelectionLimit(lobby);
+    for (const participant of listActiveParticipants(lobby)) {
+      const participantId = toPrematchParticipantIdentity(participant);
+      const participantRole = toPrematchParticipantRole(participant);
+      if (!participantId || !participantRole) {
+        continue;
+      }
+
+      prematchPowerupLoadoutService.ensureSetupSession({
+        matchId: lobby.lobbyId,
+        matchMode: 'public_lobby_standard',
+        participantId,
+        participantRole,
+        powerupOptionBlueprints: PUBLIC_LOBBY_PREMATCH_POWERUP_OPTION_BLUEPRINTS,
+        selectionLimit,
+        setupWindowState: lockSetupWindow
+          ? SETUP_WINDOW_STATE.LOCKED
+          : SETUP_WINDOW_STATE.OPEN
+      });
+
+      if (lockSetupWindow) {
+        prematchPowerupLoadoutService.setSetupWindowState({
+          matchId: lobby.lobbyId,
+          participantId,
+          setupWindowState: SETUP_WINDOW_STATE.LOCKED
+        });
+        prematchPowerupLoadoutService.recordMatchStartLoadoutAssignment({
+          matchId: lobby.lobbyId,
+          participantId
+        });
+      }
+    }
+  }
+
   function assignPlayerToLobby({ lobby, player, requestId }) {
     const joinedAt = clock.now().toISOString();
     const participant = createPublicLobbyParticipant({
@@ -270,22 +386,17 @@ export function createJoinAttemptService({
     const updatedLobby = lobbyRepository.updateLobby(lobby.lobbyId, (currentLobby) => {
       const activeParticipants = listActiveParticipants(currentLobby);
       const nextCurrentPlayers = activeParticipants.length + 1;
-      const maxPlayers = Number(currentLobby.maxPlayers);
 
       return {
         ...currentLobby,
         currentPlayers: nextCurrentPlayers,
-        maxPlayers,
         participants: [...currentLobby.participants, participant],
         readyStatus: {
           ...currentLobby.readyStatus,
           [participant.participantId]: false
         },
         stateVersion: Number(currentLobby.stateVersion) + 1,
-        status:
-          nextCurrentPlayers >= maxPlayers
-            ? PUBLIC_LOBBY_STATUS.IN_PROGRESS
-            : currentLobby.status,
+        status: currentLobby.status,
         updatedAt: joinedAt
       };
     });
@@ -299,7 +410,7 @@ export function createJoinAttemptService({
       assignedAt: joinedAt,
       connectToken: `connect-${randomUUID()}`,
       expiresAt: new Date(
-        clock.now().getTime() + (PUBLIC_LOBBY_CONFIG.idempotencyWindowSeconds * 1000)
+        clock.now().getTime() + (idempotencyWindowSeconds * 1000)
       ).toISOString(),
       lobbyId: updatedLobby.lobbyId,
       participantId: participant.participantId,
@@ -307,12 +418,17 @@ export function createJoinAttemptService({
       requestId,
       status: LOBBY_ASSIGNMENT_STATUS.CONNECTED
     });
+    const synchronizedLobby = synchronizePublicLobbyLifecycle({
+      lobbyId: updatedLobby.lobbyId,
+      resetCountdown: true
+    });
+    ensurePrematchSetupForLobbyParticipants(synchronizedLobby ?? updatedLobby);
 
     assignmentsById.set(assignment.assignmentId, cloneValue(assignment));
     return {
       assignment,
       participant,
-      updatedLobby
+      updatedLobby: synchronizedLobby ?? updatedLobby
     };
   }
 
@@ -330,6 +446,12 @@ export function createJoinAttemptService({
       return;
     }
 
+    const settingsSnapshot = {
+      ...(structuredClone(lobby.settings ?? {})),
+      maxPlayers: Number(lobby.settings?.maxPlayers) || participants.length,
+      powerupSlotsPerPlayer: readPublicLobbyPowerupSelectionLimit(lobby)
+    };
+
     matchRuntimeService.createMatch({
       activeTurnParticipantId: participants[0].participantId,
       currentPlayerId: resolveStartingPlayerId({
@@ -340,13 +462,17 @@ export function createJoinAttemptService({
       matchMode: 'non_ranked',
       participants,
       privacyRestricted: false,
+      settingsSnapshot,
       turnId: DEFAULT_STARTING_TURN_ID,
       turnSequence: 1
+    });
+    ensurePrematchSetupForLobbyParticipants(lobby, {
+      lockSetupWindow: true
     });
   }
 
   function cleanupFailedAssignment(assignment, participantId) {
-    lobbyRepository.updateLobby(assignment.lobbyId, (currentLobby) => {
+    const updatedLobby = lobbyRepository.updateLobby(assignment.lobbyId, (currentLobby) => {
       const nextParticipants = currentLobby.participants.filter(
         (participant) => participant.participantId !== participantId
       );
@@ -361,10 +487,106 @@ export function createJoinAttemptService({
         participants: nextParticipants,
         readyStatus: nextReadyStatus,
         stateVersion: Number(currentLobby.stateVersion) + 1,
-        status: PUBLIC_LOBBY_STATUS.OPEN,
+        status: currentLobby.status,
         updatedAt: clock.now().toISOString()
       };
     });
+
+    if (!updatedLobby) {
+      return;
+    }
+
+    synchronizePublicLobbyLifecycle({
+      lobbyId: assignment.lobbyId
+    });
+  }
+
+  function synchronizePublicLobbyLifecycle({
+    lobbyId,
+    resetCountdown = false
+  }) {
+    const lobby = lobbyRepository.getLobby(lobbyId);
+    if (!lobby || lobby.visibility !== 'public') {
+      return null;
+    }
+
+    if (lobby.status === PUBLIC_LOBBY_STATUS.IN_PROGRESS) {
+      ensurePublicMatchRuntime(lobby);
+      return lobby;
+    }
+
+    const now = clock.now();
+    const nowIso = now.toISOString();
+    const nowMilliseconds = now.getTime();
+    const activeParticipants = listActiveParticipants(lobby);
+    const activePlayerCount = activeParticipants.length;
+    const configuredMaxPlayers = Number(
+      lobby.maxPlayers ??
+      lobby.settings?.maxPlayers ??
+      PUBLIC_LOBBY_CONFIG.defaultPreferences.settings.maxPlayers
+    );
+    const countdownDurationSeconds = Number(
+      lobby.autoStartCountdownDurationSeconds ?? publicLobbyAutoStartCountdownSeconds
+    );
+    const existingCountdownExpiresAtMilliseconds =
+      typeof lobby.autoStartCountdownExpiresAt === 'string'
+        ? new Date(lobby.autoStartCountdownExpiresAt).getTime()
+        : NaN;
+    const hasActiveCountdown = Number.isFinite(existingCountdownExpiresAtMilliseconds);
+    let nextStatus = lobby.status;
+    let nextCountdownStartedAt = lobby.autoStartCountdownStartedAt ?? null;
+    let nextCountdownExpiresAt = lobby.autoStartCountdownExpiresAt ?? null;
+
+    if (
+      activePlayerCount >= configuredMaxPlayers &&
+      activePlayerCount >= publicLobbyMinimumPlayersToStart
+    ) {
+      nextStatus = PUBLIC_LOBBY_STATUS.IN_PROGRESS;
+      nextCountdownStartedAt = null;
+      nextCountdownExpiresAt = null;
+    } else if (activePlayerCount < publicLobbyMinimumPlayersToStart) {
+      nextStatus = PUBLIC_LOBBY_STATUS.OPEN;
+      nextCountdownStartedAt = null;
+      nextCountdownExpiresAt = null;
+    } else if (resetCountdown || !hasActiveCountdown) {
+      nextStatus = PUBLIC_LOBBY_STATUS.FILLING;
+      nextCountdownStartedAt = nowIso;
+      nextCountdownExpiresAt = new Date(
+        nowMilliseconds + (countdownDurationSeconds * 1000)
+      ).toISOString();
+    } else if (existingCountdownExpiresAtMilliseconds <= nowMilliseconds) {
+      nextStatus = PUBLIC_LOBBY_STATUS.IN_PROGRESS;
+      nextCountdownStartedAt = null;
+      nextCountdownExpiresAt = null;
+    } else {
+      nextStatus = PUBLIC_LOBBY_STATUS.FILLING;
+    }
+
+    const hasChanged =
+      lobby.status !== nextStatus ||
+      (lobby.autoStartCountdownStartedAt ?? null) !== nextCountdownStartedAt ||
+      (lobby.autoStartCountdownExpiresAt ?? null) !== nextCountdownExpiresAt;
+
+    if (!hasChanged) {
+      return lobby;
+    }
+
+    const synchronizedLobby = lobbyRepository.updateLobby(lobbyId, (currentLobby) => ({
+      ...currentLobby,
+      autoStartCountdownDurationSeconds: countdownDurationSeconds,
+      autoStartCountdownExpiresAt: nextCountdownExpiresAt,
+      autoStartCountdownStartedAt: nextCountdownStartedAt,
+      currentPlayers: listActiveParticipants(currentLobby).length,
+      stateVersion: Number(currentLobby.stateVersion) + 1,
+      status: nextStatus,
+      updatedAt: nowIso
+    }));
+
+    if (synchronizedLobby?.status === PUBLIC_LOBBY_STATUS.IN_PROGRESS) {
+      ensurePublicMatchRuntime(synchronizedLobby);
+    }
+
+    return synchronizedLobby;
   }
 
   return {
@@ -405,12 +627,22 @@ export function createJoinAttemptService({
     listMatchmakingRequests() {
       return [...matchmakingRequestsById.values()].map(cloneValue);
     },
+    synchronizePublicLobbyLifecycle({ lobbyId, resetCountdown = false }) {
+      return synchronizePublicLobbyLifecycle({
+        lobbyId,
+        resetCountdown
+      });
+    },
     joinPublicLobby({ idempotencyKey = null, player, preferences }) {
-      const normalizedPreferences = normalizeMatchmakingPreferences(preferences);
+      const hasExplicitPreferences = preferences != null;
+      const normalizedPreferences = hasExplicitPreferences
+        ? normalizeMatchmakingPreferences(preferences)
+        : null;
+      const requestPreferences = normalizedPreferences ?? normalizeMatchmakingPreferences();
       const playerIdentity = stablePlayerIdentity(player);
-      const preferencesFingerprint = buildPublicLobbyPreferencesFingerprint(
-        normalizedPreferences
-      );
+      const preferencesFingerprint = normalizedPreferences
+        ? buildPublicLobbyPreferencesFingerprint(normalizedPreferences)
+        : JOIN_ANY_PUBLIC_LOBBY_FINGERPRINT;
       const storedOutcome = findStoredOutcome({
         idempotencyKey,
         playerIdentity,
@@ -424,16 +656,18 @@ export function createJoinAttemptService({
       const matchmakingRequest = createMatchmakingRequest({
         createdAt,
         playerId: playerIdentity,
-        region: normalizedPreferences.region,
+        region: requestPreferences.region,
         requestId: randomUUID(),
         role: player.role,
-        settings: normalizedPreferences.settings
+        settings: requestPreferences.settings
       });
       matchmakingRequestsById.set(matchmakingRequest.requestId, matchmakingRequest);
 
-      const selectedLobby = matchmakingService.findCompatibleLobby({
-        preferences: normalizedPreferences
-      });
+      const selectedLobby = normalizedPreferences
+        ? matchmakingService.findCompatibleLobby({
+          preferences: normalizedPreferences
+        })
+        : matchmakingService.findJoinableLobby();
 
       if (!selectedLobby) {
         const response = mapNoLobbyResponse();
@@ -456,6 +690,9 @@ export function createJoinAttemptService({
         return response;
       }
 
+      synchronizePublicLobbyLifecycle({
+        lobbyId: selectedLobby.lobbyId
+      });
       const selection = matchmakingService.confirmLobbySelection(selectedLobby.lobbyId);
       if (selection.kind === 'no_lobby') {
         const response = mapNoLobbyResponse();
@@ -539,7 +776,7 @@ export function createJoinAttemptService({
         return response;
       }
 
-      const { assignment, participant, updatedLobby } = assignmentResult;
+      const { assignment, participant } = assignmentResult;
 
       if (shouldFailRealtimeConnect()) {
         assignmentsById.set(assignment.assignmentId, {
@@ -566,10 +803,6 @@ export function createJoinAttemptService({
         });
       }
 
-      if (updatedLobby.status === PUBLIC_LOBBY_STATUS.IN_PROGRESS) {
-        ensurePublicMatchRuntime(updatedLobby);
-      }
-
       const refreshedLobby = lobbyRepository.getLobby(assignment.lobbyId);
       const stateSnapshot = createLobbyStateSnapshot(refreshedLobby, {
         capturedAt: clock.now().toISOString()
@@ -578,7 +811,7 @@ export function createJoinAttemptService({
         assignment: {
           assignmentId: assignment.assignmentId,
           connectToken: assignment.connectToken,
-          idempotencyWindowSeconds: PUBLIC_LOBBY_CONFIG.idempotencyWindowSeconds,
+          idempotencyWindowSeconds,
           lobbyId: assignment.lobbyId,
           participantId: assignment.participantId,
           stateSnapshot

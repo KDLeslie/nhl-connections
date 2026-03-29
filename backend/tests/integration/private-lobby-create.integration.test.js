@@ -12,9 +12,8 @@ test('private-lobby creation stores a host-owned invite-only lobby that stays of
       harness.server.baseUrl,
       {
         settings: {
-          matchTimerMinutes: 20,
           maxPlayers: 4,
-          ruleVariants: ['captains_pick', 'team_shuffle'],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 60
         }
       },

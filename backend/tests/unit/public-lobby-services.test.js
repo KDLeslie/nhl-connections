@@ -125,6 +125,7 @@ test('public-lobby models normalize preferences, construct snapshots, and reject
 
   assert.deepEqual(normalizedSettings, {
     maxPlayers: 4,
+    powerupSlotsPerPlayer: 3,
     ruleVariants: ['captains_pick', 'team_shuffle'],
     timerRules: 'rapid'
   });
@@ -151,7 +152,7 @@ test('public-lobby models normalize preferences, construct snapshots, and reject
   assert.throws(
     () => {
       normalizePublicLobbySettings({
-        maxPlayers: 5
+        maxPlayers: 11
       });
     },
     (error) => {
@@ -396,7 +397,7 @@ test('public-lobby leave service removes the player, reopens capacity, and clear
 
   const updatedLobby = lobbyRepository.getLobby('PUBLIC-LEAVE');
   assert.equal(updatedLobby.currentPlayers, 1);
-  assert.equal(updatedLobby.stateVersion, 3);
+  assert.equal(updatedLobby.stateVersion, 4);
   assert.equal(updatedLobby.status, 'open');
   assert.equal(
     updatedLobby.participants.find(
@@ -898,6 +899,25 @@ test('public-lobby events publisher and matchmaking service cover listener, comp
     deniedService.confirmLobbySelection('PUBLIC-OPEN').kind,
     'late_join_denied'
   );
+
+  const unavailableJoinableService = createMatchmakingService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyRepository: repository,
+    testControls: {
+      publicLobbyMatchmakingFailuresRemaining: 1
+    }
+  });
+  assert.throws(
+    () => {
+      unavailableJoinableService.findJoinableLobby();
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.SERVICE_UNAVAILABLE, 503);
+      return true;
+    }
+  );
 });
 
 test('join-attempt service deduplicates successful joins, rejects mismatched idempotency keys, and cleans up failures', () => {
@@ -1201,6 +1221,460 @@ test('join-attempt service falls back to the default clock when no override is s
   assert.equal(joinAttemptService.listMatchmakingRequests().length, 1);
 });
 
+test('join-attempt service falls back to default prematch slot limits when lobby settings are invalid', () => {
+  const clock = {
+    now() {
+      return new Date('2026-03-15T18:40:00.000Z');
+    }
+  };
+  const ensureSetupCalls = [];
+  const lobby = {
+    autoStartCountdownExpiresAt: null,
+    autoStartCountdownStartedAt: null,
+    createdAt: '2026-03-15T18:40:00.000Z',
+    currentPlayers: 1,
+    lobbyId: 'PUBLIC-PREMATCH-SELECTION-FALLBACK',
+    participants: [
+      createPublicLobbyParticipant({
+        displayName: 'Whitespace Legacy Participant',
+        joinedAt: '2026-03-15T18:39:00.000Z',
+        participantId: 'participant-whitespace',
+        playerId: '   ',
+        ready: false
+      })
+    ],
+    readyStatus: {
+      'participant-whitespace': false
+    },
+    region: 'ca-central',
+    settings: {
+      maxPlayers: 4,
+      powerupSlotsPerPlayer: 'not-a-number',
+      ruleVariants: ['captains_pick'],
+      timerRules: 'standard'
+    },
+    stateVersion: 1,
+    status: 'open',
+    updatedAt: '2026-03-15T18:40:00.000Z',
+    visibility: 'public'
+  };
+  const lobbyRepository = {
+    getLobby(lobbyId) {
+      return lobbyId === lobby.lobbyId ? structuredClone(lobby) : null;
+    },
+    updateLobby(lobbyId, updater) {
+      if (lobbyId !== lobby.lobbyId) {
+        return null;
+      }
+      const updatedLobby = updater(structuredClone(lobby));
+      if (!updatedLobby) {
+        return null;
+      }
+      Object.assign(lobby, updatedLobby);
+      return structuredClone(lobby);
+    }
+  };
+  const joinAttemptService = createJoinAttemptService({
+    clock,
+    lobbyRepository,
+    matchmakingService: {
+      confirmLobbySelection(lobbyId) {
+        assert.equal(lobbyId, lobby.lobbyId);
+        return {
+          kind: 'assigned',
+          lobby: structuredClone(lobby)
+        };
+      },
+      findCompatibleLobby() {
+        return {
+          lobbyId: lobby.lobbyId
+        };
+      }
+    },
+    prematchPowerupLoadoutService: {
+      ensureSetupSession(payload) {
+        ensureSetupCalls.push(payload);
+      }
+    },
+    publicLobbyConfig: {
+      autoStart: {},
+      defaultPreferences: {
+        settings: {}
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher()
+  });
+
+  const response = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'account-fallback',
+      displayName: 'Fallback Player',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences()
+  });
+
+  assert.equal(response.result, 'assigned');
+  assert.equal(response.assignment.idempotencyWindowSeconds, 30);
+  assert.equal(ensureSetupCalls.length, 1);
+  assert.equal(ensureSetupCalls[0].participantId, 'account:account-fallback');
+  assert.equal(ensureSetupCalls[0].selectionLimit, 3);
+  assert.equal(lobby.autoStartCountdownDurationSeconds, 20);
+  assert.equal(lobby.status, 'filling');
+});
+
+test('join-attempt service gracefully handles cleanup races when failed-assignment lobby updates return null', () => {
+  const clock = {
+    now() {
+      return new Date('2026-03-15T18:50:00.000Z');
+    }
+  };
+  let updateCalls = 0;
+  const lobby = {
+    autoStartCountdownExpiresAt: null,
+    autoStartCountdownStartedAt: null,
+    createdAt: '2026-03-15T18:50:00.000Z',
+    currentPlayers: 0,
+    lobbyId: 'PUBLIC-CLEANUP-RACE',
+    participants: [],
+    readyStatus: {},
+    region: 'ca-central',
+    settings: {
+      maxPlayers: 4,
+      ruleVariants: ['captains_pick'],
+      timerRules: 'standard'
+    },
+    stateVersion: 1,
+    status: 'open',
+    updatedAt: '2026-03-15T18:50:00.000Z',
+    visibility: 'public'
+  };
+  const lobbyRepository = {
+    getLobby(lobbyId) {
+      return lobbyId === lobby.lobbyId ? structuredClone(lobby) : null;
+    },
+    updateLobby(lobbyId, updater) {
+      if (lobbyId !== lobby.lobbyId) {
+        return null;
+      }
+      updateCalls += 1;
+      if (updateCalls === 2) {
+        return null;
+      }
+      const updatedLobby = updater(structuredClone(lobby));
+      if (!updatedLobby) {
+        return null;
+      }
+      Object.assign(lobby, updatedLobby);
+      return structuredClone(lobby);
+    }
+  };
+  const joinAttemptService = createJoinAttemptService({
+    clock,
+    lobbyRepository,
+    matchmakingService: {
+      confirmLobbySelection(lobbyId) {
+        assert.equal(lobbyId, lobby.lobbyId);
+        return {
+          kind: 'assigned',
+          lobby: structuredClone(lobby)
+        };
+      },
+      findCompatibleLobby() {
+        return {
+          lobbyId: lobby.lobbyId
+        };
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher(),
+    testControls: {
+      publicLobbyRealtimeFailuresRemaining: 1
+    }
+  });
+
+  assert.throws(
+    () => {
+      joinAttemptService.joinPublicLobby({
+        player: {
+          accountId: 'account-race',
+          displayName: 'Cleanup Race',
+          role: ROLES.REGISTERED_USER
+        },
+        preferences: createPreferences()
+      });
+    },
+    (error) => {
+      assertPublicLobbyError(error, PUBLIC_LOBBY_ERROR_CODES.REALTIME_CONNECT_FAILED, 503);
+      return true;
+    }
+  );
+
+  assert.equal(updateCalls >= 2, true);
+  assert.equal(joinAttemptService.listAssignments().length, 1);
+  assert.equal(joinAttemptService.listAssignments()[0].status, 'failed');
+});
+
+test('join-attempt service continues assignment when post-assignment lifecycle sync update returns null', () => {
+  const clock = {
+    now() {
+      return new Date('2026-03-15T19:00:00.000Z');
+    }
+  };
+  let updateCalls = 0;
+  const lobby = {
+    autoStartCountdownExpiresAt: null,
+    autoStartCountdownStartedAt: null,
+    createdAt: '2026-03-15T19:00:00.000Z',
+    currentPlayers: 1,
+    lobbyId: 'PUBLIC-SYNC-FALLBACK',
+    participants: [
+      createPublicLobbyParticipant({
+        displayName: 'Existing',
+        joinedAt: '2026-03-15T19:00:00.000Z',
+        participantId: 'participant-existing',
+        playerId: 'account:existing',
+        ready: false
+      })
+    ],
+    readyStatus: {
+      'participant-existing': false
+    },
+    region: 'ca-central',
+    settings: {
+      maxPlayers: 4,
+      ruleVariants: ['captains_pick'],
+      timerRules: 'standard'
+    },
+    stateVersion: 1,
+    status: 'open',
+    updatedAt: '2026-03-15T19:00:00.000Z',
+    visibility: 'public'
+  };
+  const lobbyRepository = {
+    getLobby(lobbyId) {
+      return lobbyId === lobby.lobbyId ? structuredClone(lobby) : null;
+    },
+    updateLobby(lobbyId, updater) {
+      if (lobbyId !== lobby.lobbyId) {
+        return null;
+      }
+      updateCalls += 1;
+      if (updateCalls === 2) {
+        return null;
+      }
+      const updatedLobby = updater(structuredClone(lobby));
+      if (!updatedLobby) {
+        return null;
+      }
+      Object.assign(lobby, updatedLobby);
+      return structuredClone(lobby);
+    }
+  };
+
+  const joinAttemptService = createJoinAttemptService({
+    clock,
+    lobbyRepository,
+    matchmakingService: {
+      confirmLobbySelection() {
+        return {
+          kind: 'assigned',
+          lobby: structuredClone(lobby)
+        };
+      },
+      findCompatibleLobby() {
+        return {
+          lobbyId: lobby.lobbyId
+        };
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher()
+  });
+
+  const result = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'account-sync-fallback',
+      displayName: 'Sync Fallback',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences()
+  });
+
+  assert.equal(result.result, 'assigned');
+  assert.equal(updateCalls, 2);
+});
+
+test('join-attempt service creates runtime snapshots with empty settings payloads', () => {
+  const clock = {
+    now() {
+      return new Date('2026-03-15T19:10:00.000Z');
+    }
+  };
+  const lobby = {
+    autoStartCountdownExpiresAt: null,
+    autoStartCountdownStartedAt: null,
+    createdAt: '2026-03-15T19:10:00.000Z',
+    currentPlayers: 1,
+    lobbyId: 'PUBLIC-RUNTIME-EMPTY-SETTINGS',
+    maxPlayers: 2,
+    participants: [
+      createPublicLobbyParticipant({
+        displayName: 'Existing',
+        joinedAt: '2026-03-15T19:10:00.000Z',
+        participantId: 'participant-existing',
+        playerId: 'account:existing',
+        ready: true
+      })
+    ],
+    readyStatus: {
+      'participant-existing': true
+    },
+    region: 'ca-central',
+    settings: null,
+    stateVersion: 1,
+    status: 'open',
+    updatedAt: '2026-03-15T19:10:00.000Z',
+    visibility: 'public'
+  };
+  const lobbyRepository = {
+    getLobby(lobbyId) {
+      return lobbyId === lobby.lobbyId ? structuredClone(lobby) : null;
+    },
+    updateLobby(lobbyId, updater) {
+      if (lobbyId !== lobby.lobbyId) {
+        return null;
+      }
+      const updatedLobby = updater(structuredClone(lobby));
+      if (!updatedLobby) {
+        return null;
+      }
+      Object.assign(lobby, updatedLobby);
+      return structuredClone(lobby);
+    }
+  };
+  let createdRuntimePayload = null;
+  const joinAttemptService = createJoinAttemptService({
+    clock,
+    lobbyRepository,
+    matchRuntimeService: {
+      createMatch(payload) {
+        createdRuntimePayload = payload;
+        return payload;
+      },
+      getMatch() {
+        return null;
+      }
+    },
+    matchmakingService: {
+      confirmLobbySelection() {
+        return {
+          kind: 'assigned',
+          lobby: structuredClone(lobby)
+        };
+      },
+      findCompatibleLobby() {
+        return {
+          lobbyId: lobby.lobbyId
+        };
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher()
+  });
+
+  const result = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'account-runtime-empty',
+      displayName: 'Runtime Empty',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences()
+  });
+
+  assert.equal(result.result, 'assigned');
+  assert.equal(createdRuntimePayload.matchId, lobby.lobbyId);
+  assert.equal(createdRuntimePayload.settingsSnapshot.maxPlayers, 2);
+  assert.equal(createdRuntimePayload.settingsSnapshot.powerupSlotsPerPlayer, 3);
+});
+
+test('join-attempt lifecycle synchronization covers missing maxPlayers fallback and random join without explicit preferences', () => {
+  const clock = createFakeClock('2026-03-15T18:00:00.000Z');
+  const publisher = createPublicLobbyEventsPublisher();
+  const repository = createLobbyRepository();
+  const matchmakingService = createMatchmakingService({
+    lobbyRepository: repository
+  });
+  const joinAttemptService = createJoinAttemptService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyRepository: repository,
+    matchmakingService,
+    publicLobbyEventsPublisher: publisher
+  });
+
+  repository.seedLobby({
+    createdAt: clock.now().toISOString(),
+    currentPlayers: 1,
+    lobbyId: 'PUBLIC-MISSING-MAX',
+    participants: [
+      createPublicLobbyParticipant({
+        displayName: 'Seed Host',
+        joinedAt: clock.now().toISOString(),
+        participantId: 'participant-seed',
+        playerId: 'account:seed-host',
+        ready: false
+      })
+    ],
+    readyStatus: {
+      'participant-seed': false
+    },
+    region: 'ca-central',
+    settings: {
+      ruleVariants: [],
+      timerRules: 'standard'
+    },
+    stateVersion: 1,
+    status: 'open',
+    updatedAt: clock.now().toISOString(),
+    visibility: 'public'
+  });
+
+  const synchronized = joinAttemptService.synchronizePublicLobbyLifecycle({
+    lobbyId: 'PUBLIC-MISSING-MAX'
+  });
+  assert.equal(synchronized?.status, 'open');
+
+  repository.seedLobby(
+    createPublicLobbyRecord({
+      createdAt: clock.now().toISOString(),
+      lobbyId: 'PUBLIC-RANDOM-ANY',
+      participants: [
+        createPublicLobbyParticipant({
+          displayName: 'Any Host',
+          joinedAt: clock.now().toISOString(),
+          participantId: 'participant-any-host',
+          playerId: 'account:any-host',
+          ready: false
+        })
+      ],
+      region: 'ca-central',
+      settings: {
+        maxPlayers: 2,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      }
+    })
+  );
+
+  const randomJoin = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'account-random',
+      displayName: 'Random Joiner',
+      role: ROLES.REGISTERED_USER
+    }
+  });
+  assert.equal(randomJoin.result, 'assigned');
+});
+
 test('public-lobby create service creates joinable lobbies, replays fresh idempotent requests, and rejects mismatches', () => {
   const clock = createFakeClock('2026-03-15T18:00:00.000Z');
   const publisher = createPublicLobbyEventsPublisher();
@@ -1388,4 +1862,185 @@ test('public-lobby create service falls back to the default clock when no overri
 
   assert.equal(response.result, 'assigned');
   assert.equal(response.assignment.lobbyId, 'PUBLIC-DEFAULT-CLOCK');
+});
+
+test('public-lobby create service falls back to default selection limit for prematch setup when lobby settings are missing', () => {
+  const clock = createFakeClock('2026-03-15T18:00:00.000Z');
+  const publisher = createPublicLobbyEventsPublisher();
+  const ensureCalls = [];
+  const createService = createPublicLobbyCreateService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyIdService: {
+      generateUniqueLobbyId() {
+        return 'PUBLIC-SELECTION-FALLBACK';
+      }
+    },
+    lobbyRepository: {
+      createLobby(lobby) {
+        return {
+          ...lobby,
+          settings: {}
+        };
+      },
+      exists() {
+        return false;
+      }
+    },
+    prematchPowerupLoadoutService: {
+      ensureSetupSession(payload) {
+        ensureCalls.push(payload);
+      }
+    },
+    publicLobbyEventsPublisher: publisher
+  });
+
+  const response = createService.createPublicLobby({
+    player: {
+      accountId: 'account-create-fallback',
+      displayName: 'Create Fallback',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences()
+  });
+
+  assert.equal(response.result, 'assigned');
+  assert.equal(ensureCalls.length, 1);
+  assert.equal(ensureCalls[0].selectionLimit, 3);
+});
+
+test('public-lobby leave service preserves countdown fields and keeps filling status when two participants remain', () => {
+  const repository = createLobbyRepository();
+  const eventsPublisher = createPublicLobbyEventsPublisher();
+  const leaveService = createPublicLobbyLeaveService({
+    clock: {
+      now() {
+        return new Date('2026-03-15T18:30:00.000Z');
+      }
+    },
+    joinAttemptService: {
+      clearPlayerState() {}
+    },
+    lobbyRepository: repository,
+    publicLobbyEventsPublisher: eventsPublisher
+  });
+
+  repository.seedLobby(
+    createPublicLobbyRecord({
+      autoStartCountdownExpiresAt: '2026-03-15T18:31:00.000Z',
+      autoStartCountdownStartedAt: '2026-03-15T18:29:00.000Z',
+      createdAt: '2026-03-15T18:20:00.000Z',
+      lobbyId: 'PUBLIC-LEAVE-FILLING',
+      participants: [
+        createPublicLobbyParticipant({
+          displayName: 'Player One',
+          joinedAt: '2026-03-15T18:20:00.000Z',
+          participantId: 'participant-one',
+          playerId: 'account:one'
+        }),
+        createPublicLobbyParticipant({
+          displayName: 'Player Two',
+          joinedAt: '2026-03-15T18:21:00.000Z',
+          participantId: 'participant-two',
+          playerId: 'account:two'
+        }),
+        createPublicLobbyParticipant({
+          displayName: 'Player Three',
+          joinedAt: '2026-03-15T18:22:00.000Z',
+          participantId: 'participant-three',
+          playerId: 'account:three'
+        })
+      ],
+      settings: {
+        maxPlayers: 4,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      },
+      status: 'filling'
+    })
+  );
+
+  leaveService.leavePublicLobby({
+    lobbyId: 'PUBLIC-LEAVE-FILLING',
+    participantId: 'participant-three',
+    player: {
+      accountId: 'three',
+      displayName: 'Player Three',
+      role: ROLES.REGISTERED_USER
+    }
+  });
+
+  const updated = repository.getLobby('PUBLIC-LEAVE-FILLING');
+  assert.equal(updated.status, 'filling');
+  assert.equal(updated.currentPlayers, 2);
+  assert.equal(updated.autoStartCountdownStartedAt, '2026-03-15T18:29:00.000Z');
+  assert.equal(updated.autoStartCountdownExpiresAt, '2026-03-15T18:31:00.000Z');
+});
+
+test('public-lobby leave service keeps null countdown fields when two participants remain after leave', () => {
+  const repository = createLobbyRepository();
+  const leaveService = createPublicLobbyLeaveService({
+    clock: {
+      now() {
+        return new Date('2026-03-15T18:35:00.000Z');
+      }
+    },
+    joinAttemptService: {
+      clearPlayerState() {}
+    },
+    lobbyRepository: repository,
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher()
+  });
+
+  repository.seedLobby(
+    createPublicLobbyRecord({
+      autoStartCountdownExpiresAt: null,
+      autoStartCountdownStartedAt: null,
+      createdAt: '2026-03-15T18:20:00.000Z',
+      lobbyId: 'PUBLIC-LEAVE-FILLING-NULL',
+      participants: [
+        createPublicLobbyParticipant({
+          displayName: 'Player One',
+          joinedAt: '2026-03-15T18:20:00.000Z',
+          participantId: 'participant-one',
+          playerId: 'account:one'
+        }),
+        createPublicLobbyParticipant({
+          displayName: 'Player Two',
+          joinedAt: '2026-03-15T18:21:00.000Z',
+          participantId: 'participant-two',
+          playerId: 'account:two'
+        }),
+        createPublicLobbyParticipant({
+          displayName: 'Player Three',
+          joinedAt: '2026-03-15T18:22:00.000Z',
+          participantId: 'participant-three',
+          playerId: 'account:three'
+        })
+      ],
+      settings: {
+        maxPlayers: 4,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      },
+      status: 'filling'
+    })
+  );
+
+  leaveService.leavePublicLobby({
+    lobbyId: 'PUBLIC-LEAVE-FILLING-NULL',
+    participantId: 'participant-three',
+    player: {
+      accountId: 'three',
+      displayName: 'Player Three',
+      role: ROLES.REGISTERED_USER
+    }
+  });
+
+  const updated = repository.getLobby('PUBLIC-LEAVE-FILLING-NULL');
+  assert.equal(updated.status, 'filling');
+  assert.equal(updated.currentPlayers, 2);
+  assert.equal(updated.autoStartCountdownStartedAt, null);
+  assert.equal(updated.autoStartCountdownExpiresAt, null);
 });

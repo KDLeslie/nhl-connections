@@ -42,6 +42,7 @@ export interface MatchTurnState {
   serverTimestamp?: string;
   startingPlayer: MatchTurnStatePlayer | null;
   statusMessage?: string | null;
+  turnDurationSeconds?: number;
   turnId: string;
 }
 

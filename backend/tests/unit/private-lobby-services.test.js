@@ -185,16 +185,15 @@ test('lobby rate limiting emits retry metadata once the configured window is exh
 
 test('lobby models and default middleware paths normalize optional values safely', () => {
   assert.deepEqual(normalizeLobbySettings(), {
-    matchTimerMinutes: 15,
     maxPlayers: 4,
-    ruleVariants: [],
+    powerupSlotsPerPlayer: 2,
     turnTimerSeconds: 45
   });
-  assert.deepEqual(
+  assert.equal(
     normalizeLobbySettings({
-      ruleVariants: ['captains_pick', 'captains_pick', 'team_shuffle']
-    }).ruleVariants,
-    ['captains_pick', 'team_shuffle']
+      powerupSlotsPerPlayer: '6'
+    }).powerupSlotsPerPlayer,
+    6
   );
 
   const middleware = createLobbyRateLimitMiddleware();
@@ -510,9 +509,8 @@ test('create-app falls back to generated lobby ids after the seeded sequence is 
       accountId: 'account-seeded'
     },
     settings: {
-      matchTimerMinutes: 15,
       maxPlayers: 4,
-      ruleVariants: [],
+      powerupSlotsPerPlayer: 2,
       turnTimerSeconds: 45
     }
   });
@@ -521,9 +519,8 @@ test('create-app falls back to generated lobby ids after the seeded sequence is 
       accountId: 'account-fallback'
     },
     settings: {
-      matchTimerMinutes: 20,
       maxPlayers: 3,
-      ruleVariants: ['captains_pick'],
+      powerupSlotsPerPlayer: 2,
       turnTimerSeconds: 60
     }
   });
@@ -565,9 +562,8 @@ test('lobby create service replays matching fingerprints and maps lobby-id colli
     accountId: 'account-fingerprint'
   };
   const settings = {
-    matchTimerMinutes: 15,
     maxPlayers: 4,
-    ruleVariants: [],
+    powerupSlotsPerPlayer: 2,
     turnTimerSeconds: 45
   };
 
@@ -599,7 +595,7 @@ test('lobby create service replays matching fingerprints and maps lobby-id colli
         idempotencyKey: 'idempotency-invalid-type',
         settings: {
           ...settings,
-          ruleVariants: 'captains_pick'
+          powerupSlotsPerPlayer: 'invalid'
         }
       });
     },
@@ -614,7 +610,7 @@ test('lobby create service replays matching fingerprints and maps lobby-id colli
         idempotencyKey: 'idempotency-mismatch',
         settings: {
           ...settings,
-          ruleVariants: ['unsupported_variant']
+          powerupSlotsPerPlayer: 99
         }
       });
     },
@@ -778,9 +774,8 @@ test('lobby invite and participant services cover host-only and pre-match guard 
       }
     ],
     settings: {
-      matchTimerMinutes: 15,
       maxPlayers: 4,
-      ruleVariants: [],
+      powerupSlotsPerPlayer: 2,
       turnTimerSeconds: 45
     },
     status: 'pending',
@@ -860,9 +855,8 @@ test('lobby invite and participant services cover host-only and pre-match guard 
       }
     ],
     settings: {
-      matchTimerMinutes: 15,
       maxPlayers: 4,
-      ruleVariants: [],
+      powerupSlotsPerPlayer: 2,
       turnTimerSeconds: 45
     },
     status: 'pending',

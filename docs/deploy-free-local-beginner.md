@@ -613,6 +613,8 @@ MATCH (n) DETACH DELETE n;
 
 ## 21. SQLite queries to see why things are so slow
 
+### See recent dataset refresh runs
+
 ```sqlite
 SELECT
   r.refresh_run_id,
@@ -625,4 +627,41 @@ JOIN dataset_refresh_published_versions p
 WHERE r.run_status = 'published'
 ORDER BY r.actual_start_at DESC
 LIMIT 20;
+```
+
+### Prune recent dataset refresh runs (increase HOURS to remove less data)
+
+```bash
+HOURS=1
+
+sqlite3 /home/jason/server/ece493_2026w_group09/ops-data/sqlite/registration.sqlite "
+BEGIN IMMEDIATE;
+
+DELETE FROM dataset_refresh_candidate_versions
+WHERE applied_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${HOURS} hours');
+
+DELETE FROM dataset_refresh_published_versions
+WHERE published_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${HOURS} hours')
+  AND is_current = 0;
+
+COMMIT;
+VACUUM;
+"
+```
+
+### See how many dataset refresh runs would be pruned by above
+
+```bash
+HOURS=1
+
+sqlite3 /home/jason/server/ece493_2026w_group09/ops-data/sqlite/registration.sqlite "
+SELECT 'candidate', COUNT(*)
+FROM dataset_refresh_candidate_versions
+WHERE applied_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${HOURS} hours')
+UNION ALL
+SELECT 'published', COUNT(*)
+FROM dataset_refresh_published_versions
+WHERE published_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${HOURS} hours')
+  AND is_current = 0;
+"
 ```

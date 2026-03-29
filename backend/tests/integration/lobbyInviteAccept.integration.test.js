@@ -59,9 +59,8 @@ test('invite acceptance is rejected when the lobby is already full', async () =>
         })
       ],
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 2,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     });

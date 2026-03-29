@@ -153,6 +153,7 @@ import { createPrivateLobbyLifecycleService } from '../services/privateLobbyLife
 import { createPrivateLobbyRematchService } from '../services/privateLobbyRematchService.js';
 import { createPrivateLobbyStartService } from '../services/privateLobbyStartService.js';
 import { createPrivateLobbyStateService } from '../services/privateLobbyStateService.js';
+import { createPrivateLobbyPowerupLoadoutService } from '../services/privateLobbyPowerupLoadoutService.js';
 import { createLobbyParticipantService } from '../services/lobbyParticipantService.js';
 import { createLobbyRepository } from '../services/lobbyRepository.js';
 import { createPrivateLobbyJoinService } from '../services/privateLobbyJoinService.js';
@@ -1063,6 +1064,11 @@ export function createApp(options = {}) {
     lobbyRepository,
     prematchPowerupLoadoutService
   });
+  const privateLobbyPowerupLoadoutService = createPrivateLobbyPowerupLoadoutService({
+    errorCatalog: lobbyErrorCatalog,
+    lobbyConnectionService,
+    lobbyRepository
+  });
   const chatSendService = createChatSendService({
     chatHistoryService,
     chatIdempotencyStore,
@@ -1175,6 +1181,7 @@ export function createApp(options = {}) {
     lobbyRepository,
     matchRuntimeService,
     matchmakingService,
+    prematchPowerupLoadoutService,
     playerRelationshipRepository,
     publicLobbyEventsPublisher,
     testControls: options.testControls
@@ -1201,10 +1208,12 @@ export function createApp(options = {}) {
     clock,
     lobbyIdService,
     lobbyRepository,
+    prematchPowerupLoadoutService,
     publicLobbyEventsPublisher
   });
   const publicLobbyStateService = createPublicLobbyStateService({
     clock,
+    joinAttemptService,
     lobbyRepository
   });
   const publicLobbyLeaveService = createPublicLobbyLeaveService({
@@ -1377,7 +1386,20 @@ export function createApp(options = {}) {
   });
   const turnInputService = createTurnInputService();
   const turnTimerService = createTurnTimerService({
-    clock
+    clock,
+    resolveTurnDurationMilliseconds: ({ matchId }) => {
+      const match = matchRuntimeService.getMatch(matchId);
+      if (!match) {
+        return null;
+      }
+
+      const configuredTurnSeconds = Number(match.turnTimerSeconds);
+      if (!Number.isInteger(configuredTurnSeconds) || configuredTurnSeconds <= 0) {
+        return null;
+      }
+
+      return configuredTurnSeconds * 1000;
+    }
   });
   const timerService = createTimerService({
     turnTimerService
@@ -1765,6 +1787,7 @@ export function createApp(options = {}) {
     privateLobbyAccessGuard,
     privateLobbyJoinService,
     privateLobbyRematchService,
+    privateLobbyPowerupLoadoutService,
     privateLobbyStartService,
     privateLobbyStateService,
     lobbyRateLimitMiddleware,
@@ -2063,6 +2086,7 @@ export function createApp(options = {}) {
       lobbyParticipantService,
       privateLobbyLifecycleService,
       privateLobbyRematchService,
+      privateLobbyPowerupLoadoutService,
       privateLobbyStartService,
       privateLobbyStateService,
       lobbyRateLimitMiddleware,

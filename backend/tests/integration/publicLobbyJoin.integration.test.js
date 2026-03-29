@@ -7,6 +7,10 @@ import {
   postPublicLobbyCreate,
   postPublicLobbyJoin
 } from '../helpers/http.js';
+import {
+  seedRegisteredAccount,
+  seedSession
+} from '../helpers/auth-fixtures.js';
 import { createPublicLobbyHarness } from '../helpers/public-lobby-harness.js';
 
 test('registered and guest players can join a compatible public lobby and receive synchronized state', async () => {
@@ -452,5 +456,101 @@ test('public-lobby join denies invalid auth and removes ghost participants after
     assert.equal(cleanedLobby.participants.length, 0);
   } finally {
     await failureHarness.close();
+  }
+});
+
+test('public lobbies start a resettable countdown at two players and auto-start after the countdown expires', async () => {
+  const harness = await createPublicLobbyHarness();
+
+  try {
+    const createdLobby = await postPublicLobbyCreate(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 10,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      harness.guestHeaders
+    );
+
+    const secondJoin = await postPublicLobbyJoin(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 10,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      harness.registeredHeaders
+    );
+
+    assert.equal(secondJoin.status, 200);
+    assert.equal(secondJoin.body.assignment.stateSnapshot.lobbyStatus, 'filling');
+    assert.equal(secondJoin.body.assignment.stateSnapshot.autoStartCountdownSecondsRemaining, 20);
+
+    harness.clock.advanceByMilliseconds(5_000);
+    const hostStateAfterFiveSeconds = await getPublicLobbyState(
+      harness.server.baseUrl,
+      createdLobby.body.assignment.lobbyId,
+      {
+        participantId: createdLobby.body.assignment.participantId
+      },
+      harness.guestHeaders
+    );
+    assert.equal(hostStateAfterFiveSeconds.status, 200);
+    assert.equal(hostStateAfterFiveSeconds.body.stateSnapshot.lobbyStatus, 'filling');
+    assert.equal(hostStateAfterFiveSeconds.body.stateSnapshot.autoStartCountdownSecondsRemaining, 15);
+
+    const thirdPlayerAccount = await seedRegisteredAccount(harness.context, {
+      suffix: 'public-lobby-third-player'
+    });
+    const thirdPlayerSession = seedSession(harness.context, {
+      accountId: thirdPlayerAccount.accountId,
+      sessionId: 'session-public-lobby-third-player'
+    });
+    const thirdJoin = await postPublicLobbyJoin(
+      harness.server.baseUrl,
+      {
+        preferences: {
+          region: 'ca-central',
+          settings: {
+            maxPlayers: 10,
+            ruleVariants: ['captains_pick'],
+            timerRules: 'standard'
+          }
+        }
+      },
+      {
+        'x-session-id': thirdPlayerSession.sessionId
+      }
+    );
+
+    assert.equal(thirdJoin.status, 200);
+    assert.equal(thirdJoin.body.assignment.stateSnapshot.lobbyStatus, 'filling');
+    assert.equal(thirdJoin.body.assignment.stateSnapshot.autoStartCountdownSecondsRemaining, 20);
+
+    harness.clock.advanceByMilliseconds(21_000);
+    const hostStateAfterCountdownExpiry = await getPublicLobbyState(
+      harness.server.baseUrl,
+      createdLobby.body.assignment.lobbyId,
+      {
+        participantId: createdLobby.body.assignment.participantId
+      },
+      harness.guestHeaders
+    );
+    assert.equal(hostStateAfterCountdownExpiry.status, 200);
+    assert.equal(hostStateAfterCountdownExpiry.body.stateSnapshot.lobbyStatus, 'in_progress');
+    assert.equal(hostStateAfterCountdownExpiry.body.stateSnapshot.autoStartCountdownSecondsRemaining, null);
+  } finally {
+    await harness.close();
   }
 });

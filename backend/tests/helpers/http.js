@@ -1228,6 +1228,38 @@ export async function getPrivateLobbyState(baseUrl, lobbyId, participantId, head
 }
 
 /**
+ * Read the participant-scoped private-lobby powerup loadout.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, string>} headers
+ */
+export async function getPrivateLobbyPowerupLoadout(baseUrl, lobbyId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/lobbies/private/${lobbyId}/powerups/loadout`
+  });
+}
+
+/**
+ * Save the participant-scoped private-lobby powerup loadout.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {{ selectedPowerupIds: string[] }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function putPrivateLobbyPowerupLoadout(baseUrl, lobbyId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'PUT',
+    url: `/api/lobbies/private/${lobbyId}/powerups/loadout`
+  });
+}
+
+/**
  * Read the recent chat history for an active lobby participant.
  * @param {import('express').Express} baseUrl
  * @param {string} lobbyId
