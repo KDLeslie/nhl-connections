@@ -424,7 +424,6 @@ test('join placement service covers private placement success, mapped private er
               }
             ],
             settings: {
-              matchTimerMinutes: 15,
               turnTimerSeconds: 45
             },
             status: 'active'
@@ -462,6 +461,11 @@ test('join placement service covers private placement success, mapped private er
         assert.equal(matchId, 'PRIVATE-RUNTIME');
         return {
           currentPlayerId: 'player-runtime-seed',
+          settingsSnapshot: {
+            maxPlayers: 8,
+            powerupSlotsPerPlayer: 7,
+            turnTimerSeconds: 12
+          },
           turnId: 'turn-3'
         };
       }
@@ -483,7 +487,6 @@ test('join placement service covers private placement success, mapped private er
               }
             ],
             settings: {
-              matchTimerMinutes: 15,
               turnTimerSeconds: 45
             },
             status: 'active'
@@ -502,6 +505,66 @@ test('join placement service covers private placement success, mapped private er
   });
   assert.equal(privateRuntimeAwareResult.currentPlayerId, 'player-runtime-seed');
   assert.equal(privateRuntimeAwareResult.turnId, 'turn-3');
+  assert.equal(privateRuntimeAwareResult.sessionStateSnapshot.ruleset.turnTimerSeconds, 12);
+  assert.equal(privateRuntimeAwareResult.sessionStateSnapshot.ruleset.maxPlayers, 8);
+  assert.equal(privateRuntimeAwareResult.sessionStateSnapshot.ruleset.powerupSlotsPerPlayer, 7);
+
+  const privateRuntimeTimerFallback = createJoinPlacementService({
+    clock: stableClock,
+    joinAttemptService: {
+      joinPublicLobby() {
+        return null;
+      }
+    },
+    joinEnv,
+    lobbyRepository: {
+      getLobby() {
+        return null;
+      }
+    },
+    matchRuntimeService: {
+      getMatch(matchId) {
+        assert.equal(matchId, 'PRIVATE-RUNTIME-TIMER');
+        return {
+          currentPlayerId: 'player-runtime-fallback',
+          settingsSnapshot: null,
+          turnId: 'turn-9',
+          turnTimerSeconds: 18
+        };
+      }
+    },
+    privateLobbyJoinService: {
+      joinLobby() {
+        return {
+          lobby: {
+            lobbyId: 'PRIVATE-RUNTIME-TIMER',
+            matchStartedAt: '2026-03-16T11:59:59.000Z',
+            participants: [
+              {
+                participantId: 'host',
+                removedAt: null
+              },
+              {
+                participantId: 'guest',
+                removedAt: null
+              }
+            ],
+            settings: {},
+            status: 'active'
+          },
+          participantId: 'guest'
+        };
+      }
+    }
+  });
+  const runtimeTimerFallbackResult = privateRuntimeTimerFallback.placePlayer({
+    joinRequest: createJoinRequest({
+      lobbyCode: 'ABCD1234',
+      matchType: 'private'
+    }),
+    player
+  });
+  assert.equal(runtimeTimerFallbackResult.sessionStateSnapshot.timerSettings.turnTimerSeconds, 18);
 
   const privateNoParticipants = createJoinPlacementService({
     clock: stableClock,
@@ -523,7 +586,6 @@ test('join placement service covers private placement success, mapped private er
             lobbyId: 'PRIVATE-EMPTY',
             matchStartedAt: null,
             settings: {
-              matchTimerMinutes: 15,
               turnTimerSeconds: 45
             },
             status: 'pending'
@@ -642,7 +704,6 @@ test('join placement service covers private placement success, mapped private er
               }
             ],
             settings: {
-              matchTimerMinutes: 10,
               turnTimerSeconds: 30
             },
             status: 'pending'
@@ -700,6 +761,71 @@ test('join placement service covers private placement success, mapped private er
       error.reason === 'connection_failed' &&
       error.message === 'dependency offline'
   );
+});
+
+test('join placement service falls back to a visibility-only private ruleset when lobby settings are absent', () => {
+  const service = createJoinPlacementService({
+    clock: {
+      now() {
+        return new Date('2026-03-16T12:15:00.000Z');
+      }
+    },
+    joinAttemptService: {
+      joinPublicLobby() {
+        throw new Error('not expected');
+      }
+    },
+    joinEnv: {
+      randomMatchTimeoutSeconds: 60,
+      realtimeEndpoint: '/realtime/matches',
+      stateSnapshotMaxStalenessMilliseconds: 2000
+    },
+    lobbyRepository: {
+      getLobby() {
+        return null;
+      }
+    },
+    privateLobbyJoinService: {
+      joinLobby() {
+        return {
+          lobby: {
+            lobbyId: 'PRIVATE-NO-SETTINGS',
+            matchStartedAt: null,
+            participants: [
+              {
+                participantId: 'host',
+                removedAt: null
+              },
+              {
+                participantId: 'guest',
+                removedAt: null
+              }
+            ],
+            status: 'active'
+          },
+          participantId: 'guest'
+        };
+      }
+    }
+  });
+
+  const response = service.placePlayer({
+    joinRequest: createJoinRequest({
+      lobbyCode: 'ABCD1234',
+      matchType: 'private'
+    }),
+    player: {
+      accountId: 'account-private',
+      displayName: 'Private Player',
+      role: 'registered_user',
+      sessionType: 'registered'
+    }
+  });
+
+  assert.deepEqual(response.sessionStateSnapshot.ruleset, {
+    visibility: 'private'
+  });
+  assert.equal(response.sessionStateSnapshot.timerSettings.turnTimerSeconds, null);
 });
 
 test('join placement service covers random success and random rejection mappings', () => {

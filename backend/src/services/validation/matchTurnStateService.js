@@ -231,6 +231,10 @@ export function createMatchTurnStateService({
           });
     const statusMessage = resolveStatusMessage(match);
     const activePlayerName = currentPlayer?.displayName ?? match.currentPlayerId;
+    const configuredTurnDurationSeconds =
+      Number.isInteger(match.turnTimerSeconds) && match.turnTimerSeconds > 0
+        ? match.turnTimerSeconds
+        : undefined;
     const isSpectatorViewer =
       viewerRole === 'spectator' ||
       (typeof participantId === 'string' &&
@@ -246,6 +250,7 @@ export function createMatchTurnStateService({
         matchId,
         remainingMs: timerState.remainingMs,
         serverTimestamp: timerState.serverTimestamp,
+        turnDurationSeconds: configuredTurnDurationSeconds,
         turnId: match.turnId
       }),
       currentParticipantId: match.activeTurnParticipantId,

@@ -42,7 +42,6 @@ test('join-match returns an accepted payload for random join requests', async ()
         region: 'ca-central',
         settings: {
           maxPlayers: 4,
-          ruleVariants: [],
           timerRules: 'standard'
         }
       }
@@ -109,9 +108,8 @@ test('join-match returns a 409 rejected payload when a target lobby is full', as
     app,
     {
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 2,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     },

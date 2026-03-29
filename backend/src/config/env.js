@@ -59,6 +59,22 @@ function parseBoolean(value, fallback) {
   return fallback;
 }
 
+function parseOptionalBoolean(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true') {
+    return true;
+  }
+  if (normalized === 'false') {
+    return false;
+  }
+
+  return null;
+}
+
 /**
  * Return the dataset-refresh environment configuration.
  */
@@ -83,6 +99,9 @@ export function getDatasetRefreshEnv() {
     maxFetchRetries: parsePositiveInteger(
       process.env.DATASET_REFRESH_MAX_FETCH_RETRIES,
       DEFAULTS.maxFetchRetries
+    ),
+    persistRelationshipSnapshotsInSqlite: parseOptionalBoolean(
+      process.env.DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE
     ),
     publicationTargetMinutes: parsePositiveInteger(
       process.env.DATASET_REFRESH_PUBLICATION_TARGET_MINUTES,

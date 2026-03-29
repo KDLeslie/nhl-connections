@@ -15,6 +15,8 @@ test('turn indicator snapshot exposes active player identity, timer, and one hig
     assert.equal(typeof response.body.activePlayerName, 'string');
     assert.equal(typeof response.body.remainingMs, 'number');
     assert.equal(response.body.remainingMs >= 0, true);
+    assert.equal(typeof response.body.turnDurationSeconds, 'number');
+    assert.equal(response.body.turnDurationSeconds > 0, true);
     assert.equal(typeof response.body.serverTimestamp, 'string');
     assert.equal(Array.isArray(response.body.participants), true);
     assert.equal(

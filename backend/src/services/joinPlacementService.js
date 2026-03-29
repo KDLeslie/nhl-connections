@@ -131,6 +131,10 @@ export function createJoinPlacementService({
     const activeParticipants = listActivePrivateParticipants(lobby);
     const matchStatus = mapPrivateMatchStatus(lobby);
     const runtimeMatch = matchRuntimeService.getMatch(lobby.lobbyId);
+    const activeMatchSettings =
+      matchStatus === 'active' && runtimeMatch?.settingsSnapshot
+        ? runtimeMatch.settingsSnapshot
+        : lobby.settings;
     const serverTimestamp = clock.now().toISOString();
     const playerSlot = createPlayerSlot({
       assignedAt: serverTimestamp,
@@ -145,12 +149,12 @@ export function createJoinPlacementService({
       participantIds: activeParticipants.map((participant) => participant.participantId),
       ruleset: {
         visibility: 'private',
-        ...structuredClone(lobby.settings)
+        ...structuredClone(activeMatchSettings ?? {})
       },
       serverTimestamp,
       timerSettings: {
-        matchTimerMinutes: lobby.settings?.matchTimerMinutes ?? null,
-        turnTimerSeconds: lobby.settings?.turnTimerSeconds ?? null
+        turnTimerSeconds:
+          Number(activeMatchSettings?.turnTimerSeconds ?? runtimeMatch?.turnTimerSeconds) || null
       }
     });
     assertFreshSnapshot(sessionStateSnapshot);

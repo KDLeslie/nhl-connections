@@ -1,7 +1,6 @@
 /* Purpose: Collect UC-17 private-lobby settings from the host before creating the invite-only lobby. */
 import React, { useState } from 'react';
-import type { PrivateLobbySettings, PrivateLobbyRuleVariant } from '../../types/lobby';
-import { privateLobbyRuleVariants } from '../../types/lobby';
+import type { PrivateLobbySettings } from '../../types/lobby';
 
 export interface PrivateLobbyCreateFormProps {
   errorMessage?: string | null;
@@ -17,25 +16,15 @@ export function PrivateLobbyCreateForm({
   isSubmitting = false,
   onSubmit
 }: PrivateLobbyCreateFormProps) {
-  const [matchTimerMinutes, setMatchTimerMinutes] = useState('15');
   const [maxPlayers, setMaxPlayers] = useState('4');
-  const [selectedVariants, setSelectedVariants] = useState<PrivateLobbyRuleVariant[]>([]);
+  const [powerupSlotsPerPlayer, setPowerupSlotsPerPlayer] = useState('2');
   const [turnTimerSeconds, setTurnTimerSeconds] = useState('45');
-
-  function toggleVariant(variant: PrivateLobbyRuleVariant) {
-    setSelectedVariants((current) =>
-      current.includes(variant)
-        ? current.filter((value) => value !== variant)
-        : [...current, variant]
-    );
-  }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void onSubmit({
-      matchTimerMinutes: Number(matchTimerMinutes),
       maxPlayers: Number(maxPlayers),
-      ruleVariants: selectedVariants,
+      powerupSlotsPerPlayer: Number(powerupSlotsPerPlayer),
       turnTimerSeconds: Number(turnTimerSeconds)
     });
   }
@@ -69,33 +58,19 @@ export function PrivateLobbyCreateForm({
       </div>
 
       <div>
-        <label htmlFor="private-lobby-match-timer">Match Timer</label>
+        <label htmlFor="private-lobby-powerup-slots">Powerup Slots Per Player</label>
         <input
-          id="private-lobby-match-timer"
+          id="private-lobby-powerup-slots"
           inputMode="numeric"
           onChange={(event) => {
-            setMatchTimerMinutes(event.target.value);
+            setPowerupSlotsPerPlayer(event.target.value);
           }}
+          max={20}
+          min={0}
           type="number"
-          value={matchTimerMinutes}
+          value={powerupSlotsPerPlayer}
         />
       </div>
-
-      <fieldset className="private-lobby-rule-group">
-        <legend>Rule Variants</legend>
-        {privateLobbyRuleVariants.map((variant) => (
-          <label className="private-lobby-rule-option" key={variant.value}>
-            <input
-              checked={selectedVariants.includes(variant.value)}
-              onChange={() => {
-                toggleVariant(variant.value);
-              }}
-              type="checkbox"
-            />
-            {variant.label}
-          </label>
-        ))}
-      </fieldset>
 
       {errorMessage ? <p role="alert">{errorMessage}</p> : null}
 

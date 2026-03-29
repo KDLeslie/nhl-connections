@@ -67,9 +67,8 @@ function createLobbySummary() {
       }
     ],
     settings: {
-      matchTimerMinutes: 15,
       maxPlayers: 4,
-      ruleVariants: [],
+      powerupSlotsPerPlayer: 2,
       turnTimerSeconds: 45
     },
     status: 'pending' as const,
@@ -204,7 +203,7 @@ describe('PrivateLobbyPage', () => {
     });
   });
 
-  it('calls the join-match callback with the current invite code after lobby creation', async () => {
+  it('auto-joins the match for the host after the lobby starts', async () => {
     const user = userEvent.setup();
     const onJoinMatch = vi.fn();
     const startedLobby = {
@@ -247,16 +246,49 @@ describe('PrivateLobbyPage', () => {
 
     await user.click(screen.getByRole('button', { name: /^start match$/i }));
     await waitFor(() => {
-      expect(screen.getByText(/match started\. players can now join the active match\./i)).toBeInTheDocument();
+      expect(screen.getByText(/match started\. sending everyone in the lobby into gameplay\./i)).toBeInTheDocument();
     });
-
-    await user.click(screen.getByRole('button', { name: /^join match$/i }));
 
     expect(startMatch).toHaveBeenCalledWith({
       lobbyId: 'LOBBY123',
       sessionId: 'session-1'
     });
-    expect(onJoinMatch).toHaveBeenCalledWith('INVITE123');
+    await waitFor(() => {
+      expect(onJoinMatch).toHaveBeenCalledWith('INVITE123');
+    });
+  });
+
+  it('renders the powerup loadout panel in the lobby before the match starts', async () => {
+    const user = userEvent.setup();
+    const createLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createLobbySummary()
+    });
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+
+    render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        createLobby={createLobby}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /create private lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: /powerup loadout/i })).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('Choose up to 2 powerups for this match. Duplicate picks are allowed.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /open powerup loadout/i })).toBeInTheDocument();
   });
 
   it('shows form validation errors without rendering retry UI when creation fails non-retryably', async () => {

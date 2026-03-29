@@ -1,7 +1,7 @@
 /* v8 ignore file */
 /* c8 ignore file */
 /* Purpose: Render the UC-18 public matchmaking flow, including retry, leave, and state refresh flows. */
-import React, { startTransition, useEffect, useState } from 'react';
+import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { LobbyChatPanel } from '../lobby-chat/LobbyChatPanel/LobbyChatPanel';
 import {
   defaultPublicLobbyPreferences,
@@ -14,6 +14,8 @@ import {
   joinPublicLobby as joinPublicLobbyRequest,
   leavePublicLobby as leavePublicLobbyRequest
 } from '../../services/publicLobbyApi';
+import { PrematchPowerupLoadoutPage } from '../../pages/PrematchPowerupLoadoutPage';
+import type { MatchSessionContext } from '../../services/connectionValidationApi';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
 import type {
   PublicLobbyAssignment,
@@ -38,9 +40,17 @@ export interface JoinPublicLobbyProps {
 }
 
 type JoinPublicLobbyStateKind = 'assigned' | 'error' | 'idle' | 'late_join_denied' | 'no_lobby' | 'retrying';
-type PreferredLobbySize = 'default' | 2 | 3 | 4;
+type PreferredLobbySize = 'default' | number;
 
 function describeAssignment(assignment: PublicLobbyAssignment) {
+  if (assignment.stateSnapshot.lobbyStatus === 'in_progress') {
+    return `Joined lobby ${assignment.lobbyId}. Match start is now in progress.`;
+  }
+
+  if (typeof assignment.stateSnapshot.autoStartCountdownSecondsRemaining === 'number') {
+    return `Joined lobby ${assignment.lobbyId}. Auto-start in ${assignment.stateSnapshot.autoStartCountdownSecondsRemaining} seconds unless another player joins.`;
+  }
+
   const remainingPlayers = Math.max(
     0,
     assignment.stateSnapshot.settings.maxPlayers - assignment.stateSnapshot.participants.length
@@ -66,6 +76,44 @@ function createPreferencesWithSelectedLobbySize(
       ...defaultPublicLobbyPreferences.settings,
       maxPlayers: preferredLobbySize
     }
+  };
+}
+
+export function reconcileRefreshedAssignment({
+  currentAssignment,
+  expectedLobbyId,
+  expectedParticipantId,
+  latestStateSnapshot
+}: {
+  currentAssignment: PublicLobbyAssignment | null;
+  expectedLobbyId: string;
+  expectedParticipantId: string;
+  latestStateSnapshot: PublicLobbyAssignment['stateSnapshot'];
+}): PublicLobbyAssignment | null {
+  if (!currentAssignment) {
+    return currentAssignment;
+  }
+
+  const hasMatchingAssignment =
+    currentAssignment.lobbyId === expectedLobbyId &&
+    currentAssignment.participantId === expectedParticipantId;
+
+  if (!hasMatchingAssignment) {
+    return currentAssignment;
+  }
+
+  const shouldSkipUpdate =
+    currentAssignment.stateSnapshot.stateVersion === latestStateSnapshot.stateVersion &&
+    currentAssignment.stateSnapshot.lobbyStatus === latestStateSnapshot.lobbyStatus &&
+    currentAssignment.stateSnapshot.autoStartCountdownSecondsRemaining ===
+      latestStateSnapshot.autoStartCountdownSecondsRemaining;
+  if (shouldSkipUpdate) {
+    return currentAssignment;
+  }
+
+  return {
+    ...currentAssignment,
+    stateSnapshot: latestStateSnapshot
   };
 }
 
@@ -96,8 +144,23 @@ export function JoinPublicLobby({
   const [preferredLobbySize, setPreferredLobbySize] = useState<PreferredLobbySize>('default');
   const [stateKind, setStateKind] = useState<JoinPublicLobbyStateKind>('idle');
   const [visibleOptions, setVisibleOptions] = useState<PublicLobbyNoLobbyOption[]>([]);
+  const autoJoinMatchKeyRef = useRef<string | null>(null);
   const assignedLobbyId = assignment?.lobbyId ?? null;
   const assignedParticipantId = assignment?.participantId ?? null;
+  const prematchSessionContext: MatchSessionContext | null =
+    sessionContext && assignedParticipantId
+      ? sessionContext.playerType === 'registered_user'
+        ? {
+            participantId: assignedParticipantId,
+            playerType: 'registered_user',
+            sessionId: sessionContext.sessionId
+          }
+        : {
+            guestSessionId: sessionContext.guestSessionId,
+            participantId: assignedParticipantId,
+            playerType: 'guest_user'
+          }
+      : null;
 
   useEffect(() => {
     if (sessionContext) {
@@ -115,11 +178,30 @@ export function JoinPublicLobby({
 
   useEffect(() => {
     if (!assignment) {
+      autoJoinMatchKeyRef.current = null;
       return;
     }
 
     setFeedbackMessage(describeAssignment(assignment));
   }, [assignment]);
+
+  useEffect(() => {
+    if (!assignment || !onJoinMatch) {
+      return;
+    }
+
+    if (assignment.stateSnapshot.lobbyStatus !== 'in_progress') {
+      return;
+    }
+
+    const autoJoinKey = assignment.assignmentId;
+    if (autoJoinMatchKeyRef.current === autoJoinKey) {
+      return;
+    }
+
+    autoJoinMatchKeyRef.current = autoJoinKey;
+    void onJoinMatch(assignment);
+  }, [assignment, onJoinMatch]);
 
   useEffect(() => {
     if (!assignedLobbyId || !assignedParticipantId || !sessionContext) {
@@ -143,21 +225,14 @@ export function JoinPublicLobby({
         }
 
         startTransition(() => {
-          setAssignment((currentAssignment) => {
-            if (
-              !currentAssignment ||
-              currentAssignment.lobbyId !== assignedLobbyId ||
-              currentAssignment.participantId !== assignedParticipantId ||
-              currentAssignment.stateSnapshot.stateVersion === latestStateSnapshot.stateVersion
-            ) {
-              return currentAssignment;
-            }
-
-            return {
-              ...currentAssignment,
-              stateSnapshot: latestStateSnapshot
-            };
-          });
+          setAssignment((currentAssignment) =>
+            reconcileRefreshedAssignment({
+              currentAssignment,
+              expectedLobbyId: lobbyId,
+              expectedParticipantId: participantId,
+              latestStateSnapshot
+            })
+          );
         });
       } catch {
         return;
@@ -332,9 +407,7 @@ export function JoinPublicLobby({
       stateKind === 'late_join_denied' ||
       (stateKind === 'error' && Boolean(errorResult?.retryable))
     );
-  const canJoinMatch = assignment
-    ? assignment.stateSnapshot.participants.length >= assignment.stateSnapshot.settings.maxPlayers
-    : false;
+  const countdownSecondsRemaining = assignment?.stateSnapshot.autoStartCountdownSecondsRemaining ?? null;
 
   return (
     <section className="join-public-lobby">
@@ -361,22 +434,28 @@ export function JoinPublicLobby({
             setPreferredLobbySize(
               selectedValue === 'default'
                 ? 'default'
-                : Number(selectedValue) as 2 | 3 | 4
+                : Number(selectedValue)
             );
           }}
           value={preferredLobbySize}
         >
           <option value="default">
-            Default (2 players)
+            Default (10 players)
           </option>
           <option value="2">
             2 players
           </option>
-          <option value="3">
-            3 players
-          </option>
           <option value="4">
             4 players
+          </option>
+          <option value="6">
+            6 players
+          </option>
+          <option value="8">
+            8 players
+          </option>
+          <option value="10">
+            10 players
           </option>
         </select>
 
@@ -400,18 +479,6 @@ export function JoinPublicLobby({
               type="button"
             >
               {isLeaving ? 'Leaving Lobby' : PUBLIC_LOBBY_FRONTEND_CONFIG.leaveButtonLabel}
-            </button>
-          ) : null}
-
-          {assignment && canJoinMatch ? (
-            <button
-              disabled={isJoining || isLeaving}
-              onClick={() => {
-                void onJoinMatch?.(assignment);
-              }}
-              type="button"
-            >
-              Join Active Match
             </button>
           ) : null}
 
@@ -492,6 +559,9 @@ export function JoinPublicLobby({
                 Participants: {assignment.stateSnapshot.participants.length}/
                 {assignment.stateSnapshot.settings.maxPlayers}
               </p>
+              {typeof countdownSecondsRemaining === 'number' ? (
+                <p>Auto-start in: {countdownSecondsRemaining}s</p>
+              ) : null}
               <ul>
                 {assignment.stateSnapshot.participants.map((participant) => (
                   <li key={participant.participantId}>
@@ -504,6 +574,17 @@ export function JoinPublicLobby({
               lobbyId={assignment.lobbyId}
               sessionContext={sessionContext}
             />
+            {prematchSessionContext &&
+            (
+              assignment.stateSnapshot.lobbyStatus === 'open' ||
+              assignment.stateSnapshot.lobbyStatus === 'filling'
+            ) ? (
+              <PrematchPowerupLoadoutPage
+                allowDuplicateSelections
+                matchId={assignment.lobbyId}
+                sessionContext={prematchSessionContext}
+              />
+            ) : null}
           </>
         ) : null}
       </div>

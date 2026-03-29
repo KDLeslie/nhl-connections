@@ -37,17 +37,23 @@ function normalizeParticipantId(participantId) {
  * Create the public-lobby state reader.
  * @param {{
  *   clock?: { now: () => Date },
+ *   joinAttemptService?: ReturnType<import('./joinAttemptService.js').createJoinAttemptService> | null,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>
  * }} options
  */
 export function createPublicLobbyStateService({
   clock = { now: () => new Date() },
+  joinAttemptService = null,
   lobbyRepository
 }) {
   return {
     getLobbyState({ lobbyId, participantId, player }) {
       const normalizedParticipantId = normalizeParticipantId(participantId);
-      const lobby = lobbyRepository.getLobby(lobbyId);
+      const synchronizedLobby =
+        joinAttemptService?.synchronizePublicLobbyLifecycle({
+          lobbyId
+        }) ?? null;
+      const lobby = synchronizedLobby ?? lobbyRepository.getLobby(lobbyId);
       const playerIdentity = stablePlayerIdentity(player);
 
       if (!lobby || lobby.visibility !== 'public') {

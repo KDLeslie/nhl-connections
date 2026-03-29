@@ -19,7 +19,8 @@ function stablePlayerId(player) {
  *   errorCatalog: ReturnType<import('./lobbyErrorCatalog.js').createLobbyErrorCatalog>,
  *   inviteCodeService: ReturnType<import('./inviteCodeService.js').createInviteCodeService>,
  *   lobbyConnectionService: ReturnType<import('./lobbyConnectionService.js').createLobbyConnectionService>,
- *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>
+ *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null
  * }} options
  */
 export function createPrivateLobbyJoinService({
@@ -27,7 +28,8 @@ export function createPrivateLobbyJoinService({
   errorCatalog,
   inviteCodeService,
   lobbyConnectionService,
-  lobbyRepository
+  lobbyRepository,
+  prematchPowerupLoadoutService = null
 }) {
   function normalizeInviteCode(inviteCode) {
     if (typeof inviteCode !== 'string') {
@@ -89,6 +91,11 @@ export function createPrivateLobbyJoinService({
       const playerId = stablePlayerId(player);
       const existingParticipant = findActiveParticipant(lobby, player);
       if (existingParticipant) {
+        prematchPowerupLoadoutService?.ensureSetupSession({
+          matchId: lobby.lobbyId,
+          participantId: existingParticipant.playerId,
+          participantRole: player.role
+        });
         return {
           lobby,
           participantId: existingParticipant.participantId
@@ -119,6 +126,11 @@ export function createPrivateLobbyJoinService({
         playerId: participant.playerId,
         playerLabel: participant.playerLabel,
         role: participant.role
+      });
+      prematchPowerupLoadoutService?.ensureSetupSession({
+        matchId: lobby.lobbyId,
+        participantId: participant.playerId,
+        participantRole: player.role
       });
 
       return {

@@ -41,6 +41,7 @@ test('public-lobby create returns an assignment payload and makes the lobby disc
     assert.equal(typeof createResponse.body.assignment.connectToken, 'string');
     assert.equal(createResponse.body.assignment.idempotencyWindowSeconds, 30);
     assert.equal(createResponse.body.assignment.stateSnapshot.participants.length, 1);
+    assert.equal(createResponse.body.assignment.stateSnapshot.settings.powerupSlotsPerPlayer, 3);
 
     const joinResponse = await postPublicLobbyJoin(
       harness.server.baseUrl,
@@ -64,6 +65,7 @@ test('public-lobby create returns an assignment payload and makes the lobby disc
       createResponse.body.assignment.lobbyId
     );
     assert.equal(joinResponse.body.assignment.stateSnapshot.participants.length, 2);
+    assert.equal(joinResponse.body.assignment.stateSnapshot.settings.powerupSlotsPerPlayer, 3);
   } finally {
     await harness.close();
   }

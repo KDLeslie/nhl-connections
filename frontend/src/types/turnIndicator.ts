@@ -24,5 +24,6 @@ export interface TurnIndicatorState {
   resyncState: TurnResyncState;
   serverTimestamp: string;
   statusMessage?: string | null;
+  turnDurationSeconds?: number;
   turnId: string;
 }

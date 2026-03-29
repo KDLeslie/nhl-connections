@@ -84,6 +84,18 @@ test('private-lobby start-match rejects non-host callers and unready lobbies', a
     const runtimeMatch = harness.context.validation.services.matchRuntimeService.getMatch(lobbyId);
     assert.equal(runtimeMatch?.matchId, lobbyId);
     assert.equal(runtimeMatch?.status, 'active');
+    assert.equal(runtimeMatch?.turnTimerSeconds, 45);
+    const activeTurnTimer =
+      harness.context.validation.services.turnTimerService.ensureTurnTimer({
+        matchId: lobbyId,
+        turnId: runtimeMatch?.turnId ?? 'turn-1'
+      });
+    assert.equal(activeTurnTimer.remainingMs, 45_000);
+    assert.deepEqual(runtimeMatch?.settingsSnapshot, {
+      maxPlayers: 4,
+      powerupSlotsPerPlayer: 2,
+      turnTimerSeconds: 45
+    });
   } finally {
     await harness.close();
   }

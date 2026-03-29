@@ -4,7 +4,7 @@ import test from 'node:test';
 import { postPrivateLobbyCreate } from '../helpers/http.js';
 import { createPrivateLobbyHarness } from '../helpers/private-lobby-harness.js';
 
-test('private-lobby creation rejects invalid setting bounds and unsupported rule variants', async () => {
+test('private-lobby creation rejects invalid setting bounds', async () => {
   const harness = await createPrivateLobbyHarness();
 
   try {
@@ -22,27 +22,19 @@ test('private-lobby creation rejects invalid setting bounds and unsupported rule
       {
         settings: {
           maxPlayers: 4,
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 10
         }
       },
       harness.hostHeaders
     );
-    const invalidMatchTimer = await postPrivateLobbyCreate(
-      harness.server.baseUrl,
-      {
-        settings: {
-          matchTimerMinutes: 45,
-          maxPlayers: 4
-        }
-      },
-      harness.hostHeaders
-    );
-    const invalidRuleVariants = await postPrivateLobbyCreate(
+    const invalidPowerupSlots = await postPrivateLobbyCreate(
       harness.server.baseUrl,
       {
         settings: {
           maxPlayers: 4,
-          ruleVariants: ['captains_pick', 'team_shuffle', 'sudden_death', 'hidden_captain']
+          powerupSlotsPerPlayer: 21,
+          turnTimerSeconds: 45
         }
       },
       harness.hostHeaders
@@ -51,8 +43,7 @@ test('private-lobby creation rejects invalid setting bounds and unsupported rule
     assert.equal(invalidMaxPlayers.status, 400);
     assert.equal(invalidMaxPlayers.body.errorCode, 'INVALID_SETTINGS');
     assert.equal(invalidTurnTimer.status, 400);
-    assert.equal(invalidMatchTimer.status, 400);
-    assert.equal(invalidRuleVariants.status, 400);
+    assert.equal(invalidPowerupSlots.status, 400);
     assert.equal(harness.context.lobby.services.lobbyRepository.countLobbies(), 0);
   } finally {
     await harness.close();

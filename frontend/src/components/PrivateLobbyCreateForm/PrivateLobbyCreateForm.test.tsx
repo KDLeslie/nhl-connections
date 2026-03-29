@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PrivateLobbyCreateForm } from './PrivateLobbyCreateForm';
 
 describe('PrivateLobbyCreateForm', () => {
-  it('submits the selected lobby settings and rule variants', async () => {
+  it('submits the selected lobby settings and powerup slot count', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
 
@@ -16,16 +16,13 @@ describe('PrivateLobbyCreateForm', () => {
     await user.type(screen.getByLabelText(/maximum players/i), '3');
     await user.clear(screen.getByLabelText(/turn timer/i));
     await user.type(screen.getByLabelText(/turn timer/i), '90');
-    await user.clear(screen.getByLabelText(/match timer/i));
-    await user.type(screen.getByLabelText(/match timer/i), '20');
-    await user.click(screen.getByLabelText(/captains pick/i));
-    await user.click(screen.getByLabelText(/team shuffle/i));
+    await user.clear(screen.getByLabelText(/powerup slots per player/i));
+    await user.type(screen.getByLabelText(/powerup slots per player/i), '6');
     await user.click(screen.getByRole('button', { name: /create private lobby/i }));
 
     expect(onSubmit).toHaveBeenCalledWith({
-      matchTimerMinutes: 20,
       maxPlayers: 3,
-      ruleVariants: ['captains_pick', 'team_shuffle'],
+      powerupSlotsPerPlayer: 6,
       turnTimerSeconds: 90
     });
   });
@@ -43,20 +40,17 @@ describe('PrivateLobbyCreateForm', () => {
     expect(screen.getByRole('button', { name: /creating lobby/i })).toBeDisabled();
   });
 
-  it('lets players toggle a selected rule variant back off', async () => {
+  it('submits default settings when unchanged', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
 
     render(<PrivateLobbyCreateForm onSubmit={onSubmit} />);
 
-    await user.click(screen.getByLabelText(/captains pick/i));
-    await user.click(screen.getByLabelText(/captains pick/i));
     await user.click(screen.getByRole('button', { name: /create private lobby/i }));
 
     expect(onSubmit).toHaveBeenCalledWith({
-      matchTimerMinutes: 15,
       maxPlayers: 4,
-      ruleVariants: [],
+      powerupSlotsPerPlayer: 2,
       turnTimerSeconds: 45
     });
   });

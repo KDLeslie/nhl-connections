@@ -70,9 +70,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: ['captains_pick'],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -111,9 +110,8 @@ describe('PrivateLobbyInvitePage', () => {
               }
             ],
             settings: {
-              matchTimerMinutes: 15,
               maxPlayers: 4,
-              ruleVariants: ['captains_pick'],
+              powerupSlotsPerPlayer: 2,
               turnTimerSeconds: 45
             },
             status: 'active',
@@ -142,13 +140,12 @@ describe('PrivateLobbyInvitePage', () => {
     expect(screen.getByText(/players in lobby: 2\/4/i)).toBeInTheDocument();
     expect(screen.getByText(/2 open slots remaining\./i)).toBeInTheDocument();
     expect(screen.getByText(/maximum players: 4/i)).toBeInTheDocument();
-    expect(screen.getByText(/captains_pick/i)).toBeInTheDocument();
+    expect(screen.getByText(/powerup slots per player: 2/i)).toBeInTheDocument();
     expect(screen.getByText('Guest-join')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /lobby chat/i })).toBeInTheDocument();
   });
 
-  it('calls the join-match callback from the joined invite lobby view', async () => {
-    const user = userEvent.setup();
+  it('auto-joins the match from the joined invite lobby view after host start', async () => {
     const onJoinMatch = vi.fn();
     const joinLobby = vi.fn().mockResolvedValue({
       kind: 'success',
@@ -175,9 +172,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: ['captains_pick'],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -201,9 +197,64 @@ describe('PrivateLobbyInvitePage', () => {
       expect(screen.getByText(/joined private lobby LOBBY123/i)).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /^join match$/i }));
+    await waitFor(() => {
+      expect(onJoinMatch).toHaveBeenCalledWith('INVITE123');
+    });
+  });
 
-    expect(onJoinMatch).toHaveBeenCalledWith('INVITE123');
+  it('renders the powerup loadout panel in the invite lobby while waiting for host start', async () => {
+    const joinLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: {
+        connectedAt: '2026-03-15T18:00:05.000Z',
+        hostParticipantId: 'participant-host',
+        lobbyId: 'LOBBY123',
+        matchStartedAt: null,
+        participantId: 'participant-guest',
+        participants: [
+          {
+            joinedAt: '2026-03-15T18:00:00.000Z',
+            participantId: 'participant-host',
+            playerLabel: 'Host',
+            removedAt: null,
+            role: 'host'
+          },
+          {
+            joinedAt: '2026-03-15T18:00:05.000Z',
+            participantId: 'participant-guest',
+            playerLabel: 'Guest-join',
+            removedAt: null,
+            role: 'invited'
+          }
+        ],
+        settings: {
+          maxPlayers: 4,
+          powerupSlotsPerPlayer: 2,
+          turnTimerSeconds: 45
+        },
+        status: 'active',
+        visibility: 'private'
+      }
+    });
+
+    render(
+      <PrivateLobbyInvitePage
+        inviteCode="INVITE123"
+        joinLobby={joinLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: /powerup loadout/i })).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText('Choose up to 2 powerups for this match. Duplicate picks are allowed.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /open powerup loadout/i })).toBeInTheDocument();
   });
 
   it('renders host controls for a host-owned invite session and closes the lobby', async () => {
@@ -226,9 +277,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -255,9 +305,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -363,9 +412,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -399,9 +447,8 @@ describe('PrivateLobbyInvitePage', () => {
             }
           ],
           settings: {
-            matchTimerMinutes: 15,
             maxPlayers: 4,
-            ruleVariants: [],
+            powerupSlotsPerPlayer: 2,
             turnTimerSeconds: 45
           },
           status: 'active',
@@ -484,9 +531,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -520,9 +566,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 20,
           maxPlayers: 4,
-          ruleVariants: ['late_rules'],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 60
         },
         status: 'expired',
@@ -583,9 +628,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -652,9 +696,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -719,9 +762,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -773,9 +815,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -850,9 +891,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -913,9 +953,8 @@ describe('PrivateLobbyInvitePage', () => {
             }
           ],
           settings: {
-            matchTimerMinutes: 15,
             maxPlayers: 4,
-            ruleVariants: [],
+            powerupSlotsPerPlayer: 2,
             turnTimerSeconds: 45
           },
           status: 'active',
@@ -959,9 +998,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',
@@ -1028,9 +1066,8 @@ describe('PrivateLobbyInvitePage', () => {
           }
         ],
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: [],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         },
         status: 'active',

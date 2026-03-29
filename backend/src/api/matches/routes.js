@@ -28,17 +28,22 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   postMatchActionController: ReturnType<import('./postMatchAction.js').createPostMatchActionController>,
  *   matchSubmissionAuthGuard: ReturnType<import('../middleware/matchSubmissionAuthGuard.js').createMatchSubmissionAuthGuard>,
  *   matchTurnStateController: ReturnType<import('../controllers/matchTurnStateController.js').createMatchTurnStateController>,
+ *   operationalSignalsController: ReturnType<import('../operationalSignalsController.js').createOperationalSignalsController>,
  *   spectatorAccessGuard: ReturnType<import('../../auth/spectatorAccess.js').createSpectatorAccessGuard>,
- *   spectatorChainEvidenceController: ReturnType<import('../spectatorChainEvidence.js').createSpectatorChainEvidenceController>,
- *   spectatorChainHttpController: ReturnType<import('../spectatorChainHttp.js').createSpectatorChainHttpController>,
- *   spectatorTurnStateController: ReturnType<import('../controllers/spectatorTurnStateController.js').createSpectatorTurnStateController>,
+  *   spectatorChainEvidenceController: ReturnType<import('../spectatorChainEvidence.js').createSpectatorChainEvidenceController>,
+  *   spectatorChainHttpController: ReturnType<import('../spectatorChainHttp.js').createSpectatorChainHttpController>,
+  *   spectatorTurnStateController: ReturnType<import('../controllers/spectatorTurnStateController.js').createSpectatorTurnStateController>,
+ *   submissionCancelController: ReturnType<import('../submissionCancelController.js').createSubmissionCancelController>,
+ *   submissionRetryController: ReturnType<import('../submissionRetryController.js').createSubmissionRetryController>,
  *   timeoutAuthz: ReturnType<import('../../middleware/timeoutAuthz.js').createTimeoutAuthz>,
- *   timeoutRealtimeService: ReturnType<import('../../services/timeout/timeoutRealtimeService.js').createTimeoutRealtimeService>,
- *   timeoutResolutionService: ReturnType<import('../../services/timeout/timeoutResolutionService.js').createTimeoutResolutionService>,
- *   timerResyncService: ReturnType<import('../../services/timer/timerResyncService.js').createTimerResyncService>,
- *   turnGuessesController: ReturnType<import('../controllers/turnGuessesController.js').createTurnGuessesController>,
- *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
- *   turnSubmissionController: ReturnType<import('../controllers/turnSubmissionController.js').createTurnSubmissionController>
+  *   timeoutRealtimeService: ReturnType<import('../../services/timeout/timeoutRealtimeService.js').createTimeoutRealtimeService>,
+  *   timeoutResolutionService: ReturnType<import('../../services/timeout/timeoutResolutionService.js').createTimeoutResolutionService>,
+  *   timerResyncService: ReturnType<import('../../services/timer/timerResyncService.js').createTimerResyncService>,
+  *   turnGuessesController: ReturnType<import('../controllers/turnGuessesController.js').createTurnGuessesController>,
+  *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
+ *   turnSubmissionController: ReturnType<import('../controllers/turnSubmissionController.js').createTurnSubmissionController>,
+ *   uc44SignalAccessGuard: ReturnType<import('../middleware/uc44SignalAccessGuard.js').createUc44SignalAccessGuard>,
+ *   uc44SubmissionAuthGuard: ReturnType<import('../middleware/uc44SubmissionAuthGuard.js').createUc44SubmissionAuthGuard>
  * }} options
  */
 export function createMatchRouter({
@@ -62,17 +67,22 @@ export function createMatchRouter({
   postMatchActionController,
   matchSubmissionAuthGuard,
   matchTurnStateController,
+  operationalSignalsController,
   spectatorAccessGuard,
   spectatorChainEvidenceController,
   spectatorChainHttpController,
   spectatorTurnStateController,
+  submissionCancelController,
+  submissionRetryController,
   timeoutAuthz,
   timeoutRealtimeService,
   timeoutResolutionService,
   timerResyncService,
   turnGuessesController,
   turnDisambiguateController,
-  turnSubmissionController
+  turnSubmissionController,
+  uc44SignalAccessGuard,
+  uc44SubmissionAuthGuard
 }) {
   const router = express.Router();
 
@@ -83,9 +93,14 @@ export function createMatchRouter({
   router.use(createTurnRoutes({
     requireSession,
     matchSubmissionAuthGuard,
+    operationalSignalsController,
+    submissionCancelController,
+    submissionRetryController,
     turnGuessesController,
     turnDisambiguateController,
-    turnSubmissionController
+    turnSubmissionController,
+    uc44SignalAccessGuard,
+    uc44SubmissionAuthGuard
   }));
   router.use(createMatchParticipantRatingsRoutes({
     matchParticipantRatingsController

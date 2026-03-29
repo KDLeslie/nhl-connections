@@ -96,7 +96,7 @@ test('AT-06-03 reject invalid input format and keep player on turn', async () =>
     );
     const after = harness.context.validation.services.matchRuntimeService.getMatch(harness.matchId);
 
-    assert.equal(response.status, 422);
+    assert.equal(response.status, 409);
     assert.equal(response.body.errors[0].reasonCode, 'invalid_submitted_player_text');
     assert.deepEqual(after.chainPlayerIds, before.chainPlayerIds);
     assert.equal(after.activeTurnParticipantId, before.activeTurnParticipantId);

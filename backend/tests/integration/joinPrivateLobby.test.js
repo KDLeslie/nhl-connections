@@ -35,9 +35,8 @@ test('private join accepts a valid lobby code and returns synchronized placement
     app,
     {
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 4,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     },

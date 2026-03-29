@@ -7,15 +7,18 @@ import { InviteFriends } from '../components/InviteFriends/InviteFriends';
 import { LobbyChatPanel } from '../components/lobby-chat/LobbyChatPanel/LobbyChatPanel';
 import { PrivateLobbyCreateForm } from '../components/PrivateLobbyCreateForm/PrivateLobbyCreateForm';
 import { PrivateLobbyInvitePanel } from '../components/PrivateLobbyInvitePanel/PrivateLobbyInvitePanel';
+import { PrivateLobbyPowerupLoadoutPanel } from '../components/PrivateLobbyPowerupLoadoutPanel/PrivateLobbyPowerupLoadoutPanel';
 import { PrivateLobbyParticipants } from '../components/PrivateLobbyParticipants/PrivateLobbyParticipants';
 import { PrivateLobbyStatusBanner } from '../components/PrivateLobbyStatusBanner/PrivateLobbyStatusBanner';
 import {
   closePrivateLobby as closePrivateLobbyRequest,
   connectPrivateLobby as connectPrivateLobbyRequest,
   createPrivateLobby as createPrivateLobbyRequest,
+  getPrivateLobbyPowerupLoadout as getPrivateLobbyPowerupLoadoutRequest,
   getPrivateLobbyState as getPrivateLobbyStateRequest,
   regeneratePrivateLobbyInvite as regeneratePrivateLobbyInviteRequest,
   removePrivateLobbyParticipant as removePrivateLobbyParticipantRequest,
+  savePrivateLobbyPowerupLoadout as savePrivateLobbyPowerupLoadoutRequest,
   startPrivateLobbyMatch as startPrivateLobbyMatchRequest
 } from '../services/privateLobbyService';
 import type { LobbyInviteStatus, InviteableLobbyFriend } from '../types/lobby';
@@ -26,7 +29,9 @@ import type {
   LobbyClientEvent,
   PrivateLobbyBannerKind,
   PrivateLobbyConnectPayload,
+  PrivateLobbyLoadoutState,
   PrivateLobbyParticipant,
+  PrivateLobbyPowerupId,
   PrivateLobbySettings,
   PrivateLobbySummary
 } from '../types/lobby';
@@ -46,12 +51,11 @@ async function sendInvitesFallback() {
 }
 
 export interface PrivateLobbyPageProps {
-  autoCreateOnLoad?: boolean;
   closeLobby?: typeof closePrivateLobbyRequest;
   connectLobby?: typeof connectPrivateLobbyRequest;
   loadInviteFriends?: typeof getLobbyInviteFriends;
+  loadPowerupLoadout?: typeof getPrivateLobbyPowerupLoadoutRequest;
   loadLobbyState?: typeof getPrivateLobbyStateRequest;
-  isJoiningMatch?: boolean;
   joinMatchMessage?: string | null;
   createIdempotencyKey?: () => string;
   createLobby?: typeof createPrivateLobbyRequest;
@@ -59,6 +63,7 @@ export interface PrivateLobbyPageProps {
   onJoinMatch?: (inviteCode: string) => void | Promise<void>;
   regenerateInvite?: typeof regeneratePrivateLobbyInviteRequest;
   removeParticipant?: typeof removePrivateLobbyParticipantRequest;
+  savePowerupLoadout?: typeof savePrivateLobbyPowerupLoadoutRequest;
   sendInvites?: typeof createLobbyInvites;
   sessionContext?: ProfileSessionContext | null;
   startMatch?: typeof startPrivateLobbyMatchRequest;
@@ -71,13 +76,6 @@ interface PrivateLobbyBannerState {
   message: string;
   retryAfterSeconds?: number;
 }
-
-const autoCreateDefaultSettings: PrivateLobbySettings = Object.freeze({
-  matchTimerMinutes: 15,
-  maxPlayers: 4,
-  ruleVariants: [],
-  turnTimerSeconds: 45
-});
 
 function isRegisteredSession(
   sessionContext: ProfileSessionContext | null | undefined
@@ -98,33 +96,14 @@ function mergeConnectedLobby(
   };
 }
 
-function areRuleVariantsEquivalent(left: string[], right: string[]) {
-  if (left === right) {
-    return true;
-  }
-
-  if (left.length !== right.length) {
-    return false;
-  }
-
-  for (let index = 0; index < left.length; index += 1) {
-    if (left[index] !== right[index]) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
 function areSettingsEquivalent(
   left: Required<PrivateLobbySettings>,
   right: Required<PrivateLobbySettings>
 ) {
   return (
     left.maxPlayers === right.maxPlayers &&
-    left.turnTimerSeconds === right.turnTimerSeconds &&
-    left.matchTimerMinutes === right.matchTimerMinutes &&
-    areRuleVariantsEquivalent(left.ruleVariants, right.ruleVariants)
+    left.powerupSlotsPerPlayer === right.powerupSlotsPerPlayer &&
+    left.turnTimerSeconds === right.turnTimerSeconds
   );
 }
 
@@ -226,12 +205,11 @@ function describeOpenSlots({
  * Render the private-lobby host flow for registered players.
  */
 export function PrivateLobbyPage({
-  autoCreateOnLoad = false,
   closeLobby = closePrivateLobbyRequest,
   connectLobby = connectPrivateLobbyRequest,
   loadInviteFriends = loadInviteFriendsFallback,
+  loadPowerupLoadout = getPrivateLobbyPowerupLoadoutRequest,
   loadLobbyState = getPrivateLobbyStateRequest,
-  isJoiningMatch = false,
   joinMatchMessage = null,
   createIdempotencyKey = () => `private-lobby-${Date.now()}`,
   createLobby = createPrivateLobbyRequest,
@@ -239,6 +217,7 @@ export function PrivateLobbyPage({
   onJoinMatch,
   regenerateInvite = regeneratePrivateLobbyInviteRequest,
   removeParticipant = removePrivateLobbyParticipantRequest,
+  savePowerupLoadout = savePrivateLobbyPowerupLoadoutRequest,
   sendInvites = sendInvitesFallback,
   sessionContext = null,
   startMatch = startPrivateLobbyMatchRequest,
@@ -257,13 +236,17 @@ export function PrivateLobbyPage({
   const [isClosing, setIsClosing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [isLoadingInviteFriends, setIsLoadingInviteFriends] = useState(false);
+  const [isLoadingPowerupLoadout, setIsLoadingPowerupLoadout] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [isSavingPowerupLoadout, setIsSavingPowerupLoadout] = useState(false);
   const [isSendingInvites, setIsSendingInvites] = useState(false);
   const [isStartingMatch, setIsStartingMatch] = useState(false);
   const [lobby, setLobby] = useState<PrivateLobbySummary | null>(null);
+  const [powerupLoadout, setPowerupLoadout] = useState<PrivateLobbyLoadoutState | null>(null);
+  const [powerupLoadoutErrorMessage, setPowerupLoadoutErrorMessage] = useState<string | null>(null);
   const [removingParticipantId, setRemovingParticipantId] = useState<string | null>(null);
   const registeredSessionId = isRegisteredSession(sessionContext) ? sessionContext.sessionId : null;
-  const autoCreateTriggeredRef = useRef(false);
+  const autoJoinStartedMatchKeyRef = useRef<string | null>(null);
   const activeEventClient = useState(() => eventClient ?? createLobbyEventsClient())[0];
   const latestRegisteredSessionIdRef = useRef<string | null>(registeredSessionId);
   const activeParticipantCount = lobby ? countActiveParticipants(lobby.participants) : 0;
@@ -327,8 +310,31 @@ export function PrivateLobbyPage({
   }, [registeredSessionId]);
 
   useEffect(() => {
-    autoCreateTriggeredRef.current = false;
-  }, [autoCreateOnLoad, registeredSessionId]);
+    setPowerupLoadout(null);
+    setPowerupLoadoutErrorMessage(null);
+  }, [lobby?.lobbyId]);
+
+  useEffect(() => {
+    if (!lobby || !lobby.matchStartedAt || !onJoinMatch) {
+      return;
+    }
+
+    const autoJoinMatchKey = `${lobby.lobbyId}:${lobby.matchStartedAt}`;
+    if (autoJoinStartedMatchKeyRef.current === autoJoinMatchKey) {
+      return;
+    }
+
+    autoJoinStartedMatchKeyRef.current = autoJoinMatchKey;
+    void onJoinMatch(lobby.inviteCode);
+  }, [lobby, onJoinMatch]);
+
+  useEffect(() => {
+    if (lobby?.matchStartedAt) {
+      return;
+    }
+
+    autoJoinStartedMatchKeyRef.current = null;
+  }, [lobby?.lobbyId, lobby?.matchStartedAt]);
 
   useEffect(() => {
     if (!lobby || !isRegisteredSession(sessionContext)) {
@@ -415,6 +421,8 @@ export function PrivateLobbyPage({
     });
     setFormErrorMessage(null);
     setInviteFriendErrorMessage(null);
+    setPowerupLoadout(null);
+    setPowerupLoadoutErrorMessage(null);
     setInviteFriends([]);
     setInviteStatuses([]);
     setLobby(null);
@@ -565,19 +573,6 @@ export function PrivateLobbyPage({
       setIsCreating(false);
     }
   }
-
-  useEffect(() => {
-    if (!autoCreateOnLoad || autoCreateTriggeredRef.current) {
-      return;
-    }
-
-    if (!isRegisteredSession(sessionContext) || lobby || isCreating) {
-      return;
-    }
-
-    autoCreateTriggeredRef.current = true;
-    void handleCreateLobby(autoCreateDefaultSettings);
-  }, [autoCreateOnLoad, isCreating, lobby, sessionContext]); // eslint-disable-line react-hooks/exhaustive-deps -- auto-create is guarded by a ref and should only run once per redirect/session.
 
   async function handleRetryConnection() {
     /* c8 ignore start */
@@ -793,7 +788,7 @@ export function PrivateLobbyPage({
         });
         setBanner({
           kind: 'connected',
-          message: 'Match started. Players can now join the active match.'
+          message: 'Match started. Sending everyone in the lobby into gameplay.'
         });
       });
     } finally {
@@ -848,6 +843,69 @@ export function PrivateLobbyPage({
     }
   }
 
+  async function handleLoadPowerupLoadout() {
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+    const requestedSessionId = sessionContext.sessionId;
+    setIsLoadingPowerupLoadout(true);
+    setPowerupLoadoutErrorMessage(null);
+    try {
+      const result = await loadPowerupLoadout({
+        lobbyId: lobby.lobbyId,
+        sessionContext
+      });
+      if (!isLatestRegisteredSession(requestedSessionId)) {
+        return;
+      }
+
+      startTransition(() => {
+        if (result.kind === 'error') {
+          setPowerupLoadoutErrorMessage(result.message);
+          return;
+        }
+
+        setPowerupLoadout(result.loadout);
+      });
+    } finally {
+      if (isLatestRegisteredSession(requestedSessionId)) {
+        setIsLoadingPowerupLoadout(false);
+      }
+    }
+  }
+
+  async function handleSavePowerupLoadout(selectedPowerupIds: PrivateLobbyPowerupId[]) {
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+    const requestedSessionId = sessionContext.sessionId;
+    setIsSavingPowerupLoadout(true);
+    setPowerupLoadoutErrorMessage(null);
+    try {
+      const result = await savePowerupLoadout({
+        lobbyId: lobby.lobbyId,
+        selectedPowerupIds,
+        sessionContext
+      });
+      if (!isLatestRegisteredSession(requestedSessionId)) {
+        return;
+      }
+
+      startTransition(() => {
+        if (result.kind === 'error') {
+          setPowerupLoadoutErrorMessage(result.message);
+          return;
+        }
+
+        setPowerupLoadout(result.loadout);
+      });
+    } finally {
+      if (isLatestRegisteredSession(requestedSessionId)) {
+        setIsSavingPowerupLoadout(false);
+      }
+    }
+  }
+
   if (!isRegisteredSession(sessionContext)) {
     return (
       <section className="private-lobby-page">
@@ -869,11 +927,21 @@ export function PrivateLobbyPage({
             message={banner.message}
             retryAfterSeconds={banner.retryAfterSeconds}
           />
-          <PrivateLobbyCreateForm
-            errorMessage={formErrorMessage}
-            isSubmitting={isCreating}
-            onSubmit={handleCreateLobby}
-          />
+          {!lobby ? (
+            <PrivateLobbyCreateForm
+              errorMessage={formErrorMessage}
+              isSubmitting={isCreating}
+              onSubmit={handleCreateLobby}
+            />
+          ) : (
+            <section className="private-lobby-card">
+              <h2>Lobby Options Locked</h2>
+              <p>
+                This lobby is already created, so options stay locked until the current match flow
+                is fully completed.
+              </p>
+            </section>
+          )}
           {banner.kind === 'recoverable_error' && lobby ? (
             <button
               onClick={() => {
@@ -942,15 +1010,6 @@ export function PrivateLobbyPage({
               </p>
               <div className="private-lobby-main-stage__actions">
                 <button
-                  disabled={isJoiningMatch}
-                  onClick={() => {
-                    void onJoinMatch?.(lobby.inviteCode);
-                  }}
-                  type="button"
-                >
-                  {isJoiningMatch ? 'Joining Match' : 'Join Match'}
-                </button>
-                <button
                   disabled={isClosing}
                   onClick={() => {
                     void handleStopHosting();
@@ -963,7 +1022,7 @@ export function PrivateLobbyPage({
               {joinMatchMessage ? (
                 <p role="status">{joinMatchMessage}</p>
               ) : (
-                <p role="status">Join now to bring gameplay to the main screen.</p>
+                <p role="status">Match start was sent to every player in the lobby.</p>
               )}
             </section>
 
@@ -1020,17 +1079,8 @@ export function PrivateLobbyPage({
             >
               {isStartingMatch ? 'Starting Match' : 'Start Match'}
             </button>
-            <button
-              disabled={isJoiningMatch || !lobby.matchStartedAt}
-              onClick={() => {
-                void onJoinMatch?.(lobby.inviteCode);
-              }}
-              type="button"
-            >
-              {isJoiningMatch ? 'Joining Match' : 'Join Match'}
-            </button>
             {joinMatchMessage ? <p role="status">{joinMatchMessage}</p> : null}
-            <p role="status">Start the match first to enable active gameplay join.</p>
+            <p role="status">Players stay in this lobby until you start the match.</p>
             <button
               disabled={isClosing}
               onClick={() => {
@@ -1048,6 +1098,15 @@ export function PrivateLobbyPage({
               </p>
               <p>{openSlotSummary}</p>
             </section>
+            <PrivateLobbyPowerupLoadoutPanel
+              errorMessage={powerupLoadoutErrorMessage}
+              initialSelectionLimit={lobby.settings.powerupSlotsPerPlayer ?? 2}
+              isLoading={isLoadingPowerupLoadout}
+              isSaving={isSavingPowerupLoadout}
+              loadoutState={powerupLoadout}
+              onRefresh={handleLoadPowerupLoadout}
+              onSave={handleSavePowerupLoadout}
+            />
             <PrivateLobbyInvitePanel
               errorMessage={inviteErrorMessage}
               helperMessage={inviteAccessHelperMessage}

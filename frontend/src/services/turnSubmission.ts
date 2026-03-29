@@ -47,31 +47,69 @@ export interface AmbiguousTurnSubmissionResult {
 
 export interface RejectedTurnSubmissionResult {
   errors: Array<{
+    blockedPlayerName?: string;
+    blockingOpponentDisplayName?: string;
+    canonicalPlayerId?: string | null;
     message: string;
     nextStep?: string;
+    nextStepClass?: string;
     priorChainEntryId?: string;
     priorOrderIndex?: number;
+    reasonCategory?: string;
     reasonCode: string;
   }>;
+  dismissalTimerRestarted?: boolean;
   expectedTurnId?: string;
   kind: 'rejected';
+  messageAutoDismissSeconds?: number;
+  messageGroupId?: string;
+  replacedPriorMessageGroup?: boolean;
+  replacedPriorMessageGroupId?: string | null;
   stateChanged: false;
   submissionId: string;
+  timerBehavior?: 'running_unchanged';
   turnAdvanced: false;
   validationStatus: 'rejected' | 'rejected_no_evidence';
 }
 
 export interface UnavailableTurnSubmissionResult {
+  dismissalTimerRestarted?: boolean;
   kind: 'validation_unavailable';
+  message?: string;
+  messageAutoDismissSeconds?: number;
+  messageGroupId?: string;
+  reasonCode?: string;
+  replacedPriorMessageGroup?: boolean;
+  replacedPriorMessageGroupId?: string | null;
   retryContext: {
+    autoRetryDeadlineAt?: string;
+    autoRetryStartedAt?: string;
+    autoRetryWindowSeconds?: number;
+    boundaryInclusiveMs?: number;
+    guidanceMessage?: string;
+    manualRetryRequired?: boolean;
+    manualRetryStartsWhenElapsedMsGt?: number;
     reasonCode: string;
     retryMode: 'auto_retry_then_manual' | 'manual_retry_allowed';
+    retryWindowRemainingMs?: number | null;
+    retryWindowRemainingSeconds?: number | null;
     stateExpectation: 'match_progress_unchanged';
   };
   stateChanged: false;
   submissionId: string;
+  timerBehavior?: 'running_unchanged';
   turnAdvanced: false;
   validationStatus: 'validation_unavailable';
+}
+
+export interface SubmissionRetryStatusResult {
+  boundaryInclusiveMs: number;
+  manualRetryRequired: boolean;
+  manualRetryStartsWhenElapsedMsGt: number;
+  retryWindowRemainingMs: number | null;
+  retryWindowRemainingSeconds: number | null;
+  submissionId: string;
+  validationStatus: 'ready_for_manual_retry' | 'recovered' | 'retrying' | 'validation_unavailable';
 }
 
 export interface RateLimitedTurnSubmissionResult {
@@ -126,6 +164,12 @@ function mapRejectedResponse(data: Record<string, unknown>): RejectedTurnSubmiss
       nextError.nextStep = normalizedError.nextStep;
     }
     if (
+      typeof normalizedError.nextStepClass === 'string' &&
+      normalizedError.nextStepClass.trim().length > 0
+    ) {
+      nextError.nextStepClass = normalizedError.nextStepClass;
+    }
+    if (
       typeof normalizedError.priorChainEntryId === 'string' &&
       normalizedError.priorChainEntryId.trim().length > 0
     ) {
@@ -133,6 +177,30 @@ function mapRejectedResponse(data: Record<string, unknown>): RejectedTurnSubmiss
     }
     if (typeof normalizedError.priorOrderIndex === 'number') {
       nextError.priorOrderIndex = normalizedError.priorOrderIndex;
+    }
+    if (
+      typeof normalizedError.reasonCategory === 'string' &&
+      normalizedError.reasonCategory.trim().length > 0
+    ) {
+      nextError.reasonCategory = normalizedError.reasonCategory;
+    }
+    if (
+      typeof normalizedError.blockedPlayerName === 'string' &&
+      normalizedError.blockedPlayerName.trim().length > 0
+    ) {
+      nextError.blockedPlayerName = normalizedError.blockedPlayerName;
+    }
+    if (
+      typeof normalizedError.blockingOpponentDisplayName === 'string' &&
+      normalizedError.blockingOpponentDisplayName.trim().length > 0
+    ) {
+      nextError.blockingOpponentDisplayName = normalizedError.blockingOpponentDisplayName;
+    }
+    if (
+      typeof normalizedError.canonicalPlayerId === 'string' ||
+      normalizedError.canonicalPlayerId === null
+    ) {
+      nextError.canonicalPlayerId = normalizedError.canonicalPlayerId as string | null;
     }
 
     normalizedErrors.push(nextError);
@@ -155,11 +223,26 @@ function mapRejectedResponse(data: Record<string, unknown>): RejectedTurnSubmiss
         ? data.expectedTurnId
         : undefined,
     kind: 'rejected',
+    dismissalTimerRestarted: data.dismissalTimerRestarted === true,
+    messageAutoDismissSeconds:
+      typeof data.messageAutoDismissSeconds === 'number' ? data.messageAutoDismissSeconds : undefined,
+    messageGroupId:
+      typeof data.messageGroupId === 'string' && data.messageGroupId.trim().length > 0
+        ? data.messageGroupId
+        : undefined,
+    replacedPriorMessageGroup: data.replacedPriorMessageGroup === true,
+    replacedPriorMessageGroupId:
+      typeof data.replacedPriorMessageGroupId === 'string'
+        ? data.replacedPriorMessageGroupId
+        : data.replacedPriorMessageGroupId === null
+          ? null
+          : undefined,
     stateChanged: false,
     submissionId:
       typeof data.submissionId === 'string' && data.submissionId.trim().length > 0
         ? data.submissionId
         : 'submission-unavailable',
+    timerBehavior: data.timerBehavior === 'running_unchanged' ? 'running_unchanged' : undefined,
     turnAdvanced: false,
     validationStatus:
       data.validationStatus === 'rejected_no_evidence' ? 'rejected_no_evidence' : 'rejected'
@@ -207,9 +290,15 @@ function mapTurnSubmissionResponse(
   }
 
   if (status === 503) {
+    const unavailable = data as UnavailableTurnSubmissionResult;
     return {
-      ...(data as UnavailableTurnSubmissionResult),
+      ...unavailable,
+      dismissalTimerRestarted: unavailable.dismissalTimerRestarted === true,
       kind: 'validation_unavailable',
+      messageGroupId:
+        typeof unavailable.messageGroupId === 'string' && unavailable.messageGroupId.trim().length > 0
+          ? unavailable.messageGroupId
+          : undefined,
       validationStatus: 'validation_unavailable'
     };
   }

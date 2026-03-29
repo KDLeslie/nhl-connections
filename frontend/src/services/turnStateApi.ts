@@ -75,6 +75,7 @@ export function toTurnIndicatorState(snapshot: TurnStateSnapshot): TurnIndicator
     resyncState: snapshot.resyncState,
     serverTimestamp: snapshot.serverTimestamp,
     statusMessage: snapshot.statusMessage ?? null,
+    turnDurationSeconds: snapshot.turnDurationSeconds,
     turnId: snapshot.turnId
   };
 }

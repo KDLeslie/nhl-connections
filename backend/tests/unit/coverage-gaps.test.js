@@ -955,6 +955,29 @@ test('createApp applies positive direct-message environment overrides', () => {
   }
 });
 
+test('createApp honors explicit dataset snapshot persistence override from environment', () => {
+  const envKey = 'DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE';
+  const originalValue = process.env[envKey];
+  process.env[envKey] = 'true';
+
+  try {
+    const app = createApp({
+      databasePath: ':memory:'
+    });
+    assert.equal(
+      app.locals.datasetRefreshContext.config.persistRelationshipSnapshotsInSqlite,
+      true
+    );
+    app.locals.registrationContext.db.close();
+  } finally {
+    if (originalValue === undefined) {
+      delete process.env[envKey];
+    } else {
+      process.env[envKey] = originalValue;
+    }
+  }
+});
+
 test('createApp inline authoritative validator rejects gameplay and canonical failures', () => {
   const app = createApp({
     databasePath: ':memory:'
@@ -1008,6 +1031,47 @@ test('createApp inline authoritative validator rejects gameplay and canonical fa
     });
     assert.equal(canonicalRejected.validationStatus, 'rejected_invalid');
     assert.equal(canonicalRejected.reasonCode, 'canonical_relationship_invalid');
+  } finally {
+    app.locals.registrationContext.db.close();
+  }
+});
+
+test('createApp turn-duration resolver falls back when runtime match data is missing or invalid', () => {
+  const app = createApp({
+    databasePath: ':memory:'
+  });
+
+  try {
+    const matchRuntimeService = app.locals.validationContext.services.matchRuntimeService;
+    const turnTimerService = app.locals.validationContext.services.turnTimerService;
+    const originalGetMatch = matchRuntimeService.getMatch;
+    const startedAt = '2026-03-24T12:00:00.000Z';
+
+    matchRuntimeService.getMatch = () => null;
+    const noMatchTimer = turnTimerService.setTurnTimer({
+      matchId: 'match-missing-runtime',
+      startedAt,
+      turnId: 'turn-1'
+    });
+    assert.equal(
+      Date.parse(noMatchTimer.expiresAt) - Date.parse(noMatchTimer.startedAt),
+      30_000
+    );
+
+    matchRuntimeService.getMatch = () => ({
+      turnTimerSeconds: 0
+    });
+    const invalidDurationTimer = turnTimerService.setTurnTimer({
+      matchId: 'match-invalid-runtime',
+      startedAt,
+      turnId: 'turn-2'
+    });
+    assert.equal(
+      Date.parse(invalidDurationTimer.expiresAt) - Date.parse(invalidDurationTimer.startedAt),
+      30_000
+    );
+
+    matchRuntimeService.getMatch = originalGetMatch;
   } finally {
     app.locals.registrationContext.db.close();
   }

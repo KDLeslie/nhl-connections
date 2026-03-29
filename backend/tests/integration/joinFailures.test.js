@@ -54,9 +54,8 @@ test('join flow rejects invalid private codes, full lobbies, timeout, and late j
     app,
     {
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 2,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     },
@@ -140,7 +139,6 @@ test('join flow returns connection_failed when realtime setup fails and preserve
         region: 'ca-central',
         settings: {
           maxPlayers: 4,
-          ruleVariants: [],
           timerRules: 'standard'
         }
       }
@@ -193,9 +191,8 @@ test('join flow rejects duplicate client session ids when payloads conflict', as
     app,
     {
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 4,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     },

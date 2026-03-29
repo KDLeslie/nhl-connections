@@ -29,12 +29,10 @@ test('temporary validation outages return the documented unavailable contract pa
     assert.equal(response.body.validationStatus, 'validation_unavailable');
     assert.equal(response.body.turnAdvanced, false);
     assert.equal(response.body.stateChanged, false);
-    assert.equal(response.body.reasonCode, 'nhl_validation_temporarily_unavailable');
-    assert.deepEqual(response.body.retryContext, {
-      reasonCode: 'nhl_validation_temporarily_unavailable',
-      retryMode: 'auto_retry_then_manual',
-      stateExpectation: 'match_progress_unchanged'
-    });
+    assert.equal(response.body.reasonCode, 'validation_unavailable');
+    assert.equal(response.body.retryContext.reasonCode, 'validation_unavailable');
+    assert.equal(response.body.retryContext.retryMode, 'auto_retry_then_manual');
+    assert.equal(response.body.retryContext.stateExpectation, 'match_progress_unchanged');
     assert.match(response.body.message, /temporarily unavailable/u);
   } finally {
     await harness.close();

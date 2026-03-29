@@ -1,6 +1,7 @@
 /* Purpose: Create joinable UC-18 public lobbies when players choose to host one directly. */
 import { randomUUID } from 'node:crypto';
 import { PUBLIC_LOBBY_CONFIG } from '../config/publicLobbyConfig.js';
+import { PRIVATE_LOBBY_POWERUP_OPTIONS } from '../config/lobby.js';
 import {
   buildPublicLobbyPreferencesFingerprint,
   createLobbyAssignment,
@@ -30,12 +31,27 @@ function stablePlayerIdentity(player) {
     : `account:${player.accountId}`;
 }
 
+function toPrematchParticipantRole(player) {
+  return player.role === 'guest_user' ? 'guest_user' : 'registered_user';
+}
+
+const PUBLIC_LOBBY_PREMATCH_POWERUP_OPTION_BLUEPRINTS = Object.freeze(
+  PRIVATE_LOBBY_POWERUP_OPTIONS.map((option) =>
+    Object.freeze({
+      description: option.description,
+      displayName: option.displayName,
+      powerupId: option.powerupId
+    })
+  )
+);
+
 /**
  * Create the public-lobby direct-create service.
  * @param {{
  *   clock?: { now: () => Date },
  *   lobbyIdService: ReturnType<import('./lobbyIdService.js').createLobbyIdService>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null,
  *   publicLobbyEventsPublisher: ReturnType<import('./realtime/publicLobbyEvents.js').createPublicLobbyEventsPublisher>
  * }} options
  */
@@ -43,6 +59,7 @@ export function createPublicLobbyCreateService({
   clock = { now: () => new Date() },
   lobbyIdService,
   lobbyRepository,
+  prematchPowerupLoadoutService = null,
   publicLobbyEventsPublisher
 }) {
   const createAttemptsByIdempotencyKey = new Map();
@@ -159,6 +176,15 @@ export function createPublicLobbyCreateService({
           message: 'Unable to create a public lobby right now.'
         });
       }
+
+      prematchPowerupLoadoutService?.ensureSetupSession({
+        matchId: lobbyId,
+        matchMode: 'public_lobby_standard',
+        participantId: participant.playerId,
+        participantRole: toPrematchParticipantRole(player),
+        powerupOptionBlueprints: PUBLIC_LOBBY_PREMATCH_POWERUP_OPTION_BLUEPRINTS,
+        selectionLimit: Number(createdLobby.settings?.powerupSlotsPerPlayer) || 3
+      });
 
       const assignment = createLobbyAssignment({
         assignmentId: randomUUID(),

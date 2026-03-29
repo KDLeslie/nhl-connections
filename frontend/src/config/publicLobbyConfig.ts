@@ -4,7 +4,7 @@ import type { PublicLobbyMatchmakingPreferences, PublicLobbyNoLobbyOption } from
 export const defaultPublicLobbyPreferences: PublicLobbyMatchmakingPreferences = {
   region: 'ca-central',
   settings: {
-    maxPlayers: 2,
+    maxPlayers: 10,
     ruleVariants: ['captains_pick'],
     timerRules: 'standard'
   }

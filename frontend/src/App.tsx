@@ -11,6 +11,7 @@ import { RankedQueuePage } from './pages/RankedQueuePage';
 import { CompetitiveLeaderboardPage } from './pages/CompetitiveLeaderboardPage';
 import { MatchPage } from './pages/MatchPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { PrematchPowerupLoadoutPage } from './pages/PrematchPowerupLoadoutPage';
 import { PrivateLobbyInvitePage } from './pages/PrivateLobbyInvitePage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
@@ -328,7 +329,7 @@ export function App() {
   const [privateCodeInput, setPrivateCodeInput] = useState('');
   const [isJoiningPrivateMatch, setIsJoiningPrivateMatch] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [activePrivateInviteCode, setActivePrivateInviteCode] = useState<string | null>(null);
+  const [lastPrivateInviteCode, setLastPrivateInviteCode] = useState<string | null>(null);
   const [activePublicMatch, setActivePublicMatch] = useState<{
     matchId: string;
     participantId: string;
@@ -473,8 +474,8 @@ export function App() {
       currentSessionContext?.playerType === 'registered_user' ? null : currentSessionContext
     );
     setRegisteredGreetingName(null);
+    setLastPrivateInviteCode(null);
     setActivePublicMatch(null);
-    setActivePrivateInviteCode(null);
     setPrivateMatchJoinResult(null);
   }
 
@@ -482,8 +483,8 @@ export function App() {
     setProfileSessionContext((currentSessionContext) =>
       currentSessionContext?.playerType === 'guest_user' ? null : currentSessionContext
     );
+    setLastPrivateInviteCode(null);
     setActivePublicMatch(null);
-    setActivePrivateInviteCode(null);
     setPrivateMatchJoinResult(null);
   }
 
@@ -527,7 +528,7 @@ export function App() {
 
       setPrivateMatchJoinResult(result);
       if (result.status === 'accepted') {
-        setActivePrivateInviteCode(inviteCodeToJoin);
+        setLastPrivateInviteCode(inviteCodeToJoin);
       }
     } finally {
       setIsJoiningPrivateMatch(false);
@@ -537,7 +538,7 @@ export function App() {
   async function handleLeavePrivateMatchAfterTimeout() {
     if (!profileSessionContext || !activePrivateMatch) {
       setPrivateMatchJoinResult(null);
-      setActivePrivateInviteCode(null);
+      setLastPrivateInviteCode(null);
       navigateHome();
       return;
     }
@@ -554,7 +555,7 @@ export function App() {
     }
 
     setPrivateMatchJoinResult(null);
-    setActivePrivateInviteCode(null);
+    setLastPrivateInviteCode(null);
     setDashboardNotice('Left the finished private match and returned home.');
     navigateHome();
   }
@@ -575,32 +576,34 @@ export function App() {
       return;
     }
 
-    const inviteCodeToOpen = activePrivateInviteCode ?? routeState.inviteCode;
-    if (!inviteCodeToOpen) {
-      setDashboardNotice('Rematch is ready, but this session does not have an invite code to reopen the lobby.');
+    setPrivateMatchJoinResult(null);
+    const inviteCodeToOpen = routeState.inviteCode ?? lastPrivateInviteCode;
+
+    if (routeState.kind === 'private_lobby' && profileSessionContext.playerType === 'registered_user') {
+      setDashboardNotice(
+        rematchResult.ownerTransferred
+          ? 'Rematch accepted. You are now the lobby owner. Set lobby options and create the next lobby.'
+          : 'Rematch accepted. Set lobby options and create the next lobby before inviting players.'
+      );
+      navigateTo('/lobbies/private');
       return;
     }
 
-    setPrivateMatchJoinResult(null);
+    if (inviteCodeToOpen) {
+      setDashboardNotice(
+        'Rematch accepted. Returning you to the lobby while the host starts the next match.'
+      );
+      navigateToInvite(inviteCodeToOpen);
+      return;
+    }
+
     setDashboardNotice(
-      rematchResult.ownerTransferred
-        ? 'Rematch accepted. You are now the lobby owner and can start the next match.'
-        : 'Rematch accepted. Waiting for the lobby owner to start the next match.'
+      'Rematch accepted, but no lobby invite code is available in this session. Ask the host for a fresh invite.'
     );
-    navigateToInvite(inviteCodeToOpen);
+    navigateHome();
   }
 
   function handleJoinPublicMatch(assignment: PublicLobbyAssignment) {
-    const activeParticipants = assignment.stateSnapshot.participants.length;
-    const requiredParticipants = assignment.stateSnapshot.settings.maxPlayers;
-
-    if (activeParticipants < requiredParticipants) {
-      setDashboardNotice(
-        `Lobby ${assignment.lobbyId} is still filling (${activeParticipants}/${requiredParticipants}).`
-      );
-      return;
-    }
-
     setDashboardNotice(`Joined public match ${assignment.lobbyId}.`);
     setActivePublicMatch({
       matchId: assignment.lobbyId,
@@ -769,13 +772,13 @@ export function App() {
   function handleCreatePrivateLobby() {
     setDashboardNotice(null);
     if (isRegisteredSession) {
-      navigateTo('/lobbies/private?autocreate=1');
+      navigateTo('/lobbies/private');
       return;
     }
 
     openLoginRoute({
       message: 'Log in to create a private lobby.',
-      redirectTo: '/lobbies/private?autocreate=1'
+      redirectTo: '/lobbies/private'
     });
   }
 
@@ -964,8 +967,6 @@ export function App() {
           <section className="panel-card page-shell" data-testid="private-lobby-page-shell">
             {renderPageToolbar()}
             <LobbyPage
-              autoCreateOnLoad={routeState.autoCreatePrivateLobby}
-              isJoiningMatch={isJoiningPrivateMatch}
               joinMatchMessage={privateMatchJoinMessage}
               loadInviteFriends={getLobbyInviteFriends}
               onJoinMatch={handleJoinPrivateMatch}
@@ -1181,10 +1182,16 @@ export function App() {
                 />
               </>
             ) : (
-              <p role="status">
-                This match is currently {activePrivateMatch!.matchStatus}. Turn submissions will
-                unlock once the match becomes active.
-              </p>
+              <>
+                <p role="status">
+                  This match is currently {activePrivateMatch!.matchStatus}. Turn submissions will
+                  unlock once the match becomes active.
+                </p>
+                <PrematchPowerupLoadoutPage
+                  matchId={activePrivateMatch!.matchId}
+                  sessionContext={activeMatchSessionContext!}
+                />
+              </>
             )}
           </section>
         </section>
@@ -1265,10 +1272,16 @@ export function App() {
                 />
               </>
             ) : (
-              <p role="status">
-                This match is currently {activePrivateMatch.matchStatus}. Turn submissions will
-                unlock once the match becomes active.
-              </p>
+              <>
+                <p role="status">
+                  This match is currently {activePrivateMatch.matchStatus}. Turn submissions will
+                  unlock once the match becomes active.
+                </p>
+                <PrematchPowerupLoadoutPage
+                  matchId={activePrivateMatch.matchId}
+                  sessionContext={activeMatchSessionContext}
+                />
+              </>
             )}
           </section>
         </section>

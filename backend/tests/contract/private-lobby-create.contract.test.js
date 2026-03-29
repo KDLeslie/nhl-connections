@@ -12,9 +12,8 @@ test('private-lobby creation returns the documented invite-only payload shape', 
       harness.server.baseUrl,
       {
         settings: {
-          matchTimerMinutes: 15,
           maxPlayers: 4,
-          ruleVariants: ['captains_pick'],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 45
         }
       },
@@ -32,9 +31,8 @@ test('private-lobby creation returns the documented invite-only payload shape', 
     assert.equal(response.body.graceWindowSeconds, 600);
     assert.equal(response.body.idempotencyWindowSeconds, 30);
     assert.equal(response.body.settings.maxPlayers, 4);
+    assert.equal(response.body.settings.powerupSlotsPerPlayer, 2);
     assert.equal(response.body.settings.turnTimerSeconds, 45);
-    assert.equal(response.body.settings.matchTimerMinutes, 15);
-    assert.deepEqual(response.body.settings.ruleVariants, ['captains_pick']);
     assert.match(response.body.inviteCode, /^[A-Z0-9]{8,}$/);
     assert.match(response.body.inviteLink, /\/join\/[A-Z0-9]+$/);
     assert.equal(response.body.participants.length, 1);

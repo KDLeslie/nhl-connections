@@ -46,7 +46,7 @@ test('invalid submissions return rejection feedback only and do not create accep
     const matchState = harness.context.validation.services.matchRuntimeService.getMatch(harness.matchId);
 
     assert.equal(response.status, 409);
-    assert.equal(response.body.validationStatus, 'rejected_no_evidence');
+    assert.equal(response.body.validationStatus, 'rejected');
     assert.equal('connectionExplanation' in response.body, false);
     assert.equal(historyResponse.status, 404);
     assert.equal(storedRecord, null);

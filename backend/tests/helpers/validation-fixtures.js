@@ -28,6 +28,12 @@ export function guestMatchHeaders({ guestSessionId, participantId }) {
  * @param {ReturnType<import('./test-app.js').createTestApp>['context']} context
  * @param {{
  *   activeTurnParticipantId?: string,
+ *   blockedPlayerPolicies?: Array<{
+ *     blockedCanonicalPlayerId: string,
+ *     blockedPlayerName?: string,
+ *     blockingOpponentDisplayName?: string,
+ *     participantId?: string
+ *   }>,
  *   chainPlayerIds?: string[],
  *   currentPlayerId?: string,
  *   guestParticipationAllowed?: boolean,
@@ -52,6 +58,7 @@ export function seedValidationMatch(context, options) {
   return context.validation.services.matchRuntimeService.createMatch({
     activeTurnParticipantId:
       options.activeTurnParticipantId ?? options.participants[0]?.participantId ?? null,
+    blockedPlayerPolicies: options.blockedPlayerPolicies,
     chainPlayerIds: options.chainPlayerIds,
     currentPlayerId: options.currentPlayerId ?? '8478402',
     guestParticipationAllowed: options.guestParticipationAllowed,

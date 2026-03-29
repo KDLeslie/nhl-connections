@@ -1,31 +1,45 @@
-/* Purpose: Define shared private-lobby request, response, UI, and event types for UC-17. */
+/* Purpose: Define shared private-lobby request, response, UI, and event types for UC-17 and UC-12 setup. */
 import type { SpectatorMatchState } from './spectate';
 
-export const privateLobbyRuleVariants = [
+export const privateLobbyPowerupOptions = [
   {
-    label: 'Captains Pick',
-    value: 'captains_pick'
+    description: 'Skip your turn and immediately pass play to the next player.',
+    displayName: 'Skip',
+    powerupId: 'skip'
   },
   {
-    label: 'Hidden Captain',
-    value: 'hidden_captain'
+    description: 'Show the NHL teams played by the current player in a toggleable popup.',
+    displayName: 'List Teams',
+    powerupId: 'list_teams'
   },
   {
-    label: 'Sudden Death',
-    value: 'sudden_death'
+    description: 'Block selected players or teams from being used on this turn.',
+    displayName: 'Block',
+    powerupId: 'block'
   },
   {
-    label: 'Team Shuffle',
-    value: 'team_shuffle'
+    description: 'Reduce the current player timer to 10 seconds.',
+    displayName: 'Speed Up',
+    powerupId: 'speed_up'
+  },
+  {
+    description: 'Reset the current player timer to the full turn duration.',
+    displayName: 'Add Time',
+    powerupId: 'add_time'
   }
 ] as const;
 
-export type PrivateLobbyRuleVariant = (typeof privateLobbyRuleVariants)[number]['value'];
+export type PrivateLobbyPowerupId = (typeof privateLobbyPowerupOptions)[number]['powerupId'];
+
+export interface PrivateLobbyPowerupOption {
+  description: string;
+  displayName: string;
+  powerupId: PrivateLobbyPowerupId;
+}
 
 export interface PrivateLobbySettings {
-  matchTimerMinutes?: number;
   maxPlayers: number;
-  ruleVariants?: PrivateLobbyRuleVariant[];
+  powerupSlotsPerPlayer?: number;
   turnTimerSeconds?: number;
 }
 
@@ -95,6 +109,13 @@ export interface PrivateLobbyErrorResult {
   message: string;
   retryAfterSeconds?: number;
   retryable?: boolean;
+}
+
+export interface PrivateLobbyLoadoutState {
+  powerupOptions: PrivateLobbyPowerupOption[];
+  selectedPowerupIds: PrivateLobbyPowerupId[];
+  selectionLimit: number;
+  setupWindowState: 'locked' | 'open';
 }
 
 export interface LobbyInviteErrorResult {

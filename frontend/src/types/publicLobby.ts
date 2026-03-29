@@ -19,6 +19,7 @@ export interface PublicLobbyFieldError {
 
 export interface PublicLobbySettings {
   maxPlayers: number;
+  powerupSlotsPerPlayer?: number;
   ruleVariants: PublicLobbyRuleVariant[];
   timerRules: 'blitz' | 'rapid' | 'standard';
 }
@@ -35,8 +36,10 @@ export interface PublicLobbyStateParticipant {
 }
 
 export interface PublicLobbyStateSnapshot {
+  autoStartCountdownSecondsRemaining?: number | null;
   capturedAt: string;
   lobbyId: string;
+  lobbyStatus?: 'closed' | 'filling' | 'in_progress' | 'open';
   participants: PublicLobbyStateParticipant[];
   readyStatus: Record<string, boolean>;
   settings: PublicLobbySettings;

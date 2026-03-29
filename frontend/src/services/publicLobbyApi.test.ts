@@ -80,7 +80,7 @@ describe('publicLobbyApi', () => {
         preferences: {
           region: 'ca-central',
           settings: {
-            maxPlayers: 2,
+            maxPlayers: 10,
             ruleVariants: ['captains_pick'],
             timerRules: 'standard'
           }

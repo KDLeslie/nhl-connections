@@ -2,7 +2,6 @@
 import { createHash } from 'node:crypto';
 import {
   DEFAULT_PRIVATE_LOBBY_SETTINGS,
-  LOBBY_ALLOWED_RULE_VARIANTS,
   LOBBY_LIMITS
 } from '../config/lobby.js';
 import {
@@ -29,7 +28,8 @@ function createFieldError(field, reason, message) {
  *   inviteCodeService: ReturnType<import('./inviteCodeService.js').createInviteCodeService>,
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
  *   lobbyIdService: ReturnType<import('./lobbyIdService.js').createLobbyIdService>,
- *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>
+ *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null
  * }} options
  */
 export function createLobbyCreateService({
@@ -38,15 +38,15 @@ export function createLobbyCreateService({
   inviteCodeService,
   lobbyEventsPublisher,
   lobbyIdService,
-  lobbyRepository
+  lobbyRepository,
+  prematchPowerupLoadoutService = null
 }) {
   function buildFingerprint(settings) {
     return createHash('sha256')
       .update(
         JSON.stringify({
-          matchTimerMinutes: settings.matchTimerMinutes,
           maxPlayers: settings.maxPlayers,
-          ruleVariants: [...settings.ruleVariants].sort(),
+          powerupSlotsPerPlayer: settings.powerupSlotsPerPlayer,
           turnTimerSeconds: settings.turnTimerSeconds
         })
       )
@@ -85,50 +85,17 @@ export function createLobbyCreateService({
     }
 
     if (
-      !Number.isInteger(settings.matchTimerMinutes) ||
-      settings.matchTimerMinutes < LOBBY_LIMITS.matchTimerMinutes.minimum ||
-      settings.matchTimerMinutes > LOBBY_LIMITS.matchTimerMinutes.maximum
+      !Number.isInteger(settings.powerupSlotsPerPlayer) ||
+      settings.powerupSlotsPerPlayer < LOBBY_LIMITS.powerupSlotsPerPlayer.minimum ||
+      settings.powerupSlotsPerPlayer > LOBBY_LIMITS.powerupSlotsPerPlayer.maximum
     ) {
       fieldErrors.push(
         createFieldError(
-          'settings.matchTimerMinutes',
+          'settings.powerupSlotsPerPlayer',
           'out_of_bounds',
-          `matchTimerMinutes must be between ${LOBBY_LIMITS.matchTimerMinutes.minimum} and ${LOBBY_LIMITS.matchTimerMinutes.maximum}.`
+          `powerupSlotsPerPlayer must be between ${LOBBY_LIMITS.powerupSlotsPerPlayer.minimum} and ${LOBBY_LIMITS.powerupSlotsPerPlayer.maximum}.`
         )
       );
-    }
-
-    if (!Array.isArray(settings.ruleVariants)) {
-      fieldErrors.push(
-        createFieldError(
-          'settings.ruleVariants',
-          'invalid_type',
-          'ruleVariants must be provided as an array when specified.'
-        )
-      );
-    } else {
-      if (settings.ruleVariants.length > LOBBY_LIMITS.maxRuleVariants) {
-        fieldErrors.push(
-          createFieldError(
-            'settings.ruleVariants',
-            'too_many_values',
-            `ruleVariants may contain at most ${LOBBY_LIMITS.maxRuleVariants} values.`
-          )
-        );
-      }
-
-      const unsupportedVariants = settings.ruleVariants.filter(
-        (value) => !LOBBY_ALLOWED_RULE_VARIANTS.includes(value)
-      );
-      if (unsupportedVariants.length > 0) {
-        fieldErrors.push(
-          createFieldError(
-            'settings.ruleVariants',
-            'unsupported_value',
-            `Unsupported ruleVariants: ${unsupportedVariants.join(', ')}.`
-          )
-        );
-      }
     }
 
     if (fieldErrors.length > 0) {
@@ -142,15 +109,7 @@ export function createLobbyCreateService({
     buildFingerprint,
     createLobby({ authenticatedSession, idempotencyKey = null, settings: requestedSettings }) {
       const settings = normalizeLobbySettings(requestedSettings ?? DEFAULT_PRIVATE_LOBBY_SETTINGS);
-      const rawRuleVariants = requestedSettings?.ruleVariants;
-      validateSettings(
-        rawRuleVariants !== undefined && !Array.isArray(rawRuleVariants)
-          ? {
-              ...settings,
-              ruleVariants: rawRuleVariants
-            }
-          : settings
-      );
+      validateSettings(settings);
 
       const requestFingerprint = buildFingerprint(settings);
       const now = clock.now();
@@ -211,6 +170,11 @@ export function createLobbyCreateService({
       });
 
       lobbyRepository.createLobby(lobby);
+      prematchPowerupLoadoutService?.ensureSetupSession({
+        matchId: lobbyId,
+        participantId: hostParticipant.playerId,
+        participantRole: 'registered_user'
+      });
       lobbyRepository.storeCreationAttempt({
         createdAt: now.toISOString(),
         idempotencyKey,

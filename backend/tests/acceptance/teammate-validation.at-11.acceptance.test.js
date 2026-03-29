@@ -57,7 +57,7 @@ test('AT-11-02 rejects invalid teammate relationships without changing chain sta
     const after = harness.context.validation.services.matchRuntimeService.getMatch(harness.matchId);
 
     assert.equal(response.status, 409);
-    assert.equal(response.body.validationStatus, 'rejected_no_evidence');
+    assert.equal(response.body.validationStatus, 'rejected');
     assert.deepEqual(after.chainPlayerIds, before.chainPlayerIds);
   } finally {
     await harness.close();

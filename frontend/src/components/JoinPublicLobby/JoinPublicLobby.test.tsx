@@ -3,7 +3,7 @@ import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JoinPublicLobby } from './JoinPublicLobby';
+import { JoinPublicLobby, reconcileRefreshedAssignment } from './JoinPublicLobby';
 import { PUBLIC_LOBBY_FRONTEND_CONFIG } from '../../config/publicLobbyConfig';
 import type {
   PublicLobbyAssignedResult,
@@ -20,6 +20,20 @@ vi.mock('../lobby-chat/LobbyChatPanel/LobbyChatPanel', () => ({
       <section>
         <h2>Lobby Chat</h2>
         <p data-testid="mock-public-lobby-chat">{lobbyId ?? 'none'}</p>
+      </section>
+    );
+  }
+}));
+
+vi.mock('../../pages/PrematchPowerupLoadoutPage', () => ({
+  PrematchPowerupLoadoutPage({
+    matchId
+  }: {
+    matchId: string;
+  }) {
+    return (
+      <section data-testid="mock-public-prematch-loadout">
+        <p>{matchId}</p>
       </section>
     );
   }
@@ -94,6 +108,59 @@ describe('JoinPublicLobby', () => {
     vi.useRealTimers();
   });
 
+  it('reconciles refreshed snapshots only for the expected assignment and changed state', () => {
+    const baseAssignment = createAssignedResult(2, 4).assignment;
+
+    expect(reconcileRefreshedAssignment({
+      currentAssignment: null,
+      expectedLobbyId: 'PUBLIC-1',
+      expectedParticipantId: 'participant-joiner',
+      latestStateSnapshot: baseAssignment.stateSnapshot
+    })).toBeNull();
+
+    expect(reconcileRefreshedAssignment({
+      currentAssignment: baseAssignment,
+      expectedLobbyId: 'PUBLIC-2',
+      expectedParticipantId: 'participant-joiner',
+      latestStateSnapshot: {
+        ...baseAssignment.stateSnapshot,
+        stateVersion: 3
+      }
+    })).toBe(baseAssignment);
+
+    expect(reconcileRefreshedAssignment({
+      currentAssignment: baseAssignment,
+      expectedLobbyId: 'PUBLIC-1',
+      expectedParticipantId: 'participant-joiner',
+      latestStateSnapshot: {
+        ...baseAssignment.stateSnapshot
+      }
+    })).toBe(baseAssignment);
+
+    const updatedAssignment = reconcileRefreshedAssignment({
+      currentAssignment: baseAssignment,
+      expectedLobbyId: 'PUBLIC-1',
+      expectedParticipantId: 'participant-joiner',
+      latestStateSnapshot: {
+        ...baseAssignment.stateSnapshot,
+        autoStartCountdownSecondsRemaining: 17,
+        lobbyStatus: 'filling' as const,
+        stateVersion: 3
+      }
+    });
+
+    expect(updatedAssignment).not.toBe(baseAssignment);
+    expect(updatedAssignment).toEqual({
+      ...baseAssignment,
+      stateSnapshot: {
+        ...baseAssignment.stateSnapshot,
+        autoStartCountdownSecondsRemaining: 17,
+        lobbyStatus: 'filling',
+        stateVersion: 3
+      }
+    });
+  });
+
   it('prompts for a session before enabling the public matchmaking button', () => {
     render(<JoinPublicLobby sessionContext={null} />);
 
@@ -152,9 +219,18 @@ describe('JoinPublicLobby', () => {
     expect(screen.queryByRole('button', { name: /join active match/i })).not.toBeInTheDocument();
   });
 
-  it('shows a join-active-match action when the assigned public lobby is full', async () => {
+  it('auto-joins gameplay when the assigned lobby reports in-progress status', async () => {
     const user = userEvent.setup();
-    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(4, 4));
+    const joinLobby = vi.fn().mockResolvedValue({
+      ...createAssignedResult(4, 4),
+      assignment: {
+        ...createAssignedResult(4, 4).assignment,
+        stateSnapshot: {
+          ...createAssignedResult(4, 4).assignment.stateSnapshot,
+          lobbyStatus: 'in_progress' as const
+        }
+      }
+    });
     const onJoinMatch = vi.fn();
 
     render(
@@ -171,17 +247,87 @@ describe('JoinPublicLobby', () => {
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /join active match/i })).toBeInTheDocument();
+      expect(onJoinMatch).toHaveBeenCalledWith(expect.objectContaining({
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-joiner'
+      }));
     });
-
-    await user.click(screen.getByRole('button', { name: /join active match/i }));
-    expect(onJoinMatch).toHaveBeenCalledWith(expect.objectContaining({
-      lobbyId: 'PUBLIC-1',
-      participantId: 'participant-joiner'
-    }));
   });
 
-  it('submits the selected preferred lobby size and defaults to a 2-player lobby when unchanged', async () => {
+  it('does not auto-join when the lobby is assigned but not yet in progress', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(3, 4));
+    const onJoinMatch = vi.fn();
+
+    render(
+      <JoinPublicLobby
+        joinLobby={joinLobby}
+        onJoinMatch={onJoinMatch}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('public-lobby-assignment')).toBeInTheDocument();
+    });
+    expect(onJoinMatch).not.toHaveBeenCalled();
+  });
+
+  it('auto-joins at most once for the same assignment id even as in-progress snapshots refresh', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue({
+      ...createAssignedResult(4, 4),
+      assignment: {
+        ...createAssignedResult(4, 4).assignment,
+        stateSnapshot: {
+          ...createAssignedResult(4, 4).assignment.stateSnapshot,
+          lobbyStatus: 'in_progress' as const,
+          stateVersion: 3
+        }
+      }
+    });
+    const getLobbyState = vi.fn().mockResolvedValueOnce({
+      ...createAssignedResult(4, 4).assignment.stateSnapshot,
+      autoStartCountdownSecondsRemaining: 10,
+      lobbyStatus: 'in_progress' as const,
+      stateVersion: 4
+    });
+    const onJoinMatch = vi.fn();
+    const intervalCallbacks = capturePublicLobbyPollingIntervals();
+
+    render(
+      <JoinPublicLobby
+        getLobbyState={getLobbyState}
+        joinLobby={joinLobby}
+        onJoinMatch={onJoinMatch}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+    await waitFor(() => {
+      expect(onJoinMatch).toHaveBeenCalledTimes(1);
+    });
+
+    await act(async () => {
+      intervalCallbacks[0]?.();
+    });
+
+    await waitFor(() => {
+      expect(getLobbyState).toHaveBeenCalledTimes(1);
+    });
+    expect(onJoinMatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits the selected preferred lobby size and defaults to a 10-player lobby when unchanged', async () => {
     const user = userEvent.setup();
     const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(2, 2));
     const leaveLobby = vi.fn().mockResolvedValue({
@@ -208,7 +354,7 @@ describe('JoinPublicLobby', () => {
       preferences: {
         region: 'ca-central',
         settings: {
-          maxPlayers: 2,
+          maxPlayers: 10,
           ruleVariants: ['captains_pick'],
           timerRules: 'standard'
         }
@@ -220,7 +366,7 @@ describe('JoinPublicLobby', () => {
       expect(screen.queryByTestId('public-lobby-assignment')).not.toBeInTheDocument();
     });
 
-    await user.selectOptions(screen.getByLabelText(/preferred lobby size/i), '3');
+    await user.selectOptions(screen.getByLabelText(/preferred lobby size/i), '4');
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
     await waitFor(() => {
       expect(joinLobby).toHaveBeenCalledTimes(2);
@@ -230,7 +376,7 @@ describe('JoinPublicLobby', () => {
       preferences: {
         region: 'ca-central',
         settings: {
-          maxPlayers: 3,
+          maxPlayers: 4,
           ruleVariants: ['captains_pick'],
           timerRules: 'standard'
         }
@@ -252,7 +398,7 @@ describe('JoinPublicLobby', () => {
       preferences: {
         region: 'ca-central',
         settings: {
-          maxPlayers: 2,
+          maxPlayers: 10,
           ruleVariants: ['captains_pick'],
           timerRules: 'standard'
         }
@@ -260,7 +406,7 @@ describe('JoinPublicLobby', () => {
     }));
   });
 
-  it('submits the selected preferred lobby size and defaults to a 2-player lobby when unchanged', async () => {
+  it('submits the selected preferred lobby size and defaults to a 10-player lobby when unchanged', async () => {
     const user = userEvent.setup();
     const joinLobby = vi.fn().mockResolvedValue(createAssignedResult(2, 2));
     const leaveLobby = vi.fn().mockResolvedValue({
@@ -286,7 +432,7 @@ describe('JoinPublicLobby', () => {
       preferences: {
         region: 'ca-central',
         settings: {
-          maxPlayers: 2,
+          maxPlayers: 10,
           ruleVariants: ['captains_pick'],
           timerRules: 'standard'
         }
@@ -298,7 +444,7 @@ describe('JoinPublicLobby', () => {
       expect(screen.queryByTestId('public-lobby-assignment')).not.toBeInTheDocument();
     });
 
-    await user.selectOptions(screen.getByLabelText(/preferred lobby size/i), '3');
+    await user.selectOptions(screen.getByLabelText(/preferred lobby size/i), '4');
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
     await waitFor(() => {
       expect(joinLobby).toHaveBeenCalledTimes(2);
@@ -307,7 +453,7 @@ describe('JoinPublicLobby', () => {
       preferences: {
         region: 'ca-central',
         settings: {
-          maxPlayers: 3,
+          maxPlayers: 4,
           ruleVariants: ['captains_pick'],
           timerRules: 'standard'
         }
@@ -328,7 +474,7 @@ describe('JoinPublicLobby', () => {
       preferences: {
         region: 'ca-central',
         settings: {
-          maxPlayers: 2,
+          maxPlayers: 10,
           ruleVariants: ['captains_pick'],
           timerRules: 'standard'
         }
@@ -419,6 +565,54 @@ describe('JoinPublicLobby', () => {
       expect(screen.getByText(/participants: 1\/4/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/waiting for 3 more players/i)).toBeInTheDocument();
+  });
+
+  it('updates the visible auto-start countdown while state version is unchanged', async () => {
+    const user = userEvent.setup();
+    const joinLobby = vi.fn().mockResolvedValue({
+      ...createAssignedResult(2, 10),
+      assignment: {
+        ...createAssignedResult(2, 10).assignment,
+        stateSnapshot: {
+          ...createAssignedResult(2, 10).assignment.stateSnapshot,
+          autoStartCountdownSecondsRemaining: 20,
+          lobbyStatus: 'filling' as const,
+          stateVersion: 5
+        }
+      }
+    });
+    const getLobbyState = vi.fn().mockResolvedValueOnce({
+      ...createAssignedResult(2, 10).assignment.stateSnapshot,
+      autoStartCountdownSecondsRemaining: 19,
+      lobbyStatus: 'filling' as const,
+      stateVersion: 5
+    });
+    const intervalCallbacks = capturePublicLobbyPollingIntervals();
+
+    render(
+      <JoinPublicLobby
+        getLobbyState={getLobbyState}
+        joinLobby={joinLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /join public lobby/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/auto-start in: 20s/i)).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      intervalCallbacks[0]?.();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/auto-start in: 19s/i)).toBeInTheDocument();
+    });
   });
 
   it('ignores polling responses that do not include a fresher lobby snapshot', async () => {

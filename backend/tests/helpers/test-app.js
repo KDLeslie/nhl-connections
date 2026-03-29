@@ -44,6 +44,7 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  *     matchParticipantRatingsTemporarilyUnavailableParticipantIdsByMatchId?: Record<string, string[] | Set<string>>,
  *     initialGameStartFailuresRemaining?: number,
  *     lobbyIdSequence?: string[],
+ *     prematchPowerupPersistenceFailuresByMatchParticipant?: Record<string, number>,
  *     publicLobbyLateJoinDenialsRemaining?: number,
  *     publicLobbyMatchmakingFailuresRemaining?: number,
  *     publicLobbyRaceToFullFailuresRemaining?: number,
@@ -75,6 +76,7 @@ export function createTestApp(options = {}) {
   const profileContext = app.locals.profileContext;
   const competitiveRatingContext = app.locals.competitiveRatingContext;
   const matchParticipantRatingsContext = app.locals.matchParticipantRatingsContext;
+  const prematchContext = app.locals.prematchContext;
   const rankedMatchmakingContext = app.locals.rankedMatchmakingContext;
   const concurrentMatchmakingContext = app.locals.concurrentMatchmakingContext;
   const competitiveLeaderboardContext = app.locals.competitiveLeaderboardContext;
@@ -116,6 +118,7 @@ export function createTestApp(options = {}) {
       },
       competitiveRating: competitiveRatingContext,
       matchParticipantRatings: matchParticipantRatingsContext,
+      prematch: prematchContext,
       validation: validationContext,
       practice: practiceContext,
       models: {

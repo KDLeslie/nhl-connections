@@ -33,7 +33,7 @@ async function sendJsonRequest({
     body,
     headers: {
       ...headers,
-      ...(method === 'POST' ? { 'content-type': 'application/json' } : {})
+      ...((method === 'POST' || method === 'PUT') ? { 'content-type': 'application/json' } : {})
     },
     method,
     url
@@ -67,6 +67,38 @@ export async function getJson(baseUrl, url, headers = {}) {
     headers,
     method: 'GET',
     url
+  });
+}
+
+/**
+ * Fetch one participant-scoped pre-match powerup selection state snapshot.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getPrematchPowerupSelection(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/pre-match/powerups`
+  });
+}
+
+/**
+ * Save or replace one participant-scoped pre-match powerup loadout candidate.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ selectedPowerupIds: string[] }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function putPrematchPowerupLoadout(baseUrl, matchId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'PUT',
+    url: `/api/matches/${matchId}/pre-match/powerups/loadout`
   });
 }
 
@@ -899,6 +931,60 @@ export async function postMatchSubmissionResolveAmbiguity(
 }
 
 /**
+ * Fetch the UC-44 retry status for a submission-scoped unavailable flow.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchSubmissionRetryStatus(baseUrl, matchId, submissionId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/retry-status`
+  });
+}
+
+/**
+ * Cancel one active submission-scoped UC-44 flow.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchSubmissionCancel(baseUrl, matchId, submissionId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/cancel`
+  });
+}
+
+/**
+ * Fetch UC-44 submission-level operational signals.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchSubmissionOperationalSignals(
+  baseUrl,
+  matchId,
+  submissionId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/operational-signals`
+  });
+}
+
+/**
  * Fetch the presentation-ready turn state for an authorized match participant.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId
@@ -1138,6 +1224,38 @@ export async function getPrivateLobbyState(baseUrl, lobbyId, participantId, head
     headers,
     method: 'GET',
     url: `/api/lobbies/private/${lobbyId}/state${createQueryString({ participantId })}`
+  });
+}
+
+/**
+ * Read the participant-scoped private-lobby powerup loadout.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {Record<string, string>} headers
+ */
+export async function getPrivateLobbyPowerupLoadout(baseUrl, lobbyId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/lobbies/private/${lobbyId}/powerups/loadout`
+  });
+}
+
+/**
+ * Save the participant-scoped private-lobby powerup loadout.
+ * @param {import('express').Express} baseUrl
+ * @param {string} lobbyId
+ * @param {{ selectedPowerupIds: string[] }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function putPrivateLobbyPowerupLoadout(baseUrl, lobbyId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'PUT',
+    url: `/api/lobbies/private/${lobbyId}/powerups/loadout`
   });
 }
 

@@ -17,10 +17,15 @@ function cloneState(state) {
  * Create the turn-timer service.
  * @param {{
  *   clock: { now: () => Date },
- *   defaultTurnDurationMilliseconds?: number
+ *   defaultTurnDurationMilliseconds?: number,
+ *   resolveTurnDurationMilliseconds?: (options: { matchId: string }) => number | null | undefined
  * }} options
  */
-export function createTurnTimerService({ clock, defaultTurnDurationMilliseconds = 30000 }) {
+export function createTurnTimerService({
+  clock,
+  defaultTurnDurationMilliseconds = 30000,
+  resolveTurnDurationMilliseconds = null
+}) {
   const timersByScope = new Map();
 
   function buildState({ expiresAt, matchId, startedAt, turnId }) {
@@ -35,6 +40,23 @@ export function createTurnTimerService({ clock, defaultTurnDurationMilliseconds 
       startedAt,
       turnId
     });
+  }
+
+  function resolveDurationMilliseconds({ durationMilliseconds = null, matchId }) {
+    if (Number.isInteger(durationMilliseconds) && durationMilliseconds > 0) {
+      return durationMilliseconds;
+    }
+
+    if (typeof resolveTurnDurationMilliseconds === 'function') {
+      const resolvedDuration = Number(resolveTurnDurationMilliseconds({
+        matchId
+      }));
+      if (Number.isInteger(resolvedDuration) && resolvedDuration > 0) {
+        return resolvedDuration;
+      }
+    }
+
+    return defaultTurnDurationMilliseconds;
   }
 
   return {
@@ -53,7 +75,12 @@ export function createTurnTimerService({ clock, defaultTurnDurationMilliseconds 
 
       return removedCount;
     },
-    ensureTurnTimer({ matchId, startedAt = clock.now().toISOString(), turnId }) {
+    ensureTurnTimer({
+      durationMilliseconds = null,
+      matchId,
+      startedAt = clock.now().toISOString(),
+      turnId
+    }) {
       const scope = createScopeKey({ matchId, turnId });
       const existing = timersByScope.get(scope);
       if (existing) {
@@ -65,8 +92,12 @@ export function createTurnTimerService({ clock, defaultTurnDurationMilliseconds 
         });
       }
 
+      const effectiveDurationMilliseconds = resolveDurationMilliseconds({
+        durationMilliseconds,
+        matchId
+      });
       const expiresAt = new Date(
-        toMilliseconds(startedAt) + defaultTurnDurationMilliseconds
+        toMilliseconds(startedAt) + effectiveDurationMilliseconds
       ).toISOString();
       const nextState = buildState({
         expiresAt,
@@ -86,10 +117,14 @@ export function createTurnTimerService({ clock, defaultTurnDurationMilliseconds 
     listTimers() {
       return [...timersByScope.values()].map(cloneState);
     },
-    setTurnTimer({ durationMilliseconds = defaultTurnDurationMilliseconds, matchId, startedAt, turnId }) {
+    setTurnTimer({ durationMilliseconds = null, matchId, startedAt, turnId }) {
       const normalizedStartedAt = startedAt ?? clock.now().toISOString();
+      const effectiveDurationMilliseconds = resolveDurationMilliseconds({
+        durationMilliseconds,
+        matchId
+      });
       const expiresAt = new Date(
-        toMilliseconds(normalizedStartedAt) + durationMilliseconds
+        toMilliseconds(normalizedStartedAt) + effectiveDurationMilliseconds
       ).toISOString();
       const state = buildState({
         expiresAt,

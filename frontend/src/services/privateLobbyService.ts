@@ -1,7 +1,7 @@
 /* v8 ignore file */
 /* c8 ignore file */
 /* Purpose: Map private-lobby API responses into stable UI-friendly result unions for UC-17. */
-import { deleteJson, getJson, postJson } from './apiClient';
+import { deleteJson, getJson, postJson, putJson } from './apiClient';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
 import type {
   PrivateLobbyConnectPayload,
@@ -9,6 +9,8 @@ import type {
   PrivateLobbyFieldError,
   PrivateLobbyInvitePayload,
   PrivateLobbyJoinPayload,
+  PrivateLobbyLoadoutState,
+  PrivateLobbyPowerupId,
   PrivateLobbySettings,
   PrivateLobbySummary
 } from '../types/lobby';
@@ -69,6 +71,13 @@ function buildLeaveEndpoint(lobbyId: string, participantId: string) {
   return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.leaveParticipant
     .replace(':lobbyId', encodeURIComponent(lobbyId))
     .replace(':participantId', encodeURIComponent(participantId));
+}
+
+function buildLoadoutEndpoint(lobbyId: string) {
+  return PRIVATE_LOBBY_FRONTEND_CONFIG.endpoints.loadout.replace(
+    ':lobbyId',
+    encodeURIComponent(lobbyId)
+  );
 }
 
 function mapError(
@@ -384,6 +393,87 @@ export async function getPrivateLobbyState({
   }
 
   throw new Error('Unexpected private lobby state response received from the server.');
+}
+
+/**
+ * Read the participant-scoped private-lobby powerup loadout state.
+ */
+export async function getPrivateLobbyPowerupLoadout({
+  lobbyId,
+  sessionContext
+}: {
+  lobbyId: string;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PrivateLobbyErrorResult | { kind: 'success'; loadout: PrivateLobbyLoadoutState }> {
+  if (!sessionContext) {
+    return {
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before configuring powerups.'
+    };
+  }
+
+  const response = await getJson<PrivateLobbyLoadoutState | PrivateLobbyErrorPayload>(
+    buildLoadoutEndpoint(lobbyId),
+    createJoinHeaders(sessionContext)
+  );
+
+  if (response.status === 200) {
+    return {
+      kind: 'success',
+      loadout: response.data as PrivateLobbyLoadoutState
+    };
+  }
+
+  const error = mapError(response.status, response.data as PrivateLobbyErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected private lobby loadout response received from the server.');
+}
+
+/**
+ * Save one participant-scoped private-lobby powerup loadout.
+ */
+export async function savePrivateLobbyPowerupLoadout({
+  lobbyId,
+  selectedPowerupIds,
+  sessionContext
+}: {
+  lobbyId: string;
+  selectedPowerupIds: PrivateLobbyPowerupId[];
+  sessionContext: ProfileSessionContext | null;
+}): Promise<PrivateLobbyErrorResult | { kind: 'success'; loadout: PrivateLobbyLoadoutState }> {
+  if (!sessionContext) {
+    return {
+      errorCode: 'UNAUTHORIZED',
+      kind: 'error',
+      message: 'Start a guest session or sign in before configuring powerups.'
+    };
+  }
+
+  const response = await putJson<PrivateLobbyLoadoutState | PrivateLobbyErrorPayload>(
+    buildLoadoutEndpoint(lobbyId),
+    {
+      selectedPowerupIds
+    },
+    createJoinHeaders(sessionContext)
+  );
+
+  if (response.status === 200) {
+    return {
+      kind: 'success',
+      loadout: response.data as PrivateLobbyLoadoutState
+    };
+  }
+
+  const error = mapError(response.status, response.data as PrivateLobbyErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected private lobby loadout save response received from the server.');
 }
 
 /**

@@ -11,6 +11,10 @@ function cloneRecord(record) {
   return record ? structuredClone(record) : null;
 }
 
+function cloneSnapshot(snapshot) {
+  return Array.isArray(snapshot) ? structuredClone(snapshot) : [];
+}
+
 function serializeSnapshot(snapshot) {
   return JSON.stringify(Array.isArray(snapshot) ? snapshot : []);
 }
@@ -81,7 +85,16 @@ function mapPublishedRowToRecord(row) {
   };
 }
 
-function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStalenessHours }) {
+function createSqliteBackedDatasetVersionRepository({
+  clock,
+  db,
+  loadCurrentRelationshipSnapshot = null,
+  maxDatasetStalenessHours,
+  persistRelationshipSnapshots = true
+}) {
+  const candidateSnapshotsById = new Map();
+  const publishedSnapshotsById = new Map();
+
   const selectPublishedByIdStatement = db.prepare(`
     SELECT
       dataset_version_id,
@@ -118,10 +131,70 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
     LIMIT 1
   `);
 
+  function normalizeSnapshot(snapshot) {
+    return Array.isArray(snapshot) ? cloneSnapshot(snapshot) : [];
+  }
+
+  function cachePublishedSnapshot(datasetVersionId, snapshot, { isCurrent }) {
+    if (persistRelationshipSnapshots || isCurrent) {
+      publishedSnapshotsById.set(datasetVersionId, normalizeSnapshot(snapshot));
+      return;
+    }
+
+    publishedSnapshotsById.delete(datasetVersionId);
+  }
+
+  function serializeSnapshotForStorage(snapshot) {
+    return serializeSnapshot(persistRelationshipSnapshots ? snapshot : []);
+  }
+
+  function getResolvedCurrentRelationshipSnapshot() {
+    if (typeof loadCurrentRelationshipSnapshot !== 'function') {
+      return null;
+    }
+
+    try {
+      const snapshot = loadCurrentRelationshipSnapshot();
+      return Array.isArray(snapshot) ? cloneSnapshot(snapshot) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function resolveCandidateSnapshot(candidateVersionId, serializedSnapshot) {
+    if (candidateSnapshotsById.has(candidateVersionId)) {
+      return cloneSnapshot(candidateSnapshotsById.get(candidateVersionId));
+    }
+
+    return deserializeSnapshot(serializedSnapshot);
+  }
+
+  function resolvePublishedSnapshot(row) {
+    const datasetVersionId = row?.dataset_version_id;
+    if (datasetVersionId && publishedSnapshotsById.has(datasetVersionId)) {
+      return cloneSnapshot(publishedSnapshotsById.get(datasetVersionId));
+    }
+
+    const persistedSnapshot = deserializeSnapshot(row?.relationship_snapshot);
+    if (row?.is_current === 1) {
+      const currentSnapshot = getResolvedCurrentRelationshipSnapshot();
+      if (Array.isArray(currentSnapshot) && currentSnapshot.length > 0) {
+        return currentSnapshot;
+      }
+    }
+
+    return persistedSnapshot;
+  }
+
   function getPublishedDatasetOrThrow(datasetVersionId) {
-    const publishedDataset = mapPublishedRowToRecord(
-      selectPublishedByIdStatement.get(datasetVersionId)
-    );
+    const row = selectPublishedByIdStatement.get(datasetVersionId);
+    const mappedRow = mapPublishedRowToRecord(row);
+    const publishedDataset = mappedRow
+      ? {
+        ...mappedRow,
+        relationshipSnapshot: resolvePublishedSnapshot(row)
+      }
+      : null;
     if (!publishedDataset) {
       throw new ApiError({
         errorCode: 'active_validation_dataset_not_found',
@@ -146,6 +219,12 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
   }
 
   function insertOrUpdatePublishedDataset({ isCurrent, publishedDataset }) {
+    cachePublishedSnapshot(
+      publishedDataset.datasetVersionId,
+      publishedDataset.relationshipSnapshot,
+      { isCurrent }
+    );
+
     db.prepare(`
       INSERT INTO dataset_refresh_published_versions (
         dataset_version_id,
@@ -172,7 +251,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
       publishedDataset.publishedFromRefreshRunId,
       publishedDataset.sourceCutoffAt,
       publishedDataset.stalenessDeadlineAt,
-      serializeSnapshot(publishedDataset.relationshipSnapshot),
+      serializeSnapshotForStorage(publishedDataset.relationshipSnapshot),
       isCurrent ? 1 : 0
     );
   }
@@ -209,37 +288,58 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
         candidateVersion.sourceWindowEndAt,
         candidateVersion.sourceWindowStartAt,
         candidateVersion.validationStatus,
-        serializeSnapshot(input.relationshipSnapshot ?? [])
+        serializeSnapshotForStorage(input.relationshipSnapshot ?? [])
+      );
+      candidateSnapshotsById.set(
+        candidateVersion.candidateVersionId,
+        normalizeSnapshot(input.relationshipSnapshot)
       );
       return cloneRecord(this.getCandidateVersion(candidateVersion.candidateVersionId));
     },
     getCandidateVersion(candidateVersionId) {
+      const row = db
+        .prepare(`
+          SELECT
+            candidate_version_id,
+            applied_at,
+            change_record_count,
+            integrity_status,
+            refresh_run_id,
+            source_window_end_at,
+            source_window_start_at,
+            validation_status,
+            relationship_snapshot
+          FROM dataset_refresh_candidate_versions
+          WHERE candidate_version_id = ?
+        `)
+        .get(candidateVersionId);
+      const candidateRecord = mapCandidateRowToRecord(row);
+
       return cloneRecord(
-        mapCandidateRowToRecord(
-          db
-            .prepare(`
-              SELECT
-                candidate_version_id,
-                applied_at,
-                change_record_count,
-                integrity_status,
-                refresh_run_id,
-                source_window_end_at,
-                source_window_start_at,
-                validation_status,
-                relationship_snapshot
-              FROM dataset_refresh_candidate_versions
-              WHERE candidate_version_id = ?
-            `)
-            .get(candidateVersionId)
-        )
+        candidateRecord
+          ? {
+            ...candidateRecord,
+            relationshipSnapshot: resolveCandidateSnapshot(
+              row.candidate_version_id,
+              row.relationship_snapshot
+            )
+          }
+          : null
       );
     },
     getCurrentDataset() {
-      return cloneRecord(mapPublishedRowToRecord(getCurrentPublishedRowOrThrow()));
+      const row = getCurrentPublishedRowOrThrow();
+      return cloneRecord({
+        ...mapPublishedRowToRecord(row),
+        relationshipSnapshot: resolvePublishedSnapshot(row)
+      });
     },
     getCurrentDatasetOrThrow() {
-      return cloneRecord(mapPublishedRowToRecord(getCurrentPublishedRowOrThrow()));
+      const row = getCurrentPublishedRowOrThrow();
+      return cloneRecord({
+        ...mapPublishedRowToRecord(row),
+        relationshipSnapshot: resolvePublishedSnapshot(row)
+      });
     },
     getDatasetById(datasetVersionId) {
       return cloneRecord(getPublishedDatasetOrThrow(datasetVersionId));
@@ -260,7 +360,10 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
           ORDER BY published_at DESC
         `)
         .all()
-        .map(mapPublishedRowToRecord)
+        .map((row) => ({
+          ...mapPublishedRowToRecord(row),
+          relationshipSnapshot: resolvePublishedSnapshot(row)
+        }))
         .map(cloneRecord);
     },
     markCurrentDatasetAsLastKnownGood() {
@@ -323,11 +426,17 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
           SET publication_status = ?, is_current = 0
         `).run(PUBLISHED_DATASET_STATUSES.SUPERSEDED);
 
+        if (!persistRelationshipSnapshots) {
+          publishedSnapshotsById.clear();
+        }
+
         insertOrUpdatePublishedDataset({
           isCurrent: true,
           publishedDataset
         });
       })();
+
+      candidateSnapshotsById.delete(candidateVersionId);
 
       return publishedDataset;
     },
@@ -395,9 +504,10 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
         next.sourceWindowEndAt,
         next.sourceWindowStartAt,
         next.validationStatus,
-        serializeSnapshot(relationshipSnapshot),
+        serializeSnapshotForStorage(relationshipSnapshot),
         candidateVersionId
       );
+      candidateSnapshotsById.set(candidateVersionId, normalizeSnapshot(relationshipSnapshot));
 
       return cloneRecord(this.getCandidateVersion(candidateVersionId));
     },
@@ -411,7 +521,10 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
         });
       }
 
-      const current = mapPublishedRowToRecord(currentRow);
+      const current = {
+        ...mapPublishedRowToRecord(currentRow),
+        relationshipSnapshot: resolvePublishedSnapshot(currentRow)
+      };
       const relationshipSnapshot = structuredClone(
         changes.relationshipSnapshot ?? current.relationshipSnapshot
       );
@@ -623,15 +736,25 @@ function createInMemoryDatasetVersionRepository({ clock, maxDatasetStalenessHour
  * @param {{
  *   clock: { now: () => Date },
  *   db?: import('better-sqlite3').Database,
+ *   loadCurrentRelationshipSnapshot?: () => Array<Record<string, unknown>>,
  *   maxDatasetStalenessHours: number
+ *   persistRelationshipSnapshots?: boolean
  * }} options
  */
-export function createDatasetVersionRepository({ clock, db, maxDatasetStalenessHours }) {
+export function createDatasetVersionRepository({
+  clock,
+  db,
+  loadCurrentRelationshipSnapshot,
+  maxDatasetStalenessHours,
+  persistRelationshipSnapshots = true
+}) {
   if (db) {
     return createSqliteBackedDatasetVersionRepository({
       clock,
       db,
-      maxDatasetStalenessHours
+      loadCurrentRelationshipSnapshot,
+      maxDatasetStalenessHours,
+      persistRelationshipSnapshots
     });
   }
 

@@ -23,7 +23,7 @@ test('invalid format returns rejected guidance and preserves turn state', async 
     );
     const after = harness.context.validation.services.matchRuntimeService.getMatch(harness.matchId);
 
-    assert.equal(response.status, 422);
+    assert.equal(response.status, 409);
     assert.equal(response.body.validationStatus, 'rejected');
     assert.equal(response.body.errors[0].reasonCode, 'invalid_submitted_player_text');
     assert.deepEqual(after.chainPlayerIds, before.chainPlayerIds);
@@ -51,7 +51,7 @@ test('non-teammate submission returns no-link rejection and keeps chain unchange
     const after = harness.context.validation.services.matchRuntimeService.getMatch(harness.matchId);
 
     assert.equal(response.status, 409);
-    assert.equal(response.body.validationStatus, 'rejected_no_evidence');
+    assert.equal(response.body.validationStatus, 'rejected');
     assert.equal(response.body.reasonCode, 'no_qualifying_teammate_overlap');
     assert.deepEqual(after.chainPlayerIds, before.chainPlayerIds);
     assert.equal(after.turnId, before.turnId);

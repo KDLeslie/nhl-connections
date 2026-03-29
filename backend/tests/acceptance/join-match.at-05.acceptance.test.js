@@ -38,7 +38,6 @@ async function seedPublicLobby(app, context, suffix) {
         region: 'ca-central',
         settings: {
           maxPlayers: 4,
-          ruleVariants: [],
           timerRules: 'standard'
         }
       }
@@ -86,9 +85,8 @@ test('AT-05-02 joins a private lobby successfully with synchronized placement st
     app,
     {
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 4,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     },
@@ -146,9 +144,8 @@ test('AT-05-04 recovers from invalid code by retrying with a valid private lobby
     app,
     {
       settings: {
-        matchTimerMinutes: 20,
         maxPlayers: 4,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     },
@@ -197,9 +194,8 @@ test('AT-05-05 rejects join attempts when the target lobby is full', async () =>
     app,
     {
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 2,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     },
@@ -359,9 +355,8 @@ test('AT-05-10 rejects late join attempts for in-progress matches that disallow 
     app,
     {
       settings: {
-        matchTimerMinutes: 15,
         maxPlayers: 4,
-        ruleVariants: ['captains_pick'],
+        powerupSlotsPerPlayer: 2,
         turnTimerSeconds: 45
       }
     },

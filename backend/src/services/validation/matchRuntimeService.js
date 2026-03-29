@@ -44,9 +44,13 @@ function canTransitionSubmissionOutcome(previousOutcome, nextOutcome) {
   }
 
   if (previousOutcome === 'blocked_ambiguous_identity') {
-    return ['accepted', 'rejected', 'rejected_no_evidence', 'validation_unavailable'].includes(
-      nextOutcome
-    );
+    return [
+      'accepted',
+      'canceled',
+      'rejected',
+      'rejected_no_evidence',
+      'validation_unavailable'
+    ].includes(nextOutcome);
   }
 
   return false;
@@ -236,8 +240,13 @@ export function createMatchRuntimeService({
 
       const activeTurnParticipantId =
         matchInput.activeTurnParticipantId ?? participants[0].participantId;
+      const turnTimerSeconds =
+        Number.isInteger(matchInput.turnTimerSeconds) && matchInput.turnTimerSeconds > 0
+          ? matchInput.turnTimerSeconds
+          : 30;
       const match = {
         activeTurnParticipantId,
+        blockedPlayerPolicies: [...(matchInput.blockedPlayerPolicies ?? [])],
         chainPlayerIds: [...(matchInput.chainPlayerIds ?? [matchInput.currentPlayerId])],
         createdAt:
           typeof matchInput.createdAt === 'string' && matchInput.createdAt.trim().length > 0
@@ -254,8 +263,13 @@ export function createMatchRuntimeService({
         privacyRestricted: Boolean(matchInput.privacyRestricted),
         spectatorChainVisibility: matchInput.spectatorChainVisibility ?? 'available',
         spectatorModeEnabled: matchInput.spectatorModeEnabled !== false,
+        settingsSnapshot:
+          matchInput.settingsSnapshot && typeof matchInput.settingsSnapshot === 'object'
+            ? structuredClone(matchInput.settingsSnapshot)
+            : null,
         status: matchInput.status ?? 'active',
         submissions: {},
+        turnTimerSeconds,
         turnId: matchInput.turnId,
         turnSequence: matchInput.turnSequence ?? 1
       };
@@ -326,6 +340,11 @@ export function createMatchRuntimeService({
     setMatchStatus(matchId, status) {
       const match = assertMatch(matchId);
       match.status = status;
+      return cloneMatch(match);
+    },
+    setBlockedPlayerPolicies(matchId, blockedPlayerPolicies) {
+      const match = assertMatch(matchId);
+      match.blockedPlayerPolicies = [...(blockedPlayerPolicies ?? [])];
       return cloneMatch(match);
     },
     setSpectatorChainVisibility(matchId, spectatorChainVisibility) {

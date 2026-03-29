@@ -18,6 +18,8 @@ import { createCompetitiveRatingRouter } from './competitiveRating/competitiveRa
 import { createCompetitiveLeaderboardController } from './leaderboards/index.js';
 import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createMatchParticipantRatingsController } from './matches/matchParticipantRatingsController.js';
+import { createPrematchPowerupLoadoutController } from './prematch/powerupLoadoutController.js';
+import { createPrematchPowerupLoadoutRouter } from './prematch/powerupLoadoutRoutes.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
 import { createAuthoritativeAuthz } from './middleware/authoritativeAuthz.js';
 import { createAuthoritativeStateGuard } from './middleware/authoritativeStateGuard.js';
@@ -27,8 +29,11 @@ import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuth
 import { createRequirePracticeAccess } from './middleware/requirePracticeAccess.js';
 import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.js';
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
+import { createRequireMatchParticipant } from './prematch/requireMatchParticipant.js';
 import { createRequireSession } from './middleware/requireSession.js';
 import { createRequireRole } from './middleware/requireRole.js';
+import { createUc44SignalAccessGuard } from './middleware/uc44SignalAccessGuard.js';
+import { createUc44SubmissionAuthGuard } from './middleware/uc44SubmissionAuthGuard.js';
 import { createMatchRouter } from './matches/routes.js';
 import { createPracticeRouter } from './practice/routes.js';
 import { createJoinMatchController } from './controllers/joinMatchController.js';
@@ -43,6 +48,9 @@ import { createGetSinglePlayerPracticeStateHandler } from './practice/getSingleP
 import { createSearchSinglePlayerPlayersHandler } from './practice/searchSinglePlayerPlayers.js';
 import { createSubmitSinglePlayerConnectionHandler } from './practice/submitSinglePlayerConnection.js';
 import { createExitSinglePlayerPracticeHandler } from './practice/exitSinglePlayerPractice.js';
+import { createOperationalSignalsController } from './operationalSignalsController.js';
+import { createSubmissionCancelController } from './submissionCancelController.js';
+import { createSubmissionRetryController } from './submissionRetryController.js';
 import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
 import { createConnectionExplanationSupportingRecordsApi } from './connectionExplanationSupportingRecordsApi.js';
 import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
@@ -152,10 +160,15 @@ import { createPrivateLobbyLifecycleService } from '../services/privateLobbyLife
 import { createPrivateLobbyRematchService } from '../services/privateLobbyRematchService.js';
 import { createPrivateLobbyStartService } from '../services/privateLobbyStartService.js';
 import { createPrivateLobbyStateService } from '../services/privateLobbyStateService.js';
+import { createPrivateLobbyPowerupLoadoutService } from '../services/privateLobbyPowerupLoadoutService.js';
 import { createLobbyParticipantService } from '../services/lobbyParticipantService.js';
 import { createLobbyRepository } from '../services/lobbyRepository.js';
 import { createPrivateLobbyJoinService } from '../services/privateLobbyJoinService.js';
 import { createMatchmakingService } from '../services/matchmakingService.js';
+import { createMatchStartLoadoutAssignmentService } from '../services/matchSetup/matchStartLoadoutAssignmentService.js';
+import { createPrematchPowerupLoadoutService } from '../services/matchSetup/prematchPowerupLoadoutService.js';
+import { createPrematchPowerupLoadoutValidationService } from '../services/matchSetup/prematchPowerupLoadoutValidationService.js';
+import { createPrematchPowerupSaveRecoveryService } from '../services/matchSetup/prematchPowerupSaveRecoveryService.js';
 import { createRankedMatchmakingRecoveryService } from '../services/matchmaking/rankedMatchmakingRecoveryService.js';
 import { createRankedMatchmakingRequestPolicy } from '../services/matchmaking/rankedMatchmakingRequestPolicy.js';
 import { createRankedMatchmakingSelectionService } from '../services/matchmaking/rankedMatchmakingSelectionService.js';
@@ -199,6 +212,8 @@ import {
   createLobbyChatSocket
 } from '../realtime/lobby/index.js';
 import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
+import { createOperationalSignalsService } from '../services/operationalSignalsService.js';
+import { createPlayerSubmissionValidationService } from '../services/playerSubmissionValidationService.js';
 import { createChainEventMapper } from '../services/chain/chainEventMapper.js';
 import { createChainRealtimeService } from '../services/chain/chainRealtimeService.js';
 import { createChainResyncService } from '../services/chain/chainResyncService.js';
@@ -425,6 +440,14 @@ export function createApp(options = {}) {
   const joinMatchEnv = getJoinMatchEnv();
   const turnSubmissionEnv = getTurnSubmissionEnv();
   const graphMaintenanceConfig = getGraphMaintenanceConfig();
+  const persistRelationshipSnapshotsInSqlite =
+    typeof datasetRefreshEnv.persistRelationshipSnapshotsInSqlite === 'boolean'
+      ? datasetRefreshEnv.persistRelationshipSnapshotsInSqlite
+      : graphMaintenanceConfig.neo4jEnabled !== true;
+  const datasetRefreshConfig = Object.freeze({
+    ...datasetRefreshEnv,
+    persistRelationshipSnapshotsInSqlite
+  });
   const directMessagePolicy = createDirectMessageRetentionPolicy({
     dedupeWindowSeconds: parsePositiveInteger(
       process.env.DIRECT_MESSAGES_DEDUPE_WINDOW_SECONDS,
@@ -469,7 +492,9 @@ export function createApp(options = {}) {
   const datasetVersionRepository = createDatasetVersionRepository({
     clock,
     db,
-    maxDatasetStalenessHours: datasetRefreshEnv.maxDatasetStalenessHours
+    loadCurrentRelationshipSnapshot: () => playerRelationshipRepository.listRelationships(),
+    maxDatasetStalenessHours: datasetRefreshConfig.maxDatasetStalenessHours,
+    persistRelationshipSnapshots: datasetRefreshConfig.persistRelationshipSnapshotsInSqlite
   });
   const matchValidationBindingRepository = createMatchValidationBindingRepository();
   const refreshErrorMapper = createRefreshErrorMapper();
@@ -617,6 +642,22 @@ export function createApp(options = {}) {
     operationalEventService: competitiveRatingOperationalEventService,
     repository: competitiveRatingRepository
   });
+  const prematchPowerupLoadoutValidationService = createPrematchPowerupLoadoutValidationService({
+    clock
+  });
+  const prematchPowerupSaveRecoveryService = createPrematchPowerupSaveRecoveryService({
+    clock
+  });
+  const matchStartLoadoutAssignmentService = createMatchStartLoadoutAssignmentService({
+    clock
+  });
+  const prematchPowerupLoadoutService = createPrematchPowerupLoadoutService({
+    clock,
+    matchStartLoadoutAssignmentService,
+    saveRecoveryService: prematchPowerupSaveRecoveryService,
+    testControls: options.testControls,
+    validationService: prematchPowerupLoadoutValidationService
+  });
   const rankedMatchmakingRepository = createRankedMatchmakingRepository({
     connectionQualityByPair: options.testControls?.rankedMatchmakingConnectionQualityByPair
   });
@@ -634,6 +675,14 @@ export function createApp(options = {}) {
   const idempotencyKeyMiddleware = createIdempotencyKeyMiddleware();
   const requireRole = createRequireRole({
     authenticatedSessionModel
+  });
+  const requireMatchParticipant = createRequireMatchParticipant({
+    authenticatedSessionModel,
+    guestSessionModel,
+    prematchPowerupLoadoutService
+  });
+  const prematchPowerupLoadoutController = createPrematchPowerupLoadoutController({
+    prematchPowerupLoadoutService
   });
   const publicLobbyAuthGuard = createPublicLobbyAuthGuard({
     authenticatedSessionModel,
@@ -1005,7 +1054,8 @@ export function createApp(options = {}) {
     inviteCodeService,
     lobbyEventsPublisher,
     lobbyIdService,
-    lobbyRepository
+    lobbyRepository,
+    prematchPowerupLoadoutService
   });
   let lobbyInviteService;
   const lobbyParticipantService = createLobbyParticipantService({
@@ -1031,16 +1081,24 @@ export function createApp(options = {}) {
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
     lobbyRepository,
-    matchRuntimeService
+    matchRuntimeService,
+    prematchPowerupLoadoutService
   });
   const privateLobbyJoinService = createPrivateLobbyJoinService({
     clock,
     errorCatalog: lobbyErrorCatalog,
     inviteCodeService,
     lobbyConnectionService,
-    lobbyRepository
+    lobbyRepository,
+    prematchPowerupLoadoutService
   });
   const privateLobbyStateService = createPrivateLobbyStateService({
+    errorCatalog: lobbyErrorCatalog,
+    lobbyConnectionService,
+    lobbyRepository,
+    prematchPowerupLoadoutService
+  });
+  const privateLobbyPowerupLoadoutService = createPrivateLobbyPowerupLoadoutService({
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
     lobbyRepository
@@ -1157,6 +1215,7 @@ export function createApp(options = {}) {
     lobbyRepository,
     matchRuntimeService,
     matchmakingService,
+    prematchPowerupLoadoutService,
     playerRelationshipRepository,
     publicLobbyEventsPublisher,
     testControls: options.testControls
@@ -1183,10 +1242,12 @@ export function createApp(options = {}) {
     clock,
     lobbyIdService,
     lobbyRepository,
+    prematchPowerupLoadoutService,
     publicLobbyEventsPublisher
   });
   const publicLobbyStateService = createPublicLobbyStateService({
     clock,
+    joinAttemptService,
     lobbyRepository
   });
   const publicLobbyLeaveService = createPublicLobbyLeaveService({
@@ -1266,7 +1327,7 @@ export function createApp(options = {}) {
     logger: console
   });
   const refreshRetryPolicy = createRefreshRetryPolicy({
-    maxFetchRetries: datasetRefreshEnv.maxFetchRetries
+    maxFetchRetries: datasetRefreshConfig.maxFetchRetries
   });
   const sourceFailureClassifier = createSourceFailureClassifier();
   const refreshFailureAlertService = createRefreshFailureAlertService({
@@ -1290,8 +1351,8 @@ export function createApp(options = {}) {
     refreshRunRepository
   });
   const datasetRefreshMetricsService = createDatasetRefreshMetricsService({
-    maxDatasetStalenessHours: datasetRefreshEnv.maxDatasetStalenessHours,
-    publicationTargetMinutes: datasetRefreshEnv.publicationTargetMinutes
+    maxDatasetStalenessHours: datasetRefreshConfig.maxDatasetStalenessHours,
+    publicationTargetMinutes: datasetRefreshConfig.publicationTargetMinutes
   });
   const datasetBindingService = createDatasetBindingService({
     clock,
@@ -1309,7 +1370,8 @@ export function createApp(options = {}) {
     refreshRunAuditService,
     sourceFailureClassifier,
     sourceIngestionClient,
-    sourceNormalizationService
+    sourceNormalizationService,
+    waitForActiveSnapshot: () => playerRelationshipRepository.waitForIdle()
   });
   const dailySnapshotPruningJob = createDailySnapshotPruningJob({
     snapshotPruningService,
@@ -1358,7 +1420,20 @@ export function createApp(options = {}) {
   });
   const turnInputService = createTurnInputService();
   const turnTimerService = createTurnTimerService({
-    clock
+    clock,
+    resolveTurnDurationMilliseconds: ({ matchId }) => {
+      const match = matchRuntimeService.getMatch(matchId);
+      if (!match) {
+        return null;
+      }
+
+      const configuredTurnSeconds = Number(match.turnTimerSeconds);
+      if (!Number.isInteger(configuredTurnSeconds) || configuredTurnSeconds <= 0) {
+        return null;
+      }
+
+      return configuredTurnSeconds * 1000;
+    }
   });
   const timerService = createTimerService({
     turnTimerService
@@ -1465,6 +1540,13 @@ export function createApp(options = {}) {
     alertThresholdSeconds: turnSubmissionEnv.validationUnavailableAlertSeconds,
     logger: turnSubmissionLogger
   });
+  const submissionOperationalSignalsService = createOperationalSignalsService();
+  const playerSubmissionValidationService = createPlayerSubmissionValidationService({
+    clock,
+    matchRuntimeService,
+    operationalSignalsService: submissionOperationalSignalsService,
+    turnAvailabilityService
+  });
   const validationLatencyMetricsService = createValidationLatencyMetricsService();
   const matchTurnStateService = createMatchTurnStateService({
     clock,
@@ -1530,6 +1612,7 @@ export function createApp(options = {}) {
     matchRuntimeService,
     nhlEvidenceLookupService,
     observabilityLogger: turnSubmissionLogger,
+    playerSubmissionValidationService,
     playerIdentityResolutionService,
     spectatorChainUpdatePublisher,
     submissionRateLimitService: validationSubmissionRateLimitService,
@@ -1564,6 +1647,7 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyRepository,
     matchRuntimeService,
+    prematchPowerupLoadoutService,
     playerRelationshipRepository,
     timerService,
     timeoutResolutionService
@@ -1573,6 +1657,14 @@ export function createApp(options = {}) {
     guestSessionModel,
     matchRuntimeService,
     spectatorInputGuard
+  });
+  const uc44SubmissionAuthGuard = createUc44SubmissionAuthGuard({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchRuntimeService
+  });
+  const uc44SignalAccessGuard = createUc44SignalAccessGuard({
+    matchRuntimeService
   });
   const requirePracticeAccess = createRequirePracticeAccess({
     authenticatedSessionModel,
@@ -1624,6 +1716,15 @@ export function createApp(options = {}) {
   const exitSinglePlayerPracticeHandler = createExitSinglePlayerPracticeHandler({
     exitPracticeAttemptService
   });
+  const submissionRetryController = createSubmissionRetryController({
+    playerSubmissionValidationService
+  });
+  const submissionCancelController = createSubmissionCancelController({
+    playerSubmissionValidationService
+  });
+  const operationalSignalsController = createOperationalSignalsController({
+    playerSubmissionValidationService
+  });
   const evidenceReferenceController = createEvidenceReferenceController({
     connectionValidationService
   });
@@ -1643,6 +1744,7 @@ export function createApp(options = {}) {
     matchTurnStateService
   });
   const joinMatchSessionController = createJoinMatchSessionController({
+    playerSubmissionValidationService,
     realtimeMatchService
   });
   const postMatchActionController = createPostMatchActionController({
@@ -1733,6 +1835,10 @@ export function createApp(options = {}) {
     competitiveLeaderboardService,
     guestSessionModel
   }));
+  app.use('/api', createPrematchPowerupLoadoutRouter({
+    prematchPowerupLoadoutController,
+    requireMatchParticipant
+  }));
   app.use('/api', createJoinMatchRouter({
     joinMatchController,
     sessionAuthMiddleware
@@ -1788,6 +1894,7 @@ export function createApp(options = {}) {
     privateLobbyAccessGuard,
     privateLobbyJoinService,
     privateLobbyRematchService,
+    privateLobbyPowerupLoadoutService,
     privateLobbyStartService,
     privateLobbyStateService,
     lobbyRateLimitMiddleware,
@@ -1826,17 +1933,22 @@ export function createApp(options = {}) {
     postMatchActionController,
     matchSubmissionAuthGuard,
     matchTurnStateController,
+    operationalSignalsController,
     spectatorAccessGuard,
     spectatorChainEvidenceController,
     spectatorChainHttpController,
     spectatorTurnStateController,
+    submissionCancelController,
+    submissionRetryController,
     timeoutAuthz,
     timeoutRealtimeService,
     timeoutResolutionService,
     timerResyncService,
     turnGuessesController,
     turnDisambiguateController,
-    turnSubmissionController
+    turnSubmissionController,
+    uc44SignalAccessGuard,
+    uc44SubmissionAuthGuard
   }));
   app.use('/api/players', createRegistrationRouter({
     clock,
@@ -1906,6 +2018,15 @@ export function createApp(options = {}) {
       matchParticipantRatingsResponseMapper,
       matchParticipantRatingsRetryService,
       matchParticipantRatingsVisibilityPolicyService
+    }
+  };
+  app.locals.prematchContext = {
+    clock,
+    services: {
+      matchStartLoadoutAssignmentService,
+      prematchPowerupLoadoutService,
+      prematchPowerupLoadoutValidationService,
+      prematchPowerupSaveRecoveryService
     }
   };
   app.locals.rankedMatchmakingContext = {
@@ -2072,6 +2193,7 @@ export function createApp(options = {}) {
       lobbyParticipantService,
       privateLobbyLifecycleService,
       privateLobbyRematchService,
+      privateLobbyPowerupLoadoutService,
       privateLobbyStartService,
       privateLobbyStateService,
       lobbyRateLimitMiddleware,
@@ -2184,7 +2306,7 @@ export function createApp(options = {}) {
     }
   };
   app.locals.datasetRefreshContext = {
-    config: datasetRefreshEnv,
+    config: datasetRefreshConfig,
     jobs: {
       dailySnapshotPruningJob,
       scheduledDatasetRefreshJob
@@ -2243,6 +2365,7 @@ export function createApp(options = {}) {
       matchRuntimeService,
       matchSubmissionAuthGuard,
       nhlEvidenceLookupService,
+      playerSubmissionValidationService,
       playerIdentityResolutionService,
       rateLimitService,
       validationSubmissionRateLimitService,
@@ -2255,6 +2378,7 @@ export function createApp(options = {}) {
       spectatorChainRetryPolicy,
       spectatorChainSnapshotService,
       spectatorChainUpdatePublisher,
+      submissionOperationalSignalsService,
       teammateValidationService,
       timeoutAuthz,
       timeoutRealtimeService,
@@ -2265,6 +2389,8 @@ export function createApp(options = {}) {
       turnGuessService,
       turnInputService,
       turnTimerService,
+      uc44SignalAccessGuard,
+      uc44SubmissionAuthGuard,
       validationEvidenceService,
       validationFeedbackService,
       validationLatencyMetricsService

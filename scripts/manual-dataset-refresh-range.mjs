@@ -1096,6 +1096,10 @@ async function run() {
   const datasetRefreshConfig = app.locals.datasetRefreshContext.config;
   const datasetVersionRepository = app.locals.datasetRefreshContext.repositories.datasetVersionRepository;
   const refreshRunRepository = app.locals.datasetRefreshContext.repositories.refreshRunRepository;
+  await app.locals.graphContext.repository.waitForIdle();
+  console.log(
+    `SQLite refresh snapshot persistence: ${datasetRefreshConfig.persistRelationshipSnapshotsInSqlite ? 'enabled' : 'disabled'}`
+  );
   const resolvePlayerFullName = resolveFullNames
     ? createPlayerFullNameResolver({
       requestTimeoutMs: datasetRefreshConfig.apiRequestTimeoutMs,

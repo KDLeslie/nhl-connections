@@ -74,17 +74,26 @@ export function createPublicLobbyLeaveService({
         const nextCurrentPlayers = nextParticipants.filter(
           (participant) => !participant.removedAt
         ).length;
+        const shouldKeepInProgress = currentLobby.status === PUBLIC_LOBBY_STATUS.IN_PROGRESS;
+        const shouldClearCountdown = nextCurrentPlayers < 2;
 
         return {
           ...currentLobby,
+          autoStartCountdownExpiresAt: shouldClearCountdown
+            ? null
+            : currentLobby.autoStartCountdownExpiresAt ?? null,
+          autoStartCountdownStartedAt: shouldClearCountdown
+            ? null
+            : currentLobby.autoStartCountdownStartedAt ?? null,
           currentPlayers: nextCurrentPlayers,
           participants: nextParticipants,
           readyStatus: nextReadyStatus,
           stateVersion: Number(currentLobby.stateVersion) + 1,
-          status:
-            currentLobby.status === PUBLIC_LOBBY_STATUS.IN_PROGRESS
-              ? currentLobby.status
-              : PUBLIC_LOBBY_STATUS.OPEN,
+          status: shouldKeepInProgress
+            ? currentLobby.status
+            : nextCurrentPlayers < 2
+              ? PUBLIC_LOBBY_STATUS.OPEN
+              : PUBLIC_LOBBY_STATUS.FILLING,
           updatedAt: removedAt
         };
       });

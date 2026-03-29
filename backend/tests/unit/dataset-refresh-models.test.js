@@ -18,20 +18,30 @@ test('dataset refresh env reads defaults and environment overrides', () => {
   try {
     delete process.env.DATASET_REFRESH_MAX_FETCH_RETRIES;
     delete process.env.DATASET_REFRESH_MAX_STALENESS_HOURS;
+    delete process.env.DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE;
     delete process.env.DATASET_REFRESH_PUBLICATION_TARGET_MINUTES;
     delete process.env.DATASET_REFRESH_RETRY_DELAY_MS;
     assert.equal(getDatasetRefreshEnv().retryDelayMilliseconds, 0);
+    assert.equal(getDatasetRefreshEnv().persistRelationshipSnapshotsInSqlite, null);
 
     process.env.DATASET_REFRESH_MAX_FETCH_RETRIES = '5';
     process.env.DATASET_REFRESH_MAX_STALENESS_HOURS = '48';
+    process.env.DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE = 'false';
     process.env.DATASET_REFRESH_PUBLICATION_TARGET_MINUTES = '20';
     process.env.DATASET_REFRESH_RETRY_DELAY_MS = '15';
 
     const config = getDatasetRefreshEnv();
     assert.equal(config.maxFetchRetries, 5);
     assert.equal(config.maxDatasetStalenessHours, 48);
+    assert.equal(config.persistRelationshipSnapshotsInSqlite, false);
     assert.equal(config.publicationTargetMinutes, 20);
     assert.equal(config.retryDelayMilliseconds, 15);
+
+    process.env.DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE = 'true';
+    assert.equal(getDatasetRefreshEnv().persistRelationshipSnapshotsInSqlite, true);
+
+    process.env.DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE = 'maybe';
+    assert.equal(getDatasetRefreshEnv().persistRelationshipSnapshotsInSqlite, null);
   } finally {
     Object.keys(process.env).forEach((key) => {
       if (!(key in originalEnv)) {

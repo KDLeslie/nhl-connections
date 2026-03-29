@@ -165,3 +165,128 @@ test('rematch request rejects attempts before the active match is completed', ()
     (error) => error?.errorCode === 'LOBBY_NOT_READY'
   );
 });
+
+test('rematch request reseeds prematch setup for active participants and skips participants without identity', () => {
+  const lobbyRepository = createLobbyRepository();
+  lobbyRepository.seedLobby({
+    connectedAt: '2026-03-24T19:00:00.000Z',
+    createdAt: '2026-03-24T18:45:00.000Z',
+    graceWindowExpiresAt: null,
+    graceWindowStartedAt: null,
+    hostAccountId: 'account-host',
+    hostParticipantId: 'participant-host',
+    inviteCode: 'INV-REMATCH-PREMATCH',
+    inviteCredentials: [],
+    inviteExpiresAt: '2026-03-25T18:45:00.000Z',
+    inviteLink: '/lobbies/join/INV-REMATCH-PREMATCH',
+    lobbyId: 'LOBBY-REMATCH-PREMATCH',
+    matchStartedAt: '2026-03-24T19:01:00.000Z',
+    participants: [
+      {
+        accountId: 'account-host',
+        canInvite: true,
+        joinedAt: '2026-03-24T18:45:00.000Z',
+        participantId: 'participant-host',
+        playerId: 'account:account-host',
+        playerLabel: 'Host',
+        removedAt: '2026-03-24T20:10:00.000Z',
+        role: 'host'
+      },
+      {
+        accountId: 'account-challenger',
+        canInvite: false,
+        joinedAt: '2026-03-24T18:46:00.000Z',
+        participantId: 'participant-registered',
+        playerId: null,
+        playerLabel: 'Registered Challenger',
+        removedAt: null,
+        role: 'invited'
+      },
+      {
+        accountId: null,
+        canInvite: false,
+        joinedAt: '2026-03-24T18:47:00.000Z',
+        participantId: 'participant-guest',
+        playerId: 'guest:guest-challenger',
+        playerLabel: 'Guest Challenger',
+        removedAt: null,
+        role: 'invited'
+      },
+      {
+        accountId: null,
+        canInvite: false,
+        joinedAt: '2026-03-24T18:48:00.000Z',
+        participantId: 'participant-no-identity',
+        playerId: '',
+        playerLabel: 'No Identity',
+        removedAt: null,
+        role: 'invited'
+      }
+    ],
+    settings: {
+      matchTimerMinutes: 15,
+      maxPlayers: 4,
+      ruleVariants: [],
+      turnTimerSeconds: 45
+    },
+    status: 'active',
+    visibility: 'private'
+  });
+
+  const prematchCalls = [];
+  const service = createPrivateLobbyRematchService({
+    errorCatalog: createLobbyErrorCatalog(),
+    lobbyConnectionService: {
+      assertLobbyIsRecoverable() {}
+    },
+    lobbyRepository,
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          status: 'completed'
+        };
+      }
+    },
+    prematchPowerupLoadoutService: {
+      ensureSetupSession(payload) {
+        prematchCalls.push({
+          kind: 'ensure',
+          payload
+        });
+      },
+      setSelectionDataState(payload) {
+        prematchCalls.push({
+          kind: 'selection',
+          payload
+        });
+      },
+      setSetupWindowState(payload) {
+        prematchCalls.push({
+          kind: 'window',
+          payload
+        });
+      }
+    }
+  });
+
+  const result = service.requestRematch({
+    lobbyId: 'LOBBY-REMATCH-PREMATCH',
+    player: {
+      accountId: 'account-challenger',
+      role: 'registered_user'
+    }
+  });
+
+  assert.equal(result.ownerTransferred, true);
+  const ensureCalls = prematchCalls.filter((entry) => entry.kind === 'ensure');
+  const ensuredParticipantIds = ensureCalls.map((entry) => entry.payload.participantId).sort();
+  assert.deepEqual(ensuredParticipantIds, ['account:account-challenger', 'guest:guest-challenger']);
+  assert.equal(
+    ensureCalls.some((entry) => entry.payload.participantRole === 'registered_user'),
+    true
+  );
+  assert.equal(
+    ensureCalls.some((entry) => entry.payload.participantRole === 'guest_user'),
+    true
+  );
+});

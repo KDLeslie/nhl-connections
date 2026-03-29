@@ -22,9 +22,8 @@ test('private-lobby invite join stores a guest participant once and reuses the s
       harness.server.baseUrl,
       {
         settings: {
-          matchTimerMinutes: 20,
           maxPlayers: 4,
-          ruleVariants: ['team_shuffle'],
+          powerupSlotsPerPlayer: 2,
           turnTimerSeconds: 60
         }
       },

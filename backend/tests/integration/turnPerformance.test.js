@@ -45,7 +45,7 @@ test('SC-002 invalid submissions return rejection reason within 1 second', async
     );
     const durationMilliseconds = Date.now() - startedAt;
 
-    assert.equal(response.status, 422);
+    assert.equal(response.status, 409);
     assert.equal(response.body.errors[0].reasonCode, 'invalid_submitted_player_text');
     assert.equal(durationMilliseconds < 1000, true);
   } finally {

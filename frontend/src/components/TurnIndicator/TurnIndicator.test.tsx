@@ -30,6 +30,19 @@ describe('TurnIndicator', () => {
     expect(screen.getByTestId('turn-indicator-timer')).toHaveTextContent('20s remaining');
   });
 
+  it('uses the configured turn duration when calculating timer progress', () => {
+    render(
+      <TurnIndicator
+        state={createState({
+          remainingMs: 22_500,
+          turnDurationSeconds: 45
+        })}
+      />
+    );
+
+    expect(screen.getByText('23s').parentElement).toHaveStyle({ '--turn-progress': '51%' });
+  });
+
   it('renders zero seconds when remaining time is negative', () => {
     render(<TurnIndicator state={createState({ remainingMs: -500 })} />);
 

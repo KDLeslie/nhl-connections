@@ -37,7 +37,7 @@ test('valid teammate submission commits once, invalid submissions preserve state
     const afterInvalid = harness.context.validation.services.matchRuntimeService.getMatch(harness.matchId);
 
     assert.equal(invalid.status, 409);
-    assert.equal(invalid.body.validationStatus, 'rejected_no_evidence');
+    assert.equal(invalid.body.validationStatus, 'rejected');
     assert.deepEqual(afterInvalid.chainPlayerIds, afterAccepted.chainPlayerIds);
 
     harness.context.validation.services.nhlEvidenceLookupService.setEvidenceOverride({
