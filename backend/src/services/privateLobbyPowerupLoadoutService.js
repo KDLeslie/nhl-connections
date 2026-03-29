@@ -85,16 +85,30 @@ export function createPrivateLobbyPowerupLoadoutService({
     return LOBBY_LIMITS.powerupSlotsPerPlayer.default;
   }
 
-  function getSelectedPowerupIds(lobbyId, participantId) {
-    return [
-      ...(selectedPowerupIdsByLobbyParticipant.get(toLoadoutKey(lobbyId, participantId)) ?? [])
-    ];
+  function getSelectedPowerupIds(lobby, participantId) {
+    const inMemorySelection = selectedPowerupIdsByLobbyParticipant.get(
+      toLoadoutKey(lobby.lobbyId, participantId)
+    );
+    if (Array.isArray(inMemorySelection)) {
+      return [...inMemorySelection];
+    }
+
+    const participant = lobby.participants.find(
+      (entry) => entry.participantId === participantId && !entry.removedAt
+    );
+    if (!participant || !Array.isArray(participant.selectedPowerupIds)) {
+      return [];
+    }
+
+    return participant.selectedPowerupIds
+      .filter((value) => typeof value === 'string' && value.trim().length > 0)
+      .map((value) => value.trim());
   }
 
   function createLoadoutState(lobby, participantId) {
     return {
       powerupOptions: PRIVATE_LOBBY_POWERUP_OPTIONS.map((option) => ({ ...option })),
-      selectedPowerupIds: getSelectedPowerupIds(lobby.lobbyId, participantId),
+      selectedPowerupIds: getSelectedPowerupIds(lobby, participantId),
       selectionLimit: readSelectionLimit(lobby),
       setupWindowState: lobby.matchStartedAt ? 'locked' : 'open'
     };
@@ -167,6 +181,19 @@ export function createPrivateLobbyPowerupLoadoutService({
         toLoadoutKey(lobby.lobbyId, participant.participantId),
         [...normalized]
       );
+      lobbyRepository.updateLobby(lobby.lobbyId, (currentLobby) => ({
+        ...currentLobby,
+        participants: currentLobby.participants.map((entry) => {
+          if (entry.participantId !== participant.participantId) {
+            return entry;
+          }
+
+          return {
+            ...entry,
+            selectedPowerupIds: [...normalized]
+          };
+        })
+      }));
 
       return {
         ...createLoadoutState(lobby, participant.participantId),

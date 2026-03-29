@@ -8,6 +8,9 @@ test('GET /api/matches/:matchId/participants/ratings returns rating_hidden items
   const nonRankedHarness = await createUc27Harness({
     matchMode: 'non_ranked'
   });
+  const privateLobbyHarness = await createUc27Harness({
+    matchMode: 'private_lobby'
+  });
   const privacyHarness = await createUc27Harness({
     privacyRestricted: true
   });
@@ -31,8 +34,17 @@ test('GET /api/matches/:matchId/participants/ratings returns rating_hidden items
       },
       privacyHarness.registeredViewerHeaders
     );
+    const privateLobbyResponse = await getMatchParticipantRatings(
+      privateLobbyHarness.app,
+      privateLobbyHarness.matchId,
+      {
+        phase: 'in_match',
+        source: 'panel_open'
+      },
+      privateLobbyHarness.registeredViewerHeaders
+    );
 
-    for (const response of [nonRankedResponse, privacyResponse]) {
+    for (const response of [nonRankedResponse, privateLobbyResponse, privacyResponse]) {
       assert.equal(response.status, 200);
       assert.equal(response.body.panelState, 'loaded');
       assert.equal(response.body.visibilityPolicy, 'restricted_rating_hidden');
@@ -49,6 +61,7 @@ test('GET /api/matches/:matchId/participants/ratings returns rating_hidden items
     }
   } finally {
     await nonRankedHarness.close();
+    await privateLobbyHarness.close();
     await privacyHarness.close();
   }
 });

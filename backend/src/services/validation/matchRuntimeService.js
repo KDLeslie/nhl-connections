@@ -234,6 +234,11 @@ export function createMatchRuntimeService({
           isConnected: participant.isConnected !== false,
           participantId: participant.participantId,
           playerLabel: participant.playerLabel ?? null,
+          selectedPowerupIds: Array.isArray(participant.selectedPowerupIds)
+            ? participant.selectedPowerupIds
+                .filter((value) => typeof value === 'string' && value.trim().length > 0)
+                .map((value) => value.trim())
+            : [],
           role: participant.role
         };
       });

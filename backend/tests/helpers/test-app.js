@@ -77,6 +77,7 @@ export function createTestApp(options = {}) {
   const competitiveRatingContext = app.locals.competitiveRatingContext;
   const matchParticipantRatingsContext = app.locals.matchParticipantRatingsContext;
   const prematchContext = app.locals.prematchContext;
+  const matchPowerupContext = app.locals.matchPowerupContext;
   const rankedMatchmakingContext = app.locals.rankedMatchmakingContext;
   const concurrentMatchmakingContext = app.locals.concurrentMatchmakingContext;
   const competitiveLeaderboardContext = app.locals.competitiveLeaderboardContext;
@@ -118,6 +119,7 @@ export function createTestApp(options = {}) {
       competitiveRating: competitiveRatingContext,
       matchParticipantRatings: matchParticipantRatingsContext,
       prematch: prematchContext,
+      matchPowerup: matchPowerupContext,
       validation: validationContext,
       models: {
         ...authContext.models,

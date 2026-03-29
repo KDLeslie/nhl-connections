@@ -18,6 +18,9 @@ import { createCompetitiveRatingRouter } from './competitiveRating/competitiveRa
 import { createCompetitiveLeaderboardController } from './leaderboards/index.js';
 import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createMatchParticipantRatingsController } from './matches/matchParticipantRatingsController.js';
+import { createMatchPowerupController } from './matchPowerups/matchPowerupController.js';
+import { createMatchPowerupRoutes } from './matchPowerups/matchPowerupRoutes.js';
+import { createMatchPowerupRequireParticipant } from './matchPowerups/requireMatchParticipant.js';
 import { createPrematchPowerupLoadoutController } from './prematch/powerupLoadoutController.js';
 import { createPrematchPowerupLoadoutRouter } from './prematch/powerupLoadoutRoutes.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
@@ -131,6 +134,7 @@ import { createSnapshotPruningService } from '../services/datasetRefresh/snapsho
 import { createConnectionMetadataChannel } from '../realtime/connectionMetadataChannel.js';
 import { createConnectionExplanationChannel } from '../realtime/connectionExplanationChannel.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
+import { createMatchPowerupGateway } from '../realtime/matchPowerupGateway.js';
 import { createSpectatorChainWs } from '../realtime/spectatorChainWs.js';
 import { createTurnChannel } from '../realtime/turnChannel.js';
 import { createDirectMessageBroadcaster } from '../realtime/directMessages/directMessageBroadcaster.js';
@@ -159,6 +163,12 @@ import { createLobbyRepository } from '../services/lobbyRepository.js';
 import { createPrivateLobbyJoinService } from '../services/privateLobbyJoinService.js';
 import { createMatchmakingService } from '../services/matchmakingService.js';
 import { createMatchStartLoadoutAssignmentService } from '../services/matchSetup/matchStartLoadoutAssignmentService.js';
+import { createMatchPowerupActivationService } from '../services/matchPowerups/matchPowerupActivationService.js';
+import { createMatchPowerupAvailabilityService } from '../services/matchPowerups/matchPowerupAvailabilityService.js';
+import { createMatchPowerupResyncService } from '../services/matchPowerups/matchPowerupResyncService.js';
+import { createMatchPowerupValidationService } from '../services/matchPowerups/matchPowerupValidationService.js';
+import { createPowerupConflictPolicy } from '../services/matchPowerups/powerupConflictPolicy.js';
+import { createPowerupStateVersionService } from '../services/matchPowerups/powerupStateVersionService.js';
 import { createPrematchPowerupLoadoutService } from '../services/matchSetup/prematchPowerupLoadoutService.js';
 import { createPrematchPowerupLoadoutValidationService } from '../services/matchSetup/prematchPowerupLoadoutValidationService.js';
 import { createPrematchPowerupSaveRecoveryService } from '../services/matchSetup/prematchPowerupSaveRecoveryService.js';
@@ -624,6 +634,47 @@ export function createApp(options = {}) {
     testControls: options.testControls,
     validationService: prematchPowerupLoadoutValidationService
   });
+  const matchPowerupGateway = createMatchPowerupGateway();
+  const powerupStateVersionService = createPowerupStateVersionService();
+  const powerupConflictPolicy = createPowerupConflictPolicy({
+    clock
+  });
+  const matchPowerupAvailabilityService = createMatchPowerupAvailabilityService({
+    clock
+  });
+  const matchPowerupValidationService = createMatchPowerupValidationService({
+    clock,
+    validateGraphRelationship({ target }) {
+      if (target?.graphValid === false) {
+        return false;
+      }
+
+      if (
+        typeof target?.sourcePlayerId === 'string' &&
+        typeof target?.targetPlayerId === 'string'
+      ) {
+        const graphRelationship = playerRelationshipQueryService.queryRelationship({
+          playerAId: target.sourcePlayerId,
+          playerBId: target.targetPlayerId
+        });
+        return graphRelationship.relationshipFound === true;
+      }
+
+      return true;
+    }
+  });
+  const matchPowerupResyncService = createMatchPowerupResyncService({
+    clock
+  });
+  const matchPowerupActivationService = createMatchPowerupActivationService({
+    clock,
+    matchPowerupAvailabilityService,
+    matchPowerupGateway,
+    matchPowerupResyncService,
+    matchPowerupValidationService,
+    powerupConflictPolicy,
+    powerupStateVersionService
+  });
   const rankedMatchmakingRepository = createRankedMatchmakingRepository({
     connectionQualityByPair: options.testControls?.rankedMatchmakingConnectionQualityByPair
   });
@@ -647,8 +698,12 @@ export function createApp(options = {}) {
     guestSessionModel,
     prematchPowerupLoadoutService
   });
+  let matchPowerupRequireParticipant = null;
   const prematchPowerupLoadoutController = createPrematchPowerupLoadoutController({
     prematchPowerupLoadoutService
+  });
+  const matchPowerupController = createMatchPowerupController({
+    matchPowerupActivationService
   });
   const publicLobbyAuthGuard = createPublicLobbyAuthGuard({
     authenticatedSessionModel,
@@ -1034,6 +1089,12 @@ export function createApp(options = {}) {
   const matchRuntimeService = createMatchRuntimeService({
     clock,
     turnAdvanceService
+  });
+  matchPowerupRequireParticipant = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchPowerupActivationService,
+    matchRuntimeService
   });
   const privateLobbyLifecycleService = createPrivateLobbyLifecycleService({
     clock,
@@ -1732,6 +1793,10 @@ export function createApp(options = {}) {
     prematchPowerupLoadoutController,
     requireMatchParticipant
   }));
+  app.use('/api', createMatchPowerupRoutes({
+    matchPowerupController,
+    matchPowerupRequireParticipant
+  }));
   app.use('/api', createJoinMatchRouter({
     joinMatchController,
     sessionAuthMiddleware
@@ -1920,6 +1985,20 @@ export function createApp(options = {}) {
       prematchPowerupLoadoutService,
       prematchPowerupLoadoutValidationService,
       prematchPowerupSaveRecoveryService
+    }
+  };
+  app.locals.matchPowerupContext = {
+    clock,
+    realtime: {
+      matchPowerupGateway
+    },
+    services: {
+      matchPowerupActivationService,
+      matchPowerupAvailabilityService,
+      matchPowerupResyncService,
+      matchPowerupValidationService,
+      powerupConflictPolicy,
+      powerupStateVersionService
     }
   };
   app.locals.rankedMatchmakingContext = {

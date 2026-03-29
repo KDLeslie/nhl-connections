@@ -86,6 +86,7 @@ export function createLobbyRepository() {
         participantId,
         playerLabel,
         playerId,
+        selectedPowerupIds: [],
         removedAt: null,
         role
       };

@@ -67,6 +67,10 @@ function sleep(milliseconds) {
   });
 }
 
+function normalizeRatingsMatchMode(matchMode) {
+  return matchMode === 'ranked' ? 'ranked' : 'non_ranked';
+}
+
 /**
  * Create one match-participant-ratings repository.
  * @param {{
@@ -135,7 +139,7 @@ export function createMatchParticipantRatingsRepository({
       return {
         guestParticipationAllowed: match.guestParticipationAllowed !== false,
         matchId: match.matchId,
-        matchMode: match.matchMode ?? 'ranked',
+        matchMode: normalizeRatingsMatchMode(match.matchMode),
         phase: match.phase ?? (match.status === 'active' ? 'in_match' : 'pre_match'),
         privacyRestricted: Boolean(match.privacyRestricted),
         status: match.status

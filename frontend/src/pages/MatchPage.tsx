@@ -2,6 +2,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CompetitiveRatingBadge } from '../components/competitiveRating/CompetitiveRatingBadge/CompetitiveRatingBadge';
 import { CompetitiveRatingWarning } from '../components/competitiveRating/CompetitiveRatingWarning/CompetitiveRatingWarning';
+import { MatchPowerupTray } from '../components/matchPowerups/MatchPowerupTray/MatchPowerupTray';
+import { PowerupActivationBanner } from '../components/matchPowerups/PowerupActivationBanner/PowerupActivationBanner';
 import { ParticipantRatingBadge } from '../components/matchRoster/ParticipantRatingBadge/ParticipantRatingBadge';
 import { ParticipantRatingStatusNotice } from '../components/matchRoster/ParticipantRatingStatusNotice/ParticipantRatingStatusNotice';
 import type {
@@ -19,6 +21,10 @@ import {
   type MatchParticipantRatingsState,
   type MatchParticipantRosterEntry
 } from '../state/matchParticipantRatings/matchParticipantRatingsState';
+import {
+  createMatchPowerupStore,
+  type MatchPowerupState
+} from '../state/matchPowerupStore';
 
 interface DisplayedParticipantRatingRow {
   displayName: string;
@@ -32,6 +38,7 @@ export interface MatchPageProps {
   matchId?: string;
   participantRatingsReconnectVersion?: number;
   participantRatingsStore?: ReturnType<typeof createMatchParticipantRatingsStore>;
+  powerupStore?: ReturnType<typeof createMatchPowerupStore>;
   participantRoster?: MatchParticipantRosterEntry[];
   participantSessionContext?: MatchSessionContext | null;
   sessionContext?: ProfileSessionContext | null;
@@ -128,6 +135,7 @@ export function MatchPage({
   matchId,
   participantRatingsReconnectVersion = 0,
   participantRatingsStore: providedParticipantRatingsStore,
+  powerupStore: providedPowerupStore,
   participantRoster = [],
   participantSessionContext = null,
   sessionContext = null,
@@ -141,6 +149,13 @@ export function MatchPage({
   );
   const [participantRatingsState, setParticipantRatingsState] = useState<MatchParticipantRatingsState>(
     participantRatingsStore.getState()
+  );
+  const matchPowerupStore = useMemo(
+    () => providedPowerupStore ?? createMatchPowerupStore(),
+    [providedPowerupStore]
+  );
+  const [matchPowerupState, setMatchPowerupState] = useState<MatchPowerupState>(
+    matchPowerupStore.getState()
   );
   const rosterSignature = participantRoster
     .map((participant) => `${participant.participantId}:${participant.displayName}`)
@@ -162,6 +177,10 @@ export function MatchPage({
     () => participantRatingsStore.subscribe(setParticipantRatingsState),
     [participantRatingsStore]
   );
+  useEffect(
+    () => matchPowerupStore.subscribe(setMatchPowerupState),
+    [matchPowerupStore]
+  );
 
   useEffect(() => {
     if (displayMode !== 'full') {
@@ -174,8 +193,9 @@ export function MatchPage({
   useEffect(
     () => () => {
       participantRatingsStore.dispose();
+      matchPowerupStore.dispose();
     },
-    [participantRatingsStore]
+    [matchPowerupStore, participantRatingsStore]
   );
 
   useEffect(() => {
@@ -194,19 +214,39 @@ export function MatchPage({
   }, [matchId, participantRatingsStore, rosterSignature, stableParticipantSessionContext]);
 
   useEffect(() => {
+    if (!matchId) {
+      return;
+    }
+
+    void matchPowerupStore.load({
+      matchId,
+      session: stableParticipantSessionContext
+    });
+  }, [matchId, matchPowerupStore, stableParticipantSessionContext]);
+
+  useEffect(() => {
     if (!matchId || reconnectVersionRef.current === participantRatingsReconnectVersion) {
       return;
     }
 
     reconnectVersionRef.current = participantRatingsReconnectVersion;
     void participantRatingsStore.reloadAfterReconnect();
-  }, [matchId, participantRatingsReconnectVersion, participantRatingsStore]);
+    void matchPowerupStore.resync({
+      matchId
+    });
+  }, [matchId, matchPowerupStore, participantRatingsReconnectVersion, participantRatingsStore]);
 
   const canStartRankedMatch = ratingState.status === 'available' && !ratingState.rankedEntryBlocked;
   const displayedParticipants = buildDisplayedParticipantRows(
     stableParticipantRoster,
     participantRatingsState
   );
+  const powerupTargets = stableParticipantRoster
+    .filter((participant) => participant.participantId !== matchPowerupState.participantId)
+    .map((participant) => ({
+      label: participant.displayName,
+      participantId: participant.participantId
+    }));
   const showCompetitiveRatingSummary = displayMode === 'full';
 
   return (
@@ -252,44 +292,69 @@ export function MatchPage({
       ) : null}
 
       {matchId ? (
-        <section data-testid="match-participant-ratings-panel">
-          <header>
-            <h2>Participant Ratings</h2>
-            <p>
-              Exact opponent ELO appears only in ranked matches. Other participants may appear as
-              provisional or unrated, rating hidden, or temporarily unavailable while refresh
-              completes.
-            </p>
-          </header>
+        <>
+          <section data-testid="match-powerups-panel">
+            <PowerupActivationBanner banner={matchPowerupState.banner} />
+            <MatchPowerupTray
+              activationInFlight={matchPowerupState.activationInFlight}
+              matchStateAllowsPowerups={matchPowerupState.matchStateAllowsPowerups}
+              onActivate={() => {
+                void matchPowerupStore.activateSelectedPowerup({
+                  matchId
+                });
+              }}
+              onSelectPowerup={(powerupId) => {
+                matchPowerupStore.selectPowerup(powerupId);
+              }}
+              onSelectTarget={(participantId) => {
+                matchPowerupStore.selectTargetParticipant(participantId);
+              }}
+              powerups={matchPowerupState.powerups}
+              selectedPowerupId={matchPowerupState.selectedPowerupId}
+              selectedTargetParticipantId={matchPowerupState.selectedTargetParticipantId}
+              targets={powerupTargets}
+            />
+          </section>
 
-          <ParticipantRatingStatusNotice
-            manualRetryAvailable={participantRatingsState.manualRetryAvailable}
-            message={participantRatingsState.message}
-            nextAutoRetrySeconds={participantRatingsState.nextAutoRetrySeconds}
-            onManualRetry={() => {
-              void participantRatingsStore.retry();
-            }}
-            panelState={participantRatingsState.panelState}
-            visibilityPolicy={participantRatingsState.visibilityPolicy}
-          />
+          <section data-testid="match-participant-ratings-panel">
+            <header>
+              <h2>Participant Ratings</h2>
+              <p>
+                Exact opponent ELO appears only in ranked matches. Other participants may appear as
+                provisional or unrated, rating hidden, or temporarily unavailable while refresh
+                completes.
+              </p>
+            </header>
 
-          {participantRatingsState.panelState !== 'access_denied' ? (
-            <ol data-testid="match-participant-ratings">
-              {displayedParticipants.map((participant) => (
-                <li
-                  data-testid={`match-participant-rating-row-${participant.participantId}`}
-                  key={participant.participantId}
-                >
-                  <span>{participant.displayName}</span>{' '}
-                  <ParticipantRatingBadge
-                    isLoading={participant.isLoading}
-                    participantRating={participant.participantRating}
-                  />
-                </li>
-              ))}
-            </ol>
-          ) : null}
-        </section>
+            <ParticipantRatingStatusNotice
+              manualRetryAvailable={participantRatingsState.manualRetryAvailable}
+              message={participantRatingsState.message}
+              nextAutoRetrySeconds={participantRatingsState.nextAutoRetrySeconds}
+              onManualRetry={() => {
+                void participantRatingsStore.retry();
+              }}
+              panelState={participantRatingsState.panelState}
+              visibilityPolicy={participantRatingsState.visibilityPolicy}
+            />
+
+            {participantRatingsState.panelState !== 'access_denied' ? (
+              <ol data-testid="match-participant-ratings">
+                {displayedParticipants.map((participant) => (
+                  <li
+                    data-testid={`match-participant-rating-row-${participant.participantId}`}
+                    key={participant.participantId}
+                  >
+                    <span>{participant.displayName}</span>{' '}
+                    <ParticipantRatingBadge
+                      isLoading={participant.isLoading}
+                      participantRating={participant.participantRating}
+                    />
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+          </section>
+        </>
       ) : null}
     </section>
   );
