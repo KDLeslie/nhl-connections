@@ -1,9 +1,12 @@
-/* Purpose: Render the UC-025 self-rating view plus the UC-027 in-match participant-rating panel with retry-safe roster states. */
+/* Purpose: Render UC-025/UC-027 rating panels plus UC-13/UC-15 in-match powerup and feedback surfaces. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CompetitiveRatingBadge } from '../components/competitiveRating/CompetitiveRatingBadge/CompetitiveRatingBadge';
 import { CompetitiveRatingWarning } from '../components/competitiveRating/CompetitiveRatingWarning/CompetitiveRatingWarning';
 import { MatchPowerupTray } from '../components/matchPowerups/MatchPowerupTray/MatchPowerupTray';
 import { PowerupActivationBanner } from '../components/matchPowerups/PowerupActivationBanner/PowerupActivationBanner';
+import { PowerupFallbackNotice } from '../components/matchPowerups/PowerupFallbackNotice/PowerupFallbackNotice';
+import { PowerupFeedbackBanner } from '../components/matchPowerups/PowerupFeedbackBanner/PowerupFeedbackBanner';
+import { PowerupHistoryPanel } from '../components/matchPowerups/PowerupHistoryPanel/PowerupHistoryPanel';
 import { PowerupInventoryBadge } from '../components/matchPowerups/PowerupInventoryBadge/PowerupInventoryBadge';
 import { PowerupRecoveryBanner } from '../components/matchPowerups/PowerupRecoveryBanner/PowerupRecoveryBanner';
 import { ParticipantRatingBadge } from '../components/matchRoster/ParticipantRatingBadge/ParticipantRatingBadge';
@@ -24,6 +27,10 @@ import {
   type MatchParticipantRosterEntry
 } from '../state/matchParticipantRatings/matchParticipantRatingsState';
 import {
+  createMatchPowerupFeedbackStore,
+  type MatchPowerupFeedbackState
+} from '../state/matchPowerupFeedbackStore';
+import {
   createMatchPowerupStore,
   type MatchPowerupState
 } from '../state/matchPowerupStore';
@@ -38,6 +45,7 @@ interface DisplayedParticipantRatingRow {
 export interface MatchPageProps {
   displayMode?: 'full' | 'participant_panel_only';
   matchId?: string;
+  powerupFeedbackStore?: ReturnType<typeof createMatchPowerupFeedbackStore>;
   participantRatingsReconnectVersion?: number;
   participantRatingsStore?: ReturnType<typeof createMatchParticipantRatingsStore>;
   powerupStore?: ReturnType<typeof createMatchPowerupStore>;
@@ -135,6 +143,7 @@ function loadParticipantRatingsForPhase(
 export function MatchPage({
   displayMode = 'full',
   matchId,
+  powerupFeedbackStore: providedPowerupFeedbackStore,
   participantRatingsReconnectVersion = 0,
   participantRatingsStore: providedParticipantRatingsStore,
   powerupStore: providedPowerupStore,
@@ -156,9 +165,15 @@ export function MatchPage({
     () => providedPowerupStore ?? createMatchPowerupStore(),
     [providedPowerupStore]
   );
+  const matchPowerupFeedbackStore = useMemo(
+    () => providedPowerupFeedbackStore ?? createMatchPowerupFeedbackStore(),
+    [providedPowerupFeedbackStore]
+  );
   const [matchPowerupState, setMatchPowerupState] = useState<MatchPowerupState>(
     matchPowerupStore.getState()
   );
+  const [matchPowerupFeedbackState, setMatchPowerupFeedbackState] =
+    useState<MatchPowerupFeedbackState>(matchPowerupFeedbackStore.getState());
   const rosterSignature = participantRoster
     .map((participant) => `${participant.participantId}:${participant.displayName}`)
     .join('|');
@@ -183,6 +198,10 @@ export function MatchPage({
     () => matchPowerupStore.subscribe(setMatchPowerupState),
     [matchPowerupStore]
   );
+  useEffect(
+    () => matchPowerupFeedbackStore.subscribe(setMatchPowerupFeedbackState),
+    [matchPowerupFeedbackStore]
+  );
 
   useEffect(() => {
     if (displayMode !== 'full') {
@@ -196,8 +215,9 @@ export function MatchPage({
     () => () => {
       participantRatingsStore.dispose();
       matchPowerupStore.dispose();
+      matchPowerupFeedbackStore.dispose();
     },
-    [matchPowerupStore, participantRatingsStore]
+    [matchPowerupFeedbackStore, matchPowerupStore, participantRatingsStore]
   );
 
   useEffect(() => {
@@ -227,6 +247,17 @@ export function MatchPage({
   }, [matchId, matchPowerupStore, stableParticipantSessionContext]);
 
   useEffect(() => {
+    if (!matchId) {
+      return;
+    }
+
+    void matchPowerupFeedbackStore.loadHistory({
+      matchId,
+      session: stableParticipantSessionContext
+    });
+  }, [matchId, matchPowerupFeedbackStore, stableParticipantSessionContext]);
+
+  useEffect(() => {
     if (!matchId || reconnectVersionRef.current === participantRatingsReconnectVersion) {
       return;
     }
@@ -236,7 +267,16 @@ export function MatchPage({
     void matchPowerupStore.resync({
       matchId
     });
-  }, [matchId, matchPowerupStore, participantRatingsReconnectVersion, participantRatingsStore]);
+    void matchPowerupFeedbackStore.loadReconnectSummary({
+      matchId
+    });
+  }, [
+    matchId,
+    matchPowerupFeedbackStore,
+    matchPowerupStore,
+    participantRatingsReconnectVersion,
+    participantRatingsStore
+  ]);
 
   const canStartRankedMatch = ratingState.status === 'available' && !ratingState.rankedEntryBlocked;
   const displayedParticipants = buildDisplayedParticipantRows(
@@ -315,6 +355,12 @@ export function MatchPage({
                   : null
               }
             />
+            <PowerupFeedbackBanner
+              feedback={matchPowerupFeedbackState.latestExplicitFeedback}
+              reconnectSummaries={matchPowerupFeedbackState.reconnectSummaries}
+            />
+            <PowerupFallbackNotice notice={matchPowerupFeedbackState.fallbackNotice} />
+            <PowerupHistoryPanel entries={matchPowerupFeedbackState.feedbackHistory} />
             <MatchPowerupTray
               activationInFlight={matchPowerupState.activationInFlight}
               matchStateAllowsPowerups={matchPowerupState.matchStateAllowsPowerups}

@@ -64,6 +64,7 @@ function readOptionalActivationRequestId(value) {
  *   clock: { now: () => Date },
  *   matchPowerupAvailabilityService: ReturnType<import('./matchPowerupAvailabilityService.js').createMatchPowerupAvailabilityService>,
  *   matchPowerupGateway: ReturnType<import('../../realtime/matchPowerupGateway.js').createMatchPowerupGateway>,
+ *   powerupFeedbackService?: ReturnType<import('./powerupFeedbackService.js').createPowerupFeedbackService> | null,
  *   matchPowerupResyncService: ReturnType<import('./matchPowerupResyncService.js').createMatchPowerupResyncService>,
  *   matchPowerupValidationService: ReturnType<import('./matchPowerupValidationService.js').createMatchPowerupValidationService>,
  *   powerupConflictPolicy: ReturnType<import('./powerupConflictPolicy.js').createPowerupConflictPolicy>,
@@ -74,6 +75,7 @@ export function createMatchPowerupActivationService({
   clock,
   matchPowerupAvailabilityService,
   matchPowerupGateway,
+  powerupFeedbackService = null,
   matchPowerupResyncService,
   matchPowerupValidationService,
   powerupConflictPolicy,
@@ -340,6 +342,33 @@ export function createMatchPowerupActivationService({
     }
 
     return matchRuntime.forcedPostApplyFailurePowerupIds.has(powerupId);
+  }
+
+  function readPartialEffectDetail({
+    selectedPowerup,
+    target
+  }) {
+    if (!target || target.forcePartialEffect !== true) {
+      return null;
+    }
+
+    const appliedEffects =
+      Array.isArray(target.appliedEffects) && target.appliedEffects.length > 0
+        ? target.appliedEffects
+        : [`${selectedPowerup.displayName} applied to the available in-match targets.`];
+    const unappliedEffects =
+      Array.isArray(target.unappliedEffects) && target.unappliedEffects.length > 0
+        ? target.unappliedEffects
+        : ['Some intended effects were blocked by current match constraints.'];
+
+    return {
+      appliedEffects,
+      constraintReason:
+        typeof target.constraintReason === 'string' && target.constraintReason.trim().length > 0
+          ? target.constraintReason.trim()
+          : 'current_match_constraints',
+      unappliedEffects
+    };
   }
 
   return {
@@ -725,6 +754,45 @@ export function createMatchPowerupActivationService({
         stateVersion: nextVersion
       });
 
+      if (powerupFeedbackService) {
+        const partialEffect = readPartialEffectDetail({
+          selectedPowerup,
+          target
+        });
+        const participantConnectionStates = Object.fromEntries(
+          [...matchRuntime.participantRealtimeState.entries()].map(([runtimeParticipantId, realtimeState]) => [
+            runtimeParticipantId,
+            realtimeState.connectionState
+          ])
+        );
+        const directlyAffectedParticipantIds =
+          target && typeof target.participantId === 'string'
+            ? [target.participantId]
+            : [];
+        powerupFeedbackService.recordSuccessfulOutcome({
+          activationRequestId: activationRequest.activationRequestId,
+          affectedParticipantIds,
+          authoritativeStateVersion: nextVersion,
+          directlyAffectedParticipantIds,
+          effectSummary: stateChange.effectSummary,
+          initiatingParticipantId: participantId,
+          matchId,
+          participantConnectionStates,
+          participants: [...matchRuntime.participants],
+          partialEffect,
+          powerupDisplayName: selectedPowerup.displayName,
+          powerupId: selectedPowerup.powerupId,
+          projection: {
+            availableActionsChanged: true,
+            chainStateChanged: false,
+            historyChanged: true,
+            timerStateChanged: true,
+            turnStateChanged: true
+          },
+          stateSnapshot: matchRuntime.state
+        });
+      }
+
       const result = {
         activationOutcome,
         body: {
@@ -1018,6 +1086,15 @@ export function createMatchPowerupActivationService({
         matchId,
         stateVersion
       });
+
+      if (powerupFeedbackService) {
+        powerupFeedbackService.seedMatch({
+          matchId,
+          participants: [...participantSet],
+          state,
+          stateVersion
+        });
+      }
     },
     setApplyValidationFailure({
       matchId,

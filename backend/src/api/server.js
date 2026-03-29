@@ -19,7 +19,10 @@ import { createCompetitiveLeaderboardController } from './leaderboards/index.js'
 import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createMatchParticipantRatingsController } from './matches/matchParticipantRatingsController.js';
 import { createMatchPowerupController } from './matchPowerups/matchPowerupController.js';
+import { createPowerupFeedbackController } from './matchPowerups/powerupFeedbackController.js';
+import { createPowerupFeedbackRoutes } from './matchPowerups/powerupFeedbackRoutes.js';
 import { createMatchPowerupRoutes } from './matchPowerups/matchPowerupRoutes.js';
+import { createRequireMatchFeedbackAccess } from './matchPowerups/requireMatchFeedbackAccess.js';
 import { createMatchPowerupRequireParticipant } from './matchPowerups/requireMatchParticipant.js';
 import { createPrematchPowerupLoadoutController } from './prematch/powerupLoadoutController.js';
 import { createPrematchPowerupLoadoutRouter } from './prematch/powerupLoadoutRoutes.js';
@@ -134,6 +137,7 @@ import { createSnapshotPruningService } from '../services/datasetRefresh/snapsho
 import { createConnectionMetadataChannel } from '../realtime/connectionMetadataChannel.js';
 import { createConnectionExplanationChannel } from '../realtime/connectionExplanationChannel.js';
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
+import { createMatchPowerupFeedbackGateway } from '../realtime/matchPowerupFeedbackGateway.js';
 import { createMatchPowerupGateway } from '../realtime/matchPowerupGateway.js';
 import { createSpectatorChainWs } from '../realtime/spectatorChainWs.js';
 import { createTurnChannel } from '../realtime/turnChannel.js';
@@ -165,6 +169,11 @@ import { createMatchmakingService } from '../services/matchmakingService.js';
 import { createMatchStartLoadoutAssignmentService } from '../services/matchSetup/matchStartLoadoutAssignmentService.js';
 import { createMatchPowerupActivationService } from '../services/matchPowerups/matchPowerupActivationService.js';
 import { createMatchPowerupAvailabilityService } from '../services/matchPowerups/matchPowerupAvailabilityService.js';
+import { createPowerupFallbackRecoveryService } from '../services/matchPowerups/powerupFallbackRecoveryService.js';
+import { createPowerupFeedbackAudienceService } from '../services/matchPowerups/powerupFeedbackAudienceService.js';
+import { createPowerupFeedbackService } from '../services/matchPowerups/powerupFeedbackService.js';
+import { createPowerupHistoryService } from '../services/matchPowerups/powerupHistoryService.js';
+import { createPowerupReconnectSyncService } from '../services/matchPowerups/powerupReconnectSyncService.js';
 import { createMatchPowerupResyncService } from '../services/matchPowerups/matchPowerupResyncService.js';
 import { createMatchPowerupValidationService } from '../services/matchPowerups/matchPowerupValidationService.js';
 import { createPowerupConflictPolicy } from '../services/matchPowerups/powerupConflictPolicy.js';
@@ -634,10 +643,23 @@ export function createApp(options = {}) {
     testControls: options.testControls,
     validationService: prematchPowerupLoadoutValidationService
   });
+  const matchPowerupFeedbackGateway = createMatchPowerupFeedbackGateway();
   const matchPowerupGateway = createMatchPowerupGateway();
   const powerupStateVersionService = createPowerupStateVersionService();
   const powerupConflictPolicy = createPowerupConflictPolicy({
     clock
+  });
+  const powerupFeedbackAudienceService = createPowerupFeedbackAudienceService();
+  const powerupHistoryService = createPowerupHistoryService({
+    clock
+  });
+  const powerupReconnectSyncService = createPowerupReconnectSyncService({
+    clock,
+    matchPowerupFeedbackGateway
+  });
+  const powerupFallbackRecoveryService = createPowerupFallbackRecoveryService({
+    clock,
+    matchPowerupFeedbackGateway
   });
   const matchPowerupAvailabilityService = createMatchPowerupAvailabilityService({
     clock
@@ -666,10 +688,19 @@ export function createApp(options = {}) {
   const matchPowerupResyncService = createMatchPowerupResyncService({
     clock
   });
+  const powerupFeedbackService = createPowerupFeedbackService({
+    clock,
+    matchPowerupFeedbackGateway,
+    powerupFallbackRecoveryService,
+    powerupFeedbackAudienceService,
+    powerupHistoryService,
+    powerupReconnectSyncService
+  });
   const matchPowerupActivationService = createMatchPowerupActivationService({
     clock,
     matchPowerupAvailabilityService,
     matchPowerupGateway,
+    powerupFeedbackService,
     matchPowerupResyncService,
     matchPowerupValidationService,
     powerupConflictPolicy,
@@ -704,6 +735,16 @@ export function createApp(options = {}) {
   });
   const matchPowerupController = createMatchPowerupController({
     matchPowerupActivationService
+  });
+  const powerupFeedbackController = createPowerupFeedbackController({
+    matchPowerupActivationService,
+    powerupFeedbackService
+  });
+  const requireMatchFeedbackAccess = createRequireMatchFeedbackAccess({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchPowerupActivationService,
+    powerupFeedbackService
   });
   const publicLobbyAuthGuard = createPublicLobbyAuthGuard({
     authenticatedSessionModel,
@@ -1797,6 +1838,10 @@ export function createApp(options = {}) {
     matchPowerupController,
     matchPowerupRequireParticipant
   }));
+  app.use('/api', createPowerupFeedbackRoutes({
+    powerupFeedbackController,
+    requireMatchFeedbackAccess
+  }));
   app.use('/api', createJoinMatchRouter({
     joinMatchController,
     sessionAuthMiddleware
@@ -1990,6 +2035,7 @@ export function createApp(options = {}) {
   app.locals.matchPowerupContext = {
     clock,
     realtime: {
+      matchPowerupFeedbackGateway,
       matchPowerupGateway
     },
     services: {
@@ -1997,7 +2043,12 @@ export function createApp(options = {}) {
       matchPowerupAvailabilityService,
       matchPowerupResyncService,
       matchPowerupValidationService,
+      powerupFallbackRecoveryService,
+      powerupFeedbackAudienceService,
+      powerupFeedbackService,
+      powerupHistoryService,
       powerupConflictPolicy,
+      powerupReconnectSyncService,
       powerupStateVersionService
     }
   };

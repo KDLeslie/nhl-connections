@@ -167,6 +167,60 @@ export async function postMatchPowerupResync(baseUrl, matchId, payload = {}, hea
 }
 
 /**
+ * Fetch one participant-scoped or admin-review powerup feedback history snapshot.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchPowerupFeedbackHistory(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/feedback/history`
+  });
+}
+
+/**
+ * Fetch reconnect-time powerup feedback summaries for one participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchPowerupFeedbackReconnectSummary(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/feedback/reconnect-summary`
+  });
+}
+
+/**
+ * Request fallback recovery for one malformed or incomplete feedback payload.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} feedbackOutcomeId
+ * @param {{ failureReason: 'malformed_payload' | 'incomplete_payload' }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchPowerupFeedbackRecover(
+  baseUrl,
+  matchId,
+  feedbackOutcomeId,
+  payload,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/feedback/${feedbackOutcomeId}/recover`
+  });
+}
+
+/**
  * Submit a JSON request to the guest-session start endpoint.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, unknown>} payload
