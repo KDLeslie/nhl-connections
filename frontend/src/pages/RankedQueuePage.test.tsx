@@ -21,6 +21,7 @@ function createSnapshot(overrides: Partial<RankedMatchmakingRequestSnapshot> = {
   return {
     activeBandState: 'initial',
     matchId: null,
+    participantId: null,
     messageCode: 'RANKED_QUEUE_SEARCHING',
     preferredOpponentClass: 'none',
     ratingStatus: 'established',

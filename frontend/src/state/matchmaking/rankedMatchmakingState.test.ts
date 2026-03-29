@@ -20,6 +20,7 @@ function createSnapshot(overrides: Partial<RankedMatchmakingRequestSnapshot> = {
   return {
     activeBandState: 'initial',
     matchId: null,
+    participantId: null,
     messageCode: 'RANKED_QUEUE_SEARCHING',
     preferredOpponentClass: 'none',
     ratingStatus: 'established',
@@ -39,6 +40,7 @@ describe('rankedMatchmakingState', () => {
       lastError: null,
       lastUpdatedAt: null,
       matchId: null,
+      participantId: null,
       message: 'Enter ranked queue to start searching for a fair opponent.',
       messageCode: null,
       preferredOpponentClass: 'none',

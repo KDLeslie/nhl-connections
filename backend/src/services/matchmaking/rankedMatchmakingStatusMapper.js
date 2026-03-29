@@ -81,6 +81,7 @@ export function createRankedMatchmakingStatusMapper() {
           latestNotification: null,
           request
         }),
+        participantId: request.participantId ?? null,
         ratingStatus: request.ratingStatus,
         requestId: request.requestId,
         status: request.searchState,
@@ -102,6 +103,7 @@ export function createRankedMatchmakingStatusMapper() {
         activeBandState: mapActiveBandState(searchPolicy),
         matchId: request.matchId ?? null,
         messageCode,
+        participantId: request.participantId ?? null,
         preferredOpponentClass,
         ratingStatus: request.ratingStatus,
         requestId: request.requestId,

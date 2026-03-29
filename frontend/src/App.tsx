@@ -612,6 +612,21 @@ export function App() {
     });
   }
 
+  function handleRankedMatchReady({
+    matchId,
+    participantId
+  }: {
+    matchId: string;
+    participantId: string;
+  }) {
+    setDashboardNotice(`Ranked match ${matchId} is ready.`);
+    setActivePublicMatch({
+      matchId,
+      participantId,
+      turnId: 'turn-1'
+    });
+  }
+
   useEffect(() => {
     if (typeof window === 'undefined') {
       return;
@@ -1028,7 +1043,10 @@ export function App() {
         return (
           <section className="panel-card page-shell" data-testid="ranked-queue-page-shell">
             {renderPageToolbar()}
-            <RankedQueuePage sessionContext={profileSessionContext} />
+            <RankedQueuePage
+              onMatchReady={handleRankedMatchReady}
+              sessionContext={profileSessionContext}
+            />
           </section>
         );
       case 'friends':

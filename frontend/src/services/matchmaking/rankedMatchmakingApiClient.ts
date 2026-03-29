@@ -44,6 +44,7 @@ export type RankedMatchmakingEventType =
 export interface RankedMatchmakingRequestSnapshot {
   activeBandState: RankedMatchmakingActiveBandState;
   matchId: string | null;
+  participantId: string | null;
   messageCode: RankedMatchmakingMessageCode;
   preferredOpponentClass: RankedMatchmakingPreferredOpponentClass;
   ratingStatus: RankedMatchmakingRatingStatus;
@@ -91,6 +92,7 @@ export interface RankedMatchmakingEventPayload {
   matchId: string | null;
   messageCode: RankedMatchmakingMessageCode;
   occurredAt: string;
+  participantId?: string | null;
   preservedWaitProgress?: boolean;
   requestId: string;
   timeoutWindowReset?: boolean;
@@ -158,6 +160,7 @@ function toSnapshot(payload: Record<string, unknown>): RankedMatchmakingRequestS
   return {
     activeBandState: asActiveBandState(payload.activeBandState),
     matchId: asString(payload.matchId, '') || null,
+    participantId: asString(payload.participantId, '') || null,
     messageCode: asMessageCode(payload.messageCode),
     preferredOpponentClass: asPreferredOpponentClass(payload.preferredOpponentClass),
     ratingStatus: asRatingStatus(payload.ratingStatus),

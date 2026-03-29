@@ -191,6 +191,7 @@ import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js'
 import { createRankedMatchmakingEventPublisher } from '../realtime/matchmaking/rankedMatchmakingEventPublisher.js';
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
+import { createRankedMatchmakingMatchService } from '../services/matchmaking/rankedMatchmakingMatchService.js';
 import { createRankedMatchmakingQueueService } from '../services/matchmaking/rankedMatchmakingQueueService.js';
 import { createRankedMatchmakingController } from './matchmaking/rankedMatchmakingController.js';
 import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
@@ -1220,6 +1221,12 @@ export function createApp(options = {}) {
     publicLobbyEventsPublisher,
     testControls: options.testControls
   });
+  const rankedMatchmakingMatchService = createRankedMatchmakingMatchService({
+    clock,
+    joinAttemptService,
+    lobbyRepository
+  });
+  rankedMatchmakingRecoveryService.setMatchAssignmentService(rankedMatchmakingMatchService);
   const joinValidationService = createJoinValidationService();
   const joinDeduplicationService = createJoinDeduplicationService();
   const joinPlacementService = createJoinPlacementService({

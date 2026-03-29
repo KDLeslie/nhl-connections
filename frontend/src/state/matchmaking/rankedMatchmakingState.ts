@@ -46,6 +46,7 @@ export interface RankedMatchmakingState {
   lastError: string | null;
   lastUpdatedAt: string | null;
   matchId: string | null;
+  participantId: string | null;
   message: string | null;
   messageCode: RankedMatchmakingMessageCode | null;
   preferredOpponentClass: RankedMatchmakingPreferredOpponentClass;
@@ -113,6 +114,7 @@ function applySnapshot({
     lastError: null,
     lastUpdatedAt: clock.now().toISOString(),
     matchId: snapshot.matchId,
+    participantId: snapshot.participantId,
     message: toMessage(snapshot),
     messageCode: snapshot.messageCode,
     preferredOpponentClass: snapshot.preferredOpponentClass,
@@ -142,6 +144,7 @@ function createIdleState(previous: RankedMatchmakingState, message: string): Ran
     lastError: null,
     lastUpdatedAt: previous.lastUpdatedAt,
     matchId: null,
+    participantId: null,
     message,
     messageCode: null,
     preferredOpponentClass: 'none',
@@ -163,6 +166,7 @@ function toRealtimeSnapshot(
   const baseSnapshot: RankedMatchmakingRequestSnapshot = {
     activeBandState: state.activeBandState ?? 'initial',
     matchId: state.matchId,
+    participantId: state.participantId,
     messageCode: state.messageCode ?? 'RANKED_QUEUE_SEARCHING',
     preferredOpponentClass: state.preferredOpponentClass,
     ratingStatus: state.ratingStatus ?? 'unrated',
@@ -207,6 +211,7 @@ function toRealtimeSnapshot(
         ...baseSnapshot,
         matchId: event.payload.matchId,
         messageCode: 'RANKED_QUEUE_MATCHED',
+        participantId: event.payload.participantId ?? baseSnapshot.participantId,
         status: 'matched'
       };
 
@@ -214,6 +219,7 @@ function toRealtimeSnapshot(
       return {
         ...baseSnapshot,
         matchId: null,
+        participantId: null,
         messageCode: 'RANKED_QUEUE_NO_MATCH_FOUND',
         status: 'timed_out'
       };
@@ -233,6 +239,7 @@ export function createInitialRankedMatchmakingState(): RankedMatchmakingState {
     lastError: null,
     lastUpdatedAt: null,
     matchId: null,
+    participantId: null,
     message: 'Enter ranked queue to start searching for a fair opponent.',
     messageCode: null,
     preferredOpponentClass: 'none',

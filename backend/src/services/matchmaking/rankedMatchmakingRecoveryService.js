@@ -35,8 +35,11 @@ function createSearchingStateFromBandLevel(activeBandLevel) {
 export function createRankedMatchmakingRecoveryService({
   rankedMatchmakingEventPublisher,
   rankedMatchmakingRepository,
-  rankedMatchmakingTelemetryService
+  rankedMatchmakingTelemetryService,
+  rankedMatchmakingMatchService = null
 }) {
+  let matchService = rankedMatchmakingMatchService;
+
   function publishNotification(notification, playerId) {
     const recoveryFields =
       notification.notificationType === MATCHMAKING_NOTIFICATION_TYPE.CREATION_DELAY ||
@@ -53,6 +56,7 @@ export function createRankedMatchmakingRecoveryService({
         matchId: notification.matchId,
         messageCode: notification.messageCode,
         occurredAt: notification.occurredAt,
+        participantId: notification.participantId ?? null,
         requestId: notification.requestId,
         waitProgressSeconds: notification.waitProgressSeconds,
         ...recoveryFields
@@ -77,8 +81,14 @@ export function createRankedMatchmakingRecoveryService({
       waitProgressSeconds
     });
 
-    rankedMatchmakingRepository.recordNotification(notification);
-    publishNotification(notification, request.playerId);
+    rankedMatchmakingRepository.recordNotification({
+      ...notification,
+      participantId: request.participantId ?? null
+    });
+    publishNotification({
+      ...notification,
+      participantId: request.participantId ?? null
+    }, request.playerId);
     return notification;
   }
 
@@ -212,6 +222,20 @@ export function createRankedMatchmakingRecoveryService({
       };
     },
     resolveSuccessfulAssignment({ attemptId, matchId, occurredAt, request, opponentRequest }) {
+      const matchAssignment = matchService?.ensureMatch({
+        matchId,
+        playerIds: [request.playerId, opponentRequest.playerId]
+      });
+
+      if (matchService && !matchAssignment) {
+        return this.recoverFromCreationFailure({
+          attemptId,
+          occurredAt,
+          opponentRequest,
+          request
+        });
+      }
+
       rankedMatchmakingRepository.updateAssignmentAttempt(attemptId, (attempt) => ({
         ...attempt,
         attemptState: MATCH_ASSIGNMENT_ATTEMPT_STATE.MATCH_CREATED,
@@ -224,6 +248,10 @@ export function createRankedMatchmakingRecoveryService({
         ...current,
         lastStateChangedAt: occurredAt,
         matchId,
+        participantId:
+          matchAssignment?.participantIdByPlayerId?.[current.playerId] ??
+          current.participantId ??
+          null,
         searchState: RANKED_MATCHMAKING_REQUEST_STATUS.MATCHED,
         waitProgressSeconds: Math.max(
           current.waitProgressSeconds,
@@ -236,6 +264,10 @@ export function createRankedMatchmakingRecoveryService({
           ...current,
           lastStateChangedAt: occurredAt,
           matchId,
+          participantId:
+            matchAssignment?.participantIdByPlayerId?.[current.playerId] ??
+            current.participantId ??
+            null,
           searchState: RANKED_MATCHMAKING_REQUEST_STATUS.MATCHED,
           waitProgressSeconds: Math.max(
             current.waitProgressSeconds,
@@ -259,6 +291,9 @@ export function createRankedMatchmakingRecoveryService({
         matchedOpponentRequest,
         matchedRequest
       };
+    },
+    setMatchAssignmentService(service) {
+      matchService = service ?? null;
     },
     suppressDuplicateAssignment({ occurredAt, request, opponentRequest }) {
       rankedMatchmakingRepository.recordOperationalEvent(

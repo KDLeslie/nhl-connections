@@ -1,5 +1,5 @@
 /* Purpose: Render the UC-28 ranked matchmaking queue page with entry, polling, reconnect-resync, and recovery feedback. */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MatchAssignmentNotice } from '../components/matchmaking/MatchAssignmentNotice/MatchAssignmentNotice';
 import { RankedQueueStatus } from '../components/matchmaking/RankedQueueStatus/RankedQueueStatus';
 import type { ProfileSessionContext } from '../services/profileApiClient';
@@ -14,6 +14,7 @@ import {
 export interface RankedQueuePageProps {
   fallbackPollIntervalMs?: number;
   connectRealtime?: typeof connectRankedMatchmakingWebSocket;
+  onMatchReady?: (payload: { matchId: string; participantId: string }) => void;
   sessionContext?: ProfileSessionContext | null;
   store?: ReturnType<typeof createRankedMatchmakingStore>;
 }
@@ -24,14 +25,46 @@ export interface RankedQueuePageProps {
 export function RankedQueuePage({
   connectRealtime = connectRankedMatchmakingWebSocket,
   fallbackPollIntervalMs = 3000,
+  onMatchReady,
   sessionContext = null,
   store
 }: RankedQueuePageProps) {
   const rankedQueueStore = useMemo(() => store ?? createRankedMatchmakingStore(), [store]);
   const [queueState, setQueueState] = useState<RankedMatchmakingState>(rankedQueueStore.getState());
+  const autoJoinKeyRef = useRef<string | null>(null);
   const isRegisteredSession = sessionContext?.playerType === 'registered_user';
 
   useEffect(() => rankedQueueStore.subscribe(setQueueState), [rankedQueueStore]);
+  useEffect(() => {
+    if (!onMatchReady) {
+      return;
+    }
+
+    if (
+      queueState.viewState !== 'matched' ||
+      !queueState.matchId ||
+      !queueState.participantId
+    ) {
+      return;
+    }
+
+    const autoJoinKey = `${queueState.requestId ?? 'request'}:${queueState.matchId}:${queueState.participantId}`;
+    if (autoJoinKeyRef.current === autoJoinKey) {
+      return;
+    }
+
+    autoJoinKeyRef.current = autoJoinKey;
+    onMatchReady({
+      matchId: queueState.matchId,
+      participantId: queueState.participantId
+    });
+  }, [
+    onMatchReady,
+    queueState.matchId,
+    queueState.participantId,
+    queueState.requestId,
+    queueState.viewState
+  ]);
 
   useEffect(() => {
     if (!isRegisteredSession || !sessionContext) {
