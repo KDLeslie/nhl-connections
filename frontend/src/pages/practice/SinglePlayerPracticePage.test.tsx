@@ -30,6 +30,43 @@ const activeAttemptState = {
   stepCount: 0
 };
 
+const completedAttemptState = {
+  chain: [
+    {
+      displayName: 'Start Skater',
+      playerId: 'player-start'
+    },
+    {
+      displayName: 'Middle Skater',
+      playerId: 'player-middle'
+    },
+    {
+      displayName: 'Finish Skater',
+      playerId: 'player-finish'
+    }
+  ],
+  completionResult: {
+    completedAt: '2026-03-27T12:05:00.000Z',
+    shortestPathLength: 2,
+    stepCount: 2
+  },
+  currentPlayer: {
+    displayName: 'Finish Skater',
+    playerId: 'player-finish'
+  },
+  endPlayer: {
+    displayName: 'Finish Skater',
+    playerId: 'player-finish'
+  },
+  practiceAttemptId: 'practice-completed',
+  startPlayer: {
+    displayName: 'Start Skater',
+    playerId: 'player-start'
+  },
+  status: 'completed' as const,
+  stepCount: 2
+};
+
 describe('SinglePlayerPracticePage', () => {
   it('renders access guidance when no session context is available', async () => {
     const user = userEvent.setup();
@@ -652,6 +689,7 @@ describe('SinglePlayerPracticePage', () => {
       <SinglePlayerPracticePage
         getPracticeState={vi.fn().mockResolvedValue({
           attemptState: {
+            ...completedAttemptState,
             chain: [
               {
                 displayName: 'Start Skater',
@@ -667,20 +705,6 @@ describe('SinglePlayerPracticePage', () => {
               shortestPathLength: 2,
               stepCount: 1
             },
-            currentPlayer: {
-              displayName: 'Finish Skater',
-              playerId: 'player-finish'
-            },
-            endPlayer: {
-              displayName: 'Finish Skater',
-              playerId: 'player-finish'
-            },
-            practiceAttemptId: 'practice-completed',
-            startPlayer: {
-              displayName: 'Start Skater',
-              playerId: 'player-start'
-            },
-            status: 'completed',
             stepCount: 1
           },
           kind: 'loaded'
@@ -702,7 +726,404 @@ describe('SinglePlayerPracticePage', () => {
 
     expect(completionPanel).toHaveTextContent('Your Steps');
     expect(completionPanel).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
     expect(screen.queryByTestId('practice-submission-form')).not.toBeInTheDocument();
+  });
+
+  it('loads, retries, and closes the full-path review for completed practice attempts', async () => {
+    const user = userEvent.setup();
+    const getPracticeFullPath = vi
+      .fn()
+      .mockResolvedValueOnce({
+        attemptEligibilityUnchanged: true,
+        attemptId: 'practice-completed',
+        interruptionRecoverable: true,
+        kind: 'temporary_unavailable',
+        message: 'The full connection path is temporarily unavailable. Please retry.',
+        nextStep: 'retry_manually',
+        pathStatus: 'temporary_unavailable',
+        retryEligible: true,
+        showPath: false
+      })
+      .mockResolvedValueOnce({
+        attemptId: 'practice-completed',
+        displayLatencyMs: 74,
+        endPlayer: {
+          displayName: 'Finish Skater',
+          playerId: 'player-finish'
+        },
+        fullPath: [
+          {
+            displayName: 'Start Skater',
+            overlapSeasonContext: '2025-2026',
+            playerId: 'player-start',
+            sequenceIndex: 0,
+            teamContext: 'Edmonton Oilers'
+          },
+          {
+            displayName: 'Middle Skater',
+            overlapSeasonContext: '2025-2026',
+            playerId: 'player-middle',
+            sequenceIndex: 1,
+            teamContext: 'Edmonton Oilers'
+          },
+          {
+            displayName: 'Finish Skater',
+            overlapSeasonContext: '2025-2026',
+            playerId: 'player-finish',
+            sequenceIndex: 2,
+            teamContext: 'Edmonton Oilers'
+          }
+        ],
+        fullSequenceVisible: true,
+        kind: 'available',
+        orderIndicatorMode: 'explicit_sequence_index',
+        pathStatus: 'available',
+        startPlayer: {
+          displayName: 'Start Skater',
+          playerId: 'player-start'
+        }
+      });
+    const closePracticeFullPath = vi.fn().mockResolvedValue({
+      attemptId: 'practice-completed',
+      kind: 'closed',
+      message: 'Full path review closed.',
+      pathStatus: 'closed',
+      stateChanged: false
+    });
+
+    render(
+      <SinglePlayerPracticePage
+        closePracticeFullPath={closePracticeFullPath}
+        getPracticeFullPath={getPracticeFullPath}
+        getPracticeState={vi.fn().mockResolvedValue({
+          attemptState: completedAttemptState,
+          kind: 'loaded'
+        })}
+        initialPracticeAttemptId="practice-completed"
+        sessionContext={{
+          guestSessionId: 'guest-full-path',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-completion-panel')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /review full path/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/temporarily unavailable/i);
+    });
+
+    await user.click(screen.getByRole('button', { name: /retry full path/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-full-path-list')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Loaded in 74ms/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /close full path/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('practice-full-path-list')).not.toBeInTheDocument();
+    });
+    expect(closePracticeFullPath).toHaveBeenCalledWith('practice-completed', {
+      guestSessionId: 'guest-full-path',
+      playerType: 'guest_user'
+    });
+  });
+
+  it('closes the full-path review even if the close request fails', async () => {
+    const user = userEvent.setup();
+    const closePracticeFullPath = vi.fn().mockRejectedValue(new Error('close failed'));
+
+    render(
+      <SinglePlayerPracticePage
+        closePracticeFullPath={closePracticeFullPath}
+        getPracticeFullPath={vi.fn().mockResolvedValue({
+          attemptId: 'practice-completed',
+          displayLatencyMs: 74,
+          endPlayer: {
+            displayName: 'Finish Skater',
+            playerId: 'player-finish'
+          },
+          fullPath: [
+            {
+              displayName: 'Start Skater',
+              overlapSeasonContext: '2025-2026',
+              playerId: 'player-start',
+              sequenceIndex: 0,
+              teamContext: 'Edmonton Oilers'
+            },
+            {
+              displayName: 'Finish Skater',
+              overlapSeasonContext: '2025-2026',
+              playerId: 'player-finish',
+              sequenceIndex: 1,
+              teamContext: 'Edmonton Oilers'
+            }
+          ],
+          fullSequenceVisible: true,
+          kind: 'available',
+          orderIndicatorMode: 'explicit_sequence_index',
+          pathStatus: 'available',
+          startPlayer: {
+            displayName: 'Start Skater',
+            playerId: 'player-start'
+          }
+        })}
+        getPracticeState={vi.fn().mockResolvedValue({
+          attemptState: completedAttemptState,
+          kind: 'loaded'
+        })}
+        initialPracticeAttemptId="practice-completed"
+        sessionContext={{
+          guestSessionId: 'guest-full-path-close-error',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /review full path/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-full-path-list')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /close full path/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('practice-full-path-list')).not.toBeInTheDocument();
+    });
+    expect(closePracticeFullPath).toHaveBeenCalledWith('practice-completed', {
+      guestSessionId: 'guest-full-path-close-error',
+      playerType: 'guest_user'
+    });
+  });
+
+  it('hides the full-path view and surfaces the returned message when retrieval resolves to a non-visible outcome', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <SinglePlayerPracticePage
+        getPracticeFullPath={vi.fn().mockResolvedValue({
+          attemptId: 'practice-completed',
+          kind: 'closed',
+          message: 'Full path review closed.',
+          pathStatus: 'closed',
+          stateChanged: false
+        })}
+        getPracticeState={vi.fn().mockResolvedValue({
+          attemptState: completedAttemptState,
+          kind: 'loaded'
+        })}
+        initialPracticeAttemptId="practice-completed"
+        sessionContext={{
+          guestSessionId: 'guest-full-path-closed',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /review full path/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-status-message')).toHaveTextContent(
+        'Full path review closed.'
+      );
+    });
+    expect(screen.queryByTestId('practice-full-path-panel')).not.toBeInTheDocument();
+  });
+
+  it('ignores late full-path responses after the user cancels loading', async () => {
+    const user = userEvent.setup();
+    let resolveFullPath!: (value: unknown) => void;
+    const getPracticeFullPath = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFullPath = resolve;
+        })
+    );
+    const closePracticeFullPath = vi.fn().mockResolvedValue({
+      attemptId: 'practice-completed',
+      kind: 'closed',
+      message: 'Full path review closed.',
+      pathStatus: 'closed',
+      stateChanged: false
+    });
+
+    render(
+      <SinglePlayerPracticePage
+        closePracticeFullPath={closePracticeFullPath}
+        getPracticeFullPath={getPracticeFullPath}
+        getPracticeState={vi.fn().mockResolvedValue({
+          attemptState: completedAttemptState,
+          kind: 'loaded'
+        })}
+        initialPracticeAttemptId="practice-completed"
+        sessionContext={{
+          guestSessionId: 'guest-full-path',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /review full path/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/loading the authoritative full connection path/i);
+    });
+
+    await user.click(screen.getByRole('button', { name: /cancel full path/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/loading the authoritative full connection path/i)).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      resolveFullPath({
+        attemptId: 'practice-completed',
+        displayLatencyMs: 12,
+        endPlayer: {
+          displayName: 'Finish Skater',
+          playerId: 'player-finish'
+        },
+        fullPath: [
+          {
+            displayName: 'Start Skater',
+            overlapSeasonContext: '2025-2026',
+            playerId: 'player-start',
+            sequenceIndex: 0,
+            teamContext: 'Edmonton Oilers'
+          },
+          {
+            displayName: 'Finish Skater',
+            overlapSeasonContext: '2025-2026',
+            playerId: 'player-finish',
+            sequenceIndex: 1,
+            teamContext: 'Edmonton Oilers'
+          }
+        ],
+        fullSequenceVisible: true,
+        kind: 'available',
+        orderIndicatorMode: 'explicit_sequence_index',
+        pathStatus: 'available',
+        startPlayer: {
+          displayName: 'Start Skater',
+          playerId: 'player-start'
+        }
+      });
+    });
+
+    expect(screen.queryByTestId('practice-full-path-list')).not.toBeInTheDocument();
+    expect(closePracticeFullPath).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores late full-path failures after the user cancels loading', async () => {
+    const user = userEvent.setup();
+    let rejectFullPath!: (reason?: unknown) => void;
+    const getPracticeFullPath = vi.fn().mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectFullPath = reject;
+        })
+    );
+    const closePracticeFullPath = vi.fn().mockResolvedValue({
+      attemptId: 'practice-completed',
+      kind: 'closed',
+      message: 'Full path review closed.',
+      pathStatus: 'closed',
+      stateChanged: false
+    });
+
+    render(
+      <SinglePlayerPracticePage
+        closePracticeFullPath={closePracticeFullPath}
+        getPracticeFullPath={getPracticeFullPath}
+        getPracticeState={vi.fn().mockResolvedValue({
+          attemptState: completedAttemptState,
+          kind: 'loaded'
+        })}
+        initialPracticeAttemptId="practice-completed"
+        sessionContext={{
+          guestSessionId: 'guest-full-path-reject',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /review full path/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /loading the authoritative full connection path/i
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: /cancel full path/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/loading the authoritative full connection path/i)).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      rejectFullPath(new Error('dependency failed'));
+    });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('practice-full-path-panel')).not.toBeInTheDocument();
+    expect(closePracticeFullPath).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to a generic temporary-unavailable full-path state when retrieval throws', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <SinglePlayerPracticePage
+        getPracticeFullPath={vi.fn().mockRejectedValue(new Error('full-path failed'))}
+        getPracticeState={vi.fn().mockResolvedValue({
+          attemptState: completedAttemptState,
+          kind: 'loaded'
+        })}
+        initialPracticeAttemptId="practice-completed"
+        sessionContext={{
+          guestSessionId: 'guest-full-path-error',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /review full path/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /full connection path is temporarily unavailable/i
+      );
+    });
+    expect(screen.getByRole('button', { name: /retry full path/i })).toBeInTheDocument();
   });
 
   it('reloads the attempt when the session changes so practice state stays session-scoped', async () => {

@@ -53,6 +53,66 @@ export interface PracticeAttemptState {
   stepCount: number;
 }
 
+export interface PracticeFullPathStep {
+  displayName: string;
+  overlapSeasonContext: string;
+  playerId: string;
+  sequenceIndex: number;
+  teamContext: string;
+}
+
+export interface PracticeAvailableFullPathResult {
+  attemptId: string;
+  displayLatencyMs: number;
+  endPlayer: PracticePlayer;
+  fullPath: PracticeFullPathStep[];
+  fullSequenceVisible: true;
+  kind: 'available';
+  orderIndicatorMode: 'explicit_sequence_index';
+  pathStatus: 'available';
+  startPlayer: PracticePlayer;
+}
+
+export interface PracticeUnavailableFullPathResult {
+  attemptId: string;
+  kind: 'unavailable_invalid_or_incomplete';
+  message: string;
+  pathStatus: 'unavailable_invalid_or_incomplete';
+  showPath: false;
+}
+
+export interface PracticeTemporaryUnavailableFullPathResult {
+  attemptEligibilityUnchanged: true;
+  attemptId: string;
+  interruptionRecoverable: true;
+  kind: 'temporary_unavailable';
+  message: string;
+  nextStep: 'retry_manually';
+  pathStatus: 'temporary_unavailable';
+  retryEligible: true;
+  showPath: false;
+}
+
+export type PracticeGetFullPathResult =
+  | PracticeAccessDeniedResult
+  | PracticeAvailableFullPathResult
+  | PracticeNotFoundResult
+  | PracticeTemporaryUnavailableFullPathResult
+  | PracticeUnavailableFullPathResult;
+
+export interface PracticeClosedFullPathResult {
+  attemptId: string;
+  kind: 'closed';
+  message: string;
+  pathStatus: 'closed';
+  stateChanged: false;
+}
+
+export type PracticeCloseFullPathResult =
+  | PracticeAccessDeniedResult
+  | PracticeClosedFullPathResult
+  | PracticeNotFoundResult;
+
 export interface PracticeAccessDeniedResult {
   errorCode: string;
   kind: 'access_denied';
@@ -157,6 +217,14 @@ interface PracticeApiPlayer {
   playerId: string;
 }
 
+interface PracticeApiFullPathStep {
+  displayName: string;
+  overlapSeasonContext: string;
+  playerId: string;
+  sequenceIndex: number;
+  teamContext: string;
+}
+
 interface PracticeApiCompletionResult {
   completedAt: string;
   shortestPathLength: number;
@@ -216,6 +284,42 @@ interface PracticeApiExitPayload {
   status: PracticeAttemptStatus;
 }
 
+interface PracticeApiAvailableFullPathPayload {
+  attemptId: string;
+  displayLatencyMs: number;
+  endPlayer: PracticeApiPlayer;
+  fullPath: PracticeApiFullPathStep[];
+  fullSequenceVisible: true;
+  orderIndicatorMode: 'explicit_sequence_index';
+  pathStatus: 'available';
+  startPlayer: PracticeApiPlayer;
+}
+
+interface PracticeApiUnavailableFullPathPayload {
+  attemptId: string;
+  message: string;
+  pathStatus: 'unavailable_invalid_or_incomplete';
+  showPath: false;
+}
+
+interface PracticeApiTemporaryUnavailableFullPathPayload {
+  attemptEligibilityUnchanged: true;
+  attemptId: string;
+  interruptionRecoverable: true;
+  message: string;
+  nextStep: 'retry_manually';
+  pathStatus: 'temporary_unavailable';
+  retryEligible: true;
+  showPath: false;
+}
+
+interface PracticeApiClosedFullPathPayload {
+  attemptId: string;
+  message: string;
+  pathStatus: 'closed';
+  stateChanged: false;
+}
+
 function buildQueryString(query: Record<string, string | number | undefined>) {
   const searchParams = new URLSearchParams();
 
@@ -271,6 +375,19 @@ function toPracticePlayer(player: PracticeApiPlayer): PracticePlayer {
   return {
     displayName: player.displayName,
     playerId: player.playerId
+  };
+}
+
+/**
+ * Normalize one full-path review step into the frontend-safe view shape.
+ */
+function toPracticeFullPathStep(step: PracticeApiFullPathStep): PracticeFullPathStep {
+  return {
+    displayName: step.displayName,
+    overlapSeasonContext: step.overlapSeasonContext,
+    playerId: step.playerId,
+    sequenceIndex: step.sequenceIndex,
+    teamContext: step.teamContext
   };
 }
 
@@ -390,6 +507,63 @@ export async function getSinglePlayerPracticeState(
   }
 
   throw new Error('Unexpected single-player practice state response received from the server.');
+}
+
+/**
+ * Read the UC-33 full connection path review payload for one completed practice attempt.
+ */
+export async function getSinglePlayerPracticeFullPath(
+  practiceAttemptId: string,
+  sessionContext: ProfileSessionContext
+): Promise<PracticeGetFullPathResult> {
+  const response = await getJson<Record<string, unknown>>(
+    `/api/practice/single-player/attempts/${encodeURIComponent(practiceAttemptId)}/full-path`,
+    createPracticeHeaders(sessionContext)
+  );
+
+  if (response.status === 200) {
+    const payload = response.data as unknown as PracticeApiAvailableFullPathPayload;
+    return {
+      attemptId: payload.attemptId,
+      displayLatencyMs: payload.displayLatencyMs,
+      endPlayer: toPracticePlayer(payload.endPlayer),
+      fullPath: payload.fullPath.map((step) => toPracticeFullPathStep(step)),
+      fullSequenceVisible: payload.fullSequenceVisible,
+      kind: 'available',
+      orderIndicatorMode: payload.orderIndicatorMode,
+      pathStatus: payload.pathStatus,
+      startPlayer: toPracticePlayer(payload.startPlayer)
+    };
+  }
+
+  if (response.status === 409) {
+    return {
+      ...(response.data as unknown as PracticeApiUnavailableFullPathPayload),
+      kind: 'unavailable_invalid_or_incomplete'
+    };
+  }
+
+  if (response.status === 503) {
+    return {
+      ...(response.data as unknown as PracticeApiTemporaryUnavailableFullPathPayload),
+      kind: 'temporary_unavailable'
+    };
+  }
+
+  if (response.status === 404) {
+    const payload = response.data as PracticeApiErrorPayload;
+    return {
+      errorCode: 'practice_attempt_not_found',
+      kind: 'not_found',
+      message: payload.message ?? 'That practice attempt is no longer available.'
+    };
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    return toAccessDeniedResult(response.data as PracticeApiErrorPayload, sessionContext);
+  }
+
+  throw new Error('Unexpected single-player practice full-path response received from the server.');
 }
 
 /**
@@ -533,4 +707,42 @@ export async function exitSinglePlayerPractice({
   }
 
   throw new Error('Unexpected single-player practice exit response received from the server.');
+}
+
+/**
+ * Close the UC-33 full connection path review flow for one completed practice attempt.
+ */
+export async function closeSinglePlayerPracticeFullPath(
+  practiceAttemptId: string,
+  sessionContext: ProfileSessionContext
+): Promise<PracticeCloseFullPathResult> {
+  const response = await postJson<Record<string, unknown>>(
+    `/api/practice/single-player/attempts/${encodeURIComponent(practiceAttemptId)}/full-path/close`,
+    {},
+    createPracticeHeaders(sessionContext)
+  );
+
+  if (response.status === 200) {
+    return {
+      ...(response.data as unknown as PracticeApiClosedFullPathPayload),
+      kind: 'closed'
+    };
+  }
+
+  if (response.status === 404) {
+    const payload = response.data as PracticeApiErrorPayload;
+    return {
+      errorCode: 'practice_attempt_not_found',
+      kind: 'not_found',
+      message: payload.message ?? 'That practice attempt is no longer available.'
+    };
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    return toAccessDeniedResult(response.data as PracticeApiErrorPayload, sessionContext);
+  }
+
+  throw new Error(
+    'Unexpected single-player practice full-path close response received from the server.'
+  );
 }

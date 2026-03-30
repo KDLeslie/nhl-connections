@@ -47,4 +47,8 @@ Single-player practice now also covers UC-31 step-count visibility through the
 existing completion results panel and completed practice-state surfaces, with
 automated coverage in `tests/contract/uc30/*.test.js`, `tests/contract/uc31_*.test.js`,
 `tests/integration/uc30/*.test.js`, `tests/integration/uc31_*.test.js`, and the
-practice frontend test suites.
+practice frontend test suites. UC-33 extends that completion flow with an explicit
+full-path review action at `GET /api/practice/single-player/attempts/{attemptId}/full-path`
+plus a read-only close endpoint, returning ordered start-to-end path steps with
+team and overlap-season context, a temporary-unavailable retry path, and no partial
+"full path" payload when the attempt is incomplete or invalid.

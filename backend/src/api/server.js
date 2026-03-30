@@ -36,6 +36,7 @@ import { createUc44SignalAccessGuard } from './middleware/uc44SignalAccessGuard.
 import { createUc44SubmissionAuthGuard } from './middleware/uc44SubmissionAuthGuard.js';
 import { createMatchRouter } from './matches/routes.js';
 import { createPracticeRouter } from './practice/routes.js';
+import { createCloseSinglePlayerPracticeFullPathHandler } from './practice/closeSinglePlayerPracticeFullPath.js';
 import { createJoinMatchController } from './controllers/joinMatchController.js';
 import { createMatchPlayerSearchController } from './controllers/matchPlayerSearchController.js';
 import { createMatchTurnStateController } from './controllers/matchTurnStateController.js';
@@ -43,6 +44,7 @@ import { createSpectatorTurnStateController } from './controllers/spectatorTurnS
 import { createTurnDisambiguateController } from './controllers/turnDisambiguateController.js';
 import { createTurnGuessesController } from './controllers/turnGuessesController.js';
 import { createTurnSubmissionController } from './controllers/turnSubmissionController.js';
+import { createGetSinglePlayerPracticeFullPathHandler } from './practice/getSinglePlayerPracticeFullPath.js';
 import { createStartSinglePlayerPracticeHandler } from './practice/startSinglePlayerPractice.js';
 import { createGetSinglePlayerPracticeStateHandler } from './practice/getSinglePlayerPracticeState.js';
 import { createSearchSinglePlayerPlayersHandler } from './practice/searchSinglePlayerPlayers.js';
@@ -306,6 +308,7 @@ import {
 import {
   createSubmitConnectionService
 } from '../practice/services/submitConnectionService.js';
+import { createFullConnectionPathService } from '../practice/services/fullConnectionPathService.js';
 import { createSearchPracticePlayersService } from '../practice/services/searchPracticePlayersService.js';
 import { createChatSendService } from '../lobby/chat/chatSendService.js';
 import { createChatError } from './errors/chatErrorResponse.js';
@@ -1511,6 +1514,11 @@ export function createApp(options = {}) {
     sleep: options.sleep,
     submissionOutcomeTimingService
   });
+  const fullConnectionPathService = createFullConnectionPathService({
+    clock,
+    nhlValidationGateway,
+    practiceRepository
+  });
   const searchPracticePlayersService = createSearchPracticePlayersService({
     playerSearchService,
     practiceRepository
@@ -1709,11 +1717,17 @@ export function createApp(options = {}) {
     nhlValidationGateway,
     practiceRepository
   });
+  const getSinglePlayerPracticeFullPathHandler = createGetSinglePlayerPracticeFullPathHandler({
+    fullConnectionPathService
+  });
   const searchSinglePlayerPlayersHandler = createSearchSinglePlayerPlayersHandler({
     searchPracticePlayersService
   });
   const submitSinglePlayerConnectionHandler = createSubmitSinglePlayerConnectionHandler({
     submitConnectionService
+  });
+  const closeSinglePlayerPracticeFullPathHandler = createCloseSinglePlayerPracticeFullPathHandler({
+    fullConnectionPathService
   });
   const exitSinglePlayerPracticeHandler = createExitSinglePlayerPracticeHandler({
     exitPracticeAttemptService
@@ -1818,7 +1832,9 @@ export function createApp(options = {}) {
     profileSummaryService
   }));
   app.use('/api', createPracticeRouter({
+    closeSinglePlayerPracticeFullPathHandler,
     exitSinglePlayerPracticeHandler,
+    getSinglePlayerPracticeFullPathHandler,
     getSinglePlayerPracticeStateHandler,
     requirePracticeAccess,
     searchSinglePlayerPlayersHandler,
@@ -2408,6 +2424,7 @@ export function createApp(options = {}) {
       challengeGenerationPolicy,
       completionResultService,
       exitPracticeAttemptService,
+      fullConnectionPathService,
       nhlValidationGateway,
       playerSearchService,
       rejectionEvaluationService,
