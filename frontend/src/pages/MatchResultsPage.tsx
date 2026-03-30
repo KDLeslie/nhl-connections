@@ -74,7 +74,12 @@ export function MatchResultsPage({
     outcomeStore.getState()
   );
 
-  useEffect(() => outcomeStore.subscribe(setOutcomeState), [outcomeStore]);
+  useEffect(() => {
+    const unsubscribe = outcomeStore.subscribe(setOutcomeState);
+    return () => {
+      unsubscribe();
+    };
+  }, [outcomeStore]);
 
   useEffect(() => {
     if (!matchId || !sessionContext) {

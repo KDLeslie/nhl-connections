@@ -14,6 +14,7 @@ function createState(overrides: Partial<RankedMatchmakingState> = {}): RankedMat
     matchId: null,
     message: 'Searching for in-band opponents with connection priority.',
     messageCode: 'RANKED_QUEUE_SEARCHING',
+    participantId: null,
     preferredOpponentClass: 'none',
     ratingStatus: 'established',
     requestId: 'request-notice',

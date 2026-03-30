@@ -10,6 +10,7 @@ const baseState = {
   matchId: null,
   message: 'Searching for in-band opponents with connection priority.',
   messageCode: 'RANKED_QUEUE_SEARCHING',
+  participantId: null,
   preferredOpponentClass: 'connection_priority_within_band',
   ratingStatus: 'established',
   requestId: 'request-story',
