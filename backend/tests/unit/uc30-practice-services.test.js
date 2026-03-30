@@ -35,6 +35,7 @@ import { createPlayerSearchService } from '../../src/services/validation/playerS
 import {
   buildPracticeSessionKey,
   PRACTICE_ATTEMPT_STATUS,
+  PRACTICE_SUBMISSION_OUTCOME,
   toAcceptedSubmissionPayload,
   toPracticeCompletionResult,
   toPracticePlayer,
@@ -715,7 +716,7 @@ test('practice access middleware rejects invalid sessions and attaches session k
   assert.equal(guestRequest.practiceActor.sessionKey, 'guest:guest-valid');
 });
 
-test('submit connection service rethrows unexpected teammate evidence errors', () => {
+test('submit connection service rethrows unexpected teammate evidence errors', async () => {
   const service = createSubmitConnectionService({
     chainProgressService: {
       applyAcceptedSubmission() {
@@ -769,18 +770,17 @@ test('submit connection service rethrows unexpected teammate evidence errors', (
     }
   });
 
-  assert.throws(
-    () =>
-      service.submit({
-        practiceAttemptId: 'practice-1',
-        sessionKey: 'guest:guest-1',
-        submittedPlayerText: 'Player B'
-      }),
+  await assert.rejects(
+    service.submit({
+      practiceAttemptId: 'practice-1',
+      sessionKey: 'guest:guest-1',
+      submittedPlayerText: 'Player B'
+    }),
     /unexpected gateway failure/i
   );
 });
 
-test('submit connection service surfaces inactive attempts with a null completion payload when none exists', () => {
+test('submit connection service surfaces inactive attempts with a null completion payload when none exists', async () => {
   const service = createSubmitConnectionService({
     chainProgressService: {
       applyAcceptedSubmission(attempt) {
@@ -837,13 +837,12 @@ test('submit connection service surfaces inactive attempts with a null completio
     }
   });
 
-  assert.throws(
-    () =>
-      service.submit({
-        practiceAttemptId: 'practice-1',
-        sessionKey: 'guest:guest-1',
-        submittedPlayerText: 'Player B'
-      }),
+  await assert.rejects(
+    service.submit({
+      practiceAttemptId: 'practice-1',
+      sessionKey: 'guest:guest-1',
+      submittedPlayerText: 'Player B'
+    }),
     (error) =>
       error instanceof ApiError &&
       error.errorCode === 'practice_attempt_not_active' &&
@@ -900,7 +899,7 @@ test('practice search service reuses shared fuzzy search for active attempts and
   });
 });
 
-test('submit connection service accepts a selected canonical player when dropdown selection is provided', () => {
+test('submit connection service accepts a selected canonical player when dropdown selection is provided', async () => {
   const service = createSubmitConnectionService({
     chainProgressService: {
       applyAcceptedSubmission({ acceptedPlayerId, attempt }) {
@@ -982,7 +981,7 @@ test('submit connection service accepts a selected canonical player when dropdow
     }
   });
 
-  const result = service.submit({
+  const result = await service.submit({
     practiceAttemptId: 'practice-1',
     sessionKey: 'guest:guest-1',
     submittedCanonicalPlayerId: 'player-b',
@@ -1077,11 +1076,238 @@ test('practice search handler defaults a missing query string to empty text', ()
   assert.equal(response.statusCode, 200);
 });
 
-test('practice submit handler normalizes missing submittedPlayerText to an empty string', () => {
+test('submit connection service retries dependency-unavailable evidence until recovery before the window closes', async () => {
+  const startedAtMs = new Date('2026-03-27T12:00:00.000Z').getTime();
+  const clock = {
+    currentTime: new Date(startedAtMs),
+    advanceByMilliseconds(milliseconds) {
+      this.currentTime = new Date(this.currentTime.getTime() + milliseconds);
+      return this.currentTime;
+    },
+    now() {
+      return new Date(this.currentTime);
+    }
+  };
+  let findTeammateEvidenceCalls = 0;
+
+  const service = createSubmitConnectionService({
+    chainProgressService: {
+      applyAcceptedSubmission({ acceptedPlayerId, attempt }) {
+        return {
+          ...attempt,
+          chainPlayerIds: [...attempt.chainPlayerIds, acceptedPlayerId],
+          currentPlayerId: acceptedPlayerId,
+          stepCount: attempt.stepCount + 1
+        };
+      }
+    },
+    clock,
+    completionResultService: {
+      finalizeIfCompleted({ attempt }) {
+        return {
+          attempt,
+          didComplete: false
+        };
+      }
+    },
+    dependencyRetryDelayMs: 500,
+    nhlValidationGateway: {
+      findTeammateEvidence() {
+        findTeammateEvidenceCalls += 1;
+        if (clock.now().getTime() < startedAtMs + 1500) {
+          throw new ApiError({
+            errorCode: 'nhl_validation_temporarily_unavailable',
+            message: 'NHL validation is temporarily unavailable.',
+            status: 503
+          });
+        }
+
+        return {
+          qualifyingCandidates: [{}]
+        };
+      },
+      getPlayerById(playerId) {
+        return {
+          displayName: playerId.toUpperCase(),
+          playerId
+        };
+      },
+      resolveSubmittedPlayer() {
+        return {
+          canonicalPlayerId: 'player-b',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    practiceRepository: {
+      getAccessibleAttempt() {
+        return {
+          chainPlayerIds: ['player-a'],
+          completionResult: null,
+          currentPlayerId: 'player-a',
+          endPlayerId: 'player-c',
+          practiceAttemptId: 'practice-1',
+          startPlayerId: 'player-a',
+          status: PRACTICE_ATTEMPT_STATUS.ACTIVE,
+          stepCount: 0
+        };
+      },
+      updateAttempt(_practiceAttemptId, updateAttempt) {
+        return updateAttempt({
+          chainPlayerIds: ['player-a'],
+          completionResult: null,
+          currentPlayerId: 'player-a',
+          endPlayerId: 'player-c',
+          practiceAttemptId: 'practice-1',
+          startPlayerId: 'player-a',
+          status: PRACTICE_ATTEMPT_STATUS.ACTIVE,
+          stepCount: 0
+        });
+      }
+    },
+    rejectionEvaluationService: {
+      evaluate({ dependencyUnavailable, identityResolution }) {
+        if (dependencyUnavailable) {
+          return {
+            kind: 'rejected',
+            rejection: {
+              body: {
+                submissionOutcome: PRACTICE_SUBMISSION_OUTCOME.REJECTED_DEPENDENCY_UNAVAILABLE
+              }
+            }
+          };
+        }
+
+        return {
+          canonicalPlayerId: identityResolution.canonicalPlayerId,
+          kind: 'accepted'
+        };
+      }
+    },
+    sleep: async (delayMs) => {
+      clock.advanceByMilliseconds(delayMs);
+    },
+    submissionOutcomeTimingService: {
+      record() {}
+    }
+  });
+
+  const result = await service.submit({
+    practiceAttemptId: 'practice-1',
+    sessionKey: 'guest:guest-1',
+    submittedPlayerText: 'Player B'
+  });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.body.submissionOutcome, 'accepted');
+  assert.equal(result.body.currentPlayer.playerId, 'player-b');
+  assert.equal(findTeammateEvidenceCalls, 4);
+});
+
+test('submit connection service finalizes dependency-unavailable outcomes at the retry-window boundary', async () => {
+  const startedAtMs = new Date('2026-03-27T12:00:00.000Z').getTime();
+  const clock = {
+    currentTime: new Date(startedAtMs),
+    advanceByMilliseconds(milliseconds) {
+      this.currentTime = new Date(this.currentTime.getTime() + milliseconds);
+      return this.currentTime;
+    },
+    now() {
+      return new Date(this.currentTime);
+    }
+  };
+  let updateAttemptCalls = 0;
+
+  const service = createSubmitConnectionService({
+    chainProgressService: {
+      applyAcceptedSubmission() {
+        throw new Error('chain progress should not execute for dependency-unavailable outcomes');
+      }
+    },
+    clock,
+    completionResultService: {
+      finalizeIfCompleted() {
+        throw new Error('completion should not execute for dependency-unavailable outcomes');
+      }
+    },
+    dependencyRetryDelayMs: 1000,
+    nhlValidationGateway: {
+      findTeammateEvidence() {
+        if (clock.now().getTime() <= startedAtMs + 2000) {
+          throw new ApiError({
+            errorCode: 'nhl_validation_temporarily_unavailable',
+            message: 'NHL validation is temporarily unavailable.',
+            status: 503
+          });
+        }
+
+        return {
+          qualifyingCandidates: [{}]
+        };
+      },
+      resolveSubmittedPlayer() {
+        return {
+          canonicalPlayerId: 'player-b',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    practiceRepository: {
+      getAccessibleAttempt() {
+        return {
+          chainPlayerIds: ['player-a'],
+          completionResult: null,
+          currentPlayerId: 'player-a',
+          practiceAttemptId: 'practice-1',
+          status: PRACTICE_ATTEMPT_STATUS.ACTIVE
+        };
+      },
+      updateAttempt() {
+        updateAttemptCalls += 1;
+        throw new Error('repository update should not execute');
+      }
+    },
+    rejectionEvaluationService: {
+      evaluate({ dependencyUnavailable }) {
+        assert.equal(dependencyUnavailable, true);
+        return {
+          kind: 'rejected',
+          rejection: {
+            body: {
+              submissionOutcome: PRACTICE_SUBMISSION_OUTCOME.REJECTED_DEPENDENCY_UNAVAILABLE
+            },
+            status: 503
+          }
+        };
+      }
+    },
+    sleep: async (delayMs) => {
+      clock.advanceByMilliseconds(delayMs);
+    },
+    submissionOutcomeTimingService: {
+      record() {}
+    }
+  });
+
+  const result = await service.submit({
+    practiceAttemptId: 'practice-1',
+    sessionKey: 'guest:guest-1',
+    submittedPlayerText: 'Player B'
+  });
+
+  assert.equal(result.status, 503);
+  assert.equal(result.body.submissionOutcome, 'rejected_dependency_unavailable');
+  assert.equal(result.body.retryWindowMs, 2000);
+  assert.equal(result.body.retryWindowClosed, true);
+  assert.equal(result.body.feedbackLatencyMs, 2000);
+  assert.equal(updateAttemptCalls, 0);
+});
+
+test('practice submit handler normalizes missing submittedPlayerText to an empty string', async () => {
   let capturedPayload = null;
   const handler = createSubmitSinglePlayerConnectionHandler({
     submitConnectionService: {
-      submit(payload) {
+      async submit(payload) {
         capturedPayload = payload;
         return {
           body: {
@@ -1103,7 +1329,7 @@ test('practice submit handler normalizes missing submittedPlayerText to an empty
   };
   const response = createMockResponse();
 
-  handler(request, response);
+  await handler(request, response, () => {});
 
   assert.deepEqual(capturedPayload, {
     practiceAttemptId: 'practice-1',
@@ -1115,4 +1341,34 @@ test('practice submit handler normalizes missing submittedPlayerText to an empty
   assert.deepEqual(response._getJSONData(), {
     ok: true
   });
+});
+
+test('practice submit handler forwards async submission errors to next middleware', async () => {
+  const expectedError = new Error('submission failed');
+  const handler = createSubmitSinglePlayerConnectionHandler({
+    submitConnectionService: {
+      async submit() {
+        throw expectedError;
+      }
+    }
+  });
+
+  const nextCalls = [];
+  await handler(
+    {
+      body: {},
+      params: {
+        practiceAttemptId: 'practice-1'
+      },
+      practiceActor: {
+        sessionKey: 'guest:guest-1'
+      }
+    },
+    createMockResponse(),
+    (error) => {
+      nextCalls.push(error);
+    }
+  );
+
+  assert.deepEqual(nextCalls, [expectedError]);
 });

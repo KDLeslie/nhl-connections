@@ -390,6 +390,7 @@ function parsePositiveInteger(rawValue, fallback) {
  *   databasePath?: string,
  *   datasetRefreshFetchImplementation?: typeof fetch,
  *   now?: () => Date,
+ *   sleep?: (delayMs: number) => Promise<void>,
  *   securityEventLogger?: ReturnType<typeof createSecurityEventLogger>,
  *   metricCollector?: ReturnType<typeof createRegistrationMetrics>,
  *   testControls?: {
@@ -1507,6 +1508,7 @@ export function createApp(options = {}) {
     nhlValidationGateway,
     practiceRepository,
     rejectionEvaluationService,
+    sleep: options.sleep,
     submissionOutcomeTimingService
   });
   const searchPracticePlayersService = createSearchPracticePlayersService({

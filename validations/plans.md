@@ -1591,6 +1591,24 @@ Gap closure check:
 
 Conclusion: previously reported UC-32 congruence gaps are fixed; plan/design artifacts are now congruent with FR-015a boundary precedence and terminology/rule-precedence requirements in `spec.md`.
 
+### UC-32 implementation validation
+
+Status: **implementation validated for the existing practice flow**
+
+Implementation evidence recorded on 2026-03-29:
+
+- Added UC-32-focused backend contract coverage for active challenge state, accepted submissions, invalid recognized submissions, and unrecognized-player submissions.
+- Added UC-32-focused backend contract coverage for dependency-unavailable retry-window boundary semantics, including before-boundary recovery and finalized post-boundary temporary-unavailable behavior.
+- Added UC-32-focused backend integration coverage for consecutive valid progression and invalid-then-valid unchanged-state behavior, including non-owner/admin denial checks.
+- The existing single-player practice submission flow now retries teammate-validation outages for up to 2 seconds and finalizes the dependency-unavailable outcome at the retry boundary without mutating chain state.
+- Focused backend UC-32 slice passes via `node --test backend/tests/contract/uc32-*.test.js backend/tests/integration/uc32-*.test.js` with 7 tests passed and 0 failed.
+- Repository quality gate passes via `npm run prepush`, including build, lint, backend coverage, and frontend coverage.
+- Repository coverage remains at 100% statements, branches, functions, and lines in both workspaces during the successful `npm run prepush` run.
+
+Implementation note:
+
+- The generated UC-32 task plan names a standalone solo-challenge module layout, but the shipped implementation lives in the existing single-player practice stack under `backend/src/practice/` and `frontend/src/pages/practice/`. The new tests validate that current architecture rather than introducing duplicate feature surfaces.
+
 ## UC-33
 
 ### plan.md check
