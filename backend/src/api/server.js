@@ -37,6 +37,7 @@ import { createUc44SubmissionAuthGuard } from './middleware/uc44SubmissionAuthGu
 import { createMatchRouter } from './matches/routes.js';
 import { createPracticeRouter } from './practice/routes.js';
 import { createCloseSinglePlayerPracticeFullPathHandler } from './practice/closeSinglePlayerPracticeFullPath.js';
+import { createGiveUpSinglePlayerPracticeHandler } from './practice/giveUpSinglePlayerPractice.js';
 import { createJoinMatchController } from './controllers/joinMatchController.js';
 import { createMatchPlayerSearchController } from './controllers/matchPlayerSearchController.js';
 import { createMatchTurnStateController } from './controllers/matchTurnStateController.js';
@@ -292,6 +293,7 @@ import {
   createCompletionResultService
 } from '../practice/services/completionResultService.js';
 import { createExitPracticeAttemptService } from '../practice/services/exitPracticeAttemptService.js';
+import { createGiveUpPracticeAttemptService } from '../practice/services/giveUpPracticeAttemptService.js';
 import { createNhlValidationGateway } from '../practice/services/nhlValidationGateway.js';
 import {
   createRejectionEvaluationService
@@ -1527,6 +1529,12 @@ export function createApp(options = {}) {
     clock,
     practiceRepository
   });
+  const giveUpPracticeAttemptService = createGiveUpPracticeAttemptService({
+    clock,
+    completionResultService,
+    nhlValidationGateway,
+    practiceRepository
+  });
   const turnDuplicateService = createTurnDuplicateService();
   const chainService = createChainService();
   const chainSnapshotService = createChainSnapshotService({
@@ -1732,6 +1740,9 @@ export function createApp(options = {}) {
   const exitSinglePlayerPracticeHandler = createExitSinglePlayerPracticeHandler({
     exitPracticeAttemptService
   });
+  const giveUpSinglePlayerPracticeHandler = createGiveUpSinglePlayerPracticeHandler({
+    giveUpPracticeAttemptService
+  });
   const submissionRetryController = createSubmissionRetryController({
     playerSubmissionValidationService
   });
@@ -1834,6 +1845,7 @@ export function createApp(options = {}) {
   app.use('/api', createPracticeRouter({
     closeSinglePlayerPracticeFullPathHandler,
     exitSinglePlayerPracticeHandler,
+    giveUpSinglePlayerPracticeHandler,
     getSinglePlayerPracticeFullPathHandler,
     getSinglePlayerPracticeStateHandler,
     requirePracticeAccess,
@@ -2425,6 +2437,7 @@ export function createApp(options = {}) {
       completionResultService,
       exitPracticeAttemptService,
       fullConnectionPathService,
+      giveUpPracticeAttemptService,
       nhlValidationGateway,
       playerSearchService,
       rejectionEvaluationService,

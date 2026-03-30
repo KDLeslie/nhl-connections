@@ -1632,6 +1632,22 @@ export async function postSinglePlayerPracticeSubmission(
 }
 
 /**
+ * Give up one active single-player practice attempt and unlock optimal-solution review.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function postGiveUpSinglePlayerPractice(baseUrl, practiceAttemptId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/practice/single-player/${practiceAttemptId}/give-up`
+  });
+}
+
+/**
  * Close the UC-33 full-path review flow for one practice attempt.
  * @param {import('express').Express} baseUrl
  * @param {string} practiceAttemptId

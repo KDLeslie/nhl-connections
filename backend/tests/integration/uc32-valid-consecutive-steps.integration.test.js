@@ -46,6 +46,7 @@ test('UC-32 valid consecutive submissions update the current player and accepted
     assert.equal(secondAccepted.body.stepCount, 2);
     assert.deepEqual(secondAccepted.body.completionResult, {
       completedAt: secondAccepted.body.completionResult.completedAt,
+      outcome: 'solved',
       shortestPathLength: 2,
       stepCount: 2
     });

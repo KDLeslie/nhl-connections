@@ -1,13 +1,13 @@
-/* Purpose: Build read-only UC-33 full-path review responses from completed practice attempts. */
+/* Purpose: Build read-only optimal-solution review responses from completed practice attempts. */
 import { getTeamDisplayNameById } from '../../services/validation/nhlTeamDirectory.js';
 import { sortEvidenceCandidates } from '../../services/validation/validationEvidenceService.js';
 import { PRACTICE_ATTEMPT_STATUS } from '../types.js';
 
 const INVALID_OR_INCOMPLETE_MESSAGE =
-  'Full path review is unavailable until this practice attempt is completed with a valid chain.';
+  'The optimal solution is unavailable until this practice attempt is completed or given up.';
 const TEMPORARY_UNAVAILABLE_MESSAGE =
-  'The full connection path is temporarily unavailable. Please retry.';
-const CLOSED_MESSAGE = 'Full path review closed.';
+  'The optimal solution is temporarily unavailable. Please retry.';
+const CLOSED_MESSAGE = 'Optimal solution view closed.';
 
 function createClosedResponse(practiceAttemptId) {
   return {
@@ -136,12 +136,19 @@ export function createFullConnectionPathService({
         sessionKey
       });
 
-      if (
-        attempt.status !== PRACTICE_ATTEMPT_STATUS.COMPLETED ||
-        !attempt.completionResult ||
-        !Array.isArray(attempt.chainPlayerIds) ||
-        attempt.chainPlayerIds.length < 2
-      ) {
+      if (attempt.status !== PRACTICE_ATTEMPT_STATUS.COMPLETED || !attempt.completionResult) {
+        return {
+          body: createUnavailableResponse(practiceAttemptId),
+          status: 409
+        };
+      }
+
+      const optimalPathPlayerIds = nhlValidationGateway.findShortestPath({
+        endPlayerId: attempt.endPlayerId,
+        startPlayerId: attempt.startPlayerId
+      });
+
+      if (!Array.isArray(optimalPathPlayerIds) || optimalPathPlayerIds.length < 2) {
         return {
           body: createUnavailableResponse(practiceAttemptId),
           status: 409
@@ -149,10 +156,10 @@ export function createFullConnectionPathService({
       }
 
       const edgeContexts = [];
-      for (let index = 0; index < attempt.chainPlayerIds.length - 1; index += 1) {
+      for (let index = 0; index < optimalPathPlayerIds.length - 1; index += 1) {
         const edgeContext = resolveEdgeContext({
-          currentPlayerId: attempt.chainPlayerIds[index],
-          nextPlayerId: attempt.chainPlayerIds[index + 1]
+          currentPlayerId: optimalPathPlayerIds[index],
+          nextPlayerId: optimalPathPlayerIds[index + 1]
         });
 
         if (edgeContext.kind === 'temporary') {
@@ -172,7 +179,7 @@ export function createFullConnectionPathService({
         edgeContexts.push(edgeContext.value);
       }
 
-      const fullPath = attempt.chainPlayerIds.map((playerId, index) => {
+      const fullPath = optimalPathPlayerIds.map((playerId, index) => {
         const player = nhlValidationGateway.getPlayerById(playerId);
         const relationshipContext = edgeContexts[index === 0 ? 0 : index - 1];
 

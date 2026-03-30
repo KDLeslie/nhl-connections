@@ -95,14 +95,14 @@ test('UC-33 unavailable and close contracts return non-misleading review payload
     assert.deepEqual(unavailableResponse.body, {
       attemptId: practiceAttemptId,
       message:
-        'Full path review is unavailable until this practice attempt is completed with a valid chain.',
+        'The optimal solution is unavailable until this practice attempt is completed or given up.',
       pathStatus: 'unavailable_invalid_or_incomplete',
       showPath: false
     });
     assert.equal(closeResponse.status, 200);
     assert.deepEqual(closeResponse.body, {
       attemptId: practiceAttemptId,
-      message: 'Full path review closed.',
+      message: 'Optimal solution view closed.',
       pathStatus: 'closed',
       stateChanged: false
     });
@@ -152,7 +152,7 @@ test('UC-33 temporary-unavailable contract preserves retry metadata for recovera
       attemptEligibilityUnchanged: true,
       attemptId: practiceAttemptId,
       interruptionRecoverable: true,
-      message: 'The full connection path is temporarily unavailable. Please retry.',
+      message: 'The optimal solution is temporarily unavailable. Please retry.',
       nextStep: 'retry_manually',
       pathStatus: 'temporary_unavailable',
       retryEligible: true,

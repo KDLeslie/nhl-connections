@@ -6,6 +6,7 @@ import express from 'express';
  * @param {{
  *   closeSinglePlayerPracticeFullPathHandler: import('express').RequestHandler,
  *   exitSinglePlayerPracticeHandler: import('express').RequestHandler,
+ *   giveUpSinglePlayerPracticeHandler: import('express').RequestHandler,
  *   getSinglePlayerPracticeFullPathHandler: import('express').RequestHandler,
  *   getSinglePlayerPracticeStateHandler: import('express').RequestHandler,
  *   requirePracticeAccess: ReturnType<import('../middleware/requirePracticeAccess.js').createRequirePracticeAccess>,
@@ -17,6 +18,7 @@ import express from 'express';
 export function createPracticeRouter({
   closeSinglePlayerPracticeFullPathHandler,
   exitSinglePlayerPracticeHandler,
+  giveUpSinglePlayerPracticeHandler,
   getSinglePlayerPracticeFullPathHandler,
   getSinglePlayerPracticeStateHandler,
   requirePracticeAccess,
@@ -47,6 +49,11 @@ export function createPracticeRouter({
     '/practice/single-player/:practiceAttemptId/submissions',
     requireSession,
     submitSinglePlayerConnectionHandler
+  );
+  router.post(
+    '/practice/single-player/:practiceAttemptId/give-up',
+    requireSession,
+    giveUpSinglePlayerPracticeHandler
   );
   router.post(
     '/practice/single-player/attempts/:practiceAttemptId/full-path/close',

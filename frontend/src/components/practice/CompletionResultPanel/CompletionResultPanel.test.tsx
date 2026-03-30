@@ -37,7 +37,7 @@ describe('CompletionResultPanel', () => {
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /review full path/i }));
+    await user.click(screen.getByRole('button', { name: /view optimal solution/i }));
     await user.click(screen.getByRole('button', { name: /start new challenge/i }));
 
     expect(onViewFullPath).toHaveBeenCalledTimes(1);
@@ -78,13 +78,53 @@ describe('CompletionResultPanel', () => {
 
     const completionPanel = screen.getByTestId('practice-completion-panel');
 
-    expect(completionPanel).toHaveTextContent('Your Steps');
+    expect(completionPanel).toHaveTextContent('Your Connections');
     expect(completionPanel).toHaveTextContent('1');
-    expect(completionPanel).toHaveTextContent('Known Shortest Path');
+    expect(completionPanel).toHaveTextContent('Optimal Connections');
     expect(completionPanel).toHaveTextContent('4');
   });
 
-  it('renders the ordered full-path review with explicit step numbers and endpoint labels', async () => {
+  it('renders give-up review copy when the player ends the challenge before solving it', () => {
+    render(
+      <CompletionResultPanel
+        completionResult={{
+          completedAt: '2026-03-27T12:05:00.000Z',
+          outcome: 'gave_up',
+          shortestPathLength: 3,
+          stepCount: 1
+        }}
+        endPlayer={{
+          displayName: 'Finish Skater',
+          playerId: 'player-finish'
+        }}
+      />
+    );
+
+    const completionPanel = screen.getByTestId('practice-completion-panel');
+
+    expect(completionPanel).toHaveTextContent('Challenge Ended');
+    expect(completionPanel).toHaveTextContent('Optimal solution ready');
+    expect(completionPanel).toHaveTextContent('You gave up before reaching Finish Skater.');
+  });
+
+  it('falls back to generic give-up copy when no end player is available', () => {
+    render(
+      <CompletionResultPanel
+        completionResult={{
+          completedAt: '2026-03-27T12:05:00.000Z',
+          outcome: 'gave_up',
+          shortestPathLength: 3,
+          stepCount: 1
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('practice-completion-panel')).toHaveTextContent(
+      'You gave up before reaching the final player.'
+    );
+  });
+
+  it('renders the ordered full-path review with accepted-chain styling and endpoint badges', async () => {
     const user = userEvent.setup();
     const onCloseFullPath = vi.fn();
 
@@ -139,17 +179,24 @@ describe('CompletionResultPanel', () => {
     );
 
     expect(
-      screen.getByText('Showing all 3 players in exact order from start to end.')
+      screen.getByText('Follow the minimum player chain from the start player to the end player.')
     ).toBeInTheDocument();
     const steps = screen.getAllByTestId('practice-full-path-step');
     expect(steps).toHaveLength(3);
-    expect(steps[0]).toHaveTextContent('Step 1');
-    expect(steps[0]).toHaveTextContent('Start Skater Start');
-    expect(steps[1]).toHaveTextContent('Step 2');
-    expect(steps[2]).toHaveTextContent('Finish Skater End');
-    expect(screen.getByText(/Loaded in 84ms/i)).toBeInTheDocument();
+    expect(steps[0]).toHaveTextContent('1');
+    expect(steps[0]).toHaveTextContent('Start Skater');
+    expect(steps[0]).toHaveTextContent('Edmonton Oilers');
+    expect(steps[0]).toHaveTextContent('2025-2026');
+    expect(steps[0]).toHaveTextContent('Start');
+    expect(steps[0]).not.toHaveTextContent('Step 1');
+    expect(steps[1]).toHaveTextContent('2');
+    expect(steps[1]).toHaveTextContent('Middle Skater');
+    expect(steps[2]).toHaveTextContent('3');
+    expect(steps[2]).toHaveTextContent('Finish Skater');
+    expect(steps[2]).toHaveTextContent('End');
+    expect(screen.getByText(/3 players\. 2 connections\. Loaded in 84ms\./i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /close full path/i }));
+    await user.click(screen.getByRole('button', { name: /close optimal solution/i }));
 
     expect(onCloseFullPath).toHaveBeenCalledTimes(1);
   });
@@ -171,7 +218,7 @@ describe('CompletionResultPanel', () => {
           attemptId: 'practice-temporary',
           interruptionRecoverable: true,
           kind: 'temporary_unavailable',
-          message: 'The full connection path is temporarily unavailable. Please retry.',
+          message: 'The optimal solution is temporarily unavailable. Please retry.',
           nextStep: 'retry_manually',
           pathStatus: 'temporary_unavailable',
           retryEligible: true,
@@ -184,8 +231,8 @@ describe('CompletionResultPanel', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(/temporarily unavailable/i);
 
-    await user.click(screen.getByRole('button', { name: /retry full path/i }));
-    await user.click(screen.getByRole('button', { name: /close full path/i }));
+    await user.click(screen.getByRole('button', { name: /retry optimal solution/i }));
+    await user.click(screen.getByRole('button', { name: /close optimal solution/i }));
 
     expect(onRetryFullPath).toHaveBeenCalledTimes(1);
     expect(onCloseFullPath).toHaveBeenCalledTimes(1);
@@ -207,8 +254,8 @@ describe('CompletionResultPanel', () => {
       />
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent(/loading the authoritative full connection path/i);
-    await user.click(screen.getByRole('button', { name: /cancel full path/i }));
+    expect(screen.getByRole('status')).toHaveTextContent(/loading the authoritative optimal solution/i);
+    await user.click(screen.getByRole('button', { name: /cancel optimal solution/i }));
     expect(onCloseFullPath).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -221,7 +268,7 @@ describe('CompletionResultPanel', () => {
         fullPathResult={{
           attemptId: 'practice-unavailable',
           kind: 'unavailable_invalid_or_incomplete',
-          message: 'Full path review is unavailable until this practice attempt is completed with a valid chain.',
+          message: 'The optimal solution is unavailable until this practice attempt is completed or given up.',
           pathStatus: 'unavailable_invalid_or_incomplete',
           showPath: false
         }}
@@ -244,7 +291,7 @@ describe('CompletionResultPanel', () => {
       <CompletionResultPanel completionResult={completionResult} isLoadingFullPath={true} />
     );
 
-    expect(screen.queryByRole('button', { name: /cancel full path/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /cancel optimal solution/i })).not.toBeInTheDocument();
 
     rerender(
       <CompletionResultPanel
@@ -284,7 +331,7 @@ describe('CompletionResultPanel', () => {
       />
     );
 
-    expect(screen.queryByRole('button', { name: /close full path/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /close optimal solution/i })).not.toBeInTheDocument();
 
     rerender(
       <CompletionResultPanel
@@ -294,7 +341,7 @@ describe('CompletionResultPanel', () => {
           attemptId: 'practice-temporary-no-actions',
           interruptionRecoverable: true,
           kind: 'temporary_unavailable',
-          message: 'The full connection path is temporarily unavailable. Please retry.',
+          message: 'The optimal solution is temporarily unavailable. Please retry.',
           nextStep: 'retry_manually',
           pathStatus: 'temporary_unavailable',
           retryEligible: true,
@@ -303,8 +350,8 @@ describe('CompletionResultPanel', () => {
       />
     );
 
-    expect(screen.queryByRole('button', { name: /retry full path/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /close full path/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /retry optimal solution/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /close optimal solution/i })).not.toBeInTheDocument();
 
     rerender(
       <CompletionResultPanel
@@ -313,7 +360,7 @@ describe('CompletionResultPanel', () => {
           attemptId: 'practice-unavailable-no-dismiss',
           kind: 'unavailable_invalid_or_incomplete',
           message:
-            'Full path review is unavailable until this practice attempt is completed with a valid chain.',
+            'The optimal solution is unavailable until this practice attempt is completed or given up.',
           pathStatus: 'unavailable_invalid_or_incomplete',
           showPath: false
         }}

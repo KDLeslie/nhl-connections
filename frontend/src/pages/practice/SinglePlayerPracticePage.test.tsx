@@ -724,10 +724,227 @@ describe('SinglePlayerPracticePage', () => {
 
     const completionPanel = screen.getByTestId('practice-completion-panel');
 
-    expect(completionPanel).toHaveTextContent('Your Steps');
+    expect(completionPanel).toHaveTextContent('Your Connections');
     expect(completionPanel).toHaveTextContent('1');
-    expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /view optimal solution/i })).toBeInTheDocument();
     expect(screen.queryByTestId('practice-submission-form')).not.toBeInTheDocument();
+  });
+
+  it('gives up an active attempt, reveals the optimal solution automatically, and blocks further play', async () => {
+    const user = userEvent.setup();
+    const giveUpPractice = vi.fn().mockResolvedValue({
+      attemptState: {
+        ...activeAttemptState,
+        completionResult: {
+          completedAt: '2026-03-29T12:05:00.000Z',
+          outcome: 'gave_up',
+          shortestPathLength: 2,
+          stepCount: 0
+        },
+        status: 'completed'
+      },
+      kind: 'given_up'
+    });
+    const getPracticeFullPath = vi.fn().mockResolvedValue({
+      attemptId: 'practice-1',
+      displayLatencyMs: 33,
+      endPlayer: {
+        displayName: 'Finish Skater',
+        playerId: 'player-finish'
+      },
+      fullPath: [
+        {
+          displayName: 'Start Skater',
+          overlapSeasonContext: '2025-2026',
+          playerId: 'player-start',
+          sequenceIndex: 0,
+          teamContext: 'Edmonton Oilers'
+        },
+        {
+          displayName: 'Middle Skater',
+          overlapSeasonContext: '2025-2026',
+          playerId: 'player-middle',
+          sequenceIndex: 1,
+          teamContext: 'Edmonton Oilers'
+        },
+        {
+          displayName: 'Finish Skater',
+          overlapSeasonContext: '2025-2026',
+          playerId: 'player-finish',
+          sequenceIndex: 2,
+          teamContext: 'Edmonton Oilers'
+        }
+      ],
+      fullSequenceVisible: true,
+      kind: 'available',
+      orderIndicatorMode: 'explicit_sequence_index',
+      pathStatus: 'available',
+      startPlayer: {
+        displayName: 'Start Skater',
+        playerId: 'player-start'
+      }
+    });
+
+    render(
+      <SinglePlayerPracticePage
+        getPracticeFullPath={getPracticeFullPath}
+        giveUpPractice={giveUpPractice}
+        sessionContext={{
+          guestSessionId: 'guest-give-up-page',
+          playerType: 'guest_user'
+        }}
+        startPractice={vi.fn().mockResolvedValue({
+          attemptState: activeAttemptState,
+          kind: 'started',
+          shortestPathLengthRevealed: false
+        })}
+        submitConnection={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-submission-form')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^give up$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-completion-panel')).toHaveTextContent(
+        'You gave up before reaching Finish Skater.'
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-full-path-list')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByTestId('practice-submission-form')).not.toBeInTheDocument();
+    expect(giveUpPractice).toHaveBeenCalledWith({
+      practiceAttemptId: 'practice-1',
+      sessionContext: {
+        guestSessionId: 'guest-give-up-page',
+        playerType: 'guest_user'
+      }
+    });
+    expect(getPracticeFullPath).toHaveBeenCalledWith('practice-1', {
+      guestSessionId: 'guest-give-up-page',
+      playerType: 'guest_user'
+    });
+  });
+
+  it('updates the page when give-up resolves after the attempt has already become inactive', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <SinglePlayerPracticePage
+        giveUpPractice={vi.fn().mockResolvedValue({
+          completionResult: {
+            completedAt: '2026-03-29T12:05:00.000Z',
+            outcome: 'solved',
+            shortestPathLength: 2,
+            stepCount: 2
+          },
+          errorCode: 'practice_attempt_not_active',
+          kind: 'attempt_not_active',
+          message: 'This practice attempt is no longer active.',
+          status: 'completed'
+        })}
+        sessionContext={{
+          guestSessionId: 'guest-give-up-inactive',
+          playerType: 'guest_user'
+        }}
+        startPractice={vi.fn().mockResolvedValue({
+          attemptState: activeAttemptState,
+          kind: 'started',
+          shortestPathLengthRevealed: false
+        })}
+        submitConnection={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-submission-form')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^give up$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-status-message')).toHaveTextContent(
+        'This practice attempt is no longer active.'
+      );
+    });
+    expect(screen.getByTestId('practice-completion-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('practice-submission-form')).not.toBeInTheDocument();
+  });
+
+  it('clears the routed attempt id when give-up reports that the practice attempt is missing', async () => {
+    const user = userEvent.setup();
+    const onPracticeAttemptChange = vi.fn();
+
+    render(
+      <SinglePlayerPracticePage
+        giveUpPractice={vi.fn().mockResolvedValue({
+          errorCode: 'practice_attempt_not_found',
+          kind: 'not_found',
+          message: 'That practice attempt is no longer available.'
+        })}
+        onPracticeAttemptChange={onPracticeAttemptChange}
+        sessionContext={{
+          guestSessionId: 'guest-give-up-missing',
+          playerType: 'guest_user'
+        }}
+        startPractice={vi.fn().mockResolvedValue({
+          attemptState: activeAttemptState,
+          kind: 'started',
+          shortestPathLengthRevealed: false
+        })}
+        submitConnection={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-submission-form')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^give up$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-status-message')).toHaveTextContent(
+        'That practice attempt is no longer available.'
+      );
+    });
+    expect(onPracticeAttemptChange).toHaveBeenCalledWith(null);
+  });
+
+  it('shows a fallback error message when give-up fails unexpectedly', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <SinglePlayerPracticePage
+        giveUpPractice={vi.fn().mockRejectedValue(new Error('give-up failed'))}
+        sessionContext={{
+          guestSessionId: 'guest-give-up-failure',
+          playerType: 'guest_user'
+        }}
+        startPractice={vi.fn().mockResolvedValue({
+          attemptState: activeAttemptState,
+          kind: 'started',
+          shortestPathLengthRevealed: false
+        })}
+        submitConnection={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-submission-form')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^give up$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-status-message')).toHaveTextContent(
+        'The practice attempt could not be given up right now. Please try again.'
+      );
+    });
   });
 
   it('loads, retries, and closes the full-path review for completed practice attempts', async () => {
@@ -739,7 +956,7 @@ describe('SinglePlayerPracticePage', () => {
         attemptId: 'practice-completed',
         interruptionRecoverable: true,
         kind: 'temporary_unavailable',
-        message: 'The full connection path is temporarily unavailable. Please retry.',
+        message: 'The optimal solution is temporarily unavailable. Please retry.',
         nextStep: 'retry_manually',
         pathStatus: 'temporary_unavailable',
         retryEligible: true,
@@ -812,20 +1029,20 @@ describe('SinglePlayerPracticePage', () => {
       expect(screen.getByTestId('practice-completion-panel')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /review full path/i }));
+    await user.click(screen.getByRole('button', { name: /view optimal solution/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/temporarily unavailable/i);
     });
 
-    await user.click(screen.getByRole('button', { name: /retry full path/i }));
+    await user.click(screen.getByRole('button', { name: /retry optimal solution/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId('practice-full-path-list')).toBeInTheDocument();
     });
     expect(screen.getByText(/Loaded in 74ms/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /close full path/i }));
+    await user.click(screen.getByRole('button', { name: /close optimal solution/i }));
 
     await waitFor(() => {
       expect(screen.queryByTestId('practice-full-path-list')).not.toBeInTheDocument();
@@ -888,16 +1105,16 @@ describe('SinglePlayerPracticePage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /view optimal solution/i })).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /review full path/i }));
+    await user.click(screen.getByRole('button', { name: /view optimal solution/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId('practice-full-path-list')).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /close full path/i }));
+    await user.click(screen.getByRole('button', { name: /close optimal solution/i }));
 
     await waitFor(() => {
       expect(screen.queryByTestId('practice-full-path-list')).not.toBeInTheDocument();
@@ -933,10 +1150,10 @@ describe('SinglePlayerPracticePage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /view optimal solution/i })).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /review full path/i }));
+    await user.click(screen.getByRole('button', { name: /view optimal solution/i }));
 
     await waitFor(() => {
       expect(screen.getByTestId('practice-status-message')).toHaveTextContent(
@@ -980,19 +1197,19 @@ describe('SinglePlayerPracticePage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /view optimal solution/i })).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /review full path/i }));
+    await user.click(screen.getByRole('button', { name: /view optimal solution/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/loading the authoritative full connection path/i);
+      expect(screen.getByRole('status')).toHaveTextContent(/loading the authoritative optimal solution/i);
     });
 
-    await user.click(screen.getByRole('button', { name: /cancel full path/i }));
+    await user.click(screen.getByRole('button', { name: /cancel optimal solution/i }));
 
     await waitFor(() => {
-      expect(screen.queryByText(/loading the authoritative full connection path/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/loading the authoritative optimal solution/i)).not.toBeInTheDocument();
     });
 
     await act(async () => {
@@ -1068,21 +1285,21 @@ describe('SinglePlayerPracticePage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /view optimal solution/i })).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /review full path/i }));
+    await user.click(screen.getByRole('button', { name: /view optimal solution/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent(
-        /loading the authoritative full connection path/i
+        /loading the authoritative optimal solution/i
       );
     });
 
-    await user.click(screen.getByRole('button', { name: /cancel full path/i }));
+    await user.click(screen.getByRole('button', { name: /cancel optimal solution/i }));
 
     await waitFor(() => {
-      expect(screen.queryByText(/loading the authoritative full connection path/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/loading the authoritative optimal solution/i)).not.toBeInTheDocument();
     });
 
     await act(async () => {
@@ -1113,17 +1330,17 @@ describe('SinglePlayerPracticePage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /review full path/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /view optimal solution/i })).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole('button', { name: /review full path/i }));
+    await user.click(screen.getByRole('button', { name: /view optimal solution/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(
-        /full connection path is temporarily unavailable/i
+        /optimal solution is temporarily unavailable/i
       );
     });
-    expect(screen.getByRole('button', { name: /retry full path/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry optimal solution/i })).toBeInTheDocument();
   });
 
   it('reloads the attempt when the session changes so practice state stays session-scoped', async () => {

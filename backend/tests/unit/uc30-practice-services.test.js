@@ -321,6 +321,84 @@ test('practice gateway finds challenge players, direct teammates, and shortest p
   });
 });
 
+test('practice gateway returns null when selected-player resolution is unavailable', () => {
+  const gateway = createNhlValidationGateway({
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return {
+          canonicalPlayerId: 'player-b',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    playerRelationshipRepository: createPlayerRelationshipRepository(),
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: []
+        };
+      }
+    }
+  });
+
+  assert.equal(
+    gateway.resolveSelectedPlayer({
+      occurredAt: '2026-03-27T12:00:00.000Z',
+      submittedCanonicalPlayerId: 'player-b',
+      submittedPlayerText: 'Player B'
+    }),
+    null
+  );
+});
+
+test('practice gateway returns null when shortest-path reconstruction loses a predecessor', () => {
+  const repository = createPlayerRelationshipRepository();
+  seedPracticeRepository(repository);
+  const gateway = createNhlValidationGateway({
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return null;
+      }
+    },
+    playerRelationshipRepository: repository,
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: []
+        };
+      }
+    }
+  });
+  const originalMapGet = Map.prototype.get;
+  let allowMissingPredecessor = false;
+
+  Map.prototype.get = function patchedMapGet(key) {
+    if (key === 'player-c') {
+      allowMissingPredecessor = true;
+      return originalMapGet.call(this, key);
+    }
+
+    if (allowMissingPredecessor && key === 'player-b') {
+      allowMissingPredecessor = false;
+      return undefined;
+    }
+
+    return originalMapGet.call(this, key);
+  };
+
+  try {
+    assert.equal(
+      gateway.findShortestPath({
+        endPlayerId: 'player-c',
+        startPlayerId: 'player-a'
+      }),
+      null
+    );
+  } finally {
+    Map.prototype.get = originalMapGet;
+  }
+});
+
 test('challenge generation policy supports queued outcomes, connected graph generation, and log resets', () => {
   const randomValues = [0, 0, 0.7];
   const policy = createChallengeGenerationPolicy({

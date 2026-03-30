@@ -17,7 +17,8 @@ function createClock(...timestamps) {
 
 function createGateway({
   evidenceByPair = new Map(),
-  playersById = {}
+  playersById = {},
+  shortestPathsByPair = new Map()
 } = {}) {
   return {
     findTeammateEvidence({ currentPlayerId, submittedCanonicalPlayerId }) {
@@ -35,6 +36,9 @@ function createGateway({
       return result ?? {
         qualifyingCandidates: []
       };
+    },
+    findShortestPath({ endPlayerId, startPlayerId }) {
+      return shortestPathsByPair.get(`${startPlayerId}::${endPlayerId}`) ?? null;
     },
     getPlayerById(playerId) {
       return playersById[playerId] ?? {
@@ -55,7 +59,7 @@ function createRepository(attempt) {
   };
 }
 
-test('full-path review returns the completed chain in order with deterministic teammate context', () => {
+test('full-path review returns the minimum-length optimal path instead of the submitted chain', () => {
   const service = createFullConnectionPathService({
     clock: createClock('2026-03-29T12:00:00.000Z', '2026-03-29T12:00:00.250Z'),
     nhlValidationGateway: createGateway({
@@ -104,10 +108,13 @@ test('full-path review returns the completed chain in order with deterministic t
           displayName: 'Start Skater',
           playerId: 'player-start'
         }
-      }
+      },
+      shortestPathsByPair: new Map([
+        ['player-start::player-end', ['player-start', 'player-middle', 'player-end']]
+      ])
     }),
     practiceRepository: createRepository({
-      chainPlayerIds: ['player-start', 'player-middle', 'player-end'],
+      chainPlayerIds: ['player-start', 'player-detour', 'player-middle', 'player-end'],
       completionResult: {
         completedAt: '2026-03-29T11:59:59.000Z',
         shortestPathLength: 2,
@@ -187,6 +194,34 @@ test('full-path review rejects attempts that are not yet completed with a valid 
   assert.equal(result.body.showPath, false);
 });
 
+test('full-path review rejects completed attempts whose optimal solution cannot be recomputed', () => {
+  const service = createFullConnectionPathService({
+    clock: createClock('2026-03-29T12:00:00.000Z'),
+    nhlValidationGateway: createGateway(),
+    practiceRepository: createRepository({
+      chainPlayerIds: ['player-start', 'player-middle', 'player-end'],
+      completionResult: {
+        completedAt: '2026-03-29T11:59:59.000Z',
+        shortestPathLength: 2,
+        stepCount: 4
+      },
+      endPlayerId: 'player-end',
+      practiceAttemptId: 'practice-missing-optimal-path',
+      startPlayerId: 'player-start',
+      status: 'completed'
+    })
+  });
+
+  const result = service.getFullPathView({
+    practiceAttemptId: 'practice-missing-optimal-path',
+    sessionKey: 'guest:test-owner'
+  });
+
+  assert.equal(result.status, 409);
+  assert.equal(result.body.pathStatus, 'unavailable_invalid_or_incomplete');
+  assert.equal(result.body.showPath, false);
+});
+
 test('full-path review rejects completed attempts whose stored chain no longer has qualifying link evidence', () => {
   const service = createFullConnectionPathService({
     clock: createClock('2026-03-29T12:00:00.000Z'),
@@ -198,6 +233,9 @@ test('full-path review rejects completed attempts whose stored chain no longer h
             qualifyingCandidates: []
           }
         ]
+      ]),
+      shortestPathsByPair: new Map([
+        ['player-start::player-end', ['player-start', 'player-end']]
       ])
     }),
     practiceRepository: createRepository({
@@ -235,6 +273,9 @@ test('full-path review treats malformed teammate evidence as unavailable instead
             qualifyingCandidates: null
           }
         ]
+      ]),
+      shortestPathsByPair: new Map([
+        ['player-start::player-end', ['player-start', 'player-end']]
       ])
     }),
     practiceRepository: createRepository({
@@ -271,6 +312,9 @@ test('full-path review classifies transient graph lookups as temporary unavailab
     nhlValidationGateway: createGateway({
       evidenceByPair: new Map([
         ['player-start::player-end', temporaryError]
+      ]),
+      shortestPathsByPair: new Map([
+        ['player-start::player-end', ['player-start', 'player-end']]
       ])
     }),
     practiceRepository: createRepository({
@@ -308,6 +352,9 @@ test('full-path review rethrows non-temporary lookup failures', () => {
     nhlValidationGateway: createGateway({
       evidenceByPair: new Map([
         ['player-start::player-end', unexpectedFailure]
+      ]),
+      shortestPathsByPair: new Map([
+        ['player-start::player-end', ['player-start', 'player-end']]
       ])
     }),
     practiceRepository: createRepository({
@@ -360,7 +407,7 @@ test('closeFullPathView acknowledges the close without mutating stored attempt d
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, {
     attemptId: 'practice-close',
-    message: 'Full path review closed.',
+    message: 'Optimal solution view closed.',
     pathStatus: 'closed',
     stateChanged: false
   });

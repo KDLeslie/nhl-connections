@@ -1,4 +1,4 @@
-/* Purpose: Document the completion metrics panel and UC-33 full-path review states. */
+/* Purpose: Document completion metrics and optimal-solution review states for single-player practice. */
 import type { Meta, StoryObj } from '@storybook/react';
 import { CompletionResultPanel } from './CompletionResultPanel';
 
@@ -38,6 +38,21 @@ export const ReplayReady: Story = {
     },
     onStartNewChallenge: () => {},
     onViewFullPath: () => {}
+  }
+};
+
+export const GaveUpReveal: Story = {
+  args: {
+    completionResult: {
+      completedAt: '2026-03-29T12:05:00.000Z',
+      outcome: 'gave_up',
+      shortestPathLength: 3,
+      stepCount: 1
+    },
+    endPlayer: {
+      displayName: 'Nathan MacKinnon',
+      playerId: '8477492'
+    }
   }
 };
 
@@ -111,7 +126,7 @@ export const TemporaryUnavailable: Story = {
       attemptId: 'practice-story-temporary',
       interruptionRecoverable: true,
       kind: 'temporary_unavailable',
-      message: 'The full connection path is temporarily unavailable. Please retry.',
+      message: 'The optimal solution is temporarily unavailable. Please retry.',
       nextStep: 'retry_manually',
       pathStatus: 'temporary_unavailable',
       retryEligible: true,
@@ -147,7 +162,7 @@ export const UnavailableDismissible: Story = {
       attemptId: 'practice-story-unavailable',
       kind: 'unavailable_invalid_or_incomplete',
       message:
-        'Full path review is unavailable until this practice attempt is completed with a valid chain.',
+        'The optimal solution is unavailable until this practice attempt is completed or given up.',
       pathStatus: 'unavailable_invalid_or_incomplete',
       showPath: false
     },
