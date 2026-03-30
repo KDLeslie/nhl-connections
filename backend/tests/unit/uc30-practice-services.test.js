@@ -1303,6 +1303,99 @@ test('submit connection service finalizes dependency-unavailable outcomes at the
   assert.equal(updateAttemptCalls, 0);
 });
 
+test('submit connection service finalizes dependency-unavailable outcomes before re-querying once the retry window has already elapsed', async () => {
+  const startedAtMs = new Date('2026-03-27T12:00:00.000Z').getTime();
+  const clock = {
+    currentTime: new Date(startedAtMs),
+    advanceByMilliseconds(milliseconds) {
+      this.currentTime = new Date(this.currentTime.getTime() + milliseconds);
+      return this.currentTime;
+    },
+    now() {
+      return new Date(this.currentTime);
+    }
+  };
+  let findTeammateEvidenceCalls = 0;
+
+  const service = createSubmitConnectionService({
+    chainProgressService: {
+      applyAcceptedSubmission() {
+        throw new Error('chain progress should not execute for dependency-unavailable outcomes');
+      }
+    },
+    clock,
+    completionResultService: {
+      finalizeIfCompleted() {
+        throw new Error('completion should not execute for dependency-unavailable outcomes');
+      }
+    },
+    dependencyRetryDelayMs: 1500,
+    nhlValidationGateway: {
+      findTeammateEvidence() {
+        findTeammateEvidenceCalls += 1;
+        throw new ApiError({
+          errorCode: 'nhl_validation_temporarily_unavailable',
+          message: 'NHL validation is temporarily unavailable.',
+          status: 503
+        });
+      },
+      resolveSubmittedPlayer() {
+        return {
+          canonicalPlayerId: 'player-b',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    practiceRepository: {
+      getAccessibleAttempt() {
+        return {
+          chainPlayerIds: ['player-a'],
+          completionResult: null,
+          currentPlayerId: 'player-a',
+          practiceAttemptId: 'practice-1',
+          status: PRACTICE_ATTEMPT_STATUS.ACTIVE
+        };
+      },
+      updateAttempt() {
+        throw new Error('repository update should not execute');
+      }
+    },
+    rejectionEvaluationService: {
+      evaluate({ dependencyUnavailable }) {
+        assert.equal(dependencyUnavailable, true);
+        return {
+          kind: 'rejected',
+          rejection: {
+            body: {
+              submissionOutcome: PRACTICE_SUBMISSION_OUTCOME.REJECTED_DEPENDENCY_UNAVAILABLE
+            },
+            status: 503
+          }
+        };
+      }
+    },
+    sleep: async (delayMs) => {
+      clock.advanceByMilliseconds(delayMs + 1);
+    },
+    submissionOutcomeTimingService: {
+      record() {}
+    }
+  });
+
+  const result = await service.submit({
+    practiceAttemptId: 'practice-1',
+    sessionKey: 'guest:guest-1',
+    submittedPlayerText: 'Player B'
+  });
+
+  assert.equal(result.status, 503);
+  assert.equal(result.body.submissionOutcome, 'rejected_dependency_unavailable');
+  assert.equal(result.body.retryWindowClosed, true);
+  assert.equal(result.body.retryWindowMs, 2000);
+  assert.equal(result.body.feedbackLatencyMs, 2001);
+  assert.equal(findTeammateEvidenceCalls, 2);
+});
+
 test('practice submit handler normalizes missing submittedPlayerText to an empty string', async () => {
   let capturedPayload = null;
   const handler = createSubmitSinglePlayerConnectionHandler({
