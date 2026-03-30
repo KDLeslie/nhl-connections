@@ -10,6 +10,10 @@ import {
 import { createMatchPowerupFeedbackStore } from '../state/matchPowerupFeedbackStore';
 import { createMatchPowerupStore } from '../state/matchPowerupStore';
 import { createMatchParticipantRatingsStore } from '../state/matchParticipantRatings/matchParticipantRatingsState';
+import { createOpponentPowerupUsageStore } from '../state/opponentPowerupUsageStore';
+import * as matchPowerupRealtimeClient from '../services/matchPowerupRealtimeClient';
+import type { TurnStateRealtimeEvent } from '../services/turnStateEvents';
+import * as turnStateWebSocket from '../services/turnStateWebSocket';
 import { MatchPage } from './MatchPage';
 
 function createStaticStore(state: CompetitiveRatingState) {
@@ -658,6 +662,8 @@ describe('MatchPage', () => {
       getState: () => ({
         activationInFlight: false,
         banner: null,
+        blockTargetCatalog: null,
+        listTeamsResult: null,
         lastActivationOutcome: null,
         lastActivationRequestId: null,
         loadState: 'loaded',
@@ -727,5 +733,379 @@ describe('MatchPage', () => {
         matchId: 'match-uc15'
       });
     });
+  });
+
+  it('wires the UC-16 opponent usage store for review load and reconnect summary refresh', async () => {
+    const participantRatingsStore = createMatchParticipantRatingsStore({
+      loadView: vi.fn().mockResolvedValue({
+        autoRetryScheduled: false,
+        generatedAt: '2026-03-29T20:00:00.000Z',
+        kind: 'loaded' as const,
+        manualRetryAvailable: false,
+        matchId: 'match-uc16',
+        panelState: 'loaded' as const,
+        participants: [
+          {
+            displayName: 'Viewer',
+            exactEloRating: 1500,
+            participantId: 'participant-viewer',
+            policyReason: 'ranked_exact_display' as const,
+            ratingState: 'exact_rating' as const,
+            stateLabelKey: 'EXACT_RATING' as const
+          }
+        ],
+        phase: 'in_match' as const,
+        temporaryNoticeVisible: false,
+        visibilityPolicy: 'ranked_exact_display' as const
+      })
+    });
+    const competitiveRatingStore = createStaticStore({
+      context: 'ranked_match',
+      contextAccessAllowed: true,
+      eloRating: 1500,
+      ensureStatus: null,
+      initializedAt: '2026-03-16T00:00:00.000Z',
+      lastRetrievedAt: '2026-03-16T00:00:01.000Z',
+      message: null,
+      messageCode: 'NONE',
+      rankedEntryBlocked: false,
+      reason: null,
+      status: 'available'
+    });
+    const opponentLoadReviewRecords = vi.fn().mockResolvedValue({});
+    const opponentLoadReconnectSummary = vi.fn().mockResolvedValue({});
+    const opponentPowerupUsageStore = {
+      applyRealtimeEvent: vi.fn(),
+      dispose: vi.fn(),
+      getState: () => ({
+        fallbackNotice: null,
+        latestNotice: null,
+        loadState: 'loaded',
+        matchId: 'match-uc16',
+        orderedNotices: [],
+        participantId: 'participant-viewer',
+        reconnectSummaries: [],
+        reviewRecords: [],
+        sequenceNumber: 0,
+        staleSequenceDrops: 0
+      }),
+      loadReconnectSummary: opponentLoadReconnectSummary,
+      loadReviewRecords: opponentLoadReviewRecords,
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createOpponentPowerupUsageStore>;
+    const powerupFeedbackStore = {
+      applyRealtimeEvent: vi.fn(),
+      dispose: vi.fn(),
+      getState: () => ({
+        fallbackNotice: null,
+        feedbackHistory: [],
+        latestExplicitFeedback: null,
+        loadState: 'loaded',
+        matchId: 'match-uc16',
+        participantId: 'participant-viewer',
+        reconnectSummaries: [],
+        staleVersionDrops: 0,
+        stateVersion: 0
+      }),
+      loadHistory: vi.fn().mockResolvedValue({}),
+      loadReconnectSummary: vi.fn().mockResolvedValue({}),
+      recoverFeedback: vi.fn(),
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createMatchPowerupFeedbackStore>;
+    const powerupStore = {
+      activateSelectedPowerup: vi.fn().mockResolvedValue({}),
+      applyRealtimeEvent: vi.fn(),
+      dispose: vi.fn(),
+      getState: () => ({
+        activationInFlight: false,
+        banner: null,
+        blockTargetCatalog: null,
+        listTeamsResult: null,
+        lastActivationOutcome: null,
+        lastActivationRequestId: null,
+        loadState: 'loaded',
+        matchId: 'match-uc16',
+        matchStateAllowsPowerups: true,
+        participantId: 'participant-viewer',
+        powerups: [],
+        selectedPowerupId: null,
+        selectedTargetParticipantId: null,
+        staleVersionDrops: 0,
+        stateVersion: 0
+      }),
+      load: vi.fn().mockResolvedValue({}),
+      resync: vi.fn().mockResolvedValue({}),
+      selectPowerup: vi.fn(),
+      selectTargetParticipant: vi.fn(),
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createMatchPowerupStore>;
+
+    const { rerender } = render(
+      <MatchPage
+        matchId="match-uc16"
+        opponentPowerupUsageStore={opponentPowerupUsageStore}
+        participantRatingsStore={participantRatingsStore}
+        participantSessionContext={{
+          participantId: 'participant-viewer',
+          playerType: 'registered_user',
+          sessionId: 'session-uc16'
+        }}
+        powerupFeedbackStore={powerupFeedbackStore}
+        powerupStore={powerupStore}
+        sessionContext={null}
+        store={competitiveRatingStore}
+      />
+    );
+
+    await waitFor(() => {
+      expect(opponentLoadReviewRecords).toHaveBeenCalledWith({
+        matchId: 'match-uc16',
+        session: {
+          participantId: 'participant-viewer',
+          playerType: 'registered_user',
+          sessionId: 'session-uc16'
+        }
+      });
+    });
+
+    rerender(
+      <MatchPage
+        matchId="match-uc16"
+        opponentPowerupUsageStore={opponentPowerupUsageStore}
+        participantRatingsReconnectVersion={1}
+        participantRatingsStore={participantRatingsStore}
+        participantSessionContext={{
+          participantId: 'participant-viewer',
+          playerType: 'registered_user',
+          sessionId: 'session-uc16'
+        }}
+        powerupFeedbackStore={powerupFeedbackStore}
+        powerupStore={powerupStore}
+        sessionContext={null}
+        store={competitiveRatingStore}
+      />
+    );
+
+    await waitFor(() => {
+      expect(opponentLoadReconnectSummary).toHaveBeenCalledWith({
+        matchId: 'match-uc16'
+      });
+    });
+  });
+
+  it('renders a toggleable popup for the List Teams powerup when data is available', async () => {
+    const user = userEvent.setup();
+    const competitiveRatingStore = createStaticStore({
+      context: 'ranked_match',
+      contextAccessAllowed: true,
+      eloRating: 1500,
+      ensureStatus: null,
+      initializedAt: '2026-03-16T00:00:00.000Z',
+      lastRetrievedAt: '2026-03-16T00:00:01.000Z',
+      message: null,
+      messageCode: 'NONE',
+      rankedEntryBlocked: false,
+      reason: null,
+      status: 'available'
+    });
+    const powerupStore = {
+      activateSelectedPowerup: vi.fn().mockResolvedValue({}),
+      applyRealtimeEvent: vi.fn(),
+      dispose: vi.fn(),
+      getState: () => ({
+        activationInFlight: false,
+        banner: null,
+        blockTargetCatalog: {
+          teamOptions: ['Edmonton Oilers'],
+          yearOptions: ['2026', '2025']
+        },
+        listTeamsResult: {
+          currentPlayerDisplayName: 'Connor McDavid',
+          currentPlayerId: 'mcdavidco01',
+          generatedAt: '2026-03-29T18:00:00.000Z',
+          teams: [
+            {
+              seasonLabel: '2025-2026',
+              teamDisplayName: 'Edmonton Oilers',
+              teamId: '22'
+            }
+          ]
+        },
+        lastActivationOutcome: 'consumed',
+        lastActivationRequestId: 'activation-list-teams-1',
+        loadState: 'loaded',
+        matchId: 'match-list-teams',
+        matchStateAllowsPowerups: true,
+        participantId: 'participant-viewer',
+        powerups: [
+          {
+            availabilityState: 'usable',
+            displayName: 'List Teams',
+            powerupId: 'list_teams',
+            remainingUses: 0,
+            requiresGraphValidation: false,
+            requiresTarget: false,
+            timingWindowType: 'default_active_turn'
+          },
+          {
+            availabilityState: 'usable',
+            displayName: 'Block',
+            powerupId: 'block',
+            remainingUses: 1,
+            requiresGraphValidation: false,
+            requiresTarget: true,
+            timingWindowType: 'custom_powerup_window'
+          }
+        ],
+        selectedPowerupId: 'block',
+        selectedTargetParticipantId: null,
+        staleVersionDrops: 0,
+        stateVersion: 1
+      }),
+      load: vi.fn().mockResolvedValue({}),
+      resync: vi.fn().mockResolvedValue({}),
+      selectPowerup: vi.fn(),
+      selectTargetParticipant: vi.fn(),
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createMatchPowerupStore>;
+
+    render(
+      <MatchPage
+        matchId="match-list-teams"
+        powerupStore={powerupStore}
+        sessionContext={null}
+        store={competitiveRatingStore}
+      />
+    );
+
+    expect(screen.getByTestId('list-teams-popup-toggle')).toBeInTheDocument();
+    await user.click(screen.getByTestId('list-teams-popup-toggle'));
+    expect(screen.getByTestId('list-teams-popup')).toBeInTheDocument();
+    expect(screen.getByTestId('list-teams-popup-team-list')).toHaveTextContent(
+      'Edmonton Oilers (2025-2026)'
+    );
+  });
+
+  it('refreshes powerup availability when turn ownership changes', async () => {
+    const connectPowerupRealtimeSpy = vi
+      .spyOn(matchPowerupRealtimeClient, 'connectMatchPowerupRealtimeClient')
+      .mockImplementation(() => ({
+        close() {}
+      }));
+    let turnStateOnEvent: unknown = null;
+    const connectTurnStateSpy = vi
+      .spyOn(turnStateWebSocket, 'connectTurnStateWebSocket')
+      .mockImplementation(({ onEvent }) => {
+        turnStateOnEvent = onEvent;
+        return {
+          close() {}
+        };
+      });
+
+    const competitiveRatingStore = createStaticStore({
+      context: 'ranked_match',
+      contextAccessAllowed: true,
+      eloRating: 1500,
+      ensureStatus: null,
+      initializedAt: '2026-03-16T00:00:00.000Z',
+      lastRetrievedAt: '2026-03-16T00:00:01.000Z',
+      message: null,
+      messageCode: 'NONE',
+      rankedEntryBlocked: false,
+      reason: null,
+      status: 'available'
+    });
+    const powerupStore = {
+      activateSelectedPowerup: vi.fn().mockResolvedValue({}),
+      applyRealtimeEvent: vi.fn(),
+      dispose: vi.fn(),
+      getState: () => ({
+        activationInFlight: false,
+        banner: null,
+        blockTargetCatalog: null,
+        listTeamsResult: null,
+        lastActivationOutcome: null,
+        lastActivationRequestId: null,
+        loadState: 'loaded',
+        matchId: 'match-turn-sync',
+        matchStateAllowsPowerups: true,
+        participantId: 'participant-viewer',
+        powerups: [
+          {
+            availabilityState: 'timing_blocked',
+            displayName: 'Block',
+            powerupId: 'block',
+            remainingUses: 1,
+            requiresGraphValidation: false,
+            requiresTarget: false,
+            timingWindowType: 'default_active_turn'
+          }
+        ],
+        selectedPowerupId: 'block',
+        selectedTargetParticipantId: null,
+        staleVersionDrops: 0,
+        stateVersion: 1
+      }),
+      load: vi.fn().mockResolvedValue({}),
+      resync: vi.fn().mockResolvedValue({}),
+      selectPowerup: vi.fn(),
+      selectTargetParticipant: vi.fn(),
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createMatchPowerupStore>;
+
+    render(
+      <MatchPage
+        matchId="match-turn-sync"
+        participantSessionContext={{
+          participantId: 'participant-viewer',
+          playerType: 'registered_user',
+          sessionId: 'session-turn-sync'
+        }}
+        powerupStore={powerupStore}
+        sessionContext={null}
+        store={competitiveRatingStore}
+      />
+    );
+
+    await waitFor(() => {
+      expect(powerupStore.load).toHaveBeenCalledTimes(1);
+    });
+    expect(turnStateOnEvent).not.toBeNull();
+    if (!turnStateOnEvent) {
+      throw new Error('Expected turn-state event handler to be registered.');
+    }
+    const emitTurnStateEvent = turnStateOnEvent as (event: TurnStateRealtimeEvent) => void;
+
+    emitTurnStateEvent({
+      eventType: 'match.turn.state',
+      payload: {
+        activePlayerId: 'player-opponent',
+        activePlayerName: 'Opponent',
+        currentParticipantId: 'participant-opponent',
+        matchId: 'match-turn-sync',
+        remainingMs: 15000,
+        serverTimestamp: '2026-03-29T18:00:00.000Z',
+        turnId: 'turn-2'
+      }
+    });
+    emitTurnStateEvent({
+      eventType: 'match.turn.state',
+      payload: {
+        activePlayerId: 'player-viewer',
+        activePlayerName: 'Viewer',
+        currentParticipantId: 'participant-viewer',
+        matchId: 'match-turn-sync',
+        remainingMs: 15000,
+        serverTimestamp: '2026-03-29T18:00:05.000Z',
+        turnId: 'turn-3'
+      }
+    });
+
+    await waitFor(() => {
+      expect(powerupStore.load).toHaveBeenCalledTimes(2);
+    });
+
+    connectPowerupRealtimeSpy.mockRestore();
+    connectTurnStateSpy.mockRestore();
   });
 });

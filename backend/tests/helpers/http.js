@@ -197,6 +197,36 @@ export async function getMatchPowerupFeedbackReconnectSummary(baseUrl, matchId, 
 }
 
 /**
+ * Fetch non-live opponent usage review records for one participant or approved admin review session.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getOpponentPowerupUsageReviewRecords(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/opponent-usage/review-records`
+  });
+}
+
+/**
+ * Fetch reconnect-time opponent usage summaries for one participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getOpponentPowerupReconnectSummary(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/opponent-usage/reconnect-summary`
+  });
+}
+
+/**
  * Request fallback recovery for one malformed or incomplete feedback payload.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

@@ -98,6 +98,102 @@ describe('MatchPowerupTray', () => {
     expect(onActivate).toHaveBeenCalled();
   });
 
+  it('renders block criterion search and only forwards selected verified year targets', () => {
+    const onSelectTarget = vi.fn();
+
+    function Harness() {
+      const [selectedTargetParticipantId, setSelectedTargetParticipantId] = React.useState('team:');
+
+      return (
+        <MatchPowerupTray
+          blockTargetOptions={{
+            team: ['Edmonton Oilers', 'Prince Albert Raiders'],
+            year: ['2026', '2025', '2014']
+          }}
+          matchStateAllowsPowerups
+          onActivate={() => {}}
+          onSelectPowerup={() => {}}
+          onSelectTarget={(value) => {
+            onSelectTarget(value);
+            setSelectedTargetParticipantId(value);
+          }}
+          powerups={[
+            {
+              availabilityState: 'usable',
+              displayName: 'Block',
+              powerupId: 'block',
+              remainingUses: 1,
+              requiresGraphValidation: false,
+              requiresTarget: true,
+              timingWindowType: 'custom_powerup_window'
+            }
+          ]}
+          selectedPowerupId="block"
+          selectedTargetParticipantId={selectedTargetParticipantId}
+          targets={[]}
+        />
+      );
+    }
+
+    render(<Harness />);
+
+    expect(screen.getByTestId('match-powerup-block-target')).toBeInTheDocument();
+    expect(screen.getByTestId('match-powerup-activate')).toBeDisabled();
+
+    fireEvent.change(screen.getByTestId('match-powerup-block-criterion'), {
+      target: {
+        value: 'year'
+      }
+    });
+    fireEvent.change(screen.getByTestId('match-powerup-block-value'), {
+      target: {
+        value: '202'
+      }
+    });
+    expect(onSelectTarget).toHaveBeenNthCalledWith(1, 'year:');
+    expect(onSelectTarget).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('match-powerup-activate')).toBeDisabled();
+
+    fireEvent.click(screen.getByText('2025'));
+
+    expect(onSelectTarget).toHaveBeenNthCalledWith(2, 'year:2025');
+  });
+
+  it('shows helper copy when verified block options are unavailable', () => {
+    render(
+      <MatchPowerupTray
+        blockTargetOptions={{
+          team: [],
+          year: []
+        }}
+        matchStateAllowsPowerups
+        onActivate={() => {}}
+        onSelectPowerup={() => {}}
+        onSelectTarget={() => {}}
+        powerups={[
+          {
+            availabilityState: 'usable',
+            displayName: 'Block',
+            powerupId: 'block',
+            remainingUses: 1,
+            requiresGraphValidation: false,
+            requiresTarget: true,
+            timingWindowType: 'custom_powerup_window'
+          }
+        ]}
+        selectedPowerupId="block"
+        selectedTargetParticipantId={null}
+        targets={[]}
+      />
+    );
+
+    expect(screen.getByTestId('match-powerup-block-helper')).toHaveTextContent(
+      /verified team data is unavailable/i
+    );
+    expect(screen.getByTestId('match-powerup-block-value')).toBeDisabled();
+    expect(screen.getByTestId('match-powerup-activate')).toBeDisabled();
+  });
+
   it('reflects selected powerup state when a different option is chosen', () => {
     function Harness() {
       const [selectedPowerupId, setSelectedPowerupId] = React.useState('powerup-momentum');

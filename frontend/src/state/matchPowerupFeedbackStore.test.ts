@@ -1,5 +1,6 @@
 /* Purpose: Verify UC-15 feedback store behavior for loading, realtime ordering, reconnect restoration, and fallback recovery. */
 import { describe, expect, it, vi } from 'vitest';
+import type { MatchPowerupFeedbackDeliveryMode } from '../services/matchPowerupFeedbackTypes';
 import {
   createInitialMatchPowerupFeedbackState,
   createMatchPowerupFeedbackStore
@@ -16,6 +17,11 @@ function createRealtimePayload({
   historyEntryId = 'history-1',
   outcomeType = 'full_effect' as const,
   stateVersion = 1
+}: {
+  deliveryMode?: MatchPowerupFeedbackDeliveryMode;
+  historyEntryId?: string;
+  outcomeType?: 'fallback_recovered' | 'full_effect' | 'partial_effect';
+  stateVersion?: number;
 } = {}) {
   return {
     activationRequestId: 'activation-1',

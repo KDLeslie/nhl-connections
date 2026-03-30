@@ -234,6 +234,7 @@ test('UC-15 models validate required branches and normalize successful inputs', 
         fallbackRecoveryId: 'fallback-1',
         feedbackOutcomeId: 'feedback-1',
         recipientParticipantId: 'participant-1',
+        reconciledStateVersion: 1,
         refreshStatus: 'reconciled',
         stalePresentationCleared: false
       }),

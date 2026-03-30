@@ -141,6 +141,8 @@ test('powerup bootstrap maps private-lobby selected loadout ids into in-match po
     assert.equal(skipPowerup.lastOutcome, 'none');
     assert.equal(blockPowerup.displayName, 'Block');
     assert.equal(blockPowerup.remainingUses, 1);
+    assert.equal(blockPowerup.requiresTarget, true);
+    assert.equal(blockPowerup.timingWindowType, 'custom_powerup_window');
   } finally {
     await harness.close();
   }

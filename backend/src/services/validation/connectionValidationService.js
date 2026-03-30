@@ -330,19 +330,85 @@ export function createConnectionValidationService({
     );
   }
 
-  function resolveBlockingPolicy(match, canonicalPlayerId, participantId, submittedPlayerName) {
-    const policy = (match.blockedPlayerPolicies ?? []).find(
-      (candidate) =>
-        candidate.blockedCanonicalPlayerId === canonicalPlayerId &&
-        (!candidate.participantId || candidate.participantId === participantId)
-    );
-    if (!policy) {
+  function normalizeBlockingValue(value) {
+    return typeof value === 'string' ? value.trim().toLowerCase() : '';
+  }
+
+  function matchesBlockedSeason(criterionValue, seasonLabel) {
+    const normalizedCriterion = normalizeBlockingValue(criterionValue);
+    const normalizedSeasonLabel = normalizeBlockingValue(seasonLabel);
+    if (!normalizedCriterion || !normalizedSeasonLabel) {
+      return false;
+    }
+
+    if (normalizedCriterion === normalizedSeasonLabel) {
+      return true;
+    }
+
+    if (/^\d{4}$/.test(normalizedCriterion)) {
+      return normalizedSeasonLabel.split('-').includes(normalizedCriterion);
+    }
+
+    return false;
+  }
+
+  function matchesCriterionPolicy({ policy, qualifyingCandidates }) {
+    const blockedCriterionType = normalizeBlockingValue(policy.blockedCriterionType);
+    const blockedCriterionValue = normalizeBlockingValue(policy.blockedCriterionValue);
+    if (!blockedCriterionType || !blockedCriterionValue) {
+      return false;
+    }
+
+    return qualifyingCandidates.some((candidate) => {
+      if (blockedCriterionType === 'team') {
+        const teamDisplayName = normalizeBlockingValue(
+          validationEvidenceService.getTeamDisplayName(candidate.supportingTeamId)
+        );
+        const teamId = normalizeBlockingValue(candidate.supportingTeamId);
+        return (
+          (teamDisplayName && teamDisplayName.includes(blockedCriterionValue)) ||
+          (teamId && teamId === blockedCriterionValue)
+        );
+      }
+
+      if (blockedCriterionType === 'year') {
+        return matchesBlockedSeason(blockedCriterionValue, candidate.supportingSeasonLabel);
+      }
+
+      return false;
+    });
+  }
+
+  function resolveBlockingPolicy(
+    match,
+    canonicalPlayerId,
+    participantId,
+    qualifyingCandidates,
+    submittedPlayerName
+  ) {
+    const matchingPolicy = (match.blockedPlayerPolicies ?? []).find((candidate) => {
+      const appliesToParticipant = !candidate.participantId || candidate.participantId === participantId;
+      const appliesToTurn = !candidate.turnId || candidate.turnId === match.turnId;
+      if (!appliesToParticipant || !appliesToTurn) {
+        return false;
+      }
+
+      if (candidate.blockedCanonicalPlayerId === canonicalPlayerId) {
+        return true;
+      }
+
+      return matchesCriterionPolicy({
+        policy: candidate,
+        qualifyingCandidates
+      });
+    });
+    if (!matchingPolicy) {
       return null;
     }
 
     return {
-      blockedPlayerName: policy.blockedPlayerName ?? submittedPlayerName,
-      blockingOpponentDisplayName: policy.blockingOpponentDisplayName ?? 'the opponent'
+      blockedPlayerName: matchingPolicy.blockedPlayerName ?? submittedPlayerName,
+      blockingOpponentDisplayName: matchingPolicy.blockingOpponentDisplayName ?? 'the opponent'
     };
   }
 
@@ -692,6 +758,7 @@ export function createConnectionValidationService({
         match,
         canonicalPlayerId,
         participantId,
+        lookupResult.qualifyingCandidates,
         submittedPlayerName
       );
 

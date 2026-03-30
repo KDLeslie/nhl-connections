@@ -30,8 +30,15 @@ export interface MatchPowerupOption {
   timingWindowType: MatchPowerupTimingWindowType;
 }
 
+export interface MatchPowerupBlockTargetCatalog {
+  teamOptions: string[];
+  yearOptions: string[];
+}
+
 export interface MatchPowerupListResponse {
+  blockTargetCatalog?: MatchPowerupBlockTargetCatalog;
   currentTurnOwnerParticipantId: string;
+  listTeamsResult?: MatchPowerupListTeamsResult;
   matchId: string;
   matchStateAllowsPowerups: boolean;
   participantId: string;
@@ -54,6 +61,7 @@ export interface MatchPowerupInventoryResponse {
 
 export interface MatchPowerupActivationResponse {
   activationRequestId: string;
+  listTeamsResult?: MatchPowerupListTeamsResult;
   matchId?: string;
   matchLogEntryId?: string;
   message: string;
@@ -67,6 +75,19 @@ export interface MatchPowerupActivationResponse {
   stateVersion?: number;
   targetRequired?: boolean;
   timingWindowType?: MatchPowerupTimingWindowType;
+}
+
+export interface MatchPowerupListTeamsEntry {
+  seasonLabel: string;
+  teamDisplayName: string | null;
+  teamId: string;
+}
+
+export interface MatchPowerupListTeamsResult {
+  currentPlayerDisplayName: string;
+  currentPlayerId: string;
+  generatedAt: string;
+  teams: MatchPowerupListTeamsEntry[];
 }
 
 export interface MatchPowerupResyncResponse {

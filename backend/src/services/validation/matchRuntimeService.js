@@ -533,6 +533,66 @@ export function createMatchRuntimeService({
         winnerParticipantId: null
       };
     },
+    advanceTurnWithoutSubmission({ matchId, participantId }) {
+      const match = assertMatch(matchId);
+      const participant = assertParticipant(match, participantId);
+      const eliminatedParticipantIds = toEliminatedSet(match);
+
+      if (match.status !== 'active') {
+        throw new ApiError({
+          errorCode: 'match_not_active',
+          message: 'Turn advancement is only allowed in active matches.',
+          status: 409
+        });
+      }
+
+      if (participant.role === 'spectator') {
+        throw new ApiError({
+          errorCode: 'match_submission_forbidden',
+          message: 'Spectators cannot advance turn ownership.',
+          status: 403
+        });
+      }
+
+      if (eliminatedParticipantIds.has(participantId)) {
+        throw new ApiError({
+          errorCode: 'participant_eliminated',
+          message: 'This participant was eliminated and can no longer advance turns.',
+          status: 409
+        });
+      }
+
+      if (match.activeTurnParticipantId !== participantId) {
+        throw new ApiError({
+          errorCode: 'turn_not_owned_by_participant',
+          message: 'Only the participant with the active turn may advance turn ownership.',
+          status: 409
+        });
+      }
+
+      const advanceDecision = turnAdvanceService.determineAdvance({
+        currentParticipantId: match.activeTurnParticipantId,
+        participants: toAdvanceParticipants(match)
+      });
+
+      match.turnSequence += 1;
+      match.turnId = `turn-${match.turnSequence}`;
+      match.status = advanceDecision.paused ? 'paused' : 'active';
+      match.activeTurnParticipantId =
+        advanceDecision.nextParticipantId ?? match.activeTurnParticipantId;
+      match.lastTurnAdvance = {
+        nextParticipantId: advanceDecision.nextParticipantId,
+        paused: advanceDecision.paused,
+        skippedParticipantIds: [...advanceDecision.skippedParticipantIds]
+      };
+
+      return {
+        ...createSnapshot(match, clock.now().toISOString()),
+        nextParticipantId: advanceDecision.nextParticipantId,
+        paused: advanceDecision.paused,
+        skippedParticipantIds: [...advanceDecision.skippedParticipantIds]
+      };
+    },
     updateAcceptedMatchState({ acceptedPlayerId, evaluatedAt, matchId }) {
       const match = assertMatch(matchId);
       const advanceDecision = turnAdvanceService.determineAdvance({

@@ -195,7 +195,7 @@ test('participant-rating repository resolves roster labels, snapshots, timestamp
   assert.deepEqual(repository.getCurrentMatchContext('match-pending'), {
     guestParticipationAllowed: false,
     matchId: 'match-pending',
-    matchMode: 'ranked',
+    matchMode: 'non_ranked',
     phase: 'pre_match',
     privacyRestricted: false,
     status: 'waiting'
@@ -203,7 +203,7 @@ test('participant-rating repository resolves roster labels, snapshots, timestamp
   assert.deepEqual(repository.getCurrentMatchContext('match-active'), {
     guestParticipationAllowed: true,
     matchId: 'match-active',
-    matchMode: 'ranked',
+    matchMode: 'non_ranked',
     phase: 'in_match',
     privacyRestricted: false,
     status: 'active'

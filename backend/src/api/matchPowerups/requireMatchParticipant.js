@@ -161,6 +161,26 @@ export function createMatchPowerupRequireParticipant({
       PRIVATE_LOBBY_POWERUP_OPTIONS.map((powerupOption) => [powerupOption.powerupId, powerupOption])
     );
 
+    function resolvePrivateLobbyPowerupRules(powerupId) {
+      switch (powerupId) {
+        case 'block':
+          return {
+            requiresTarget: true,
+            timingWindowType: 'custom_powerup_window'
+          };
+        case 'speed_up':
+          return {
+            requiresTarget: false,
+            timingWindowType: 'custom_powerup_window'
+          };
+        default:
+          return {
+            requiresTarget: false,
+            timingWindowType: 'default_active_turn'
+          };
+      }
+    }
+
     function buildSeededPowerupsForParticipant(matchParticipant) {
       const selectedPowerupIds = Array.isArray(matchParticipant?.selectedPowerupIds)
         ? matchParticipant.selectedPowerupIds
@@ -187,6 +207,7 @@ export function createMatchPowerupRequireParticipant({
           runtimeMatch.matchMode === 'private_lobby'
             ? privateLobbyPowerupOptionById.get(powerupId) ?? null
             : null;
+        const powerupRules = resolvePrivateLobbyPowerupRules(powerupId);
         const displayName =
           typeof option?.displayName === 'string' && option.displayName.trim().length > 0
             ? option.displayName.trim()
@@ -204,8 +225,8 @@ export function createMatchPowerupRequireParticipant({
           powerupId,
           remainingUses,
           requiresGraphValidation: false,
-          requiresTarget: false,
-          timingWindowType: 'default_active_turn',
+          requiresTarget: powerupRules.requiresTarget,
+          timingWindowType: powerupRules.timingWindowType,
           validTargetParticipantIds: null
         };
       });

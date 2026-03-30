@@ -1,8 +1,12 @@
-/* Purpose: Render UC-025/UC-027 rating panels plus UC-13/UC-15 in-match powerup and feedback surfaces. */
+/* Purpose: Render UC-025/UC-027 rating panels plus UC-13/UC-15/UC-16 in-match powerup and opponent-usage feedback surfaces. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CompetitiveRatingBadge } from '../components/competitiveRating/CompetitiveRatingBadge/CompetitiveRatingBadge';
 import { CompetitiveRatingWarning } from '../components/competitiveRating/CompetitiveRatingWarning/CompetitiveRatingWarning';
 import { MatchPowerupTray } from '../components/matchPowerups/MatchPowerupTray/MatchPowerupTray';
+import { ListTeamsPowerupPopup } from '../components/matchPowerups/ListTeamsPowerupPopup/ListTeamsPowerupPopup';
+import { OpponentPowerupFallbackNotice } from '../components/matchPowerups/OpponentPowerupFallbackNotice/OpponentPowerupFallbackNotice';
+import { OpponentPowerupNotice } from '../components/matchPowerups/OpponentPowerupNotice/OpponentPowerupNotice';
+import { OpponentPowerupSummary } from '../components/matchPowerups/OpponentPowerupSummary/OpponentPowerupSummary';
 import { PowerupActivationBanner } from '../components/matchPowerups/PowerupActivationBanner/PowerupActivationBanner';
 import { PowerupFallbackNotice } from '../components/matchPowerups/PowerupFallbackNotice/PowerupFallbackNotice';
 import { PowerupFeedbackBanner } from '../components/matchPowerups/PowerupFeedbackBanner/PowerupFeedbackBanner';
@@ -17,6 +21,8 @@ import type {
 } from '../services/matchParticipantRatings/matchParticipantRatingsApiClient';
 import type { ProfileSessionContext } from '../services/profileApiClient';
 import type { MatchSessionContext } from '../services/connectionValidationApi';
+import { connectMatchPowerupRealtimeClient } from '../services/matchPowerupRealtimeClient';
+import { connectTurnStateWebSocket } from '../services/turnStateWebSocket';
 import {
   createCompetitiveRatingStore,
   type CompetitiveRatingState
@@ -30,6 +36,10 @@ import {
   createMatchPowerupFeedbackStore,
   type MatchPowerupFeedbackState
 } from '../state/matchPowerupFeedbackStore';
+import {
+  createOpponentPowerupUsageStore,
+  type OpponentPowerupUsageState
+} from '../state/opponentPowerupUsageStore';
 import {
   createMatchPowerupStore,
   type MatchPowerupState
@@ -45,6 +55,7 @@ interface DisplayedParticipantRatingRow {
 export interface MatchPageProps {
   displayMode?: 'full' | 'participant_panel_only';
   matchId?: string;
+  opponentPowerupUsageStore?: ReturnType<typeof createOpponentPowerupUsageStore>;
   powerupFeedbackStore?: ReturnType<typeof createMatchPowerupFeedbackStore>;
   participantRatingsReconnectVersion?: number;
   participantRatingsStore?: ReturnType<typeof createMatchParticipantRatingsStore>;
@@ -110,6 +121,46 @@ function buildDisplayedParticipantRows(
   }));
 }
 
+function buildBlockTargetOptions(listTeamsResult: MatchPowerupState['listTeamsResult']) {
+  if (!listTeamsResult) {
+    return {
+      team: [],
+      year: []
+    };
+  }
+
+  const teamOptions = new Set<string>();
+  const yearOptions = new Set<string>();
+
+  listTeamsResult.teams.forEach((entry) => {
+    const teamLabel = entry.teamDisplayName ?? entry.teamId;
+    if (teamLabel) {
+      teamOptions.add(teamLabel);
+    }
+
+    const seasonYears = entry.seasonLabel.match(/\d{4}/gu) ?? [];
+    seasonYears.forEach((year) => {
+      yearOptions.add(year);
+    });
+  });
+
+  return {
+    team: Array.from(teamOptions).sort((left, right) => left.localeCompare(right)),
+    year: Array.from(yearOptions).sort((left, right) => Number(right) - Number(left))
+  };
+}
+
+function buildGlobalBlockTargetOptions(blockTargetCatalog: MatchPowerupState['blockTargetCatalog']) {
+  if (!blockTargetCatalog) {
+    return null;
+  }
+
+  return {
+    team: blockTargetCatalog.teamOptions,
+    year: blockTargetCatalog.yearOptions
+  };
+}
+
 function createSessionSignature(sessionContext: MatchSessionContext | null) {
   if (!sessionContext) {
     return 'none';
@@ -143,6 +194,7 @@ function loadParticipantRatingsForPhase(
 export function MatchPage({
   displayMode = 'full',
   matchId,
+  opponentPowerupUsageStore: providedOpponentPowerupUsageStore,
   powerupFeedbackStore: providedPowerupFeedbackStore,
   participantRatingsReconnectVersion = 0,
   participantRatingsStore: providedParticipantRatingsStore,
@@ -169,11 +221,17 @@ export function MatchPage({
     () => providedPowerupFeedbackStore ?? createMatchPowerupFeedbackStore(),
     [providedPowerupFeedbackStore]
   );
+  const opponentPowerupUsageStore = useMemo(
+    () => providedOpponentPowerupUsageStore ?? createOpponentPowerupUsageStore(),
+    [providedOpponentPowerupUsageStore]
+  );
   const [matchPowerupState, setMatchPowerupState] = useState<MatchPowerupState>(
     matchPowerupStore.getState()
   );
   const [matchPowerupFeedbackState, setMatchPowerupFeedbackState] =
     useState<MatchPowerupFeedbackState>(matchPowerupFeedbackStore.getState());
+  const [opponentPowerupUsageState, setOpponentPowerupUsageState] =
+    useState<OpponentPowerupUsageState>(opponentPowerupUsageStore.getState());
   const rosterSignature = participantRoster
     .map((participant) => `${participant.participantId}:${participant.displayName}`)
     .join('|');
@@ -202,6 +260,10 @@ export function MatchPage({
     () => matchPowerupFeedbackStore.subscribe(setMatchPowerupFeedbackState),
     [matchPowerupFeedbackStore]
   );
+  useEffect(
+    () => opponentPowerupUsageStore.subscribe(setOpponentPowerupUsageState),
+    [opponentPowerupUsageStore]
+  );
 
   useEffect(() => {
     if (displayMode !== 'full') {
@@ -216,8 +278,14 @@ export function MatchPage({
       participantRatingsStore.dispose();
       matchPowerupStore.dispose();
       matchPowerupFeedbackStore.dispose();
+      opponentPowerupUsageStore.dispose();
     },
-    [matchPowerupFeedbackStore, matchPowerupStore, participantRatingsStore]
+    [
+      matchPowerupFeedbackStore,
+      matchPowerupStore,
+      opponentPowerupUsageStore,
+      participantRatingsStore
+    ]
   );
 
   useEffect(() => {
@@ -240,22 +308,110 @@ export function MatchPage({
       return;
     }
 
-    void matchPowerupStore.load({
-      matchId,
-      session: stableParticipantSessionContext
-    });
-  }, [matchId, matchPowerupStore, stableParticipantSessionContext]);
+    let cancelled = false;
+    void (async () => {
+      await matchPowerupStore.load({
+        matchId,
+        session: stableParticipantSessionContext
+      });
+      if (cancelled) {
+        return;
+      }
+
+      await matchPowerupFeedbackStore.loadHistory({
+        matchId,
+        session: stableParticipantSessionContext
+      });
+      if (cancelled) {
+        return;
+      }
+
+      await opponentPowerupUsageStore.loadReviewRecords({
+        matchId,
+        session: stableParticipantSessionContext
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    matchId,
+    matchPowerupFeedbackStore,
+    matchPowerupStore,
+    opponentPowerupUsageStore,
+    stableParticipantSessionContext
+  ]);
 
   useEffect(() => {
-    if (!matchId) {
+    if (!matchId || !stableParticipantSessionContext) {
       return;
     }
 
-    void matchPowerupFeedbackStore.loadHistory({
+    const connection = connectMatchPowerupRealtimeClient({
       matchId,
-      session: stableParticipantSessionContext
+      onEvent(event) {
+        if (event.eventType === 'powerup_feedback') {
+          matchPowerupFeedbackStore.applyRealtimeEvent(event);
+          return;
+        }
+
+        if (event.eventType === 'opponent_powerup_usage') {
+          opponentPowerupUsageStore.applyRealtimeEvent(event);
+          return;
+        }
+
+        matchPowerupStore.applyRealtimeEvent(event);
+      },
+      sessionContext: stableParticipantSessionContext
     });
-  }, [matchId, matchPowerupFeedbackStore, stableParticipantSessionContext]);
+
+    return () => {
+      connection.close();
+    };
+  }, [
+    matchId,
+    matchPowerupFeedbackStore,
+    matchPowerupStore,
+    opponentPowerupUsageStore,
+    stableParticipantSessionContext
+  ]);
+
+  useEffect(() => {
+    if (!matchId || !stableParticipantSessionContext) {
+      return;
+    }
+
+    let lastTurnOwnerParticipantId: string | null = null;
+    const connection = connectTurnStateWebSocket({
+      matchId,
+      onEvent(event) {
+        if (event.eventType !== 'match.turn.state') {
+          return;
+        }
+
+        const nextTurnOwnerParticipantId = event.payload.currentParticipantId;
+        const turnOwnerChanged =
+          lastTurnOwnerParticipantId !== null &&
+          lastTurnOwnerParticipantId !== nextTurnOwnerParticipantId;
+        lastTurnOwnerParticipantId = nextTurnOwnerParticipantId;
+
+        if (!turnOwnerChanged) {
+          return;
+        }
+
+        void matchPowerupStore.load({
+          matchId,
+          session: stableParticipantSessionContext
+        });
+      },
+      sessionContext: stableParticipantSessionContext
+    });
+
+    return () => {
+      connection.close();
+    };
+  }, [matchId, matchPowerupStore, stableParticipantSessionContext]);
 
   useEffect(() => {
     if (!matchId || reconnectVersionRef.current === participantRatingsReconnectVersion) {
@@ -270,10 +426,14 @@ export function MatchPage({
     void matchPowerupFeedbackStore.loadReconnectSummary({
       matchId
     });
+    void opponentPowerupUsageStore.loadReconnectSummary({
+      matchId
+    });
   }, [
     matchId,
     matchPowerupFeedbackStore,
     matchPowerupStore,
+    opponentPowerupUsageStore,
     participantRatingsReconnectVersion,
     participantRatingsStore
   ]);
@@ -293,6 +453,9 @@ export function MatchPage({
     matchPowerupState.powerups.find(
       (powerup) => powerup.powerupId === matchPowerupState.selectedPowerupId
     ) ?? null;
+  const blockTargetOptions =
+    buildGlobalBlockTargetOptions(matchPowerupState.blockTargetCatalog) ??
+    buildBlockTargetOptions(matchPowerupState.listTeamsResult);
   const showCompetitiveRatingSummary = displayMode === 'full';
 
   return (
@@ -360,9 +523,23 @@ export function MatchPage({
               reconnectSummaries={matchPowerupFeedbackState.reconnectSummaries}
             />
             <PowerupFallbackNotice notice={matchPowerupFeedbackState.fallbackNotice} />
+            <ListTeamsPowerupPopup
+              listTeamsResult={matchPowerupState.listTeamsResult}
+              selectedPowerupId={selectedPowerup?.powerupId ?? null}
+            />
+            <OpponentPowerupNotice
+              notice={opponentPowerupUsageState.latestNotice}
+              orderedNotices={opponentPowerupUsageState.orderedNotices}
+            />
+            <OpponentPowerupSummary
+              reviewRecords={opponentPowerupUsageState.reviewRecords}
+              summaries={opponentPowerupUsageState.reconnectSummaries}
+            />
+            <OpponentPowerupFallbackNotice notice={opponentPowerupUsageState.fallbackNotice} />
             <PowerupHistoryPanel entries={matchPowerupFeedbackState.feedbackHistory} />
             <MatchPowerupTray
               activationInFlight={matchPowerupState.activationInFlight}
+              blockTargetOptions={blockTargetOptions}
               matchStateAllowsPowerups={matchPowerupState.matchStateAllowsPowerups}
               onActivate={() => {
                 void matchPowerupStore.activateSelectedPowerup({

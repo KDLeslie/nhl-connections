@@ -19,6 +19,10 @@ export const guestMatchSession = {
 
 export function createMatchPowerupListResponse(): MatchPowerupListResponse {
   return {
+    blockTargetCatalog: {
+      teamOptions: ['Edmonton Oilers', 'Prince Albert Raiders'],
+      yearOptions: ['2026', '2025', '2014']
+    },
     currentTurnOwnerParticipantId: registeredMatchSession.participantId,
     matchId: 'match-uc13',
     matchStateAllowsPowerups: true,

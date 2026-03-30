@@ -58,30 +58,94 @@ function readOptionalActivationRequestId(value) {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function normalizeOptionalString(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function parseBlockCriterionTarget(target) {
+  if (!target || typeof target !== 'object') {
+    return null;
+  }
+
+  const criterionType = normalizeOptionalString(target.criterionType);
+  const criterionValue = normalizeOptionalString(target.criterionValue);
+  if (!criterionType || !criterionValue) {
+    return null;
+  }
+
+  if (criterionType !== 'team' && criterionType !== 'year') {
+    return null;
+  }
+
+  return {
+    criterionType,
+    criterionValue
+  };
+}
+
 /**
  * Create the UC-13/UC-14 activation orchestration service.
  * @param {{
  *   clock: { now: () => Date },
+ *   blockTargetCatalogResolver?: (() => {
+ *     teamOptions: string[],
+ *     yearOptions: string[]
+ *   } | null) | null,
+ *   matchRuntimeService?: ReturnType<import('../validation/matchRuntimeService.js').createMatchRuntimeService> | null,
  *   matchPowerupAvailabilityService: ReturnType<import('./matchPowerupAvailabilityService.js').createMatchPowerupAvailabilityService>,
  *   matchPowerupGateway: ReturnType<import('../../realtime/matchPowerupGateway.js').createMatchPowerupGateway>,
+ *   listTeamsResolver?: ((options: {
+ *     matchId: string,
+ *     participantId: string,
+ *     powerupId: string
+ *   }) => {
+ *     currentPlayerDisplayName: string,
+ *     currentPlayerId: string,
+ *     generatedAt: string,
+ *     teams: Array<{ seasonLabel: string, teamDisplayName: string | null, teamId: string }>
+ *   } | null) | null,
+ *   opponentPowerupUsageService?: ReturnType<import('./opponentPowerupUsageService.js').createOpponentPowerupUsageService> | null,
  *   powerupFeedbackService?: ReturnType<import('./powerupFeedbackService.js').createPowerupFeedbackService> | null,
  *   matchPowerupResyncService: ReturnType<import('./matchPowerupResyncService.js').createMatchPowerupResyncService>,
  *   matchPowerupValidationService: ReturnType<import('./matchPowerupValidationService.js').createMatchPowerupValidationService>,
  *   powerupConflictPolicy: ReturnType<import('./powerupConflictPolicy.js').createPowerupConflictPolicy>,
- *   powerupStateVersionService: ReturnType<import('./powerupStateVersionService.js').createPowerupStateVersionService>
+ *   powerupStateVersionService: ReturnType<import('./powerupStateVersionService.js').createPowerupStateVersionService>,
+ *   getTurnTimerService?: (() => ReturnType<import('../turnTimerService.js').createTurnTimerService> | null) | null,
+ *   turnTimerService?: ReturnType<import('../turnTimerService.js').createTurnTimerService> | null,
+ *   turnChannel?: {
+ *     publishTurnAdvance: (options: { matchId: string, payload: Record<string, unknown> }) => unknown,
+ *     publishTurnPause: (options: { matchId: string, payload: Record<string, unknown> }) => unknown,
+ *     publishTurnState: (options: { matchId: string, payload: Record<string, unknown> }) => unknown
+ *   } | null
  * }} options
  */
 export function createMatchPowerupActivationService({
+  blockTargetCatalogResolver = null,
   clock,
+  listTeamsResolver = null,
+  matchRuntimeService = null,
   matchPowerupAvailabilityService,
   matchPowerupGateway,
+  opponentPowerupUsageService = null,
   powerupFeedbackService = null,
   matchPowerupResyncService,
   matchPowerupValidationService,
   powerupConflictPolicy,
-  powerupStateVersionService
+  powerupStateVersionService,
+  getTurnTimerService = null,
+  turnTimerService = null,
+  turnChannel = null
 }) {
   const matchRuntimeById = new Map();
+
+  function readTurnTimerService() {
+    return typeof getTurnTimerService === 'function' ? getTurnTimerService() : turnTimerService;
+  }
 
   function findMatchRuntime(matchId) {
     return matchRuntimeById.get(matchId) ?? null;
@@ -230,6 +294,174 @@ export function createMatchPowerupActivationService({
         })
       );
     }
+  }
+
+  function resolveTurnTimerRemainingMs({ authoritativeMatch, fallbackMs }) {
+    const turnTimerSeconds = Number(authoritativeMatch?.turnTimerSeconds);
+    if (Number.isInteger(turnTimerSeconds) && turnTimerSeconds > 0) {
+      return turnTimerSeconds * 1000;
+    }
+
+    return fallbackMs;
+  }
+
+  function resolveConfiguredTurnDurationMs(authoritativeMatch) {
+    const turnTimerSeconds = Number(authoritativeMatch?.turnTimerSeconds);
+    return Number.isInteger(turnTimerSeconds) && turnTimerSeconds > 0
+      ? turnTimerSeconds * 1000
+      : null;
+  }
+
+  function resolveAuthoritativeTimerState({ authoritativeMatch, fallbackMs, matchId }) {
+    const activeTurnTimerService = readTurnTimerService();
+    if (
+      !activeTurnTimerService ||
+      typeof activeTurnTimerService.ensureTurnTimer !== 'function' ||
+      !authoritativeMatch ||
+      typeof authoritativeMatch.turnId !== 'string'
+    ) {
+      return {
+        remainingMs: resolveTurnTimerRemainingMs({
+          authoritativeMatch,
+          fallbackMs
+        })
+      };
+    }
+
+    return activeTurnTimerService.ensureTurnTimer({
+      durationMilliseconds: resolveConfiguredTurnDurationMs(authoritativeMatch),
+      matchId,
+      turnId: authoritativeMatch.turnId
+    });
+  }
+
+  function syncAuthoritativeTurnState(matchRuntime) {
+    if (!matchRuntimeService || typeof matchRuntimeService.getMatch !== 'function') {
+      return null;
+    }
+
+    const authoritativeMatch = matchRuntimeService.getMatch(matchRuntime.matchId);
+    if (!authoritativeMatch) {
+      return null;
+    }
+
+    if (typeof authoritativeMatch.activeTurnParticipantId === 'string') {
+      matchRuntime.currentTurnOwnerParticipantId = authoritativeMatch.activeTurnParticipantId;
+    }
+    matchRuntime.matchStateAllowsPowerups = authoritativeMatch.status === 'active';
+    matchRuntime.turnTimerRemainingMs = resolveAuthoritativeTimerState({
+      authoritativeMatch,
+      fallbackMs: matchRuntime.turnTimerRemainingMs,
+      matchId: matchRuntime.matchId
+    }).remainingMs;
+
+    return authoritativeMatch;
+  }
+
+  function publishTurnState({ authoritativeMatch, matchId }) {
+    if (!turnChannel || !authoritativeMatch || typeof turnChannel.publishTurnState !== 'function') {
+      return;
+    }
+
+    const serverTimestamp = clock.now().toISOString();
+    const timerState = resolveAuthoritativeTimerState({
+      authoritativeMatch,
+      fallbackMs: 30_000,
+      matchId
+    });
+    const timerRemainingSeconds = Math.max(0, Math.ceil(timerState.remainingMs / 1000));
+
+    turnChannel.publishTurnState({
+      matchId,
+      payload: {
+        activePlayerId: authoritativeMatch.currentPlayerId,
+        activePlayerName: authoritativeMatch.currentPlayerId,
+        currentParticipantId: authoritativeMatch.activeTurnParticipantId,
+        matchId,
+        mostRecentPlayer: authoritativeMatch.currentPlayerId,
+        remainingMs: timerState.remainingMs,
+        serverTimestamp,
+        timerRemainingSeconds,
+        turnId: authoritativeMatch.turnId
+      }
+    });
+  }
+
+  function publishTurnStateAndAdvance({
+    authoritativeMatch,
+    matchId,
+    snapshotAfter
+  }) {
+    if (!turnChannel || !authoritativeMatch) {
+      return;
+    }
+
+    const hasStatePublisher = typeof turnChannel.publishTurnState === 'function';
+    const hasAdvancePublisher = typeof turnChannel.publishTurnAdvance === 'function';
+    if (!hasStatePublisher || !hasAdvancePublisher) {
+      return;
+    }
+
+    const serverTimestamp = clock.now().toISOString();
+    publishTurnState({
+      authoritativeMatch,
+      matchId
+    });
+    turnChannel.publishTurnAdvance({
+      matchId,
+      payload: {
+        nextParticipantId: snapshotAfter.nextParticipantId ?? null,
+        paused: snapshotAfter.paused,
+        skippedParticipantIds: snapshotAfter.skippedParticipantIds
+      }
+    });
+
+    if (snapshotAfter.paused && typeof turnChannel.publishTurnPause === 'function') {
+      turnChannel.publishTurnPause({
+        matchId,
+        payload: {
+          activePlayerId: authoritativeMatch.currentPlayerId,
+          matchId,
+          serverTimestamp,
+          statusMessage: 'Waiting for the active player to reconnect.',
+          turnId: authoritativeMatch.turnId
+        }
+      });
+    }
+  }
+
+  function resolveParticipantDisplayName({ authoritativeMatch, participantId }) {
+    const participant = authoritativeMatch?.participants?.find(
+      (candidate) => candidate?.participantId === participantId
+    );
+    return (
+      normalizeOptionalString(participant?.displayName) ??
+      normalizeOptionalString(participant?.playerLabel) ??
+      participantId
+    );
+  }
+
+  function buildEffectSummary({
+    activatingParticipantDisplayName,
+    selectedPowerup,
+    target
+  }) {
+    if (selectedPowerup.powerupId === 'block') {
+      const blockTarget = parseBlockCriterionTarget(target);
+      if (blockTarget) {
+        return `Blocked ${blockTarget.criterionType} "${blockTarget.criterionValue}" for the current turn.`;
+      }
+    }
+
+    if (selectedPowerup.powerupId === 'speed_up') {
+      return `${activatingParticipantDisplayName} reduced the current turn timer to 10 seconds.`;
+    }
+
+    if (selectedPowerup.powerupId === 'add_time') {
+      return `${activatingParticipantDisplayName} reset the current turn timer to the full duration.`;
+    }
+
+    return selectedPowerup.effectSummary ?? `${selectedPowerup.displayName} activated.`;
   }
 
   function createRejection({
@@ -390,6 +622,7 @@ export function createMatchPowerupActivationService({
           httpStatus: 403
         };
       }
+      let authoritativeMatch = syncAuthoritativeTurnState(matchRuntime);
 
       const resolvedActivationRequestId =
         readOptionalActivationRequestId(activationRequestId) ?? `activation-${randomUUID()}`;
@@ -475,6 +708,21 @@ export function createMatchPowerupActivationService({
           outcome: 'rejected_target',
           powerup: selectedPowerup,
           targetRequired: targetEvaluation.targetRequired,
+          timingWindowType: timingWindow.windowType
+        });
+      }
+
+      const blockCriterionTarget =
+        selectedPowerup.powerupId === 'block'
+          ? parseBlockCriterionTarget(target)
+          : null;
+      if (selectedPowerup.powerupId === 'block' && !blockCriterionTarget) {
+        return createRejection({
+          activationRequest,
+          matchRuntime,
+          outcome: 'rejected_target',
+          powerup: selectedPowerup,
+          targetRequired: true,
           timingWindowType: timingWindow.windowType
         });
       }
@@ -663,6 +911,90 @@ export function createMatchPowerupActivationService({
         return result;
       }
 
+      if (selectedPowerup.powerupId === 'block' && authoritativeMatch && matchRuntimeService) {
+        const existingPolicies = authoritativeMatch.blockedPlayerPolicies ?? [];
+        const activatingParticipantDisplayName = resolveParticipantDisplayName({
+          authoritativeMatch,
+          participantId
+        });
+        const nextPolicies = existingPolicies.filter(
+          (policy) => !policy.turnId || policy.turnId === authoritativeMatch.turnId
+        );
+        nextPolicies.push({
+          blockedCriterionType: blockCriterionTarget.criterionType,
+          blockedCriterionValue: blockCriterionTarget.criterionValue,
+          blockingOpponentDisplayName: activatingParticipantDisplayName,
+          participantId: authoritativeMatch.activeTurnParticipantId,
+          turnId: authoritativeMatch.turnId
+        });
+        matchRuntimeService.setBlockedPlayerPolicies(matchId, nextPolicies);
+        authoritativeMatch = syncAuthoritativeTurnState(matchRuntime);
+      }
+
+      if (
+        selectedPowerup.powerupId === 'add_time' &&
+        authoritativeMatch &&
+        readTurnTimerService() &&
+        typeof readTurnTimerService().setTurnTimer === 'function'
+      ) {
+        const timerState = readTurnTimerService().setTurnTimer({
+          durationMilliseconds: resolveConfiguredTurnDurationMs(authoritativeMatch),
+          matchId,
+          startedAt: clock.now().toISOString(),
+          turnId: authoritativeMatch.turnId
+        });
+        matchRuntime.turnTimerRemainingMs = timerState.remainingMs;
+        publishTurnState({
+          authoritativeMatch,
+          matchId
+        });
+      }
+
+      if (
+        selectedPowerup.powerupId === 'speed_up' &&
+        authoritativeMatch &&
+        readTurnTimerService() &&
+        typeof readTurnTimerService().setTurnTimer === 'function'
+      ) {
+        const currentTimerState = resolveAuthoritativeTimerState({
+          authoritativeMatch,
+          fallbackMs: matchRuntime.turnTimerRemainingMs,
+          matchId
+        });
+        const nextRemainingMs = Math.min(currentTimerState.remainingMs, 10_000);
+        const timerState = readTurnTimerService().setTurnTimer({
+          durationMilliseconds: nextRemainingMs,
+          matchId,
+          startedAt: clock.now().toISOString(),
+          turnId: authoritativeMatch.turnId
+        });
+        matchRuntime.turnTimerRemainingMs = timerState.remainingMs;
+        publishTurnState({
+          authoritativeMatch,
+          matchId
+        });
+      }
+
+      if (
+        selectedPowerup.powerupId === 'skip' &&
+        matchRuntimeService &&
+        typeof matchRuntimeService.advanceTurnWithoutSubmission === 'function'
+      ) {
+        const snapshotAfter = matchRuntimeService.advanceTurnWithoutSubmission({
+          matchId,
+          participantId
+        });
+        authoritativeMatch = syncAuthoritativeTurnState(matchRuntime);
+        if (authoritativeMatch) {
+          matchRuntime.matchStateAllowsPowerups = authoritativeMatch.status === 'active';
+        }
+        publishTurnStateAndAdvance({
+          authoritativeMatch,
+          matchId,
+          snapshotAfter
+        });
+      }
+
       selectedPowerup.remainingUses -= 1;
 
       const resolvedAt = clock.now().toISOString();
@@ -684,16 +1016,39 @@ export function createMatchPowerupActivationService({
       const stateChange = createAuthoritativePowerupStateChange({
         affectedParticipantIds,
         createdAt: resolvedAt,
-        effectSummary: selectedPowerup.effectSummary ?? `${selectedPowerup.displayName} activated.`,
+        effectSummary: buildEffectSummary({
+          activatingParticipantDisplayName:
+            authoritativeMatch
+              ? resolveParticipantDisplayName({
+                  authoritativeMatch,
+                  participantId
+                })
+              : participantId,
+          selectedPowerup,
+          target
+        }),
         matchId,
         stateVersion: nextVersion,
         triggeringActivationOutcomeId: activationOutcome.activationOutcomeId
       });
+      const listTeamsResult =
+        selectedPowerup.powerupId === 'list_teams' && typeof listTeamsResolver === 'function'
+          ? listTeamsResolver({
+              matchId,
+              participantId,
+              powerupId: selectedPowerup.powerupId
+            })
+          : null;
 
       matchRuntime.state = {
         ...matchRuntime.state,
         lastPowerupActivation: {
           activatedByParticipantId: participantId,
+          ...(listTeamsResult
+            ? {
+                listTeamsResult: structuredClone(listTeamsResult)
+              }
+            : {}),
           powerupId: selectedPowerup.powerupId,
           status: 'consumed',
           target: target ? structuredClone(target) : null,
@@ -793,6 +1148,34 @@ export function createMatchPowerupActivationService({
         });
       }
 
+      if (opponentPowerupUsageService) {
+        const participantConnectionStates = Object.fromEntries(
+          [...matchRuntime.participantRealtimeState.entries()].map(([runtimeParticipantId, realtimeState]) => [
+            runtimeParticipantId,
+            realtimeState.connectionState
+          ])
+        );
+
+        opponentPowerupUsageService.recordSuccessfulOutcome({
+          activationRequestId: activationRequest.activationRequestId,
+          authoritativeStateVersion: nextVersion,
+          effectSummary: stateChange.effectSummary,
+          initiatingParticipantId: participantId,
+          matchId,
+          participantConnectionStates,
+          participants: [...matchRuntime.participants],
+          powerupDisplayName: selectedPowerup.displayName,
+          powerupId: selectedPowerup.powerupId,
+          projection: {
+            availableActionsChanged: true,
+            chainStateChanged: false,
+            timerStateChanged: true,
+            turnStateChanged: true
+          },
+          stateSnapshot: matchRuntime.state
+        });
+      }
+
       const result = {
         activationOutcome,
         body: {
@@ -800,12 +1183,17 @@ export function createMatchPowerupActivationService({
           matchId,
           matchLogEntryId,
           message: activationOutcome.playerMessage,
-          outcome: 'consumed',
-          participantId,
-          powerupId: selectedPowerup.powerupId,
-          remainingUsesAfter: selectedPowerup.remainingUses,
-          stateVersion: nextVersion
-        },
+              outcome: 'consumed',
+              participantId,
+              powerupId: selectedPowerup.powerupId,
+              ...(listTeamsResult
+                ? {
+                    listTeamsResult: structuredClone(listTeamsResult)
+                  }
+                : {}),
+              remainingUsesAfter: selectedPowerup.remainingUses,
+              stateVersion: nextVersion
+            },
         httpStatus: 200,
         stateChange
       };
@@ -898,6 +1286,7 @@ export function createMatchPowerupActivationService({
           httpStatus: 403
         };
       }
+      syncAuthoritativeTurnState(matchRuntime);
 
       const participantPowerups = matchRuntime.powerupsByParticipant.get(participantId) ?? new Map();
       const powerups = [...participantPowerups.values()].map((powerup) => {
@@ -920,10 +1309,32 @@ export function createMatchPowerupActivationService({
           timingWindowType: availability.timingWindowType
         };
       });
+      const listTeamsResult =
+        typeof listTeamsResolver === 'function'
+          ? listTeamsResolver({
+              matchId,
+              participantId,
+              powerupId: 'list_teams'
+            })
+          : null;
+      const blockTargetCatalog =
+        typeof blockTargetCatalogResolver === 'function'
+          ? blockTargetCatalogResolver()
+          : null;
 
       return {
         body: {
+          ...(blockTargetCatalog
+            ? {
+                blockTargetCatalog
+              }
+            : {}),
           currentTurnOwnerParticipantId: matchRuntime.currentTurnOwnerParticipantId,
+          ...(listTeamsResult
+            ? {
+                listTeamsResult
+              }
+            : {}),
           matchId,
           matchStateAllowsPowerups: matchRuntime.matchStateAllowsPowerups,
           participantId,
@@ -1089,6 +1500,15 @@ export function createMatchPowerupActivationService({
 
       if (powerupFeedbackService) {
         powerupFeedbackService.seedMatch({
+          matchId,
+          participants: [...participantSet],
+          state,
+          stateVersion
+        });
+      }
+
+      if (opponentPowerupUsageService) {
+        opponentPowerupUsageService.seedMatch({
           matchId,
           participants: [...participantSet],
           state,

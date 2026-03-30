@@ -19,9 +19,12 @@ import { createCompetitiveLeaderboardController } from './leaderboards/index.js'
 import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createMatchParticipantRatingsController } from './matches/matchParticipantRatingsController.js';
 import { createMatchPowerupController } from './matchPowerups/matchPowerupController.js';
+import { createOpponentPowerupUsageController } from './matchPowerups/opponentPowerupUsageController.js';
+import { createOpponentPowerupUsageRoutes } from './matchPowerups/opponentPowerupUsageRoutes.js';
 import { createPowerupFeedbackController } from './matchPowerups/powerupFeedbackController.js';
 import { createPowerupFeedbackRoutes } from './matchPowerups/powerupFeedbackRoutes.js';
 import { createMatchPowerupRoutes } from './matchPowerups/matchPowerupRoutes.js';
+import { createRequireOpponentUsageAccess } from './matchPowerups/requireOpponentUsageAccess.js';
 import { createRequireMatchFeedbackAccess } from './matchPowerups/requireMatchFeedbackAccess.js';
 import { createMatchPowerupRequireParticipant } from './matchPowerups/requireMatchParticipant.js';
 import { createPrematchPowerupLoadoutController } from './prematch/powerupLoadoutController.js';
@@ -139,6 +142,7 @@ import { createConnectionExplanationChannel } from '../realtime/connectionExplan
 import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
 import { createMatchPowerupFeedbackGateway } from '../realtime/matchPowerupFeedbackGateway.js';
 import { createMatchPowerupGateway } from '../realtime/matchPowerupGateway.js';
+import { createOpponentPowerupUsageGateway } from '../realtime/opponentPowerupUsageGateway.js';
 import { createSpectatorChainWs } from '../realtime/spectatorChainWs.js';
 import { createTurnChannel } from '../realtime/turnChannel.js';
 import { createDirectMessageBroadcaster } from '../realtime/directMessages/directMessageBroadcaster.js';
@@ -169,6 +173,11 @@ import { createMatchmakingService } from '../services/matchmakingService.js';
 import { createMatchStartLoadoutAssignmentService } from '../services/matchSetup/matchStartLoadoutAssignmentService.js';
 import { createMatchPowerupActivationService } from '../services/matchPowerups/matchPowerupActivationService.js';
 import { createMatchPowerupAvailabilityService } from '../services/matchPowerups/matchPowerupAvailabilityService.js';
+import { createOpponentPowerupUsageService } from '../services/matchPowerups/opponentPowerupUsageService.js';
+import { createOpponentUsageAudienceService } from '../services/matchPowerups/opponentUsageAudienceService.js';
+import { createOpponentUsagePresentationService } from '../services/matchPowerups/opponentUsagePresentationService.js';
+import { createOpponentUsageReconnectService } from '../services/matchPowerups/opponentUsageReconnectService.js';
+import { createOpponentUsageReviewService } from '../services/matchPowerups/opponentUsageReviewService.js';
 import { createPowerupFallbackRecoveryService } from '../services/matchPowerups/powerupFallbackRecoveryService.js';
 import { createPowerupFeedbackAudienceService } from '../services/matchPowerups/powerupFeedbackAudienceService.js';
 import { createPowerupFeedbackService } from '../services/matchPowerups/powerupFeedbackService.js';
@@ -645,10 +654,21 @@ export function createApp(options = {}) {
   });
   const matchPowerupFeedbackGateway = createMatchPowerupFeedbackGateway();
   const matchPowerupGateway = createMatchPowerupGateway();
+  const opponentPowerupUsageGateway = createOpponentPowerupUsageGateway();
+  const turnChannel = createTurnChannel();
+  const turnAdvanceService = createTurnAdvanceService();
+  const matchRuntimeService = createMatchRuntimeService({
+    clock,
+    turnAdvanceService
+  });
   const powerupStateVersionService = createPowerupStateVersionService();
   const powerupConflictPolicy = createPowerupConflictPolicy({
     clock
   });
+  const opponentUsageAudienceService = createOpponentUsageAudienceService();
+  const opponentUsagePresentationService = createOpponentUsagePresentationService();
+  const opponentUsageReconnectService = createOpponentUsageReconnectService();
+  const opponentUsageReviewService = createOpponentUsageReviewService();
   const powerupFeedbackAudienceService = createPowerupFeedbackAudienceService();
   const powerupHistoryService = createPowerupHistoryService({
     clock
@@ -696,15 +716,122 @@ export function createApp(options = {}) {
     powerupHistoryService,
     powerupReconnectSyncService
   });
-  const matchPowerupActivationService = createMatchPowerupActivationService({
+  const opponentPowerupUsageService = createOpponentPowerupUsageService({
     clock,
+    opponentPowerupUsageGateway,
+    opponentUsageAudienceService,
+    opponentUsagePresentationService,
+    opponentUsageReconnectService,
+    opponentUsageReviewService
+  });
+  let turnTimerService = null;
+  const matchPowerupActivationService = createMatchPowerupActivationService({
+    blockTargetCatalogResolver() {
+      const teamOptions = new Set();
+      const yearOptions = new Set();
+
+      for (const relationship of playerRelationshipRepository.listRelationships()) {
+        const teamId =
+          typeof relationship.supportingTeamId === 'string' && relationship.supportingTeamId.trim().length > 0
+            ? relationship.supportingTeamId.trim()
+            : null;
+        const seasonLabel =
+          typeof relationship.supportingSeasonLabel === 'string' &&
+          relationship.supportingSeasonLabel.trim().length > 0
+            ? relationship.supportingSeasonLabel.trim()
+            : null;
+
+        if (teamId) {
+          teamOptions.add(validationEvidenceService.getTeamDisplayName(teamId) ?? teamId);
+        }
+
+        if (seasonLabel) {
+          const seasonYears = seasonLabel.match(/\d{4}/gu) ?? [];
+          seasonYears.forEach((year) => {
+            yearOptions.add(year);
+          });
+        }
+      }
+
+      return {
+        teamOptions: [...teamOptions].sort((left, right) => left.localeCompare(right)),
+        yearOptions: [...yearOptions].sort((left, right) => Number(right) - Number(left))
+      };
+    },
+    clock,
+    getTurnTimerService: () => turnTimerService,
+    listTeamsResolver({ matchId }) {
+      const runtimeMatch = matchRuntimeService.getMatch(matchId);
+      const currentPlayerId =
+        typeof runtimeMatch?.currentPlayerId === 'string' && runtimeMatch.currentPlayerId.trim().length > 0
+          ? runtimeMatch.currentPlayerId.trim()
+          : null;
+      if (!currentPlayerId) {
+        return null;
+      }
+
+      const currentPlayerDisplayName =
+        playerIdentityResolutionService.getCanonicalPlayerDisplayName(currentPlayerId) ?? currentPlayerId;
+      const uniqueTeamSeasonPairsByKey = new Map();
+      for (const relationship of playerRelationshipRepository.listRelationships()) {
+        if (
+          relationship.playerAId !== currentPlayerId &&
+          relationship.playerBId !== currentPlayerId
+        ) {
+          continue;
+        }
+
+        const teamId =
+          typeof relationship.supportingTeamId === 'string' && relationship.supportingTeamId.trim().length > 0
+            ? relationship.supportingTeamId.trim()
+            : null;
+        const seasonLabel =
+          typeof relationship.supportingSeasonLabel === 'string' &&
+          relationship.supportingSeasonLabel.trim().length > 0
+            ? relationship.supportingSeasonLabel.trim()
+            : null;
+        if (!teamId || !seasonLabel) {
+          continue;
+        }
+
+        const teamSeasonKey = `${teamId}::${seasonLabel}`;
+        if (uniqueTeamSeasonPairsByKey.has(teamSeasonKey)) {
+          continue;
+        }
+
+        uniqueTeamSeasonPairsByKey.set(teamSeasonKey, {
+          seasonLabel,
+          teamDisplayName: validationEvidenceService.getTeamDisplayName(teamId),
+          teamId
+        });
+      }
+
+      const teams = [...uniqueTeamSeasonPairsByKey.values()].sort((left, right) => {
+        const seasonComparison = right.seasonLabel.localeCompare(left.seasonLabel);
+        if (seasonComparison !== 0) {
+          return seasonComparison;
+        }
+
+        return (left.teamDisplayName ?? left.teamId).localeCompare(right.teamDisplayName ?? right.teamId);
+      });
+
+      return {
+        currentPlayerDisplayName,
+        currentPlayerId,
+        generatedAt: clock.now().toISOString(),
+        teams
+      };
+    },
+    matchRuntimeService,
     matchPowerupAvailabilityService,
     matchPowerupGateway,
+    opponentPowerupUsageService,
     powerupFeedbackService,
     matchPowerupResyncService,
     matchPowerupValidationService,
     powerupConflictPolicy,
-    powerupStateVersionService
+    powerupStateVersionService,
+    turnChannel
   });
   const rankedMatchmakingRepository = createRankedMatchmakingRepository({
     connectionQualityByPair: options.testControls?.rankedMatchmakingConnectionQualityByPair
@@ -740,11 +867,21 @@ export function createApp(options = {}) {
     matchPowerupActivationService,
     powerupFeedbackService
   });
+  const opponentPowerupUsageController = createOpponentPowerupUsageController({
+    matchPowerupActivationService,
+    opponentPowerupUsageService
+  });
   const requireMatchFeedbackAccess = createRequireMatchFeedbackAccess({
     authenticatedSessionModel,
     guestSessionModel,
     matchPowerupActivationService,
     powerupFeedbackService
+  });
+  const requireOpponentUsageAccess = createRequireOpponentUsageAccess({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchPowerupActivationService,
+    opponentPowerupUsageService
   });
   const publicLobbyAuthGuard = createPublicLobbyAuthGuard({
     authenticatedSessionModel,
@@ -1126,11 +1263,6 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyRepository
   });
-  const turnAdvanceService = createTurnAdvanceService();
-  const matchRuntimeService = createMatchRuntimeService({
-    clock,
-    turnAdvanceService
-  });
   matchPowerupRequireParticipant = createMatchPowerupRequireParticipant({
     authenticatedSessionModel,
     guestSessionModel,
@@ -1479,7 +1611,6 @@ export function createApp(options = {}) {
   });
   const connectionValidationPublisher = createConnectionValidationPublisher();
   const spectatorChainWs = createSpectatorChainWs();
-  const turnChannel = createTurnChannel();
   const turnEventsPublisher = createTurnEventsPublisher({
     turnChannel
   });
@@ -1487,7 +1618,7 @@ export function createApp(options = {}) {
     turnChannel
   });
   const turnInputService = createTurnInputService();
-  const turnTimerService = createTurnTimerService({
+  turnTimerService = createTurnTimerService({
     clock,
     resolveTurnDurationMilliseconds: ({ matchId }) => {
       const match = matchRuntimeService.getMatch(matchId);
@@ -1842,6 +1973,10 @@ export function createApp(options = {}) {
     powerupFeedbackController,
     requireMatchFeedbackAccess
   }));
+  app.use('/api', createOpponentPowerupUsageRoutes({
+    opponentPowerupUsageController,
+    requireOpponentUsageAccess
+  }));
   app.use('/api', createJoinMatchRouter({
     joinMatchController,
     sessionAuthMiddleware
@@ -2036,13 +2171,19 @@ export function createApp(options = {}) {
     clock,
     realtime: {
       matchPowerupFeedbackGateway,
-      matchPowerupGateway
+      matchPowerupGateway,
+      opponentPowerupUsageGateway
     },
     services: {
       matchPowerupActivationService,
       matchPowerupAvailabilityService,
       matchPowerupResyncService,
       matchPowerupValidationService,
+      opponentPowerupUsageService,
+      opponentUsageAudienceService,
+      opponentUsagePresentationService,
+      opponentUsageReconnectService,
+      opponentUsageReviewService,
       powerupFallbackRecoveryService,
       powerupFeedbackAudienceService,
       powerupFeedbackService,

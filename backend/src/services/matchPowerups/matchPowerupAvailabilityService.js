@@ -7,12 +7,28 @@ import { createPowerupTimingWindow } from '../../models/matchPowerups/powerupTim
  * @param {{ clock: { now: () => Date } }} options
  */
 export function createMatchPowerupAvailabilityService({ clock }) {
+  function resolveCustomTimingWindowOpen({ matchSnapshot, participantId, powerup }) {
+    const opponentTurnWindowOpen =
+      participantId !== matchSnapshot.currentTurnOwnerParticipantId &&
+      matchSnapshot.turnTimerRemainingMs > 0;
+
+    if (powerup.powerupId === 'block' || powerup.powerupId === 'speed_up') {
+      return opponentTurnWindowOpen;
+    }
+
+    return powerup.customTimingWindowOpen === true;
+  }
+
   function evaluateTimingWindow({ matchSnapshot, participantId, powerup }) {
     const timingWindowType = powerup.timingWindowType ?? 'default_active_turn';
     const defaultWindowOpen =
       participantId === matchSnapshot.currentTurnOwnerParticipantId &&
       matchSnapshot.turnTimerRemainingMs > 0;
-    const customWindowOpen = powerup.customTimingWindowOpen === true;
+    const customWindowOpen = resolveCustomTimingWindowOpen({
+      matchSnapshot,
+      participantId,
+      powerup
+    });
 
     const windowOpen =
       timingWindowType === 'custom_powerup_window'
