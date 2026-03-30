@@ -42,13 +42,16 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  *     matchParticipantRatingsRequestFailuresRemainingByMatchId?: Record<string, number>,
  *     matchParticipantRatingsResponseDelayMsByMatchId?: Record<string, number>,
  *     matchParticipantRatingsTemporarilyUnavailableParticipantIdsByMatchId?: Record<string, string[] | Set<string>>,
+ *     matchRatingPersistenceFailuresRemainingByAccountId?: Record<string, number>,
  *     initialGameStartFailuresRemaining?: number,
+ *     invalidRatingAccountIds?: Record<string, boolean> | Set<string> | string[],
  *     lobbyIdSequence?: string[],
  *     prematchPowerupPersistenceFailuresByMatchParticipant?: Record<string, number>,
  *     publicLobbyLateJoinDenialsRemaining?: number,
  *     publicLobbyMatchmakingFailuresRemaining?: number,
  *     publicLobbyRaceToFullFailuresRemaining?: number,
  *     publicLobbyRealtimeFailuresRemaining?: number,
+ *     provisionalAccountIds?: Record<string, boolean> | Set<string> | string[],
  *     profileLoadModeByAccountId?: Record<string, string>,
  *     profileSummaryModeByAccountId?: Record<string, string>,
  *     retryLobbyConnectFailuresRemaining?: number,
@@ -76,6 +79,7 @@ export function createTestApp(options = {}) {
   const profileContext = app.locals.profileContext;
   const competitiveRatingContext = app.locals.competitiveRatingContext;
   const matchParticipantRatingsContext = app.locals.matchParticipantRatingsContext;
+  const matchRatingContext = app.locals.matchRatingContext;
   const prematchContext = app.locals.prematchContext;
   const rankedMatchmakingContext = app.locals.rankedMatchmakingContext;
   const concurrentMatchmakingContext = app.locals.concurrentMatchmakingContext;
@@ -118,11 +122,13 @@ export function createTestApp(options = {}) {
       },
       competitiveRating: competitiveRatingContext,
       matchParticipantRatings: matchParticipantRatingsContext,
+      matchRating: matchRatingContext,
       prematch: prematchContext,
       validation: validationContext,
       practice: practiceContext,
       models: {
         ...authContext.models,
+        ...matchRatingContext.models,
         ...competitiveRatingContext.models,
         ...directMessagesContext.repositories,
         ...friendsContext.repositories,
@@ -133,6 +139,7 @@ export function createTestApp(options = {}) {
       services: {
         ...competitiveLeaderboardContext.services,
         ...authContext.services,
+        ...matchRatingContext.services,
         ...competitiveRatingContext.services,
         ...directMessagesContext.services,
         ...friendsContext.services,

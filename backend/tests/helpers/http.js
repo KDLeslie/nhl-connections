@@ -271,6 +271,38 @@ export async function postCompetitiveRatingEnsure(baseUrl, payload, headers = {}
 }
 
 /**
+ * Trigger UC-26 rating processing for a finalized ranked match.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchRatingOutcomeProcess(baseUrl, matchId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/ranked-matches/${matchId}/rating-outcomes/process`
+  });
+}
+
+/**
+ * Retrieve a UC-26 post-match rating outcome for the requesting participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchRatingOutcome(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/ranked-matches/${matchId}/rating-outcome`
+  });
+}
+
+/**
  * Retrieve the current persistent competitive rating for a registered account.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, string>} headers
