@@ -2626,3 +2626,74 @@ test('match runtime rejects blocked-ambiguity transitions to disallowed outcomes
     /contradictory/u
   );
 });
+
+test('player relationship repository derives a stable fallback relationship id when callers omit one', () => {
+  const repository = createPlayerRelationshipRepository();
+
+  const stored = repository.upsertTeammateRelationship({
+    batchId: 'batch-fallback-key',
+    lastValidatedFromSourceAt: '2026-03-15T18:00:00.000Z',
+    playerAId: 'player-b',
+    playerBId: 'player-a',
+    sourceSnapshotId: 'snapshot-fallback-key',
+    supportingGameId: '2025000001',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: '22'
+  });
+
+  assert.equal(
+    stored.relationshipId,
+    'player-b::player-a::22::2025-2026::2025000001::regular_season'
+  );
+});
+
+test('match runtime advanceTurnWithoutSubmission rejects inactive matches and spectators', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-runtime-inactive-advance',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    status: 'completed',
+    turnId: 'turn-1'
+  });
+  assert.throws(
+    () =>
+      runtime.advanceTurnWithoutSubmission({
+        matchId: 'match-runtime-inactive-advance',
+        participantId: 'participant-1'
+      }),
+    (error) => error instanceof ApiError && error.errorCode === 'match_not_active'
+  );
+
+  runtime.createMatch({
+    activeTurnParticipantId: 'spectator-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-runtime-spectator-advance',
+    participants: [
+      {
+        participantId: 'spectator-1',
+        role: 'spectator'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  assert.throws(
+    () =>
+      runtime.advanceTurnWithoutSubmission({
+        matchId: 'match-runtime-spectator-advance',
+        participantId: 'spectator-1'
+      }),
+    (error) => error instanceof ApiError && error.errorCode === 'match_submission_forbidden'
+  );
+});

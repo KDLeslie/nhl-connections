@@ -51,8 +51,8 @@ export function createMatchPowerupResyncService({ clock }) {
       });
 
       return {
-        retention,
-        snapshot
+        retention: structuredClone(retention),
+        snapshot: structuredClone(snapshot)
       };
     }
   };

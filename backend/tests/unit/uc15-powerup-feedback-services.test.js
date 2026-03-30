@@ -381,8 +381,35 @@ test('UC-15 audience, reconnect-sync, fallback-recovery, and feedback orchestrat
   const liveEvents = eventLog.filter((event) => event.eventType === 'powerup_feedback');
   assert.equal(liveEvents.length, 2);
 
+  clock.advanceMs(500);
+  feedbackService.recordSuccessfulOutcome({
+    activationRequestId: 'activation-2',
+    affectedParticipantIds: ['participant-1', 'participant-3'],
+    authoritativeStateVersion: 1,
+    directlyAffectedParticipantIds: ['participant-3'],
+    effectSummary: 'Speed boost applied to participant-3.',
+    initiatingParticipantId: 'participant-1',
+    matchId: 'match-1',
+    participantConnectionStates: {
+      'participant-1': 'connected',
+      'participant-2': 'connected',
+      'participant-3': 'connected'
+    },
+    participants: ['participant-1', 'participant-2', 'participant-3'],
+    powerupDisplayName: 'Speed Boost',
+    powerupId: 'powerup-speed-boost',
+    stateSnapshot: {
+      board: 'active',
+      speedTarget: 'participant-3'
+    }
+  });
+
   const historyEntries = feedbackService.getHistory({ matchId: 'match-1' });
-  assert.equal(historyEntries.length, 1);
+  assert.equal(historyEntries.length, 2);
+  assert.equal(
+    historyEntries[0].recordedAt <= historyEntries[1].recordedAt,
+    true
+  );
 
   clock.advanceMs(1000);
   const reconnect = feedbackService.getReconnectSummary({

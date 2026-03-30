@@ -624,11 +624,14 @@ export function createConnectionValidationService({
       submissionId
     });
     const validatedAt = clock.now().toISOString();
-    const snapshotAfter = matchRuntimeService.updateAcceptedMatchState({
-      acceptedPlayerId: canonicalPlayerId,
-      evaluatedAt: validatedAt,
-      matchId
-    });
+    const snapshotAfter =
+      typeof matchRuntimeService.updateAcceptedMatchState === 'function'
+        ? matchRuntimeService.updateAcceptedMatchState({
+            acceptedPlayerId: canonicalPlayerId,
+            evaluatedAt: validatedAt,
+            matchId
+          })
+        : null;
     const chainEntry = chainService.createEntry({
       acceptedAt: validatedAt,
       canonicalPlayerId,
@@ -654,7 +657,7 @@ export function createConnectionValidationService({
       turnId,
       validatedAt
     });
-    const turnAdvanced = snapshotAfter.paused !== true;
+    const turnAdvanced = snapshotAfter?.paused !== true;
     const response = {
       body: {
         canonicalPlayerId,
@@ -668,13 +671,13 @@ export function createConnectionValidationService({
           teamDisplayName: evidenceReference.teamDisplayName,
           teamId: evidenceReference.teamId
         },
-        nextParticipantId: snapshotAfter.nextParticipantId ?? null,
+        nextParticipantId: snapshotAfter?.nextParticipantId ?? null,
         stateChanged: true,
         submissionId,
         turnAdvanced,
         validationStatus: 'accepted'
       },
-      status: 202
+      status: snapshotAfter ? 202 : 200
     };
     const eventPayload = buildAcceptedEvent({
       canonicalPlayerId,

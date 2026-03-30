@@ -345,15 +345,22 @@ export function createMatchPowerupActivationService({
       return null;
     }
 
-    if (typeof authoritativeMatch.activeTurnParticipantId === 'string') {
+    if (
+      matchRuntime.debugOverrideCurrentTurnOwnerParticipantId === null &&
+      typeof authoritativeMatch.activeTurnParticipantId === 'string'
+    ) {
       matchRuntime.currentTurnOwnerParticipantId = authoritativeMatch.activeTurnParticipantId;
     }
-    matchRuntime.matchStateAllowsPowerups = authoritativeMatch.status === 'active';
-    matchRuntime.turnTimerRemainingMs = resolveAuthoritativeTimerState({
-      authoritativeMatch,
-      fallbackMs: matchRuntime.turnTimerRemainingMs,
-      matchId: matchRuntime.matchId
-    }).remainingMs;
+    if (matchRuntime.debugOverrideMatchStateAllowsPowerups === null) {
+      matchRuntime.matchStateAllowsPowerups = authoritativeMatch.status === 'active';
+    }
+    if (matchRuntime.debugOverrideTurnTimerRemainingMs === null) {
+      matchRuntime.turnTimerRemainingMs = resolveAuthoritativeTimerState({
+        authoritativeMatch,
+        fallbackMs: matchRuntime.turnTimerRemainingMs,
+        matchId: matchRuntime.matchId
+      }).remainingMs;
+    }
 
     return authoritativeMatch;
   }
@@ -1476,6 +1483,9 @@ export function createMatchPowerupActivationService({
 
       matchRuntimeById.set(matchId, {
         currentTurnOwnerParticipantId,
+        debugOverrideCurrentTurnOwnerParticipantId: null,
+        debugOverrideMatchStateAllowsPowerups: null,
+        debugOverrideTurnTimerRemainingMs: null,
         finalizedByRequestId: new Map(),
         forcedApplyValidationFailurePowerupIds: new Set(),
         forcedPostApplyFailurePowerupIds: new Set(),
@@ -1543,6 +1553,7 @@ export function createMatchPowerupActivationService({
       }
 
       matchRuntime.matchStateAllowsPowerups = value === true;
+      matchRuntime.debugOverrideMatchStateAllowsPowerups = value === true;
       return true;
     },
     setPostApplyFailure({
@@ -1574,6 +1585,8 @@ export function createMatchPowerupActivationService({
 
       matchRuntime.currentTurnOwnerParticipantId = currentTurnOwnerParticipantId;
       matchRuntime.turnTimerRemainingMs = turnTimerRemainingMs;
+      matchRuntime.debugOverrideCurrentTurnOwnerParticipantId = currentTurnOwnerParticipantId;
+      matchRuntime.debugOverrideTurnTimerRemainingMs = turnTimerRemainingMs;
       return true;
     }
   };

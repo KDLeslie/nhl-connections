@@ -242,6 +242,15 @@ export function createMatchRuntimeService({
           role: participant.role
         };
       });
+      const inferredEliminatedParticipantIds = participants
+        .filter((participant, index) => {
+          const inputParticipant = matchInput.participants[index];
+          return (
+            typeof inputParticipant?.eliminatedAt === 'string' &&
+            inputParticipant.eliminatedAt.trim().length > 0
+          );
+        })
+        .map((participant) => participant.participantId);
 
       const activeTurnParticipantId =
         matchInput.activeTurnParticipantId ?? participants[0].participantId;
@@ -259,7 +268,9 @@ export function createMatchRuntimeService({
             : clock.now().toISOString(),
         currentPlayerId: matchInput.currentPlayerId,
         guestParticipationAllowed: matchInput.guestParticipationAllowed !== false,
-        eliminatedParticipantIds: [...(matchInput.eliminatedParticipantIds ?? [])],
+        eliminatedParticipantIds: [
+          ...new Set([...(matchInput.eliminatedParticipantIds ?? []), ...inferredEliminatedParticipantIds])
+        ],
         maxSpectators: matchInput.maxSpectators ?? 10,
         matchId: matchInput.matchId,
         matchMode: matchInput.matchMode ?? 'ranked',

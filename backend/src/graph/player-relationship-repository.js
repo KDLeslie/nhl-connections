@@ -22,6 +22,21 @@ function omitUndefinedProperties(record) {
   );
 }
 
+function buildRelationshipStorageKey(record) {
+  if (typeof record?.relationshipId === 'string' && record.relationshipId.trim().length > 0) {
+    return record.relationshipId.trim();
+  }
+
+  return [
+    String(record?.playerAId ?? '').trim(),
+    String(record?.playerBId ?? '').trim(),
+    String(record?.supportingTeamId ?? '').trim(),
+    String(record?.supportingSeasonLabel ?? '').trim(),
+    String(record?.supportingGameId ?? '').trim(),
+    String(record?.supportingGameType ?? '').trim()
+  ].join('::');
+}
+
 function buildQueryReadySnapshot(relationships, occurredAt) {
   return createRelationshipMap(
     relationships
@@ -233,9 +248,14 @@ function createInMemoryRepository() {
       return this.findCanonicalPlayer(record.canonicalPlayerId);
     },
     upsertTeammateRelationship(record) {
-      state.relationships.set(record.relationshipId, cloneRecord(record));
+      const relationshipId = buildRelationshipStorageKey(record);
+      const normalizedRecord = {
+        ...record,
+        relationshipId
+      };
+      state.relationships.set(relationshipId, mapRelationshipToRecord(normalizedRecord));
       revisions.relationships += 1;
-      return cloneRecord(state.relationships.get(record.relationshipId));
+      return cloneRecord(state.relationships.get(relationshipId));
     },
     getSearchRevisions() {
       return {

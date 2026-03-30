@@ -42,7 +42,7 @@ export function createOpponentPowerupUsageService({
         existing.participants.add(participantId);
       }
 
-      if (Number.isInteger(stateVersion) && stateVersion >= existing.lastStateVersion) {
+      if (Number.isInteger(stateVersion) && stateVersion > existing.lastStateVersion) {
         existing.lastStateVersion = stateVersion;
         existing.lastStateSnapshot = clone(stateSnapshot);
       }
@@ -316,7 +316,7 @@ export function createOpponentPowerupUsageService({
         stateVersion
       });
 
-      if (Number.isInteger(stateVersion) && stateVersion >= runtime.lastStateVersion) {
+      if (Number.isInteger(stateVersion) && stateVersion > runtime.lastStateVersion) {
         runtime.lastStateVersion = stateVersion;
         runtime.lastStateSnapshot = clone(stateSnapshot);
       }
