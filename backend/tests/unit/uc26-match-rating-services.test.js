@@ -372,6 +372,22 @@ test('participant rating state service normalizes inputs and captures missing st
       participantAccountIds: ['account-available']
     });
     assert.equal(emptyEvaluation.states[0].ratingPolicyType, 'standard');
+
+    const primitiveService = createParticipantRatingStateService({
+      clock: {
+        now: () => new Date('2026-03-24T00:00:00.000Z')
+      },
+      matchRatingRepository: repository,
+      playerCompetitiveProfileModel,
+      testControls: {
+        provisionalAccountIds: 1
+      }
+    });
+    const primitiveEvaluation = primitiveService.evaluateParticipantStates({
+      processingRequestId: 'request-4',
+      participantAccountIds: ['account-available']
+    });
+    assert.equal(primitiveEvaluation.states[0].ratingPolicyType, 'standard');
   } finally {
     db.close();
   }
@@ -408,6 +424,41 @@ test('match rating computation service enforces winner and availability rules', 
       winnerAccountId: ''
     });
     assert.equal(computations.length, 2);
+
+    const undefinedWinner = service.compute({
+      processingRequestId: 'request-1',
+      participantStates,
+      winnerAccountId: undefined
+    });
+    assert.equal(undefinedWinner[0].actualOutcome, 'draw');
+
+    const leftWinner = service.compute({
+      processingRequestId: 'request-1',
+      participantStates: [
+        {
+          participantAccountId: 'account-a',
+          currentEloRating: 1500,
+          ratingPolicyType: 'provisional',
+          stateAvailability: 'available'
+        },
+        {
+          participantAccountId: 'account-b',
+          currentEloRating: 1500,
+          ratingPolicyType: 'standard',
+          stateAvailability: 'available'
+        }
+      ],
+      winnerAccountId: 'account-a'
+    });
+    assert.equal(leftWinner[0].actualOutcome, 'win');
+    assert.equal(leftWinner[1].actualOutcome, 'loss');
+
+    const rightWinner = service.compute({
+      processingRequestId: 'request-1',
+      participantStates,
+      winnerAccountId: 'account-b'
+    });
+    assert.equal(rightWinner[0].actualOutcome, 'loss');
 
     assert.throws(() => {
       service.compute({
@@ -724,6 +775,23 @@ test('match rating outcome query service handles pending, forbidden, and complet
   });
   assert.equal(missingState.body.pendingReason, 'missing_rating_state');
 
+  const calculatingRequest = createMatchRatingProcessingRequest({
+    processingRequestId: 'request-2',
+    matchId: 'match-2',
+    authoritativeResultId: 'result-2',
+    participantCount: 2,
+    matchStatusAtStart: 'finalized_valid',
+    processingStatus: 'calculating',
+    triggeredAt: '2026-03-24T00:00:00.000Z'
+  });
+  repository.createProcessingRequest(calculatingRequest);
+  repository.saveParticipantAccounts('request-2', ['account-a']);
+  const calculatingOutcome = queryService.getOutcome({
+    matchId: 'match-2',
+    accountId: 'account-a'
+  });
+  assert.equal(calculatingOutcome.body.pendingReason, 'processing_not_started');
+
   repository.savePostMatchRatingOutcome(
     createPostMatchRatingOutcome({
       postMatchRatingOutcomeId: 'outcome-1',
@@ -911,6 +979,28 @@ test('match rating processing orchestrator handles holds, persistence retries, a
     });
     assert.equal(pendingPersistence.status, 202);
 
+    const pendingRequestForHold = createMatchRatingProcessingRequest({
+      processingRequestId: 'request-hold',
+      matchId: 'match-hold',
+      authoritativeResultId: 'result-hold',
+      participantCount: 2,
+      matchStatusAtStart: 'finalized_valid',
+      processingStatus: 'pending_persistence',
+      triggeredAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.createProcessingRequest(pendingRequestForHold);
+    repository.saveParticipantAccounts('request-hold', ['account-a', 'account-b']);
+    const heldExisting = await orchestrator.processFinalizedResult({
+      matchId: 'match-hold',
+      payload: {
+        authoritativeResultId: 'result-hold',
+        participants: ['account-a', 'account-b'],
+        resultStatus: 'invalidated',
+        winnerAccountId: 'account-a'
+      }
+    });
+    assert.equal(heldExisting.body.processingStatus, 'held_for_adjudication');
+
     const heldNew = await orchestrator.processFinalizedResult({
       matchId: 'match-4',
       payload: {
@@ -1084,6 +1174,13 @@ test('match rating request policy enforces role and session rules', async () => 
       headers: {}
     });
   }, /valid session is required/i);
+  assert.throws(() => {
+    policy.resolveParticipantSession({
+      headers: {
+        'x-player-role': 'guest_user'
+      }
+    });
+  }, /Guest session is invalid or expired/i);
 
   assert.throws(() => {
     policy.resolveParticipantSession({

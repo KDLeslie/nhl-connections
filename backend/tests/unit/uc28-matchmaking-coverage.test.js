@@ -1320,3 +1320,67 @@ test('recovery service abandonment uses expanded searching state when active ban
     RANKED_MATCHMAKING_REQUEST_STATUS.SEARCHING_EXPANDED_BAND
   );
 });
+
+test('recovery service falls back when match creation fails', () => {
+  const rankedMatchmakingRepository = createRankedMatchmakingRepository();
+  const rankedMatchmakingEventPublisher = createRankedMatchmakingEventPublisher();
+  const rankedMatchmakingTelemetryService = createRankedMatchmakingTelemetryService();
+  const rankedMatchmakingRecoveryService = createRankedMatchmakingRecoveryService({
+    rankedMatchmakingEventPublisher,
+    rankedMatchmakingRepository,
+    rankedMatchmakingTelemetryService,
+    rankedMatchmakingMatchService: {
+      ensureMatch() {
+        return null;
+      }
+    }
+  });
+
+  const request = rankedMatchmakingRepository.createRequest(
+    createRankedMatchmakingRequest({
+      enteredQueueAt: '2026-03-22T00:04:00.000Z',
+      playerId: 'account:recover-fail-a',
+      ratingStatus: RANKED_MATCHMAKING_RATING_STATUS.ESTABLISHED,
+      ratingValue: 1200,
+      requestId: 'request-recover-fail-a',
+      searchState: RANKED_MATCHMAKING_REQUEST_STATUS.RESERVED_FOR_ASSIGNMENT,
+      timeoutAt: '2026-03-22T00:05:00.000Z',
+      waitProgressSeconds: 5
+    })
+  );
+  const opponentRequest = rankedMatchmakingRepository.createRequest(
+    createRankedMatchmakingRequest({
+      enteredQueueAt: '2026-03-22T00:04:00.000Z',
+      playerId: 'account:recover-fail-b',
+      ratingStatus: RANKED_MATCHMAKING_RATING_STATUS.ESTABLISHED,
+      ratingValue: 1195,
+      requestId: 'request-recover-fail-b',
+      searchState: RANKED_MATCHMAKING_REQUEST_STATUS.RESERVED_FOR_ASSIGNMENT,
+      timeoutAt: '2026-03-22T00:05:00.000Z',
+      waitProgressSeconds: 5
+    })
+  );
+
+  const attempt = rankedMatchmakingRecoveryService.createAttempt({
+    request,
+    selectedAt: '2026-03-22T00:04:10.000Z',
+    selectedOpponentRequestId: opponentRequest.requestId
+  });
+  rankedMatchmakingRepository.reservePlayers({
+    assignmentAttemptId: attempt.assignmentAttemptId,
+    playerIds: [request.playerId, opponentRequest.playerId]
+  });
+
+  const recovery = rankedMatchmakingRecoveryService.resolveSuccessfulAssignment({
+    attemptId: attempt.assignmentAttemptId,
+    matchId: 'match-recover-fail',
+    occurredAt: '2026-03-22T00:04:20.000Z',
+    opponentRequest,
+    request
+  });
+
+  assert.equal(
+    recovery.recoveredRequest.searchState,
+    RANKED_MATCHMAKING_REQUEST_STATUS.REQUEUED_AFTER_CREATION_FAILURE
+  );
+});

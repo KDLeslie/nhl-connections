@@ -92,6 +92,7 @@ export function createMatchRatingOutcomeQueryService({
       assertNonEmptyString(accountId, 'accountId');
 
       const processingRequest = matchRatingRepository.findProcessingRequestByMatchId(matchId);
+      assertParticipantAccess(processingRequest, accountId);
       if (!processingRequest) {
         return buildPendingOutcome({
           matchId,
@@ -101,8 +102,6 @@ export function createMatchRatingOutcomeQueryService({
           outcomeStatus: 'pending'
         });
       }
-
-      assertParticipantAccess(processingRequest, accountId);
 
       const finalized = matchRatingRepository.getPostMatchRatingOutcome(matchId, accountId);
       if (finalized) {
