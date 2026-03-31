@@ -1,5 +1,6 @@
 /* Purpose: Verify match rating outcome state transitions and messaging. */
 import { describe, expect, it, vi } from 'vitest';
+import type { MatchRatingOutcomeResult } from '../../services/competitiveRating/matchRatingOutcomeApiClient';
 import { createMatchRatingOutcomeStore } from './matchRatingOutcomeState';
 
 const sessionContext = { playerType: 'registered_user' as const, sessionId: 'session-1' };
@@ -107,6 +108,7 @@ describe('matchRatingOutcomeState', () => {
   });
 
   it('uses default pending messaging for unknown pending reasons', async () => {
+    const invalidPendingReason = 'unexpected_reason' as unknown as 'processing_not_started';
     const store = createMatchRatingOutcomeStore({
       load: async () =>
         ({
@@ -114,10 +116,10 @@ describe('matchRatingOutcomeState', () => {
           matchId: 'match-pending-default',
           messageCode: 'RATING_PENDING',
           outcomeStatus: 'pending',
-          pendingReason: 'unexpected_reason',
+          pendingReason: invalidPendingReason,
           policyLabel: 'none',
           visibleScope: 'self_only'
-        }) as any
+        }) as unknown as MatchRatingOutcomeResult
     });
 
     const state = await store.loadOutcome({
@@ -131,7 +133,7 @@ describe('matchRatingOutcomeState', () => {
 
   it('falls back to error state for unknown result kinds and thrown errors', async () => {
     const store = createMatchRatingOutcomeStore({
-      load: async () => ({ kind: 'mystery' } as any)
+      load: async () => ({ kind: 'mystery' } as unknown as MatchRatingOutcomeResult)
     });
 
     const unknownState = await store.loadOutcome({
