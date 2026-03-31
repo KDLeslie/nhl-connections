@@ -67,8 +67,11 @@ describe('MatchResultsPage', () => {
   });
 
   it('renders pending and under-review outcomes', async () => {
-    const load = vi
-      .fn<[], Promise<MatchRatingOutcomeResult>>()
+    const load: (params: {
+      matchId: string;
+      sessionContext: { playerType: 'registered_user'; sessionId: string };
+    }) => Promise<MatchRatingOutcomeResult> = vi
+      .fn()
       .mockResolvedValueOnce({
         kind: 'pending',
         matchId: 'match-pending',
@@ -136,7 +139,10 @@ describe('MatchResultsPage', () => {
 
   it('shows a loading state while fetching outcomes', async () => {
     let resolveLoad: ((value: MatchRatingOutcomeResult) => void) | undefined;
-    const load = vi.fn().mockImplementation(
+    const load: (params: {
+      matchId: string;
+      sessionContext: { playerType: 'registered_user'; sessionId: string };
+    }) => Promise<MatchRatingOutcomeResult> = vi.fn().mockImplementation(
       () =>
         new Promise<MatchRatingOutcomeResult>((resolve) => {
           resolveLoad = resolve;
