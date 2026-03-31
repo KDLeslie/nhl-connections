@@ -95,6 +95,21 @@ test('rating delta computation model validates required values and optional with
       computedAt: '2026-03-24T00:00:00.000Z'
     });
   }, /preMatchEloRating must be a number/i);
+  assert.throws(() => {
+    createRatingDeltaComputation({
+      ratingDeltaComputationId: '',
+      processingRequestId: 'request-1',
+      participantAccountId: 'account-1',
+      preMatchEloRating: 1500,
+      expectedOutcomeProfile: 'standard_expected',
+      actualOutcome: 'win',
+      appliedPolicyType: 'standard',
+      ratingDelta: 5,
+      postMatchEloRating: 1505,
+      computationStatus: 'calculated',
+      computedAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /ratingDeltaComputationId must be a non-empty string/i);
 });
 
 test('processing request and persistence attempt models validate enum and numeric fields', () => {
@@ -131,6 +146,28 @@ test('processing request and persistence attempt models validate enum and numeri
       triggeredAt: '2026-03-24T00:00:00.000Z'
     });
   }, /processingStatus must be one of/i);
+  assert.throws(() => {
+    createMatchRatingProcessingRequest({
+      processingRequestId: '',
+      matchId: 'match-1',
+      authoritativeResultId: 'result-1',
+      participantCount: 2,
+      matchStatusAtStart: 'finalized_valid',
+      processingStatus: 'pending_retrieval',
+      triggeredAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /processingRequestId must be a non-empty string/i);
+  assert.throws(() => {
+    createMatchRatingProcessingRequest({
+      processingRequestId: 'request-4',
+      matchId: 'match-1',
+      authoritativeResultId: 'result-1',
+      participantCount: 2,
+      matchStatusAtStart: 'unknown',
+      processingStatus: 'pending_retrieval',
+      triggeredAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /matchStatusAtStart must be one of/i);
 
   const attempt = createMatchRatingPersistenceAttempt({
     persistenceAttemptId: 'attempt-1',
@@ -159,6 +196,15 @@ test('processing request and persistence attempt models validate enum and numeri
       attemptedAt: '2026-03-24T00:00:00.000Z'
     });
   }, /attemptStatus must be one of/i);
+  assert.throws(() => {
+    createMatchRatingPersistenceAttempt({
+      persistenceAttemptId: '',
+      ratingDeltaComputationId: 'comp-1',
+      attemptNumber: 1,
+      attemptStatus: 'persisted',
+      attemptedAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /persistenceAttemptId must be a non-empty string/i);
 });
 
 test('post match rating outcome model enforces status and pending reason consistency', () => {
@@ -240,6 +286,43 @@ test('post match rating outcome model enforces status and pending reason consist
       generatedAt: '2026-03-24T00:00:00.000Z'
     });
   }, /requires under_adjudication/i);
+  assert.throws(() => {
+    createPostMatchRatingOutcome({
+      postMatchRatingOutcomeId: 'outcome-7',
+      matchId: 'match-1',
+      requestingAccountId: 'account-1',
+      visibilityScope: 'public',
+      outcomeStatus: 'pending',
+      pendingReason: 'processing_not_started',
+      policyLabel: 'none',
+      messageCode: 'RATING_PENDING',
+      generatedAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /visibilityScope must be self_only/i);
+  assert.throws(() => {
+    createPostMatchRatingOutcome({
+      postMatchRatingOutcomeId: 'outcome-8',
+      matchId: 'match-1',
+      requestingAccountId: 'account-1',
+      outcomeStatus: 'finalized',
+      pendingReason: 'none',
+      policyLabel: 'standard',
+      messageCode: 'NONE',
+      generatedAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /ratingDelta and updatedEloRating are required/i);
+  assert.throws(() => {
+    createPostMatchRatingOutcome({
+      postMatchRatingOutcomeId: 'outcome-9',
+      matchId: 'match-1',
+      requestingAccountId: 'account-1',
+      outcomeStatus: 'unknown',
+      pendingReason: 'none',
+      policyLabel: 'none',
+      messageCode: 'NONE',
+      generatedAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /outcomeStatus must be one of/i);
 });
 
 test('reconciliation and participant state models validate required fields', () => {
@@ -273,6 +356,16 @@ test('reconciliation and participant state models validate required fields', () 
       createdAt: '2026-03-24T00:00:00.000Z'
     });
   }, /pendingReason must be one of/i);
+  assert.throws(() => {
+    createRatingReconciliationItem({
+      reconciliationItemId: '',
+      processingRequestId: 'request-1',
+      participantAccountId: 'account-1',
+      reconciliationStatus: 'pending_retry',
+      pendingReason: 'storage_failure',
+      createdAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /reconciliationItemId must be a non-empty string/i);
 
   const state = createParticipantRatingState({
     participantRatingStateId: 'state-1',
@@ -309,6 +402,30 @@ test('reconciliation and participant state models validate required fields', () 
       evaluatedAt: '2026-03-24T00:00:00.000Z'
     });
   }, /currentEloRating is required/i);
+  assert.throws(() => {
+    createParticipantRatingState({
+      participantRatingStateId: 'state-4',
+      processingRequestId: 'request-1',
+      participantAccountId: 'account-1',
+      participantRole: 'registered_user',
+      ratingPolicyType: 'invalid',
+      stateAvailability: 'available',
+      currentEloRating: 1400,
+      evaluatedAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /ratingPolicyType must be one of/i);
+  assert.throws(() => {
+    createParticipantRatingState({
+      participantRatingStateId: '',
+      processingRequestId: 'request-1',
+      participantAccountId: 'account-1',
+      participantRole: 'registered_user',
+      ratingPolicyType: 'standard',
+      stateAvailability: 'available',
+      currentEloRating: 1400,
+      evaluatedAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /participantRatingStateId must be a non-empty string/i);
 });
 
 test('operational event model defaults ids and supports clearing', () => {

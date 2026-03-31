@@ -285,6 +285,36 @@ test('match rating repository covers array failure control and neutralized updat
   }
 });
 
+test('match rating repository decrements array failures and rejects missing reversals', () => {
+  const arrayFailures = [{ key: 'account-array', value: 2 }];
+  const { db, repository, createProfile } = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: arrayFailures
+    }
+  });
+
+  try {
+    createProfile('account-array', 1500);
+    assert.throws(() => {
+      repository.applyRatingUpdate({
+        accountId: 'account-array',
+        matchId: 'match-array',
+        nextEloRating: 1505
+      });
+    }, /Match rating persistence failed/i);
+    assert.equal(arrayFailures[0].value, 1);
+
+    assert.throws(() => {
+      repository.reverseRatingUpdate({
+        accountId: 'missing-account',
+        matchId: 'match-array',
+        previousEloRating: 1500
+      });
+    }, /No competitive rating profile exists/i);
+  } finally {
+    db.close();
+  }
+});
 test('match rating repository defaults persistence failures when none provided', () => {
   const { db, repository, createProfile } = createRepoFixture({
     testControls: {
@@ -839,6 +869,7 @@ test('match rating processing orchestrator handles holds, persistence retries, a
   try {
     createProfile('account-a', 1500);
     createProfile('account-b', 1500);
+    createProfile('123', 1500);
 
     const operationalEventService = createMatchRatingOperationalEventService({
       clock: {
@@ -967,6 +998,27 @@ test('match rating processing orchestrator handles holds, persistence retries, a
     });
     assert.equal(completedResponse.status, 200);
 
+    const completedNullFinalizedAtRequest = createMatchRatingProcessingRequest({
+      processingRequestId: 'request-null-finalized',
+      matchId: 'match-null-finalized',
+      authoritativeResultId: 'result-null-finalized',
+      participantCount: 2,
+      matchStatusAtStart: 'finalized_valid',
+      processingStatus: 'completed',
+      triggeredAt: '2026-03-24T00:00:00.000Z',
+      completedAt: null
+    });
+    repository.createProcessingRequest(completedNullFinalizedAtRequest);
+    const completedNullFinalizedAt = await orchestrator.processFinalizedResult({
+      matchId: 'match-null-finalized',
+      payload: {
+        authoritativeResultId: 'result-null-finalized',
+        participants: ['account-a', 'account-b'],
+        resultStatus: 'finalized_valid'
+      }
+    });
+    assert.equal(completedNullFinalizedAt.body.finalizedAt, '2026-03-24T00:00:00.000Z');
+
     persistenceFailures['account-b'] = 1;
     const pendingPersistence = await orchestrator.processFinalizedResult({
       matchId: 'match-2',
@@ -978,6 +1030,16 @@ test('match rating processing orchestrator handles holds, persistence retries, a
       }
     });
     assert.equal(pendingPersistence.status, 202);
+
+    const numericParticipant = await orchestrator.processFinalizedResult({
+      matchId: 'match-numeric',
+      payload: {
+        authoritativeResultId: 'result-numeric',
+        participants: [123, 'account-b'],
+        resultStatus: 'finalized_valid'
+      }
+    });
+    assert.equal(numericParticipant.status, 200);
 
     const pendingRequestForHold = createMatchRatingProcessingRequest({
       processingRequestId: 'request-hold',

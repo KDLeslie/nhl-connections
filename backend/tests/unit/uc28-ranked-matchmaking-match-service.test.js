@@ -90,6 +90,19 @@ test('ranked matchmaking match service creates and updates public lobbies', () =
   assert.equal(updatedLobby.participants.length, 3);
   assert.equal(updatedLobby.currentPlayers, 3);
 
+  lobbyRepository.updateLobby('match-2', (current) => ({
+    ...current,
+    currentPlayers: null,
+    readyStatus: null
+  }));
+  const updatedAgain = service.ensureMatch({
+    matchId: 'match-2',
+    playerIds: ['account:alpha', 'account:beta', 'account:gamma']
+  });
+  assert.equal(updatedAgain.lobbyId, 'match-2');
+  const updatedAgainLobby = lobbyRepository.getLobby('match-2');
+  assert.equal(updatedAgainLobby.currentPlayers, updatedAgainLobby.participants.length);
+
   const repeated = service.ensureMatch({
     matchId: 'match-2',
     playerIds: ['account:alpha', 'account:beta']
@@ -131,4 +144,72 @@ test('ranked matchmaking match service returns null on lifecycle failures', () =
     playerIds: ['account:alpha']
   });
   assert.equal(result, null);
+});
+
+test('ranked matchmaking match service handles repository fallbacks', () => {
+  const clock = createClock();
+  const existingLobby = createPublicLobbyRecord({
+    createdAt: '2026-03-24T00:00:00.000Z',
+    lobbyId: 'match-stub',
+    participants: [
+      createPublicLobbyParticipant({
+        displayName: 'alpha',
+        joinedAt: '2026-03-24T00:00:00.000Z',
+        participantId: 'participant-stub',
+        playerId: 'account:alpha',
+        ready: false
+      })
+    ]
+  });
+  const stubRepository = {
+    getLobby() {
+      return existingLobby;
+    },
+    updateLobby() {
+      return null;
+    },
+    createLobby() {
+      return null;
+    }
+  };
+  const joinAttemptService = {
+    synchronizePublicLobbyLifecycle() {}
+  };
+  const service = createRankedMatchmakingMatchService({
+    clock,
+    joinAttemptService,
+    lobbyRepository: stubRepository
+  });
+
+  const result = service.ensureMatch({
+    matchId: 'match-stub',
+    playerIds: ['account:alpha', 'account:beta']
+  });
+  assert.equal(result.lobbyId, 'match-stub');
+});
+
+test('ranked matchmaking match service uses created lobby when repository lookup fails', () => {
+  const clock = createClock();
+  const lobbyRepository = {
+    getLobby() {
+      return null;
+    },
+    createLobby(lobby) {
+      return lobby;
+    }
+  };
+  const joinAttemptService = {
+    synchronizePublicLobbyLifecycle() {}
+  };
+  const service = createRankedMatchmakingMatchService({
+    clock,
+    joinAttemptService,
+    lobbyRepository
+  });
+
+  const result = service.ensureMatch({
+    matchId: 'match-created',
+    playerIds: ['account:alpha']
+  });
+  assert.equal(result.lobbyId, 'match-created');
 });
