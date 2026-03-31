@@ -309,7 +309,17 @@ describe('RankedQueuePage', () => {
 
   it('fires onMatchReady once when a match assignment arrives', async () => {
     const onMatchReady = vi.fn();
-    const store = createRankedMatchmakingStore();
+    const store = createRankedMatchmakingStore({
+      enterQueueRequest: vi.fn().mockResolvedValue({
+        duplicated: false,
+        kind: 'accepted',
+        snapshot: createSnapshot({
+          requestId: 'request-ready'
+        })
+      })
+    });
+
+    await store.enterQueue(registeredSession);
 
     render(
       <RankedQueuePage

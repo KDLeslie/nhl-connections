@@ -1,6 +1,6 @@
 /* Purpose: Verify MatchResultsPage renders finalized rating outcomes. */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { MatchResultsPage } from './MatchResultsPage';
 import type { ProfileSessionContext } from '../services/profileApiClient';
@@ -104,6 +104,8 @@ describe('MatchResultsPage', () => {
 
     expect(await screen.findByTestId('rating-pending-status')).toBeInTheDocument();
 
+    cleanup();
+
     render(
       <MatchResultsPage
         matchId="match-review"
@@ -133,6 +135,8 @@ describe('MatchResultsPage', () => {
     );
 
     expect(await screen.findByTestId('match-results-error')).toBeInTheDocument();
+
+    cleanup();
 
     render(<MatchResultsPage matchId={null} sessionContext={null} store={store} />);
     expect(screen.getByTestId('match-results-idle')).toBeInTheDocument();
