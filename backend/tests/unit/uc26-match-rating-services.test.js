@@ -760,11 +760,10 @@ test('match rating outcome query service handles pending, forbidden, and complet
 });
 
 test('match rating processing orchestrator handles holds, persistence retries, and completion', async () => {
+  const persistenceFailures = { 'account-b': 0 };
   const { db, repository, createProfile, playerCompetitiveProfileModel } = createRepoFixture({
     testControls: {
-      matchRatingPersistenceFailuresRemainingByAccountId: {
-        'account-b': 1
-      },
+      matchRatingPersistenceFailuresRemainingByAccountId: persistenceFailures,
       invalidRatingAccountIds: { 'account-missing': true }
     }
   });
@@ -900,6 +899,7 @@ test('match rating processing orchestrator handles holds, persistence retries, a
     });
     assert.equal(completedResponse.status, 200);
 
+    persistenceFailures['account-b'] = 1;
     const pendingPersistence = await orchestrator.processFinalizedResult({
       matchId: 'match-2',
       payload: {

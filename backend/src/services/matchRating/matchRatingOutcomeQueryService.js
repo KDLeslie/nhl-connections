@@ -104,6 +104,11 @@ export function createMatchRatingOutcomeQueryService({
 
       assertParticipantAccess(processingRequest, accountId);
 
+      const finalized = matchRatingRepository.getPostMatchRatingOutcome(matchId, accountId);
+      if (finalized) {
+        return createOutcomeResponse(finalized);
+      }
+
       if (processingRequest.processingStatus === 'held_for_adjudication') {
         return buildPendingOutcome({
           matchId,
@@ -122,11 +127,6 @@ export function createMatchRatingOutcomeQueryService({
           messageCode: 'RATING_PENDING',
           outcomeStatus: 'pending'
         });
-      }
-
-      const finalized = matchRatingRepository.getPostMatchRatingOutcome(matchId, accountId);
-      if (finalized) {
-        return createOutcomeResponse(finalized);
       }
 
       if (processingRequest.processingStatus === 'pending_persistence') {

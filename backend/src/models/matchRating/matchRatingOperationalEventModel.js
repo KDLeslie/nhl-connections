@@ -7,12 +7,17 @@ import { randomUUID } from 'node:crypto';
 export function createMatchRatingOperationalEventModel() {
   const events = [];
 
+  function cloneMetadata(metadata) {
+    if (metadata && typeof metadata === 'object') {
+      return structuredClone(metadata);
+    }
+    return metadata;
+  }
+
   function cloneEvent(event) {
     return {
       ...event,
-      metadata: {
-        ...event.metadata
-      }
+      metadata: cloneMetadata(event.metadata)
     };
   }
 
