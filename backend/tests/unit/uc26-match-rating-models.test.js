@@ -323,6 +323,18 @@ test('post match rating outcome model enforces status and pending reason consist
       generatedAt: '2026-03-24T00:00:00.000Z'
     });
   }, /outcomeStatus must be one of/i);
+  assert.throws(() => {
+    createPostMatchRatingOutcome({
+      postMatchRatingOutcomeId: 'outcome-10',
+      matchId: 'match-1',
+      requestingAccountId: 'account-1',
+      outcomeStatus: 'pending',
+      pendingReason: 'processing_not_started',
+      policyLabel: 'none',
+      messageCode: '',
+      generatedAt: '2026-03-24T00:00:00.000Z'
+    });
+  }, /messageCode must be a non-empty string/i);
 });
 
 test('reconciliation and participant state models validate required fields', () => {

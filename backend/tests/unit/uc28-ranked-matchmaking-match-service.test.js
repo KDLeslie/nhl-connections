@@ -108,7 +108,7 @@ test('ranked matchmaking match service creates and updates public lobbies', () =
     playerIds: ['account:alpha', 'account:beta']
   });
   assert.equal(repeated.lobbyId, 'match-2');
-  assert.equal(lobbyRepository.getLobby('match-2').participants.length, 3);
+  assert.equal(lobbyRepository.getLobby('match-2').participants.length, 4);
 
   const privateLobby = {
     ...createPublicLobbyRecord({

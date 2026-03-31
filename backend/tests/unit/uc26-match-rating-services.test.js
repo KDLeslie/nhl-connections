@@ -315,6 +315,52 @@ test('match rating repository decrements array failures and rejects missing reve
     db.close();
   }
 });
+
+test('match rating repository ignores non-collection failure controls', () => {
+  const testControls = {
+    matchRatingPersistenceFailuresRemainingByAccountId: 5
+  };
+  const { db, repository, createProfile } = createRepoFixture({ testControls });
+
+  try {
+    createProfile('account-primitive', 1500);
+    const updated = repository.applyRatingUpdate({
+      accountId: 'account-primitive',
+      matchId: 'match-primitive',
+      nextEloRating: 1501
+    });
+    assert.equal(updated.eloRating, 1501);
+  } finally {
+    db.close();
+  }
+});
+
+test('match rating repository tolerates nullified failure controls during decrement', () => {
+  const testControls = {};
+  const failureMap = {};
+  Object.defineProperty(failureMap, 'account-flip', {
+    configurable: true,
+    get() {
+      testControls.matchRatingPersistenceFailuresRemainingByAccountId = null;
+      return 1;
+    }
+  });
+  testControls.matchRatingPersistenceFailuresRemainingByAccountId = failureMap;
+
+  const { db, repository, createProfile } = createRepoFixture({ testControls });
+  try {
+    createProfile('account-flip', 1500);
+    assert.throws(() => {
+      repository.applyRatingUpdate({
+        accountId: 'account-flip',
+        matchId: 'match-flip',
+        nextEloRating: 1501
+      });
+    }, /Match rating persistence failed/i);
+  } finally {
+    db.close();
+  }
+});
 test('match rating repository defaults persistence failures when none provided', () => {
   const { db, repository, createProfile } = createRepoFixture({
     testControls: {
