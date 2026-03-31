@@ -20,11 +20,13 @@ import { createMatchRatingReconciliationService } from '../../src/services/match
 import { createMatchRatingRequestPolicy } from '../../src/services/matchRating/matchRatingRequestPolicy.js';
 import { createParticipantRatingStateService } from '../../src/services/matchRating/participantRatingStateService.js';
 import { createProvisionalRatingPolicyService } from '../../src/services/matchRating/provisionalRatingPolicyService.js';
+import { createPlayerAccountModel } from '../../src/models/player-account.js';
 import { createFakeClock, createTestApp } from '../helpers/test-app.js';
 import { seedGuestSession, seedRegisteredAccount, seedSession } from '../helpers/auth-fixtures.js';
 
 function createRepoFixture({ testControls } = {}) {
   const db = createSqliteConnection({ databasePath: ':memory:' });
+  const playerAccountModel = createPlayerAccountModel({ db });
   const playerCompetitiveProfileModel = createPlayerCompetitiveProfileModel({ db });
   const clock = {
     now: () => new Date('2026-03-24T00:00:00.000Z')
@@ -35,7 +37,23 @@ function createRepoFixture({ testControls } = {}) {
     testControls
   });
 
+  function createAccount(accountId) {
+    return playerAccountModel.create({
+      accountId,
+      username: `user_${accountId}`,
+      emailCanonical: `${accountId}@example.com`,
+      passwordHash: 'hash',
+      role: 'registered_user',
+      status: 'active',
+      createdAt: '2026-03-24T00:00:00.000Z',
+      creationSource: 'seeded_test'
+    });
+  }
+
   function createProfile(accountId, eloRating = 1500) {
+    if (!playerAccountModel.findById(accountId)) {
+      createAccount(accountId);
+    }
     playerCompetitiveProfileModel.create({
       accountId,
       eloRating,
@@ -47,8 +65,10 @@ function createRepoFixture({ testControls } = {}) {
 
   return {
     clock,
+    createAccount,
     createProfile,
     db,
+    playerAccountModel,
     playerCompetitiveProfileModel,
     repository
   };
@@ -188,6 +208,10 @@ test('match rating repository applies persistence failure controls for map and o
       }).eloRating,
       1610
     );
+    assert.equal(
+      repository.updateReconciliationItem('missing', (current) => current),
+      null
+    );
   } finally {
     db.close();
   }
@@ -261,23 +285,31 @@ test('match rating repository covers array failure control and neutralized updat
   }
 });
 
-test('participant rating state service normalizes inputs and captures missing states', () => {
-  const { db, repository, playerCompetitiveProfileModel } = createRepoFixture();
+test('match rating repository defaults persistence failures when none provided', () => {
+  const { db, repository, createProfile } = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: null
+    }
+  });
+
   try {
-    playerCompetitiveProfileModel.create({
-      accountId: 'account-available',
-      eloRating: 1500,
-      initializedAt: '2026-03-24T00:00:00.000Z',
-      matchHistoryEnabled: true,
-      profileId: 'profile-available'
+    createProfile('account-none', 1550);
+    const updated = repository.applyRatingUpdate({
+      accountId: 'account-none',
+      matchId: 'match-none',
+      nextEloRating: 1555
     });
-    playerCompetitiveProfileModel.create({
-      accountId: 'account-provisional',
-      eloRating: 1200,
-      initializedAt: '2026-03-24T00:00:00.000Z',
-      matchHistoryEnabled: true,
-      profileId: 'profile-provisional'
-    });
+    assert.equal(updated.eloRating, 1555);
+  } finally {
+    db.close();
+  }
+});
+
+test('participant rating state service normalizes inputs and captures missing states', () => {
+  const { db, repository, playerCompetitiveProfileModel, createProfile } = createRepoFixture();
+  try {
+    createProfile('account-available', 1500);
+    createProfile('account-provisional', 1200);
 
     const service = createParticipantRatingStateService({
       clock: {
@@ -574,6 +606,23 @@ test('reconciliation and hold services handle pending, resolved, and adjudicatio
         createdAt: '2026-03-24T00:00:00.000Z'
       })
     );
+    repository.saveReconciliationItem(
+      createRatingReconciliationItem({
+        reconciliationItemId: 'recon-3',
+        processingRequestId: 'request-1',
+        participantAccountId: 'account-b',
+        reconciliationStatus: 'completed',
+        pendingReason: 'storage_failure',
+        createdAt: '2026-03-24T00:00:00.000Z',
+        resolvedAt: '2026-03-24T00:00:00.000Z'
+      })
+    );
+    const newFailure = reconciliationService.recordFailure({
+      processingRequestId: 'request-1',
+      participantAccountId: 'account-b',
+      matchId: 'match-1'
+    });
+    assert.notEqual(newFailure.reconciliationItemId, 'recon-3');
     reconciliationService.cancelForAdjudication({
       processingRequestId: 'request-1',
       matchId: 'match-1'
@@ -648,20 +697,27 @@ test('match rating outcome query service handles pending, forbidden, and complet
       });
     }, /not authorized/i);
 
-  repository.updateProcessingRequest('request-1', (current) => ({
-    ...current,
-    processingStatus: 'pending_persistence'
-  }));
-  const pendingPersistence = queryService.getOutcome({
-    matchId: 'match-1',
-    accountId: 'account-a'
-  });
-  assert.equal(pendingPersistence.body.pendingReason, 'persistence_retry');
+    repository.updateProcessingRequest('request-1', (current) => ({
+      ...current,
+      processingStatus: 'pending_persistence'
+    }));
+    const pendingPersistence = queryService.getOutcome({
+      matchId: 'match-1',
+      accountId: 'account-a'
+    });
+    assert.equal(pendingPersistence.body.pendingReason, 'persistence_retry');
 
-  repository.updateProcessingRequest('request-1', (current) => ({
-    ...current,
-    processingStatus: 'held_for_missing_rating_state'
-  }));
+    repository.saveParticipantAccounts('request-1', []);
+    const emptyParticipantAccess = queryService.getOutcome({
+      matchId: 'match-1',
+      accountId: 'account-c'
+    });
+    assert.equal(emptyParticipantAccess.body.pendingReason, 'persistence_retry');
+
+    repository.updateProcessingRequest('request-1', (current) => ({
+      ...current,
+      processingStatus: 'held_for_missing_rating_state'
+    }));
   const missingState = queryService.getOutcome({
     matchId: 'match-1',
     accountId: 'account-a'
@@ -781,6 +837,17 @@ test('match rating processing orchestrator handles holds, persistence retries, a
       orchestrator.processFinalizedResult({
         matchId: 'match-invalid',
         payload: {
+          authoritativeResultId: '',
+          participants: ['account-a', 'account-b'],
+          resultStatus: 'finalized_valid'
+        }
+      }),
+      /authoritativeResultId is required/i
+    );
+    await assert.rejects(
+      orchestrator.processFinalizedResult({
+        matchId: 'match-invalid',
+        payload: {
           authoritativeResultId: 'result-1',
           participants: ['account-a', 'account-b'],
           resultStatus: 'invalid'
@@ -798,6 +865,17 @@ test('match rating processing orchestrator handles holds, persistence retries, a
         }
       }),
       /participants must be an array of exactly 2/i
+    );
+    await assert.rejects(
+      orchestrator.processFinalizedResult({
+        matchId: 'match-invalid',
+        payload: {
+          authoritativeResultId: 'result-1',
+          participants: ['account-a', ' '],
+          resultStatus: 'finalized_valid'
+        }
+      }),
+      /participants entries must be non-empty strings/i
     );
 
     const pendingMissing = await orchestrator.processFinalizedResult({
@@ -843,6 +921,44 @@ test('match rating processing orchestrator handles holds, persistence retries, a
       }
     });
     assert.equal(heldNew.body.processingStatus, 'held_for_adjudication');
+
+    const pendingRequest = createMatchRatingProcessingRequest({
+      processingRequestId: 'request-pending',
+      matchId: 'match-5',
+      authoritativeResultId: 'result-6',
+      participantCount: 2,
+      matchStatusAtStart: 'finalized_valid',
+      processingStatus: 'pending_persistence',
+      triggeredAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.createProcessingRequest(pendingRequest);
+    repository.saveParticipantAccounts('request-pending', ['account-a', 'account-b']);
+    const pendingNoComputations = await orchestrator.processFinalizedResult({
+      matchId: 'match-5',
+      payload: {
+        authoritativeResultId: 'result-6',
+        participants: ['account-a', 'account-b'],
+        resultStatus: 'finalized_valid',
+        winnerAccountId: 'account-a'
+      }
+    });
+    assert.equal(pendingNoComputations.status, 200);
+
+    repository.applyRatingUpdate({
+      accountId: 'account-a',
+      matchId: 'match-dup',
+      nextEloRating: 1501
+    });
+    const duplicateApplied = await orchestrator.processFinalizedResult({
+      matchId: 'match-dup',
+      payload: {
+        authoritativeResultId: 'result-dup',
+        participants: ['account-a', 'account-b'],
+        resultStatus: 'finalized_valid',
+        winnerAccountId: 'account-a'
+      }
+    });
+    assert.equal(duplicateApplied.status, 200);
 
     const recovery = await orchestrator.processFinalizedResult({
       matchId: 'match-2',
