@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { MatchResultsPage } from './MatchResultsPage';
+import type { ProfileSessionContext } from '../services/profileApiClient';
 import { createMatchRatingOutcomeStore } from '../state/competitiveRating/matchRatingOutcomeState';
 import type { MatchRatingOutcomeResult } from '../services/competitiveRating/matchRatingOutcomeApiClient';
 
@@ -69,7 +70,7 @@ describe('MatchResultsPage', () => {
   it('renders pending and under-review outcomes', async () => {
     const load: (params: {
       matchId: string;
-      sessionContext: { playerType: 'registered_user'; sessionId: string };
+      sessionContext: ProfileSessionContext;
     }) => Promise<MatchRatingOutcomeResult> = vi
       .fn()
       .mockResolvedValueOnce({
@@ -141,7 +142,7 @@ describe('MatchResultsPage', () => {
     let resolveLoad: ((value: MatchRatingOutcomeResult) => void) | undefined;
     const load: (params: {
       matchId: string;
-      sessionContext: { playerType: 'registered_user'; sessionId: string };
+      sessionContext: ProfileSessionContext;
     }) => Promise<MatchRatingOutcomeResult> = vi.fn().mockImplementation(
       () =>
         new Promise<MatchRatingOutcomeResult>((resolve) => {
