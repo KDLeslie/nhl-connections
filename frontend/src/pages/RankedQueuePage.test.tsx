@@ -306,4 +306,60 @@ describe('RankedQueuePage', () => {
     expect(readStatus.mock.calls.length).toBe(callsDuringActiveSearch);
     expect(screen.getByRole('button', { name: 'Enter Ranked Queue' })).toBeEnabled();
   });
+
+  it('fires onMatchReady once when a match assignment arrives', async () => {
+    const onMatchReady = vi.fn();
+    const store = createRankedMatchmakingStore();
+
+    render(
+      <RankedQueuePage
+        connectRealtime={() => createRealtimeConnectionStub()}
+        onMatchReady={onMatchReady}
+        sessionContext={registeredSession}
+        store={store}
+      />
+    );
+
+    expect(onMatchReady).not.toHaveBeenCalled();
+
+    await act(async () => {
+      store.applyRealtimeEvent({
+        eventType: 'ranked_queue_matched',
+        payload: {
+          matchId: 'match-123',
+          participantId: 'participant-123',
+          messageCode: 'RANKED_QUEUE_MATCHED',
+          occurredAt: '2026-03-22T00:00:10.000Z',
+          requestId: 'request-ready',
+          waitProgressSeconds: 10
+        },
+        requestId: 'request-ready'
+      });
+    });
+
+    await waitFor(() => {
+      expect(onMatchReady).toHaveBeenCalledTimes(1);
+    });
+    expect(onMatchReady).toHaveBeenCalledWith({
+      matchId: 'match-123',
+      participantId: 'participant-123'
+    });
+
+    await act(async () => {
+      store.applyRealtimeEvent({
+        eventType: 'ranked_queue_matched',
+        payload: {
+          matchId: 'match-123',
+          participantId: 'participant-123',
+          messageCode: 'RANKED_QUEUE_MATCHED',
+          occurredAt: '2026-03-22T00:00:11.000Z',
+          requestId: 'request-ready',
+          waitProgressSeconds: 11
+        },
+        requestId: 'request-ready'
+      });
+    });
+
+    expect(onMatchReady).toHaveBeenCalledTimes(1);
+  });
 });

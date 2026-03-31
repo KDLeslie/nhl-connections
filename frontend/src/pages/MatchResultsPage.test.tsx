@@ -1,8 +1,10 @@
 /* Purpose: Verify MatchResultsPage renders finalized rating outcomes. */
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
 import { MatchResultsPage } from './MatchResultsPage';
 import { createMatchRatingOutcomeStore } from '../state/competitiveRating/matchRatingOutcomeState';
+import type { MatchRatingOutcomeResult } from '../services/competitiveRating/matchRatingOutcomeApiClient';
 
 describe('MatchResultsPage', () => {
   it('renders a finalized rating outcome when loaded', async () => {
@@ -62,5 +64,104 @@ describe('MatchResultsPage', () => {
       expect(screen.getByTestId('post-match-rating-outcome')).toBeInTheDocument();
     });
     expect(screen.getByTestId('post-match-rating-policy')).toHaveTextContent('Provisional Rating Update');
+  });
+
+  it('renders pending and under-review outcomes', async () => {
+    const load = vi
+      .fn<[], Promise<MatchRatingOutcomeResult>>()
+      .mockResolvedValueOnce({
+        kind: 'pending',
+        matchId: 'match-pending',
+        messageCode: 'RATING_PENDING',
+        outcomeStatus: 'pending',
+        pendingReason: 'processing_not_started',
+        policyLabel: 'none',
+        visibleScope: 'self_only'
+      })
+      .mockResolvedValueOnce({
+        kind: 'under_adjudication',
+        matchId: 'match-review',
+        messageCode: 'RATING_UNDER_REVIEW',
+        outcomeStatus: 'under_adjudication',
+        pendingReason: 'adjudication_hold',
+        policyLabel: 'none',
+        visibleScope: 'self_only'
+      });
+
+    const pendingStore = createMatchRatingOutcomeStore({ load });
+
+    render(
+      <MatchResultsPage
+        matchId="match-pending"
+        sessionContext={{ playerType: 'registered_user', sessionId: 'session-pending' }}
+        store={pendingStore}
+      />
+    );
+
+    expect(await screen.findByTestId('rating-pending-status')).toBeInTheDocument();
+
+    render(
+      <MatchResultsPage
+        matchId="match-review"
+        sessionContext={{ playerType: 'registered_user', sessionId: 'session-review' }}
+        store={pendingStore}
+      />
+    );
+
+    expect(await screen.findByTestId('rating-pending-status')).toBeInTheDocument();
+  });
+
+  it('renders error and idle states when outcomes are unavailable', async () => {
+    const store = createMatchRatingOutcomeStore({
+      load: async () => ({
+        kind: 'access_denied',
+        errorCode: 'MATCH_RATING_OUTCOME_FORBIDDEN',
+        message: 'Access denied.'
+      })
+    });
+
+    render(
+      <MatchResultsPage
+        matchId="match-denied"
+        sessionContext={{ playerType: 'registered_user', sessionId: 'session-denied' }}
+        store={store}
+      />
+    );
+
+    expect(await screen.findByTestId('match-results-error')).toBeInTheDocument();
+
+    render(<MatchResultsPage matchId={null} sessionContext={null} store={store} />);
+    expect(screen.getByTestId('match-results-idle')).toBeInTheDocument();
+  });
+
+  it('shows a loading state while fetching outcomes', async () => {
+    let resolveLoad: ((value: MatchRatingOutcomeResult) => void) | undefined;
+    const load = vi.fn().mockImplementation(
+      () =>
+        new Promise<MatchRatingOutcomeResult>((resolve) => {
+          resolveLoad = resolve;
+        })
+    );
+    const store = createMatchRatingOutcomeStore({ load });
+
+    render(
+      <MatchResultsPage
+        matchId="match-loading"
+        sessionContext={{ playerType: 'registered_user', sessionId: 'session-loading' }}
+        store={store}
+      />
+    );
+
+    expect(await screen.findByTestId('match-results-loading')).toBeInTheDocument();
+
+    resolveLoad?.({
+      kind: 'pending',
+      matchId: 'match-loading',
+      messageCode: 'RATING_PENDING',
+      outcomeStatus: 'pending',
+      pendingReason: 'processing_not_started',
+      policyLabel: 'none',
+      visibleScope: 'self_only'
+    });
   });
 });
