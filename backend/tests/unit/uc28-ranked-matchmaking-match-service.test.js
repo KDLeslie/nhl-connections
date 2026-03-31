@@ -188,6 +188,49 @@ test('ranked matchmaking match service handles repository fallbacks', () => {
   assert.equal(result.lobbyId, 'match-stub');
 });
 
+test('ranked matchmaking match service handles empty participant maps', () => {
+  const clock = createClock();
+  const baseLobby = createPublicLobbyRecord({
+    createdAt: '2026-03-24T00:00:00.000Z',
+    lobbyId: 'match-branch',
+    participants: []
+  });
+  const existingLobby = {
+    ...baseLobby,
+    participants: undefined
+  };
+  const stubRepository = {
+    getLobby() {
+      return existingLobby;
+    },
+    updateLobby(_matchId, updater) {
+      return updater({
+        ...baseLobby,
+        currentPlayers: 0,
+        readyStatus: {},
+        stateVersion: 1
+      });
+    },
+    createLobby() {
+      return null;
+    }
+  };
+  const joinAttemptService = {
+    synchronizePublicLobbyLifecycle() {}
+  };
+  const service = createRankedMatchmakingMatchService({
+    clock,
+    joinAttemptService,
+    lobbyRepository: stubRepository
+  });
+
+  const result = service.ensureMatch({
+    matchId: 'match-branch',
+    playerIds: ['account:alpha']
+  });
+  assert.equal(result.lobbyId, 'match-branch');
+});
+
 test('ranked matchmaking match service uses created lobby when repository lookup fails', () => {
   const clock = createClock();
   const lobbyRepository = {

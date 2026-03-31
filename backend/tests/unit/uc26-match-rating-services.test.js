@@ -103,6 +103,7 @@ test('match rating repository tracks processing requests and participant account
     assert.equal(repository.listProcessingRequests().length, 1);
     assert.equal(repository.findProcessingRequestByMatchId('match-1').processingRequestId, 'request-1');
     assert.equal(repository.getProcessingRequest('request-1').matchId, 'match-1');
+    assert.equal(repository.getProcessingRequest('missing-request'), null);
 
     assert.throws(() => {
       repository.applyRatingUpdate({
@@ -120,6 +121,7 @@ test('match rating repository tracks processing requests and participant account
     ]);
     assert.deepEqual(participants, ['account-a', 'account-b']);
     assert.deepEqual(repository.listParticipantAccounts('request-1'), ['account-a', 'account-b']);
+    assert.deepEqual(repository.listParticipantAccounts('missing-request'), []);
 
     const state = createParticipantRatingState({
       participantRatingStateId: 'state-1',
@@ -133,6 +135,7 @@ test('match rating repository tracks processing requests and participant account
     });
     repository.saveParticipantRatingState(state);
     assert.equal(repository.listParticipantRatingStates('request-1').length, 1);
+    assert.deepEqual(repository.listParticipantRatingStates('missing-request'), []);
 
     const computation = createRatingDeltaComputation({
       ratingDeltaComputationId: 'comp-1',
@@ -160,6 +163,24 @@ test('match rating repository tracks processing requests and participant account
     });
     repository.savePersistenceAttempt(attempt);
     assert.equal(repository.listPersistenceAttempts('comp-1').length, 1);
+    assert.deepEqual(repository.listPersistenceAttempts('missing-comp'), []);
+
+    const reconciliationItem = createRatingReconciliationItem({
+      reconciliationItemId: 'recon-1',
+      processingRequestId: 'request-1',
+      participantAccountId: 'account-a',
+      pendingReason: 'storage_failure',
+      reconciliationStatus: 'pending_retry',
+      nextRetryAt: '2026-03-24T00:00:10.000Z',
+      createdAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveReconciliationItem(reconciliationItem);
+    repository.updateReconciliationItem('recon-1', (current) => ({
+      ...current,
+      processingRequestId: 'request-missing',
+      reconciliationStatus: 'completed'
+    }));
+    assert.deepEqual(repository.listReconciliationItems('missing-request'), []);
 
     repository.savePostMatchRatingOutcome(
       createPostMatchRatingOutcome({
@@ -378,6 +399,206 @@ test('match rating repository defaults persistence failures when none provided',
     assert.equal(updated.eloRating, 1555);
   } finally {
     db.close();
+  }
+});
+
+test('match rating repository covers nullish failure branches', () => {
+  const mapFailures = new Map([['account-map', 1]]);
+  const mapFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: mapFailures
+    }
+  });
+  try {
+    mapFixture.createProfile('account-other', 1500);
+    const updated = mapFixture.repository.applyRatingUpdate({
+      accountId: 'account-other',
+      matchId: 'match-map',
+      nextEloRating: 1501
+    });
+    assert.equal(updated.eloRating, 1501);
+  } finally {
+    mapFixture.db.close();
+  }
+
+  const arrayFailures = [{ key: 'account-array', value: 1 }];
+  const arrayFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: arrayFailures
+    }
+  });
+  try {
+    arrayFixture.createProfile('account-other', 1500);
+    const updated = arrayFixture.repository.applyRatingUpdate({
+      accountId: 'account-other',
+      matchId: 'match-array-missing',
+      nextEloRating: 1502
+    });
+    assert.equal(updated.eloRating, 1502);
+  } finally {
+    arrayFixture.db.close();
+  }
+
+  let arrayReads = 0;
+  let arrayStored;
+  const toggleArrayEntry = { key: 'account-toggle' };
+  Object.defineProperty(toggleArrayEntry, 'value', {
+    configurable: true,
+    get() {
+      arrayReads += 1;
+      return arrayReads === 1 ? 1 : undefined;
+    },
+    set(value) {
+      arrayStored = value;
+    }
+  });
+  const toggleArrayFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: [toggleArrayEntry]
+    }
+  });
+  try {
+    toggleArrayFixture.createProfile('account-toggle', 1500);
+    assert.throws(() => {
+      toggleArrayFixture.repository.applyRatingUpdate({
+        accountId: 'account-toggle',
+        matchId: 'match-toggle',
+        nextEloRating: 1503
+      });
+    }, /Match rating persistence failed/i);
+    assert.equal(arrayStored, -1);
+  } finally {
+    toggleArrayFixture.db.close();
+  }
+
+  let objectReads = 0;
+  let objectStored;
+  const objectFailures = {};
+  Object.defineProperty(objectFailures, 'account-object', {
+    configurable: true,
+    get() {
+      objectReads += 1;
+      return objectReads === 1 ? 1 : undefined;
+    },
+    set(value) {
+      objectStored = value;
+    }
+  });
+  const objectFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: objectFailures
+    }
+  });
+  try {
+    objectFixture.createProfile('account-object', 1500);
+    assert.throws(() => {
+      objectFixture.repository.applyRatingUpdate({
+        accountId: 'account-object',
+        matchId: 'match-object',
+        nextEloRating: 1504
+      });
+    }, /Match rating persistence failed/i);
+    assert.equal(objectStored, -1);
+  } finally {
+    objectFixture.db.close();
+  }
+});
+
+test('match rating repository covers list defaults and failure map branches', () => {
+  const { db, repository } = createRepoFixture();
+  try {
+    assert.equal(repository.getProcessingRequest('missing-request'), null);
+    assert.deepEqual(repository.listParticipantAccounts('missing-request'), []);
+    assert.deepEqual(repository.listParticipantRatingStates('missing-request'), []);
+    assert.deepEqual(repository.listPersistenceAttempts('missing-comp'), []);
+    assert.deepEqual(repository.listReconciliationItems('missing-request'), []);
+
+    const reconciliationItem = createRatingReconciliationItem({
+      reconciliationItemId: 'recon-defaults',
+      processingRequestId: 'request-defaults',
+      participantAccountId: 'account-defaults',
+      pendingReason: 'storage_failure',
+      reconciliationStatus: 'pending_retry',
+      nextRetryAt: '2026-03-24T00:00:10.000Z',
+      createdAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveReconciliationItem(reconciliationItem);
+    const updated = repository.updateReconciliationItem('recon-defaults', (current) => ({
+      ...current,
+      processingRequestId: 'request-missing'
+    }));
+    assert.equal(updated.processingRequestId, 'request-missing');
+    assert.deepEqual(repository.listReconciliationItems('request-missing'), []);
+  } finally {
+    db.close();
+  }
+
+  const mapFailures = new Map([['account-map-hit', 1]]);
+  const mapFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: mapFailures
+    }
+  });
+  try {
+    mapFixture.createProfile('account-map-miss', 1500);
+    const mapUpdate = mapFixture.repository.applyRatingUpdate({
+      accountId: 'account-map-miss',
+      matchId: 'match-map-miss',
+      nextEloRating: 1501
+    });
+    assert.equal(mapUpdate.eloRating, 1501);
+
+    mapFixture.createProfile('account-map-hit', 1500);
+    assert.throws(() => {
+      mapFixture.repository.applyRatingUpdate({
+        accountId: 'account-map-hit',
+        matchId: 'match-map-hit',
+        nextEloRating: 1502
+      });
+    }, /Match rating persistence failed/i);
+    assert.equal(mapFailures.get('account-map-hit'), 0);
+  } finally {
+    mapFixture.db.close();
+  }
+
+  const arrayFailures = [{ key: 'account-array-hit', value: 1 }];
+  const arrayFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: arrayFailures
+    }
+  });
+  try {
+    arrayFixture.createProfile('account-array-hit', 1500);
+    assert.throws(() => {
+      arrayFixture.repository.applyRatingUpdate({
+        accountId: 'account-array-hit',
+        matchId: 'match-array-hit',
+        nextEloRating: 1503
+      });
+    }, /Match rating persistence failed/i);
+    assert.equal(arrayFailures[0].value, 0);
+  } finally {
+    arrayFixture.db.close();
+  }
+
+  const objectFailures = { 'account-object-hit': 1 };
+  const objectFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: objectFailures
+    }
+  });
+  try {
+    objectFixture.createProfile('account-object-hit', 1500);
+    assert.throws(() => {
+      objectFixture.repository.applyRatingUpdate({
+        accountId: 'account-object-hit',
+        matchId: 'match-object-hit',
+        nextEloRating: 1504
+      });
+    }, /Match rating persistence failed/i);
+    assert.equal(objectFailures['account-object-hit'], 0);
+  } finally {
+    objectFixture.db.close();
   }
 });
 
@@ -1016,6 +1237,17 @@ test('match rating processing orchestrator handles holds, persistence retries, a
         payload: {
           authoritativeResultId: 'result-1',
           participants: ['account-a', ' '],
+          resultStatus: 'finalized_valid'
+        }
+      }),
+      /participants entries must be non-empty strings/i
+    );
+    await assert.rejects(
+      orchestrator.processFinalizedResult({
+        matchId: 'match-invalid',
+        payload: {
+          authoritativeResultId: 'result-1',
+          participants: [undefined, 'account-b'],
           resultStatus: 'finalized_valid'
         }
       }),
