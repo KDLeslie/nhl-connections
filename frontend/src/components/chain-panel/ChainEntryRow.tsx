@@ -6,6 +6,7 @@ import type {
 } from '../../services/chain/chainViewState';
 import { TeamConnectionBundle, type TeamConnection } from './TeamConnectionBundle';
 import { getTeamDisplayName, getTeamLogoUrl, resolveTeamConnection } from './teamLogo';
+import { buildPlayerImageUrl, handlePlayerImageError } from '../../utils/playerHeadshots';
 
 export interface ChainEntryRowProps {
   attachmentSlotId?: string;
@@ -73,23 +74,6 @@ function toFallbackTeamConnection(record: ChainSupportingExplanationRecord): Tea
       teamDisplayName: fallbackTeamName
     })
   };
-}
-
-function normalizeCanonicalPlayerId(canonicalPlayerId?: string | null) {
-  if (!canonicalPlayerId || typeof canonicalPlayerId !== 'string') {
-    return '';
-  }
-
-  return canonicalPlayerId.replace(/\D+/g, '');
-}
-
-function buildPlayerImageUrl(canonicalPlayerId?: string | null) {
-  const normalizedPlayerId = normalizeCanonicalPlayerId(canonicalPlayerId);
-  if (!normalizedPlayerId) {
-    return 'https://assets.nhle.com/mugs/nhl/default-skater.png';
-  }
-
-  return `https://assets.nhle.com/mugs/nhl/latest/${normalizedPlayerId}.png`;
 }
 
 /**
@@ -177,9 +161,7 @@ export function ChainEntryRow({
         <div className="chain-entry-player-photo">
           <img
             alt={`${entry.displayName} headshot`}
-            onError={(event) => {
-              event.currentTarget.src = 'https://assets.nhle.com/mugs/nhl/default-skater.png';
-            }}
+            onError={handlePlayerImageError}
             src={buildPlayerImageUrl(entry.playerId)}
           />
         </div>

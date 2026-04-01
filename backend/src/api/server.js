@@ -27,6 +27,8 @@ import { createMatchPowerupRoutes } from './matchPowerups/matchPowerupRoutes.js'
 import { createRequireOpponentUsageAccess } from './matchPowerups/requireOpponentUsageAccess.js';
 import { createRequireMatchFeedbackAccess } from './matchPowerups/requireMatchFeedbackAccess.js';
 import { createMatchPowerupRequireParticipant } from './matchPowerups/requireMatchParticipant.js';
+import { createMatchRatingOutcomeController } from './rankedMatches/matchRatingOutcomeController.js';
+import { createMatchRatingOutcomeRoutes } from './rankedMatches/matchRatingOutcomeRoutes.js';
 import { createPrematchPowerupLoadoutController } from './prematch/powerupLoadoutController.js';
 import { createPrematchPowerupLoadoutRouter } from './prematch/powerupLoadoutRoutes.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
@@ -35,6 +37,7 @@ import { createAuthoritativeStateGuard } from './middleware/authoritativeStateGu
 import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
 import { createMatchSessionGuard } from './middleware/matchSessionGuard.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
+import { createRequirePracticeAccess } from './middleware/requirePracticeAccess.js';
 import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.js';
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
 import { createRequireMatchParticipant } from './prematch/requireMatchParticipant.js';
@@ -43,6 +46,9 @@ import { createRequireRole } from './middleware/requireRole.js';
 import { createUc44SignalAccessGuard } from './middleware/uc44SignalAccessGuard.js';
 import { createUc44SubmissionAuthGuard } from './middleware/uc44SubmissionAuthGuard.js';
 import { createMatchRouter } from './matches/routes.js';
+import { createPracticeRouter } from './practice/routes.js';
+import { createCloseSinglePlayerPracticeFullPathHandler } from './practice/closeSinglePlayerPracticeFullPath.js';
+import { createGiveUpSinglePlayerPracticeHandler } from './practice/giveUpSinglePlayerPractice.js';
 import { createJoinMatchController } from './controllers/joinMatchController.js';
 import { createMatchPlayerSearchController } from './controllers/matchPlayerSearchController.js';
 import { createMatchTurnStateController } from './controllers/matchTurnStateController.js';
@@ -50,6 +56,12 @@ import { createSpectatorTurnStateController } from './controllers/spectatorTurnS
 import { createTurnDisambiguateController } from './controllers/turnDisambiguateController.js';
 import { createTurnGuessesController } from './controllers/turnGuessesController.js';
 import { createTurnSubmissionController } from './controllers/turnSubmissionController.js';
+import { createGetSinglePlayerPracticeFullPathHandler } from './practice/getSinglePlayerPracticeFullPath.js';
+import { createStartSinglePlayerPracticeHandler } from './practice/startSinglePlayerPractice.js';
+import { createGetSinglePlayerPracticeStateHandler } from './practice/getSinglePlayerPracticeState.js';
+import { createSearchSinglePlayerPlayersHandler } from './practice/searchSinglePlayerPlayers.js';
+import { createSubmitSinglePlayerConnectionHandler } from './practice/submitSinglePlayerConnection.js';
+import { createExitSinglePlayerPracticeHandler } from './practice/exitSinglePlayerPractice.js';
 import { createOperationalSignalsController } from './operationalSignalsController.js';
 import { createSubmissionCancelController } from './submissionCancelController.js';
 import { createSubmissionRetryController } from './submissionRetryController.js';
@@ -92,6 +104,7 @@ import { createRegisteredPlayerAccountModel } from '../models/auth/RegisteredPla
 import { createCompetitiveLeaderboardOperationalEventModel } from '../models/leaderboards/competitiveLeaderboardOperationalEventModel.js';
 import { createCompetitiveRatingOperationalEventModel } from '../models/competitiveRating/competitiveRatingOperationalEventModel.js';
 import { createMatchParticipantRatingOperationalEventModel } from '../models/matchParticipantRatings/matchParticipantRatingOperationalEventModel.js';
+import { createMatchRatingOperationalEventModel } from '../models/matchRating/matchRatingOperationalEventModel.js';
 import { createDirectMessageRetentionPolicy } from '../models/directMessages/DirectMessageRetentionPolicy.js';
 import { createRegistrationRouter } from './routes/registration.routes.js';
 import { createGuestOperationalEventModel } from '../models/guest/guestOperationalEventModel.js';
@@ -213,6 +226,7 @@ import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js'
 import { createRankedMatchmakingEventPublisher } from '../realtime/matchmaking/rankedMatchmakingEventPublisher.js';
 import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
 import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
+import { createRankedMatchmakingMatchService } from '../services/matchmaking/rankedMatchmakingMatchService.js';
 import { createRankedMatchmakingQueueService } from '../services/matchmaking/rankedMatchmakingQueueService.js';
 import { createRankedMatchmakingController } from './matchmaking/rankedMatchmakingController.js';
 import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
@@ -295,6 +309,7 @@ import { createReliabilitySummaryService } from '../services/realtime/reliabilit
 import { createActionValidityEvaluator } from '../services/realtime/actionValidityEvaluator.js';
 import { createConflictResolutionService } from '../services/realtime/conflictResolutionService.js';
 import { createDisconnectionTimerPolicyService } from '../services/realtime/disconnectionTimerPolicyService.js';
+import { createPlayerSearchService } from '../services/validation/playerSearchService.js';
 import { createChatHistoryService } from '../lobby/chat/chatHistoryService.js';
 import { createChatIdempotencyStore } from '../lobby/chat/chatIdempotencyStore.js';
 import { createChatMetrics } from '../lobby/chat/chatMetrics.js';
@@ -302,6 +317,34 @@ import { createChatModerationAuditStore } from '../lobby/chat/chatModerationAudi
 import { createChatModerationService } from '../lobby/chat/chatModerationService.js';
 import { createChatPolicyService } from '../lobby/chat/chatPolicy.js';
 import { createChatRateLimiter } from '../lobby/chat/chatRateLimiter.js';
+import { createPracticeRepository } from '../practice/repository/practiceRepository.js';
+import { createChainProgressService } from '../practice/services/chainProgressService.js';
+import {
+  createChallengeGenerationPolicy
+} from '../practice/services/challengeGenerationPolicy.js';
+import {
+  createCompletionResultService
+} from '../practice/services/completionResultService.js';
+import { createExitPracticeAttemptService } from '../practice/services/exitPracticeAttemptService.js';
+import { createGiveUpPracticeAttemptService } from '../practice/services/giveUpPracticeAttemptService.js';
+import { createNhlValidationGateway } from '../practice/services/nhlValidationGateway.js';
+import {
+  createRejectionEvaluationService
+} from '../practice/services/rejectionEvaluationService.js';
+import {
+  createRejectionPayloadBuilder
+} from '../practice/services/rejectionPayloadBuilder.js';
+import {
+  createStartPracticeAttemptService
+} from '../practice/services/startPracticeAttemptService.js';
+import {
+  createSubmissionOutcomeTimingService
+} from '../practice/services/submissionOutcomeTimingService.js';
+import {
+  createSubmitConnectionService
+} from '../practice/services/submitConnectionService.js';
+import { createFullConnectionPathService } from '../practice/services/fullConnectionPathService.js';
+import { createSearchPracticePlayersService } from '../practice/services/searchPracticePlayersService.js';
 import { createChatSendService } from '../lobby/chat/chatSendService.js';
 import { createChatError } from './errors/chatErrorResponse.js';
 import { createFriendRequestExpiryWorker } from '../services/friends/friendRequestExpiryWorker.js';
@@ -330,6 +373,7 @@ import { createSessionValidityGuard } from '../services/auth/SessionValidityGuar
 import { createCompetitiveLeaderboardPolicy } from '../policies/leaderboards/competitiveLeaderboardPolicy.js';
 import { createCompetitiveLeaderboardRepository } from '../repositories/leaderboards/competitiveLeaderboardRepository.js';
 import { createCompetitiveRatingRepository } from '../repositories/competitiveRating/competitiveRatingRepository.js';
+import { createMatchRatingRepository } from '../repositories/matchRating/matchRatingRepository.js';
 import { createMatchParticipantRatingsRepository } from '../repositories/matchParticipantRatings/matchParticipantRatingsRepository.js';
 import { createRankedMatchmakingRepository } from '../repositories/matchmaking/rankedMatchmakingRepository.js';
 import { createCompetitiveLeaderboardService } from '../services/leaderboards/competitiveLeaderboardService.js';
@@ -339,6 +383,15 @@ import { createCompetitiveRatingMatchProjectionService } from '../services/compe
 import { createCompetitiveRatingOperationalEventService } from '../services/competitiveRating/competitiveRatingOperationalEventService.js';
 import { createCompetitiveRatingReadService } from '../services/competitiveRating/competitiveRatingReadService.js';
 import { createCompetitiveRatingRequestPolicy } from '../services/competitiveRating/competitiveRatingRequestPolicy.js';
+import { createMatchRatingOperationalEventService } from '../services/matchRating/matchRatingOperationalEventService.js';
+import { createMatchRatingOutcomeQueryService } from '../services/matchRating/matchRatingOutcomeQueryService.js';
+import { createMatchRatingProcessingOrchestrator } from '../services/matchRating/matchRatingProcessingOrchestrator.js';
+import { createMatchRatingRequestPolicy } from '../services/matchRating/matchRatingRequestPolicy.js';
+import { createParticipantRatingStateService } from '../services/matchRating/participantRatingStateService.js';
+import { createMatchRatingComputationService } from '../services/matchRating/matchRatingComputationService.js';
+import { createMatchRatingReconciliationService } from '../services/matchRating/matchRatingReconciliationService.js';
+import { createMatchRatingHoldService } from '../services/matchRating/matchRatingHoldService.js';
+import { createProvisionalRatingPolicyService } from '../services/matchRating/provisionalRatingPolicyService.js';
 import { createMatchParticipantRatingsOperationalEventService } from '../services/matchParticipantRatings/matchParticipantRatingsOperationalEventService.js';
 import { createMatchParticipantRatingsQueryService } from '../services/matchParticipantRatings/matchParticipantRatingsQueryService.js';
 import { createMatchParticipantRatingsRequestPolicy } from '../services/matchParticipantRatings/matchParticipantRatingsRequestPolicy.js';
@@ -388,6 +441,7 @@ function parsePositiveInteger(rawValue, fallback) {
  *   databasePath?: string,
  *   datasetRefreshFetchImplementation?: typeof fetch,
  *   now?: () => Date,
+ *   sleep?: (delayMs: number) => Promise<void>,
  *   securityEventLogger?: ReturnType<typeof createSecurityEventLogger>,
  *   metricCollector?: ReturnType<typeof createRegistrationMetrics>,
  *   testControls?: {
@@ -477,6 +531,7 @@ export function createApp(options = {}) {
   const competitiveRatingOperationalEventModel = createCompetitiveRatingOperationalEventModel();
   const matchParticipantRatingOperationalEventModel =
     createMatchParticipantRatingOperationalEventModel();
+  const matchRatingOperationalEventModel = createMatchRatingOperationalEventModel();
   const lobbyRepository = createLobbyRepository();
   const spectateInviteRepository = createSpectateInviteRepository();
   const playerRelationshipRepository = createPlayerRelationshipRepository({
@@ -639,6 +694,60 @@ export function createApp(options = {}) {
     matchProjectionService: competitiveRatingMatchProjectionService,
     operationalEventService: competitiveRatingOperationalEventService,
     repository: competitiveRatingRepository
+  });
+  const matchRatingRepository = createMatchRatingRepository({
+    clock,
+    playerCompetitiveProfileModel,
+    testControls: options.testControls
+  });
+  const provisionalRatingPolicyService = createProvisionalRatingPolicyService();
+  const matchRatingComputationService = createMatchRatingComputationService({
+    clock,
+    matchRatingRepository,
+    provisionalRatingPolicyService
+  });
+  const participantRatingStateService = createParticipantRatingStateService({
+    clock,
+    matchRatingRepository,
+    playerCompetitiveProfileModel,
+    testControls: options.testControls
+  });
+  const matchRatingOperationalEventService = createMatchRatingOperationalEventService({
+    clock,
+    operationalEventModel: matchRatingOperationalEventModel
+  });
+  const matchRatingReconciliationService = createMatchRatingReconciliationService({
+    clock,
+    matchRatingRepository,
+    operationalEventService: matchRatingOperationalEventService
+  });
+  const matchRatingHoldService = createMatchRatingHoldService({
+    clock,
+    matchRatingRepository,
+    operationalEventService: matchRatingOperationalEventService,
+    reconciliationService: matchRatingReconciliationService
+  });
+  const matchRatingProcessingOrchestrator = createMatchRatingProcessingOrchestrator({
+    clock,
+    matchRatingComputationService,
+    matchRatingHoldService,
+    matchRatingOperationalEventService,
+    matchRatingRepository,
+    matchRatingReconciliationService,
+    participantRatingStateService
+  });
+  const matchRatingOutcomeQueryService = createMatchRatingOutcomeQueryService({
+    clock,
+    matchRatingRepository
+  });
+  const matchRatingRequestPolicy = createMatchRatingRequestPolicy({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
+  const matchRatingOutcomeController = createMatchRatingOutcomeController({
+    matchRatingOutcomeQueryService,
+    matchRatingProcessingOrchestrator,
+    matchRatingRequestPolicy
   });
   const prematchPowerupLoadoutValidationService = createPrematchPowerupLoadoutValidationService({
     clock
@@ -1529,6 +1638,12 @@ export function createApp(options = {}) {
     publicLobbyEventsPublisher,
     testControls: options.testControls
   });
+  const rankedMatchmakingMatchService = createRankedMatchmakingMatchService({
+    clock,
+    joinAttemptService,
+    lobbyRepository
+  });
+  rankedMatchmakingRecoveryService.setMatchAssignmentService(rankedMatchmakingMatchService);
   const joinValidationService = createJoinValidationService();
   const joinDeduplicationService = createJoinDeduplicationService();
   const joinPlacementService = createJoinPlacementService({
@@ -1780,6 +1895,63 @@ export function createApp(options = {}) {
   const teammateValidationService = createTeammateValidationService({
     nhlEvidenceLookupService
   });
+  const practiceRepository = createPracticeRepository();
+  const playerSearchService = createPlayerSearchService({
+    playerRelationshipRepository
+  });
+  const nhlValidationGateway = createNhlValidationGateway({
+    playerIdentityResolutionService,
+    playerRelationshipRepository,
+    teammateValidationService
+  });
+  const challengeGenerationPolicy = createChallengeGenerationPolicy({
+    clock,
+    nhlValidationGateway
+  });
+  const rejectionPayloadBuilder = createRejectionPayloadBuilder();
+  const rejectionEvaluationService = createRejectionEvaluationService({
+    rejectionPayloadBuilder
+  });
+  const chainProgressService = createChainProgressService();
+  const completionResultService = createCompletionResultService();
+  const submissionOutcomeTimingService = createSubmissionOutcomeTimingService({
+    clock
+  });
+  const startPracticeAttemptService = createStartPracticeAttemptService({
+    challengeGenerationPolicy,
+    clock,
+    nhlValidationGateway,
+    practiceRepository
+  });
+  const submitConnectionService = createSubmitConnectionService({
+    chainProgressService,
+    clock,
+    completionResultService,
+    nhlValidationGateway,
+    practiceRepository,
+    rejectionEvaluationService,
+    sleep: options.sleep,
+    submissionOutcomeTimingService
+  });
+  const fullConnectionPathService = createFullConnectionPathService({
+    clock,
+    nhlValidationGateway,
+    practiceRepository
+  });
+  const searchPracticePlayersService = createSearchPracticePlayersService({
+    playerSearchService,
+    practiceRepository
+  });
+  const exitPracticeAttemptService = createExitPracticeAttemptService({
+    clock,
+    practiceRepository
+  });
+  const giveUpPracticeAttemptService = createGiveUpPracticeAttemptService({
+    clock,
+    completionResultService,
+    nhlValidationGateway,
+    practiceRepository
+  });
   const turnDuplicateService = createTurnDuplicateService();
   const chainService = createChainService();
   const chainSnapshotService = createChainSnapshotService({
@@ -1930,6 +2102,10 @@ export function createApp(options = {}) {
   const uc44SignalAccessGuard = createUc44SignalAccessGuard({
     matchRuntimeService
   });
+  const requirePracticeAccess = createRequirePracticeAccess({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
   const timeoutAuthz = createTimeoutAuthz({
     authenticatedSessionModel,
     guestSessionModel,
@@ -1959,6 +2135,31 @@ export function createApp(options = {}) {
   });
   const turnDisambiguateController = createTurnDisambiguateController({
     connectionValidationService
+  });
+  const startSinglePlayerPracticeHandler = createStartSinglePlayerPracticeHandler({
+    startPracticeAttemptService
+  });
+  const getSinglePlayerPracticeStateHandler = createGetSinglePlayerPracticeStateHandler({
+    nhlValidationGateway,
+    practiceRepository
+  });
+  const getSinglePlayerPracticeFullPathHandler = createGetSinglePlayerPracticeFullPathHandler({
+    fullConnectionPathService
+  });
+  const searchSinglePlayerPlayersHandler = createSearchSinglePlayerPlayersHandler({
+    searchPracticePlayersService
+  });
+  const submitSinglePlayerConnectionHandler = createSubmitSinglePlayerConnectionHandler({
+    submitConnectionService
+  });
+  const closeSinglePlayerPracticeFullPathHandler = createCloseSinglePlayerPracticeFullPathHandler({
+    fullConnectionPathService
+  });
+  const exitSinglePlayerPracticeHandler = createExitSinglePlayerPracticeHandler({
+    exitPracticeAttemptService
+  });
+  const giveUpSinglePlayerPracticeHandler = createGiveUpSinglePlayerPracticeHandler({
+    giveUpPracticeAttemptService
   });
   const submissionRetryController = createSubmissionRetryController({
     playerSubmissionValidationService
@@ -2059,11 +2260,25 @@ export function createApp(options = {}) {
     profileSessionValidationService,
     profileSummaryService
   }));
+  app.use('/api', createPracticeRouter({
+    closeSinglePlayerPracticeFullPathHandler,
+    exitSinglePlayerPracticeHandler,
+    giveUpSinglePlayerPracticeHandler,
+    getSinglePlayerPracticeFullPathHandler,
+    getSinglePlayerPracticeStateHandler,
+    requirePracticeAccess,
+    searchSinglePlayerPlayersHandler,
+    startSinglePlayerPracticeHandler,
+    submitSinglePlayerConnectionHandler
+  }));
   app.use('/api/competitive-rating', createCompetitiveRatingRouter({
     competitiveRatingAccessService,
     competitiveRatingEnsureService,
     competitiveRatingReadService,
     competitiveRatingRequestPolicy
+  }));
+  app.use('/api', createMatchRatingOutcomeRoutes({
+    matchRatingOutcomeController
   }));
   app.use('/api/leaderboards', createCompetitiveLeaderboardController({
     authenticatedSessionModel,
@@ -2249,6 +2464,27 @@ export function createApp(options = {}) {
       competitiveRatingOperationalEventService,
       competitiveRatingReadService,
       competitiveRatingRequestPolicy
+    }
+  };
+  app.locals.matchRatingContext = {
+    clock,
+    models: {
+      matchRatingOperationalEventModel,
+      playerCompetitiveProfileModel
+    },
+    repositories: {
+      matchRatingRepository
+    },
+    services: {
+      matchRatingComputationService,
+      matchRatingHoldService,
+      matchRatingOperationalEventService,
+      matchRatingOutcomeQueryService,
+      matchRatingProcessingOrchestrator,
+      matchRatingReconciliationService,
+      matchRatingRequestPolicy,
+      participantRatingStateService,
+      provisionalRatingPolicyService
     }
   };
   app.locals.matchParticipantRatingsContext = {
@@ -2668,6 +2904,29 @@ export function createApp(options = {}) {
       validationEvidenceService,
       validationFeedbackService,
       validationLatencyMetricsService
+    }
+  };
+  app.locals.practiceContext = {
+    clock,
+    repositories: {
+      practiceRepository
+    },
+    services: {
+      chainProgressService,
+      challengeGenerationPolicy,
+      completionResultService,
+      exitPracticeAttemptService,
+      fullConnectionPathService,
+      giveUpPracticeAttemptService,
+      nhlValidationGateway,
+      playerSearchService,
+      rejectionEvaluationService,
+      rejectionPayloadBuilder,
+      requirePracticeAccess,
+      searchPracticePlayersService,
+      startPracticeAttemptService,
+      submissionOutcomeTimingService,
+      submitConnectionService
     }
   };
 

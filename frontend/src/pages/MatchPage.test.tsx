@@ -1055,13 +1055,15 @@ describe('MatchPage', () => {
       dispose: vi.fn(),
       getState: () => ({
         autoRetryScheduled: false,
+        lastUpdatedAt: null,
         manualRetryAvailable: false,
         matchId: 'match-list-teams',
         message: null,
         nextAutoRetrySeconds: null,
         panelState: 'loaded',
         participants: [],
-        phase: null,
+        requestVersion: 0,
+        temporaryNoticeVisible: false,
         visibilityPolicy: null
       }),
       loadParticipantRatings: vi.fn().mockResolvedValue({}),

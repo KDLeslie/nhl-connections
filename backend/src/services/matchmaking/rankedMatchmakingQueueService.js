@@ -143,6 +143,7 @@ export function createRankedMatchmakingQueueService({
         matchId: notification.matchId,
         messageCode: notification.messageCode,
         occurredAt: notification.occurredAt,
+        participantId: notification.participantId ?? null,
         requestId: notification.requestId,
         waitProgressSeconds: notification.waitProgressSeconds
       },
@@ -166,8 +167,14 @@ export function createRankedMatchmakingQueueService({
       waitProgressSeconds
     });
 
-    rankedMatchmakingRepository.recordNotification(notification);
-    publishNotification(notification, request.playerId);
+    rankedMatchmakingRepository.recordNotification({
+      ...notification,
+      participantId: request.participantId ?? null
+    });
+    publishNotification({
+      ...notification,
+      participantId: request.participantId ?? null
+    }, request.playerId);
     return notification;
   }
 

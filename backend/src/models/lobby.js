@@ -1,11 +1,11 @@
 /* Purpose: Normalize lobby settings and construct stable in-memory lobby records for UC-17. */
-import { DEFAULT_PRIVATE_LOBBY_SETTINGS } from '../config/lobby.js';
+import { DEFAULT_PRIVATE_LOBBY_SETTINGS } from "../config/lobby.js";
 import {
   INVITE_CREDENTIAL_STATUS,
   LOBBY_PARTICIPANT_ROLES,
   LOBBY_STATUS,
-  LOBBY_VISIBILITY
-} from '../types/lobby.js';
+  LOBBY_VISIBILITY,
+} from "../types/lobby.js";
 
 /**
  * Merge optional settings with the default private-lobby configuration.
@@ -13,13 +13,37 @@ import {
  */
 export function normalizeLobbySettings(settings) {
   return {
-    maxPlayers: Number(settings?.maxPlayers ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.maxPlayers),
-    powerupSlotsPerPlayer:
-      Number(
-        settings?.powerupSlotsPerPlayer ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.powerupSlotsPerPlayer
-      ),
-    turnTimerSeconds:
-      Number(settings?.turnTimerSeconds ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.turnTimerSeconds)
+    maxPlayers: Number(
+      settings?.maxPlayers ?? DEFAULT_PRIVATE_LOBBY_SETTINGS.maxPlayers,
+    ),
+    powerupSlotsPerPlayer: Number(
+      settings?.powerupSlotsPerPlayer ??
+        DEFAULT_PRIVATE_LOBBY_SETTINGS.powerupSlotsPerPlayer,
+    ),
+    turnTimerSeconds: Number(
+      settings?.turnTimerSeconds ??
+        DEFAULT_PRIVATE_LOBBY_SETTINGS.turnTimerSeconds,
+    ),
+  };
+}
+
+/* Purpose: Normalize lobby data into a UC-05 join-ready view shared across private and random flows. */
+
+/**
+ * Create a join-ready lobby view.
+ * @param {{
+ *   lobbyId: string,
+ *   participantIds: string[],
+ *   settings: Record<string, unknown>,
+ *   status: string
+ * }} options
+ */
+export function createJoinLobby({ lobbyId, participantIds, settings, status }) {
+  return {
+    lobbyId,
+    participantIds: [...participantIds],
+    settings: structuredClone(settings),
+    status,
   };
 }
 
@@ -45,7 +69,7 @@ export function createLobbyParticipant({
   playerId = null,
   selectedPowerupIds = [],
   role,
-  removedAt = null
+  removedAt = null,
 }) {
   return {
     accountId,
@@ -56,11 +80,13 @@ export function createLobbyParticipant({
     playerId,
     selectedPowerupIds: Array.isArray(selectedPowerupIds)
       ? selectedPowerupIds
-          .filter((value) => typeof value === 'string' && value.trim().length > 0)
+          .filter(
+            (value) => typeof value === "string" && value.trim().length > 0,
+          )
           .map((value) => value.trim())
       : [],
     removedAt,
-    role
+    role,
   };
 }
 
@@ -83,7 +109,7 @@ export function createInviteCredentialRecord({
   lobbyId,
   regeneratedAt = null,
   regeneratedByParticipantId = null,
-  status = INVITE_CREDENTIAL_STATUS.ACTIVE
+  status = INVITE_CREDENTIAL_STATUS.ACTIVE,
 }) {
   return {
     expiresAt,
@@ -92,7 +118,7 @@ export function createInviteCredentialRecord({
     lobbyId,
     regeneratedAt,
     regeneratedByParticipantId,
-    status
+    status,
   };
 }
 
@@ -116,7 +142,7 @@ export function createPrivateLobbyRecord({
   inviteCredential,
   lobbyId,
   settings,
-  visibility = LOBBY_VISIBILITY.PRIVATE
+  visibility = LOBBY_VISIBILITY.PRIVATE,
 }) {
   return {
     allowLateJoin,
@@ -135,7 +161,7 @@ export function createPrivateLobbyRecord({
     participants: [hostParticipant],
     settings,
     status: LOBBY_STATUS.PENDING,
-    visibility
+    visibility,
   };
 }
 

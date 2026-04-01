@@ -1,0 +1,149 @@
+/* Purpose: Create public-lobby style matches for ranked matchmaking assignments. */
+import { randomUUID } from 'node:crypto';
+import { PUBLIC_LOBBY_CONFIG } from '../../config/publicLobbyConfig.js';
+import {
+  createPublicLobbyParticipant,
+  createPublicLobbyRecord,
+  PUBLIC_LOBBY_STATUS
+} from '../../models/publicLobby.js';
+
+const ACCOUNT_PLAYER_ID_PREFIX = 'account:';
+const DEFAULT_RANKED_MAX_PLAYERS = 2;
+
+function cloneValue(value) {
+  return structuredClone(value);
+}
+
+function resolveDisplayName(playerId) {
+  if (typeof playerId === 'string' && playerId.startsWith(ACCOUNT_PLAYER_ID_PREFIX)) {
+    return playerId.slice(ACCOUNT_PLAYER_ID_PREFIX.length);
+  }
+
+  return String(playerId ?? 'Player');
+}
+
+function buildParticipant({ joinedAt, playerId }) {
+  return createPublicLobbyParticipant({
+    displayName: resolveDisplayName(playerId),
+    joinedAt,
+    participantId: randomUUID(),
+    playerId,
+    ready: false
+  });
+}
+
+function mapParticipantsByPlayerId(lobby) {
+  return new Map(
+    (lobby?.participants ?? [])
+      .filter((participant) => typeof participant?.playerId === 'string')
+      .map((participant) => [participant.playerId, participant])
+  );
+}
+
+/**
+ * Create ranked match orchestration helpers.
+ * @param {{
+ *   clock: { now: () => Date },
+ *   joinAttemptService: ReturnType<import('../joinAttemptService.js').createJoinAttemptService>,
+ *   lobbyRepository: ReturnType<import('../lobbyRepository.js').createLobbyRepository>
+ * }} options
+ */
+export function createRankedMatchmakingMatchService({
+  clock,
+  joinAttemptService,
+  lobbyRepository
+}) {
+  function ensureLobby({ matchId, playerIds }) {
+    const existingLobby = lobbyRepository.getLobby(matchId);
+    if (existingLobby) {
+      if (existingLobby.visibility !== 'public') {
+        return null;
+      }
+
+      const participantsByPlayerId = mapParticipantsByPlayerId(existingLobby);
+      const missingPlayerIds = playerIds.filter((playerId) => !participantsByPlayerId.has(playerId));
+
+      if (missingPlayerIds.length === 0) {
+        return existingLobby;
+      }
+
+      const joinedAt = clock.now().toISOString();
+      const newParticipants = missingPlayerIds.map((playerId) =>
+        buildParticipant({ joinedAt, playerId })
+      );
+      const updatedLobby = lobbyRepository.updateLobby(matchId, (currentLobby) => ({
+        ...currentLobby,
+        currentPlayers: (currentLobby.currentPlayers ?? currentLobby.participants.length) + newParticipants.length,
+        participants: [...currentLobby.participants, ...newParticipants],
+        readyStatus: newParticipants.reduce(
+          (readyStatus, participant) => ({
+            ...readyStatus,
+            [participant.participantId]: false
+          }),
+          { ...(currentLobby.readyStatus ?? {}) }
+        ),
+        stateVersion: Number(currentLobby.stateVersion) + 1,
+        updatedAt: joinedAt
+      }));
+
+      return updatedLobby ?? existingLobby;
+    }
+
+    const createdAt = clock.now().toISOString();
+    const participants = playerIds.map((playerId) => buildParticipant({ joinedAt: createdAt, playerId }));
+    const lobby = createPublicLobbyRecord({
+      createdAt,
+      lobbyId: matchId,
+      participants,
+      settings: {
+        ...PUBLIC_LOBBY_CONFIG.defaultPreferences.settings,
+        maxPlayers: DEFAULT_RANKED_MAX_PLAYERS
+      },
+      status: PUBLIC_LOBBY_STATUS.OPEN,
+      updatedAt: createdAt
+    });
+
+    return lobbyRepository.createLobby(lobby);
+  }
+
+  return {
+    ensureMatch({ matchId, playerIds }) {
+      if (!matchId || !Array.isArray(playerIds) || playerIds.length === 0) {
+        return null;
+      }
+
+      try {
+        const lobby = ensureLobby({
+          matchId,
+          playerIds
+        });
+        if (!lobby) {
+          return null;
+        }
+
+        joinAttemptService.synchronizePublicLobbyLifecycle({
+          lobbyId: lobby.lobbyId,
+          resetCountdown: true
+        });
+
+        const participantsByPlayerId = mapParticipantsByPlayerId(
+          lobbyRepository.getLobby(matchId) ?? lobby
+        );
+        const participantIdByPlayerId = {};
+        for (const playerId of playerIds) {
+          const participant = participantsByPlayerId.get(playerId);
+          if (participant?.participantId) {
+            participantIdByPlayerId[playerId] = participant.participantId;
+          }
+        }
+
+        return {
+          lobbyId: lobby.lobbyId,
+          participantIdByPlayerId: cloneValue(participantIdByPlayerId)
+        };
+      } catch {
+        return null;
+      }
+    }
+  };
+}

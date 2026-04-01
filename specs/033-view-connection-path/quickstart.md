@@ -19,6 +19,11 @@ Verify that completed solo attempts can expose a full ordered connection path wi
 1. Select an owned valid completed attempt.
 2. Request full connection path.
 
+Suggested commands:
+- Backend targeted checks: `node --test backend/tests/unit/uc33-full-connection-path-services.test.js tests/contract/uc33-full-connection-path.contract.test.js tests/integration/uc33-full-connection-path.integration.test.js`
+- Frontend targeted checks: `npm run test -w frontend -- src/services/practice/singlePlayerPracticeClient.test.ts src/components/practice/CompletionResultPanel/CompletionResultPanel.test.tsx src/pages/practice/SinglePlayerPracticePage.test.tsx`
+- Full verification: `npm run test:coverage && npm run prepush`
+
 Expected:
 - Full ordered path is displayed.
 - Start and end players are included.
@@ -99,3 +104,4 @@ Expected:
 - Research: `specs/033-view-connection-path/research.md`
 - Data model: `specs/033-view-connection-path/data-model.md`
 - Contract: `specs/033-view-connection-path/contracts/full-connection-path-api.md`
+- Validation results: `validations/test-results/uc33-full-connection-path.md`

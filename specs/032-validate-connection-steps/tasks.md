@@ -46,9 +46,9 @@
 
 ### Tests for User Story 1
 
-- [ ] T014 [P] [US1] Add contract test for active challenge state payload and `activeRuleProfile` visibility, including CR-003 checks for non-owner/admin access denial and no unrelated account/profile fields in `backend/tests/contract/uc32-get-active-challenge-state.contract.test.js`
-- [ ] T015 [P] [US1] Add contract test for accepted submission response semantics in `backend/tests/contract/uc32-submit-accepted.contract.test.js`
-- [ ] T016 [P] [US1] Add integration test for valid and consecutive progression in `backend/tests/integration/uc32-valid-consecutive-steps.integration.test.js`
+- [X] T014 [P] [US1] Add contract test for active challenge state payload and `activeRuleProfile` visibility, including CR-003 checks for non-owner/admin access denial and no unrelated account/profile fields in `backend/tests/contract/uc32-get-active-challenge-state.contract.test.js`
+- [X] T015 [P] [US1] Add contract test for accepted submission response semantics in `backend/tests/contract/uc32-submit-accepted.contract.test.js`
+- [X] T016 [P] [US1] Add integration test for valid and consecutive progression in `backend/tests/integration/uc32-valid-consecutive-steps.integration.test.js`
 
 ### Implementation for User Story 1
 
@@ -73,10 +73,10 @@
 
 ### Tests for User Story 2
 
-- [ ] T025 [P] [US2] Add contract test for invalid-connection rejection response in `backend/tests/contract/uc32-submit-rejected-invalid.contract.test.js`
-- [ ] T026 [P] [US2] Add contract test for unrecognized-player rejection response in `backend/tests/contract/uc32-submit-rejected-unrecognized.contract.test.js`
-- [ ] T027 [P] [US2] Add contract test for FR-015a retry-window boundary-precedence semantics in `backend/tests/contract/uc32-submit-temporary-unavailable-boundary.contract.test.js`
-- [ ] T028 [P] [US2] Add integration test for invalid-then-valid unchanged-state progression plus CR-003 verification that unauthorized/non-owner/admin submissions are denied without challenge-state mutation in `backend/tests/integration/uc32-invalid-then-valid.integration.test.js`
+- [X] T025 [P] [US2] Add contract test for invalid-connection rejection response in `backend/tests/contract/uc32-submit-rejected-invalid.contract.test.js`
+- [X] T026 [P] [US2] Add contract test for unrecognized-player rejection response in `backend/tests/contract/uc32-submit-rejected-unrecognized.contract.test.js`
+- [X] T027 [P] [US2] Add contract test for FR-015a retry-window boundary-precedence semantics in `backend/tests/contract/uc32-submit-temporary-unavailable-boundary.contract.test.js`
+- [X] T028 [P] [US2] Add integration test for invalid-then-valid unchanged-state progression plus CR-003 verification that unauthorized/non-owner/admin submissions are denied without challenge-state mutation in `backend/tests/integration/uc32-invalid-then-valid.integration.test.js`
 
 ### Implementation for User Story 2
 
@@ -129,8 +129,8 @@
 - [ ] T050 [P] Validate SC-010 rule-profile visibility threshold (>=100 challenges) and record results in `validations/tasks.md`
 - [ ] T051 [P] Validate SC-005 usability threshold (>=20 participants, >=90% correct feedback identification) and record results in `validations/tasks.md`
 - [ ] T052 [P] Run quickstart validation flow and update execution notes in `specs/032-validate-connection-steps/quickstart.md`
-- [ ] T053 [P] Update plan-validation evidence for UC-32 in `validations/plans.md`
-- [ ] T054 Execute `npm test -- backend/tests/contract/uc32-*.test.js backend/tests/integration/uc32-*.test.js` and record command output + pass/fail summary in `validations/tasks.md`
+- [X] T053 [P] Update plan-validation evidence for UC-32 in `validations/plans.md`
+- [X] T054 Execute `npm test -- backend/tests/contract/uc32-*.test.js backend/tests/integration/uc32-*.test.js` and record command output + pass/fail summary in `validations/tasks.md`
 - [ ] T055 Validate constitution evidence checklist (Architecture/Security/Real-Time/Quality/Traceability/Documentation gates) and record findings in `validations/tasks.md`
 
 ---

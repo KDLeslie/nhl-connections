@@ -41,6 +41,14 @@ On bash, run `export CODEX_HOME="$PWD/.codex"` before development.
 
 ## Feature Scope
 
-This repository currently includes the UC-01 optional player account implementation
-scaffold under `backend/` and `frontend/`, with automated contract, integration,
-acceptance, and component tests mapped to the feature artifacts in `specs/001-optional-player-account/`.
+This repository includes the optional player account, guest/session, secure-login,
+profile, and single-player practice flows under `backend/` and `frontend/`.
+Single-player practice now also covers UC-31 step-count visibility through the
+existing completion results panel and completed practice-state surfaces, with
+automated coverage in `tests/contract/uc30/*.test.js`, `tests/contract/uc31_*.test.js`,
+`tests/integration/uc30/*.test.js`, `tests/integration/uc31_*.test.js`, and the
+practice frontend test suites. UC-33 extends that completion flow with an explicit
+full-path review action at `GET /api/practice/single-player/attempts/{attemptId}/full-path`
+plus a read-only close endpoint, returning ordered start-to-end path steps with
+team and overlap-season context, a temporary-unavailable retry path, and no partial
+"full path" payload when the attempt is incomplete or invalid.

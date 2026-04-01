@@ -21,6 +21,7 @@ function createSnapshot(overrides: Partial<RankedMatchmakingRequestSnapshot> = {
   return {
     activeBandState: 'initial',
     matchId: null,
+    participantId: null,
     messageCode: 'RANKED_QUEUE_SEARCHING',
     preferredOpponentClass: 'none',
     ratingStatus: 'established',
@@ -304,5 +305,132 @@ describe('RankedQueuePage', () => {
 
     expect(readStatus.mock.calls.length).toBe(callsDuringActiveSearch);
     expect(screen.getByRole('button', { name: 'Enter Ranked Queue' })).toBeEnabled();
+  });
+
+  it('fires onMatchReady once when a match assignment arrives', async () => {
+    const onMatchReady = vi.fn();
+    const store = createRankedMatchmakingStore({
+      enterQueueRequest: vi.fn().mockResolvedValue({
+        duplicated: false,
+        kind: 'accepted',
+        snapshot: createSnapshot({
+          requestId: 'request-ready'
+        })
+      })
+    });
+
+    await store.enterQueue(registeredSession);
+
+    const { rerender } = render(
+      <RankedQueuePage
+        connectRealtime={() => createRealtimeConnectionStub()}
+        onMatchReady={onMatchReady}
+        sessionContext={registeredSession}
+        store={store}
+      />
+    );
+
+    expect(onMatchReady).not.toHaveBeenCalled();
+
+    await act(async () => {
+      store.applyRealtimeEvent({
+        eventType: 'ranked_queue_matched',
+        payload: {
+          matchId: 'match-123',
+          participantId: 'participant-123',
+          messageCode: 'RANKED_QUEUE_MATCHED',
+          occurredAt: '2026-03-22T00:00:10.000Z',
+          requestId: 'request-ready',
+          waitProgressSeconds: 10
+        },
+        requestId: 'request-ready'
+      });
+    });
+
+    await waitFor(() => {
+      expect(onMatchReady).toHaveBeenCalledTimes(1);
+    });
+    expect(onMatchReady).toHaveBeenCalledWith({
+      matchId: 'match-123',
+      participantId: 'participant-123'
+    });
+
+    const onMatchReadyNext = vi.fn();
+    rerender(
+      <RankedQueuePage
+        connectRealtime={() => createRealtimeConnectionStub()}
+        onMatchReady={onMatchReadyNext}
+        sessionContext={registeredSession}
+        store={store}
+      />
+    );
+    expect(onMatchReadyNext).not.toHaveBeenCalled();
+
+    await act(async () => {
+      store.applyRealtimeEvent({
+        eventType: 'ranked_queue_matched',
+        payload: {
+          matchId: 'match-123',
+          participantId: 'participant-123',
+          messageCode: 'RANKED_QUEUE_MATCHED',
+          occurredAt: '2026-03-22T00:00:11.000Z',
+          requestId: 'request-ready',
+          waitProgressSeconds: 11
+        },
+        requestId: 'request-ready'
+      });
+    });
+
+    expect(onMatchReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('fires onMatchReady when a match assignment lacks a request id', async () => {
+    const onMatchReady = vi.fn();
+    const listeners = new Set<(state: unknown) => void>();
+    const state = {
+      activeBandState: 'initial',
+      isRealtimeConnected: false,
+      matchId: 'match-no-request',
+      messageCode: 'RANKED_QUEUE_MATCHED',
+      participantId: 'participant-no-request',
+      preferredOpponentClass: 'none',
+      ratingStatus: 'established',
+      requestId: null,
+      status: 'matched',
+      timeoutAt: '2026-03-22T00:00:10.000Z',
+      viewState: 'matched',
+      waitProgressSeconds: 0
+    };
+    const store = {
+      applyRealtimeEvent: vi.fn(),
+      enterQueue: vi.fn(),
+      getState: () => state,
+      leaveQueue: vi.fn(),
+      refreshStatus: vi.fn(),
+      reset: vi.fn(),
+      resync: vi.fn(),
+      setRealtimeConnected: vi.fn(),
+      subscribe: (listener: (nextState: typeof state) => void) => {
+        listeners.add(listener as (state: unknown) => void);
+        return () => listeners.delete(listener as (state: unknown) => void);
+      }
+    } as unknown as ReturnType<typeof createRankedMatchmakingStore>;
+
+    render(
+      <RankedQueuePage
+        connectRealtime={() => createRealtimeConnectionStub()}
+        onMatchReady={onMatchReady}
+        sessionContext={null}
+        store={store}
+      />
+    );
+
+    await waitFor(() => {
+      expect(onMatchReady).toHaveBeenCalledTimes(1);
+    });
+    expect(onMatchReady).toHaveBeenCalledWith({
+      matchId: 'match-no-request',
+      participantId: 'participant-no-request'
+    });
   });
 });

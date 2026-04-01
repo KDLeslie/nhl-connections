@@ -1049,7 +1049,7 @@ describe('FriendsPanel', () => {
     await user.click(screen.getByRole('button', { name: /accept & join/i }));
 
     expect(await screen.findByText(/invite expired\./i)).toBeInTheDocument();
-    expect(screen.getByText(/private lobby inbox refresh failed\./i)).toBeInTheDocument();
+    expect(await screen.findByText(/private lobby inbox refresh failed\./i)).toBeInTheDocument();
   });
 
   it('ignores stale invite refresh results after the session changes during an accept flow', async () => {

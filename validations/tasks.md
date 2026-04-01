@@ -826,6 +826,14 @@ The documented parallel execution examples explicitly show which tasks can run c
 
 So, there are no invalid blocking dependencies in the UC-32 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+### UC-32 execution evidence
+
+- Added focused backend UC-32 contract tests for active-state access, accepted submissions, invalid recognized submissions, and unrecognized-player submissions.
+- Added focused backend UC-32 contract tests for dependency-unavailable retry-window boundary semantics, including automatic recovery before the boundary and finalized temporary-unavailable responses at the boundary.
+- Added focused backend UC-32 integration tests for consecutive valid progression and invalid-then-valid unchanged-state behavior with authorization denials.
+- `node --test backend/tests/unit/uc30-practice-services.test.js backend/tests/contract/uc32-*.test.js backend/tests/integration/uc32-*.test.js` -> passed with 8 tests passed, 0 failed.
+- `npm run prepush` -> passed, including repository build, lint, backend 100% coverage, and frontend 100% coverage.
+
 ## UC-33
 
 There are phase-level blocking dependencies in `specs/033-view-connection-path/tasks.md`, but they are intentional and valid (not problematic blockers).
@@ -1132,3 +1140,22 @@ Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (traceability updates, 
 The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
 
 So, there are no invalid blocking dependencies in the UC-46 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-26
+
+### Validation Evidence
+
+- Contract tests: `npm test -- tests/contract/match-rating-outcomes` (user reported pass; no summary output available).
+- Integration tests: `npm test -- tests/integration/match-rating-outcomes`
+  - Summary: tests 1208, pass 1208, fail 0, duration_ms 516978.853199
+- Lint: `npm run lint` (completed successfully after fixing unused catch bindings).
+
+### UC-26 Traceability & Review
+
+- Traceability: UC-26 / SC-26 / AT-26 mappings confirmed via spec and test coverage (contract + integration suites).
+- AT-26 automated coverage:
+  - AT-26-01: tests/integration/match-rating-outcomes/test_at26_01_valid_finalized_rating_update.integration.test.js
+  - AT-26-02: tests/integration/match-rating-outcomes/test_at26_02_invalidation_hold.integration.test.js
+  - AT-26-03: tests/integration/match-rating-outcomes/test_at26_03_persistence_recovery.integration.test.js
+  - AT-26-04: tests/integration/match-rating-outcomes/test_at26_04_provisional_processing.integration.test.js
+- SC-006 moderated player-comprehension review: not run yet (pending manual study).

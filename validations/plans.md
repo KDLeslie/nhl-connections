@@ -259,6 +259,50 @@ Data model in data_model.md and interfaces in ./contracts/ are congruent to func
 
 Validation result: Pass.
 
+## UC-30
+
+### plan.md check
+
+Technical context matches the constitution intent: JavaScript/TypeScript React frontend, Node.js backend, guest-safe session handling, and Neo4j-backed teammate/path validation reused through a dedicated practice gateway instead of duplicating gameplay graph logic.
+
+Architecture decisions are consistent with the repository layout. The implementation keeps the UI route, session-scoped orchestration, authoritative submission handling, and NHL validation concerns separated across `frontend/src/pages/practice`, `backend/src/practice`, and `backend/src/api/practice`.
+
+No constitution violations were identified in the UC-30 plan or implementation structure.
+
+### data_model.md check
+
+The data model is congruent with the implemented feature:
+
+- FR-008a is explicit through `ConnectionSubmission.reasonCategory`, `nextStepCode`, and `progressUnchanged`.
+- FR-018 is explicit through `InProgressDisplayState` and the startup/current-state payload shape.
+- FR-019 is explicit through `PracticeAttempt.status` and `CompletionResult` preservation rules.
+- FR-020 is explicit through `rejected_dependency_unavailable` and retry guidance fields.
+
+No unresolved data-model congruence gaps remain for the implemented UC-30 scope.
+
+### contracts interfaces check
+
+The contract is congruent with the shipped endpoints and tests:
+
+- Start/current-state routes cover FR-001 through FR-003, FR-013, FR-017, and FR-018.
+- Submission responses cover accepted, invalid-player, non-teammate, repeated-player, dependency-unavailable, and completed-attempt cases across FR-004 through FR-011, FR-015, FR-016, and FR-020.
+- Exit behavior preserves completed attempts and completed metrics per FR-012 and FR-019.
+- Access-control tests verify guest and registered session isolation for practice attempts.
+
+Validation result: **pass**.
+
+### implementation validation
+
+Status: **pass on 2026-03-27**
+
+- `node --test tests/contract/uc30/*.test.js` exited `0` with 6 passing contract suites.
+- `node --test tests/integration/uc30/*.test.js` exited `0` with 4 passing integration suites.
+- Focused UC-30 backend coverage reached 100% statements, branches, functions, and lines.
+- Focused UC-30 frontend coverage reached 100% statements, branches, functions, and lines.
+- `npm run prepush` exited `0`, including repo-wide build, lint, backend coverage, and frontend coverage at 100%.
+
+Remaining non-code follow-up is limited to real-world evidence tasks SC-001, SC-005, and SC-007, which require production or study data that is not available in the local repository.
+
 ## UC-08
 
 Architectural decisions and tech stack in plan.md match the constitution intent: JavaScript (Node.js 20 LTS backend), JavaScript/TypeScript (React frontend) + Node.js backend web framework, React UI layer, session/token validation utilities, casual matchmaking service, opponent availability matching service.
@@ -1479,6 +1523,22 @@ Gap closure check:
 
 Conclusion: previously reported UC-31 congruence gaps are fixed; plan/design artifacts are now congruent with the current FR set.
 
+### UC-31 implementation validation
+
+Status: **pass**
+
+Implementation note:
+
+- UC-31 is implemented through the existing single-player practice completion/state surfaces rather than a separate dedicated `/solution-details` endpoint. The equivalent read behavior is exposed by `GET /api/practice/single-player/:practiceAttemptId` and by the completed response from `POST /api/practice/single-player/:practiceAttemptId/submissions`.
+
+Implementation evidence recorded on 2026-03-29:
+
+- Focused backend UC-31 verification passed at `2026-03-29 15:31:08 MDT` via `node --test tests/contract/uc31_*.test.js tests/integration/uc31_*.test.js` with 10 test files passed and 0 failed.
+- Focused frontend practice verification passed via `npm run test -w frontend -- src/components/practice/CompletionResultPanel/CompletionResultPanel.test.tsx src/services/practice/singlePlayerPracticeClient.test.ts src/pages/practice/SinglePlayerPracticePage.test.tsx` with 3 test files passed and 32 tests passed.
+- Full workspace coverage passed via `npm run test:coverage`; both backend and frontend reported 100% statements, branches, functions, and lines.
+- Full repository pre-push validation passed at `2026-03-29 15:42:58 MDT` via `npm run prepush` with exit code 0.
+- `specs/031-view-solution-steps/tasks.md` is fully checked off and aligned to the implemented equivalent surface, and supporting usability evidence is captured in `validations/uc31-usability.md`.
+
 ## UC-32
 
 ### plan.md check
@@ -1530,6 +1590,24 @@ Gap closure check:
 - Contract policy + traceability annotations now explicitly use canonical **active challenge rule profile** terminology and cross-reference spec terminology/rule-precedence clarifications.
 
 Conclusion: previously reported UC-32 congruence gaps are fixed; plan/design artifacts are now congruent with FR-015a boundary precedence and terminology/rule-precedence requirements in `spec.md`.
+
+### UC-32 implementation validation
+
+Status: **implementation validated for the existing practice flow**
+
+Implementation evidence recorded on 2026-03-29:
+
+- Added UC-32-focused backend contract coverage for active challenge state, accepted submissions, invalid recognized submissions, and unrecognized-player submissions.
+- Added UC-32-focused backend contract coverage for dependency-unavailable retry-window boundary semantics, including before-boundary recovery and finalized post-boundary temporary-unavailable behavior.
+- Added UC-32-focused backend integration coverage for consecutive valid progression and invalid-then-valid unchanged-state behavior, including non-owner/admin denial checks.
+- The existing single-player practice submission flow now retries teammate-validation outages for up to 2 seconds and finalizes the dependency-unavailable outcome at the retry boundary without mutating chain state.
+- Focused backend UC-32 slice passes via `node --test backend/tests/contract/uc32-*.test.js backend/tests/integration/uc32-*.test.js` with 7 tests passed and 0 failed.
+- Repository quality gate passes via `npm run prepush`, including build, lint, backend coverage, and frontend coverage.
+- Repository coverage remains at 100% statements, branches, functions, and lines in both workspaces during the successful `npm run prepush` run.
+
+Implementation note:
+
+- The generated UC-32 task plan names a standalone solo-challenge module layout, but the shipped implementation lives in the existing single-player practice stack under `backend/src/practice/` and `frontend/src/pages/practice/`. The new tests validate that current architecture rather than introducing duplicate feature surfaces.
 
 ## UC-33
 

@@ -38,6 +38,7 @@ export function isTerminalRankedMatchmakingState(searchState) {
  * @param {{
  *   enteredQueueAt: string,
  *   matchId?: string | null,
+ *   participantId?: string | null,
  *   playerId: string,
  *   playerRole?: 'registered_user',
  *   queueMode?: 'ranked_head_to_head',
@@ -52,6 +53,7 @@ export function isTerminalRankedMatchmakingState(searchState) {
 export function createRankedMatchmakingRequest({
   enteredQueueAt,
   matchId = null,
+  participantId = null,
   playerId,
   playerRole = 'registered_user',
   queueMode = RANKED_MATCHMAKING_QUEUE_MODE,
@@ -70,6 +72,7 @@ export function createRankedMatchmakingRequest({
     enteredQueueAt,
     lastStateChangedAt: enteredQueueAt,
     matchId,
+    participantId,
     playerId,
     playerRole,
     queueMode,

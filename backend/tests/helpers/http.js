@@ -419,6 +419,38 @@ export async function postCompetitiveRatingEnsure(baseUrl, payload, headers = {}
 }
 
 /**
+ * Trigger UC-26 rating processing for a finalized ranked match.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchRatingOutcomeProcess(baseUrl, matchId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/ranked-matches/${matchId}/rating-outcomes/process`
+  });
+}
+
+/**
+ * Retrieve a UC-26 post-match rating outcome for the requesting participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchRatingOutcome(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/ranked-matches/${matchId}/rating-outcome`
+  });
+}
+
+/**
  * Retrieve the current persistent competitive rating for a registered account.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, string>} headers
@@ -1688,5 +1720,145 @@ export async function deletePublicLobbyParticipant(baseUrl, lobbyId, participant
     headers,
     method: 'DELETE',
     url: `/api/lobbies/public/${lobbyId}/participants/${participantId}`
+  });
+}
+
+/**
+ * Start a new single-player practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, string>} headers
+ */
+export async function postStartSinglePlayerPractice(baseUrl, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: '/api/practice/single-player/start'
+  });
+}
+
+/**
+ * Read the current single-player practice state.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function getSinglePlayerPracticeState(baseUrl, practiceAttemptId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/practice/single-player/${practiceAttemptId}`
+  });
+}
+
+/**
+ * Read the UC-33 full-path review payload for one single-player practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function getSinglePlayerPracticeFullPath(baseUrl, practiceAttemptId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/practice/single-player/attempts/${practiceAttemptId}/full-path`
+  });
+}
+
+/**
+ * Search player suggestions for an active single-player practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {{ limit?: number, q?: string }} query
+ * @param {Record<string, string>} headers
+ */
+export async function getSinglePlayerPracticePlayerSearch(
+  baseUrl,
+  practiceAttemptId,
+  query,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/practice/single-player/${practiceAttemptId}/player-search${createQueryString(query)}`
+  });
+}
+
+/**
+ * Submit one single-player practice connection guess.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {{ submittedCanonicalPlayerId?: string, submittedPlayerText: string }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postSinglePlayerPracticeSubmission(
+  baseUrl,
+  practiceAttemptId,
+  payload,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/practice/single-player/${practiceAttemptId}/submissions`
+  });
+}
+
+/**
+ * Give up one active single-player practice attempt and unlock optimal-solution review.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function postGiveUpSinglePlayerPractice(baseUrl, practiceAttemptId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/practice/single-player/${practiceAttemptId}/give-up`
+  });
+}
+
+/**
+ * Close the UC-33 full-path review flow for one practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function postCloseSinglePlayerPracticeFullPath(
+  baseUrl,
+  practiceAttemptId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/practice/single-player/attempts/${practiceAttemptId}/full-path/close`
+  });
+}
+
+/**
+ * Exit one single-player practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function postExitSinglePlayerPractice(baseUrl, practiceAttemptId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/practice/single-player/${practiceAttemptId}/exit`
   });
 }

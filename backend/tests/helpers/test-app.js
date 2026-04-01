@@ -25,6 +25,7 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  *   datasetRefreshFetchImplementation?: typeof fetch,
  *   hashPasswordImplementation?: (password: string) => Promise<string>,
  *   now?: () => Date,
+ *   sleep?: (delayMs: number) => Promise<void>,
  *   testControls?: {
  *     afterGuestStartFailure?: () => void,
  *     authVerifyPasswordImplementation?: (storedHash: string, password: string) => Promise<boolean>,
@@ -42,13 +43,16 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  *     matchParticipantRatingsRequestFailuresRemainingByMatchId?: Record<string, number>,
  *     matchParticipantRatingsResponseDelayMsByMatchId?: Record<string, number>,
  *     matchParticipantRatingsTemporarilyUnavailableParticipantIdsByMatchId?: Record<string, string[] | Set<string>>,
+ *     matchRatingPersistenceFailuresRemainingByAccountId?: Record<string, number>,
  *     initialGameStartFailuresRemaining?: number,
+ *     invalidRatingAccountIds?: Record<string, boolean> | Set<string> | string[],
  *     lobbyIdSequence?: string[],
  *     prematchPowerupPersistenceFailuresByMatchParticipant?: Record<string, number>,
  *     publicLobbyLateJoinDenialsRemaining?: number,
  *     publicLobbyMatchmakingFailuresRemaining?: number,
  *     publicLobbyRaceToFullFailuresRemaining?: number,
  *     publicLobbyRealtimeFailuresRemaining?: number,
+ *     provisionalAccountIds?: Record<string, boolean> | Set<string> | string[],
  *     profileLoadModeByAccountId?: Record<string, string>,
  *     profileSummaryModeByAccountId?: Record<string, string>,
  *     retryLobbyConnectFailuresRemaining?: number,
@@ -63,6 +67,7 @@ export function createTestApp(options = {}) {
     datasetRefreshFetchImplementation: options.datasetRefreshFetchImplementation,
     hashPasswordImplementation: options.hashPasswordImplementation,
     now: options.now,
+    sleep: options.sleep,
     testControls: options.testControls
   });
   const registrationContext = app.locals.registrationContext;
@@ -76,6 +81,7 @@ export function createTestApp(options = {}) {
   const profileContext = app.locals.profileContext;
   const competitiveRatingContext = app.locals.competitiveRatingContext;
   const matchParticipantRatingsContext = app.locals.matchParticipantRatingsContext;
+  const matchRatingContext = app.locals.matchRatingContext;
   const prematchContext = app.locals.prematchContext;
   const matchPowerupContext = app.locals.matchPowerupContext;
   const rankedMatchmakingContext = app.locals.rankedMatchmakingContext;
@@ -85,6 +91,7 @@ export function createTestApp(options = {}) {
   const graphContext = app.locals.graphContext;
   const datasetRefreshContext = app.locals.datasetRefreshContext;
   const validationContext = app.locals.validationContext;
+  const practiceContext = app.locals.practiceContext;
 
   return {
     app,
@@ -118,11 +125,14 @@ export function createTestApp(options = {}) {
       },
       competitiveRating: competitiveRatingContext,
       matchParticipantRatings: matchParticipantRatingsContext,
+      matchRating: matchRatingContext,
       prematch: prematchContext,
       matchPowerup: matchPowerupContext,
       validation: validationContext,
+      practice: practiceContext,
       models: {
         ...authContext.models,
+        ...matchRatingContext.models,
         ...competitiveRatingContext.models,
         ...directMessagesContext.repositories,
         ...friendsContext.repositories,
@@ -133,13 +143,15 @@ export function createTestApp(options = {}) {
       services: {
         ...competitiveLeaderboardContext.services,
         ...authContext.services,
+        ...matchRatingContext.services,
         ...competitiveRatingContext.services,
         ...directMessagesContext.services,
         ...friendsContext.services,
         ...graphContext.services,
         ...validationContext.services,
         ...profileContext.services,
-        ...guestContext.services
+        ...guestContext.services,
+        ...practiceContext.services
       }
     }
   };
