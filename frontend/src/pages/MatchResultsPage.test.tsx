@@ -16,7 +16,7 @@ function createStubOutcomeStore(
 ): ReturnType<typeof createMatchRatingOutcomeStore> {
   return {
     getState: () => state,
-    subscribe: () => () => {},
+    subscribe: () => () => true,
     loadOutcome: async () => state
   };
 }
