@@ -611,6 +611,27 @@ export function createMatchPowerupActivationService({
   }
 
   return {
+    clearMatch({ matchId }) {
+      if (typeof matchId !== 'string' || matchId.trim().length === 0) {
+        return false;
+      }
+
+      const normalizedMatchId = matchId.trim();
+      const deleted = matchRuntimeById.delete(normalizedMatchId);
+
+      matchPowerupResyncService.clearMatch({
+        matchId: normalizedMatchId
+      });
+      powerupConflictPolicy.clearMatch({
+        matchId: normalizedMatchId
+      });
+      powerupStateVersionService.clearMatch({
+        matchId: normalizedMatchId
+      });
+      matchPowerupGateway.clearMatch(normalizedMatchId);
+
+      return deleted;
+    },
     activatePowerup({
       activationRequestId = null,
       matchId,

@@ -908,7 +908,13 @@ export function createApp(options = {}) {
           return seasonComparison;
         }
 
-        return (left.teamDisplayName ?? left.teamId).localeCompare(right.teamDisplayName ?? right.teamId);
+        const leftTeamId = Number(left.teamId);
+        const rightTeamId = Number(right.teamId);
+        if (Number.isFinite(leftTeamId) && Number.isFinite(rightTeamId) && leftTeamId !== rightTeamId) {
+          return rightTeamId - leftTeamId;
+        }
+
+        return (right.teamId ?? '').localeCompare(left.teamId ?? '');
       });
 
       return {
@@ -1350,6 +1356,7 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyIdService,
     lobbyRepository,
+    playerAccountModel,
     prematchPowerupLoadoutService
   });
   let lobbyInviteService;
@@ -1377,6 +1384,7 @@ export function createApp(options = {}) {
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
     lobbyRepository,
+    matchPowerupActivationService,
     matchRuntimeService,
     prematchPowerupLoadoutService
   });
@@ -1897,6 +1905,7 @@ export function createApp(options = {}) {
     lobbyConnectionService,
     lobbyEventsPublisher,
     lobbyRepository,
+    matchPowerupActivationService,
     matchRuntimeService,
     prematchPowerupLoadoutService,
     playerRelationshipRepository,

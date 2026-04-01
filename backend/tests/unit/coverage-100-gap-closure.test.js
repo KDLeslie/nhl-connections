@@ -308,6 +308,86 @@ test('join attempt service falls back to the first relationship candidate when r
   assert.equal(createdMatchPayload.privacyRestricted, false);
 });
 
+test('join attempt service falls back to the first relationship candidate when no random implementation is provided', () => {
+  const clock = createFakeClock('2026-03-15T19:20:00.000Z');
+  const lobbyRepository = createLobbyRepository();
+  lobbyRepository.seedLobby(
+    createPublicLobbyRecord({
+      createdAt: clock.now().toISOString(),
+      lobbyId: 'PUBLIC-NO-RANDOM',
+      participants: [
+        createPublicLobbyParticipant({
+          displayName: 'Existing',
+          joinedAt: clock.now().toISOString(),
+          participantId: 'participant-existing',
+          playerId: 'account:existing-account',
+          ready: true
+        })
+      ],
+      region: 'ca-central',
+      settings: {
+        maxPlayers: 2,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      }
+    })
+  );
+
+  let createdMatchPayload = null;
+  const joinAttemptService = createJoinAttemptService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyRepository,
+    matchRuntimeService: {
+      createMatch(input) {
+        createdMatchPayload = input;
+        return {
+          ...input,
+          status: 'active'
+        };
+      },
+      getMatch() {
+        return null;
+      }
+    },
+    matchmakingService: createMatchmakingService({
+      clock: {
+        now: () => clock.now()
+      },
+      lobbyRepository
+    }),
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [
+          {
+            playerAId: 'starter-first',
+            playerBId: 'starter-second'
+          },
+          {
+            playerAId: 'starter-third',
+            playerBId: 'starter-fourth'
+          }
+        ];
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher(),
+    randomIntImplementation: null
+  });
+
+  const result = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'joiner-account',
+      displayName: 'Joiner',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences(2)
+  });
+
+  assert.equal(result.result, 'assigned');
+  assert.equal(createdMatchPayload.currentPlayerId, 'starter-first');
+});
+
 test('private lobby start service falls back to the first relationship candidate when random starter selection is invalid', () => {
   const lobby = {
     connectedAt: '2026-03-16T00:00:00.000Z',

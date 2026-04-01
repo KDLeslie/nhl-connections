@@ -1084,6 +1084,52 @@ test('match powerup participant middleware covers trust, runtime seeding, invali
   assert.equal(forbiddenError?.status, 403);
   assert.equal(forbiddenError?.errorCode, 'MATCH_POWERUP_PARTICIPANT_FORBIDDEN');
 
+  const passthroughMiddleware = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel: {
+      findById() {
+        return {
+          accountId: 'registered-1',
+          role: 'registered_user',
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    matchPowerupActivationService: {
+      hasMatchParticipant() {
+        return false;
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {
+        throw new Error('runtime exploded');
+      },
+      getMatch() {
+        return {
+          participants: [
+            {
+              participantId: 'participant-1'
+            }
+          ]
+        };
+      }
+    }
+  });
+  const passthroughError = await runMiddleware(passthroughMiddleware, {
+    headers: {
+      'x-match-participant-id': 'participant-1',
+      'x-session-id': 'session-1'
+    },
+    params: {
+      matchId: 'match-passthrough-error'
+    }
+  });
+  assert.equal(passthroughError?.message, 'runtime exploded');
+
   const emptyRuntimeMiddleware = createMatchPowerupRequireParticipant({
     authenticatedSessionModel: {
       findById() {
@@ -1164,6 +1210,56 @@ test('match powerup participant middleware covers trust, runtime seeding, invali
   });
   assert.equal(noSeedSupportError?.status, 403);
 
+  const alreadySeededMatches = [];
+  const alreadySeededMiddleware = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel: {
+      findById() {
+        return {
+          accountId: 'registered-1',
+          role: 'registered_user',
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    matchPowerupActivationService: {
+      getDebugSnapshot() {
+        return {
+          matchId: 'match-already-seeded'
+        };
+      },
+      hasMatchParticipant() {
+        return true;
+      },
+      seedMatch(input) {
+        alreadySeededMatches.push(input);
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {},
+      getMatch() {
+        throw new Error('should-not-read-runtime-when-already-seeded');
+      }
+    }
+  });
+  const alreadySeededRequest = {
+    headers: {
+      'x-match-participant-id': 'participant-1',
+      'x-session-id': 'session-1'
+    },
+    params: {
+      matchId: 'match-already-seeded'
+    }
+  };
+  const alreadySeededError = await runMiddleware(alreadySeededMiddleware, alreadySeededRequest);
+  assert.equal(alreadySeededError, null);
+  assert.equal(alreadySeededRequest.matchPowerupParticipant.participantId, 'participant-1');
+  assert.deepEqual(alreadySeededMatches, []);
+
   const missingRuntimeParticipantsMiddleware = createMatchPowerupRequireParticipant({
     authenticatedSessionModel: {
       findById() {
@@ -1206,6 +1302,180 @@ test('match powerup participant middleware covers trust, runtime seeding, invali
     }
   });
   assert.equal(missingRuntimeParticipantsError?.status, 403);
+
+  const unsupportedRoleMiddleware = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel: {
+      findById() {
+        return {
+          accountId: 'service-1',
+          role: 'backend_service',
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    matchPowerupActivationService: {
+      hasMatchParticipant() {
+        return false;
+      }
+    }
+  });
+  const unsupportedRoleError = await runMiddleware(unsupportedRoleMiddleware, {
+    headers: {
+      'x-session-id': 'session-unsupported'
+    },
+    params: {
+      matchId: 'match-unsupported-role'
+    }
+  });
+  assert.equal(unsupportedRoleError?.status, 403);
+
+  const guestWithoutSessionMiddleware = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    matchPowerupActivationService: {
+      hasMatchParticipant() {
+        return false;
+      }
+    }
+  });
+  const guestWithoutSessionError = await runMiddleware(guestWithoutSessionMiddleware, {
+    headers: {
+      'x-player-role': 'guest_user'
+    },
+    params: {
+      matchId: 'match-missing-guest-session'
+    }
+  });
+  assert.equal(guestWithoutSessionError?.status, 401);
+
+  const guestKnownParticipants = new Set();
+  const guestSeededMatches = [];
+  const guestSuccessMiddleware = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    guestSessionModel: {
+      findById(guestSessionId) {
+        return {
+          guestSessionId,
+          status: 'active'
+        };
+      }
+    },
+    matchPowerupActivationService: {
+      getDebugSnapshot() {
+        return null;
+      },
+      hasMatchParticipant({ participantId }) {
+        return guestKnownParticipants.has(participantId);
+      },
+      seedMatch(input) {
+        guestSeededMatches.push(input);
+        for (const participantId of input.participants) {
+          guestKnownParticipants.add(participantId);
+        }
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {},
+      getMatch() {
+        return {
+          matchMode: 'private_lobby',
+          participants: [
+            {
+              participantId: 'guest:guest-42',
+              selectedPowerupIds: []
+            }
+          ],
+          status: 'paused',
+          turnTimerSeconds: 'not-a-number'
+        };
+      }
+    }
+  });
+  const guestSuccessRequest = {
+    headers: {
+      'x-guest-session-id': 'guest-42',
+      'x-match-participant-id': 'guest:guest-42',
+      'x-player-role': 'guest_user'
+    },
+    params: {
+      matchId: 'match-guest-seeded'
+    }
+  };
+  const guestSuccessError = await runMiddleware(guestSuccessMiddleware, guestSuccessRequest);
+  assert.equal(guestSuccessError, null);
+  assert.equal(guestSuccessRequest.matchPowerupParticipant.participantId, 'guest:guest-42');
+  assert.equal(guestSeededMatches.length, 1);
+  assert.equal(guestSeededMatches[0].currentTurnOwnerParticipantId, 'guest:guest-42');
+  assert.equal(guestSeededMatches[0].turnTimerRemainingMs, 30000);
+  assert.equal(guestSeededMatches[0].matchStateAllowsPowerups, false);
+
+  const seedWithoutHydrationMiddleware = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel: {
+      findById() {
+        return {
+          accountId: 'registered-1',
+          role: 'registered_user',
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    matchPowerupActivationService: {
+      getDebugSnapshot() {
+        return null;
+      },
+      hasMatchParticipant() {
+        return false;
+      },
+      seedMatch() {}
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {},
+      getMatch() {
+        return {
+          activeTurnParticipantId: 'participant-1',
+          participants: [
+            {
+              participantId: 'participant-1',
+              selectedPowerupIds: []
+            }
+          ],
+          status: 'active',
+          turnTimerSeconds: 15
+        };
+      }
+    }
+  });
+  const seedWithoutHydrationError = await runMiddleware(seedWithoutHydrationMiddleware, {
+    headers: {
+      'x-session-id': 'session-1'
+    },
+    params: {
+      matchId: 'match-seed-without-hydration'
+    }
+  });
+  assert.equal(seedWithoutHydrationError?.status, 403);
 });
 
 test('match powerup activation, feedback, and opponent usage services cover remaining small branches', () => {
@@ -1279,6 +1549,32 @@ test('match powerup activation, feedback, and opponent usage services cover rema
       turnTimerRemainingMs: 1000
     }),
     false
+  );
+  assert.equal(
+    activationService.getParticipantPowerupInventory({
+      matchId: 'missing-match',
+      participantId: 'participant-1'
+    }).httpStatus,
+    403
+  );
+  assert.equal(
+    activationService.getParticipantPowerups({
+      matchId: 'missing-match',
+      participantId: 'participant-1'
+    }).httpStatus,
+    403
+  );
+  assert.deepEqual(
+    activationService.getMatchPowerupLogEntries({
+      matchId: 'missing-match'
+    }),
+    []
+  );
+  assert.deepEqual(
+    activationService.getOperatorAlerts({
+      matchId: 'missing-match'
+    }),
+    []
   );
   activationService.seedMatch({
     currentTurnOwnerParticipantId: 'participant-1',
@@ -1873,4 +2169,506 @@ test('powerup helper services cover state-version defaults, reconnect updates, a
     stateVersion: 2
   });
   assert.equal(reconnectSummary.stateSnapshot.turn, 2);
+});
+
+test('match powerup edge helpers cover default validation, fallback records, missing participants, and conflict defaults', () => {
+  const clock = createFakeClock('2026-03-29T19:00:00.000Z');
+
+  const validationService = createMatchPowerupValidationService({
+    clock: {
+      now: () => clock.now()
+    }
+  });
+  const noOpTargetEvaluation = validationService.evaluateTarget({
+    activationRequestId: 'activation-default-graph',
+    matchId: 'match-validation-default',
+    participantId: 'participant-1',
+    powerup: {
+      powerupId: 'speed_up',
+      requiresGraphValidation: true,
+      requiresTarget: true
+    },
+    target: {
+      participantId: 'participant-2'
+    }
+  });
+  assert.equal(noOpTargetEvaluation.targetValid, true);
+
+  const fallbackRecord = createFallbackRecoveryRecord({
+    failureReason: 'malformed_payload',
+    fallbackNoticeText: 'Fallback notice',
+    fallbackRecoveryId: 'fallback-1',
+    feedbackOutcomeId: 'outcome-1',
+    recipientParticipantId: 'participant-1',
+    refreshStatus: 'pending'
+  });
+  assert.equal(fallbackRecord.correctedSummaryMessage, null);
+  assert.equal(fallbackRecord.recoveredAt, null);
+  assert.equal(fallbackRecord.reconciledStateVersion, null);
+
+  const conflictPolicy = createPowerupConflictPolicy({
+    clock: {
+      now: () => clock.now()
+    }
+  });
+  assert.deepEqual(
+    conflictPolicy.evaluateCandidate({
+      conflictGroup: 'shared-slot',
+      matchId: 'match-conflict-default',
+      requestedAt: '2026-03-29T19:00:00.000Z'
+    }),
+    {
+      allowed: true,
+      reason: null
+    }
+  );
+
+  const activationService = createMatchPowerupActivationService({
+    clock: {
+      now: () => clock.now()
+    },
+    matchPowerupAvailabilityService: createMatchPowerupAvailabilityService({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    matchPowerupGateway: createMatchPowerupGateway(),
+    matchPowerupResyncService: createMatchPowerupResyncService({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    matchPowerupValidationService: validationService,
+    powerupConflictPolicy: conflictPolicy,
+    powerupStateVersionService: createPowerupStateVersionService()
+  });
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-participant-edges',
+    participants: ['participant-1'],
+    powerupsByParticipant: {}
+  });
+  assert.deepEqual(
+    activationService.getRecoveryIncidents({
+      matchId: 'match-participant-edges-missing'
+    }),
+    []
+  );
+  assert.equal(
+    activationService.markParticipantConnected({
+      matchId: 'match-participant-edges',
+      participantId: 'participant-missing'
+    }),
+    false
+  );
+  assert.equal(
+    activationService.markParticipantDisconnected({
+      matchId: 'match-participant-edges',
+      participantId: 'participant-missing'
+    }),
+    false
+  );
+  assert.equal(
+    activationService.resyncParticipant({
+      matchId: 'match-participant-edges',
+      participantId: 'participant-missing'
+    }).httpStatus,
+    403
+  );
+
+  const usageService = createOpponentPowerupUsageService({
+    clock: {
+      now: () => clock.now()
+    },
+    opponentPowerupUsageGateway: createOpponentPowerupUsageGateway(),
+    opponentUsageAudienceService: createOpponentUsageAudienceService(),
+    opponentUsagePresentationService: createOpponentUsagePresentationService(),
+    opponentUsageReconnectService: createOpponentUsageReconnectService(),
+    opponentUsageReviewService: createOpponentUsageReviewService()
+  });
+  const summary = usageService.getReconnectSummary({
+    matchId: 'match-opponent-runtime-edge',
+    participantId: 'participant-1',
+    stateSnapshot: {
+      turn: 5
+    },
+    stateVersion: 5
+  });
+  assert.equal(summary.stateSnapshot.turn, 5);
+});
+
+test('app-level list teams resolver falls back to relationship scans and string team-id ordering', () => {
+  const { context } = createTestApp();
+  context.graph.repository.listTeamSeasonPairsForPlayer = undefined;
+
+  context.graph.repository.upsertTeammateRelationship({
+    playerAId: '8478402',
+    playerBId: '9000100',
+    supportingGameId: '2025000100',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: 'A2',
+    sourceAttributes: {}
+  });
+  context.graph.repository.upsertTeammateRelationship({
+    playerAId: '9000101',
+    playerBId: '8478402',
+    supportingGameId: '2025000101',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: 'A1',
+    sourceAttributes: {}
+  });
+  context.graph.repository.upsertTeammateRelationship({
+    playerAId: '8478402',
+    playerBId: '9000102',
+    supportingGameId: '2025000102',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '   ',
+    supportingTeamId: 'A3',
+    sourceAttributes: {}
+  });
+  context.graph.repository.upsertTeammateRelationship({
+    playerAId: '8478402',
+    playerBId: '9000103',
+    supportingGameId: '2025000103',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: 'A2',
+    sourceAttributes: {}
+  });
+  context.graph.repository.upsertTeammateRelationship({
+    playerAId: '9200000',
+    playerBId: '9200001',
+    supportingGameId: '2025000104',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: 'A4',
+    sourceAttributes: {}
+  });
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-list-teams-fallback',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-list-teams-fallback',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'List Teams',
+          effectSummary: 'List teams activated.',
+          powerupId: 'list_teams',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const result = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-list-teams-fallback',
+    participantId: 'participant-1'
+  });
+
+  assert.equal(result.httpStatus, 200);
+  assert.deepEqual(
+    result.body.listTeamsResult.teams
+      .filter((entry) => entry.teamId === 'A1' || entry.teamId === 'A2')
+      .map((entry) => entry.teamId),
+    ['A2', 'A1']
+  );
+});
+
+test('app-level list teams resolver uses optimized empty-result fallback and filters duplicates or unrelated relationships', () => {
+  const { context } = createTestApp();
+  context.graph.repository.listTeamSeasonPairsForPlayer = () => [];
+
+  context.graph.repository.upsertTeammateRelationship({
+    playerAId: '8478402',
+    playerBId: '9100000',
+    supportingGameId: '2025000200',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: '22',
+    sourceAttributes: {}
+  });
+  context.graph.repository.upsertTeammateRelationship({
+    playerAId: '8478402',
+    playerBId: '9100001',
+    supportingGameId: '2025000201',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: '22',
+    sourceAttributes: {}
+  });
+  context.graph.repository.upsertTeammateRelationship({
+    playerAId: '9300000',
+    playerBId: '9300001',
+    supportingGameId: '2025000202',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: '55',
+    sourceAttributes: {}
+  });
+  context.graph.repository.upsertTeammateRelationship({
+    playerAId: '8478402',
+    playerBId: '9100002',
+    supportingGameId: '2025000203',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '   ',
+    supportingTeamId: '77',
+    sourceAttributes: {}
+  });
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-list-teams-optimized-fallback',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-list-teams-optimized-fallback',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'List Teams',
+          effectSummary: 'List teams activated.',
+          powerupId: 'list_teams',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const result = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-list-teams-optimized-fallback',
+    participantId: 'participant-1'
+  });
+
+  assert.equal(result.httpStatus, 200);
+  assert.deepEqual(
+    result.body.listTeamsResult.teams.map((entry) => [entry.seasonLabel, entry.teamId]),
+    [['2025-2026', '22']]
+  );
+});
+
+test('app-level list teams resolver ignores invalid optimized pairs and returns null without a current player id', () => {
+  const { context } = createTestApp();
+  context.graph.repository.listTeamSeasonPairsForPlayer = () => [
+    {
+      seasonLabel: '2025-2026',
+      teamId: '22'
+    },
+    {
+      seasonLabel: '   ',
+      teamId: '44'
+    },
+    {
+      seasonLabel: '2024-2025',
+      teamId: '   '
+    }
+  ];
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-list-teams-optimized-invalid',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-list-teams-optimized-invalid',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'List Teams',
+          effectSummary: 'List teams activated.',
+          powerupId: 'list_teams',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const optimizedResult = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-list-teams-optimized-invalid',
+    participantId: 'participant-1'
+  });
+  assert.deepEqual(
+    optimizedResult.body.listTeamsResult.teams.map((entry) => [entry.seasonLabel, entry.teamId]),
+    [['2025-2026', '22']]
+  );
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-2',
+    currentPlayerId: '   ',
+    matchId: 'match-list-teams-no-current-player',
+    participants: [
+      {
+        participantId: 'participant-2',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-2'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-2',
+    matchId: 'match-list-teams-no-current-player',
+    participants: ['participant-2'],
+    powerupsByParticipant: {
+      'participant-2': [
+        {
+          displayName: 'List Teams',
+          effectSummary: 'List teams activated.',
+          powerupId: 'list_teams',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const noCurrentPlayerResult = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-list-teams-no-current-player',
+    participantId: 'participant-2'
+  });
+  assert.equal(noCurrentPlayerResult.body.listTeamsResult, null);
+});
+
+test('match powerup activation clones list-teams resolver output into runtime state and response payloads', () => {
+  const { context } = createTestApp();
+  context.graph.repository.listTeamSeasonPairsForPlayer = () => [
+    {
+      seasonLabel: '2025-2026',
+      teamId: '22'
+    }
+  ];
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-activate-list-teams',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-activate-list-teams',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          defaultTimingWindowApplies: true,
+          displayName: 'List Teams',
+          effectSummary: 'List teams activated.',
+          powerupId: 'list_teams',
+          remainingUses: 1,
+          requiresGraphValidation: false,
+          requiresTarget: false,
+          timingWindowType: 'default_active_turn'
+        }
+      ]
+    }
+  });
+
+  const result = context.matchPowerup.services.matchPowerupActivationService.activatePowerup({
+    activationRequestId: 'activation-list-teams',
+    matchId: 'match-activate-list-teams',
+    participantId: 'participant-1',
+    powerupId: 'list_teams'
+  });
+
+  assert.equal(result.httpStatus, 200);
+  assert.equal(result.body.outcome, 'consumed');
+  assert.equal(result.body.listTeamsResult.currentPlayerDisplayName, 'Connor McDavid');
+
+  result.body.listTeamsResult.currentPlayerDisplayName = 'Mutated Name';
+  result.body.listTeamsResult.teams[0].teamId = 'mutated-team';
+
+  const snapshot = context.matchPowerup.services.matchPowerupActivationService.getDebugSnapshot({
+    matchId: 'match-activate-list-teams'
+  });
+  assert.equal(snapshot.state.lastPowerupActivation.listTeamsResult.currentPlayerDisplayName, 'Connor McDavid');
+  assert.equal(snapshot.state.lastPowerupActivation.listTeamsResult.teams[0].teamId, '22');
+
+  const replayed = context.matchPowerup.services.matchPowerupActivationService.activatePowerup({
+    activationRequestId: 'activation-list-teams',
+    matchId: 'match-activate-list-teams',
+    participantId: 'participant-1',
+    powerupId: 'list_teams'
+  });
+  assert.equal(replayed.body.listTeamsResult.currentPlayerDisplayName, 'Connor McDavid');
+  assert.equal(replayed.body.listTeamsResult.teams[0].teamId, '22');
+});
+
+test('powerup feedback reconnect summary defaults missing snapshots and non-integer versions', () => {
+  const feedbackService = createPowerupFeedbackService({
+    clock: {
+      now() {
+        return new Date('2026-04-01T12:00:00.000Z');
+      }
+    },
+    matchPowerupFeedbackGateway: createMatchPowerupFeedbackGateway(),
+    powerupFallbackRecoveryService: createPowerupFallbackRecoveryService({
+      clock: {
+        now() {
+          return new Date('2026-04-01T12:00:00.000Z');
+        }
+      }
+    }),
+    powerupFeedbackAudienceService: createPowerupFeedbackAudienceService(),
+    powerupHistoryService: createPowerupHistoryService({
+      clock: {
+        now() {
+          return new Date('2026-04-01T12:00:00.000Z');
+        }
+      }
+    }),
+    powerupReconnectSyncService: createPowerupReconnectSyncService({
+      clock: {
+        now() {
+          return new Date('2026-04-01T12:00:00.000Z');
+        }
+      },
+      matchPowerupFeedbackGateway: createMatchPowerupFeedbackGateway()
+    })
+  });
+
+  const summary = feedbackService.getReconnectSummary({
+    matchId: 'match-feedback-defaults',
+    participantId: 'participant-1',
+    stateVersion: Number.NaN
+  });
+
+  assert.deepEqual(summary.stateSnapshot, {});
+  assert.equal(summary.participantId, 'participant-1');
 });

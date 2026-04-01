@@ -910,6 +910,100 @@ test('match turn websocket server keeps subscriptions when snapshot retrieval fa
   assert.equal(unsubscribeCalls, 1);
 });
 
+test('match turn websocket server ignores malformed or non-deliverable powerup events', async () => {
+  let turnListener = null;
+  let powerupListener = null;
+  const socket = createFakeSocket();
+  const server = createMatchTurnWebSocketServer({
+    app: {
+      locals: {
+        matchPowerupContext: {
+          realtime: {
+            matchPowerupGateway: {
+              subscribeMatchUpdates(_matchId, listener) {
+                powerupListener = listener;
+                return () => {};
+              }
+            }
+          }
+        },
+        validationContext: {
+          realtime: {
+            turnChannel: {
+              subscribe(_matchId, listener) {
+                turnListener = listener;
+                return () => {};
+              }
+            }
+          },
+          services: {
+            matchSubmissionAuthGuard: {
+              requireActiveParticipant() {
+                return (requestLike, _response, next) => {
+                  requestLike.matchActor = {
+                    accountId: 'account-1'
+                  };
+                  requestLike.matchParticipant = {
+                    participantId: 'participant-1'
+                  };
+                  next();
+                };
+              }
+            },
+            matchTurnStateService: {
+              getTurnState() {
+                return {
+                  matchId: 'match-1',
+                  remainingMs: 25_000,
+                  serverTimestamp: '2026-03-25T18:00:00.000Z',
+                  turnId: 'turn-1'
+                };
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  assert.equal(
+    await server.handleUpgrade(
+      {
+        headers: {
+          host: 'localhost',
+          'sec-websocket-key': 'malformed-events-key',
+          upgrade: 'websocket'
+        },
+        url: '/ws/matches/match-1/turn-state?sessionId=session-1&participantId=participant-1'
+      },
+      socket
+    ),
+    true
+  );
+
+  const writeCountBefore = socket.writes.length;
+  turnListener({
+    eventType: 'match.turn.state',
+    payload: {
+      turnId: 'turn-2'
+    }
+  });
+  const writeCountAfterTurnEvent = socket.writes.length;
+  powerupListener(null);
+  powerupListener({
+    eventType: 'powerup_activation_rejected',
+    payload: null
+  });
+  powerupListener({
+    eventType: 'unknown_event_type',
+    payload: {
+      participantId: 'participant-1'
+    }
+  });
+  assert.equal(writeCountAfterTurnEvent, writeCountBefore + 1);
+  assert.equal(socket.writes.length, writeCountAfterTurnEvent);
+});
+
 test('ranked matchmaking websocket server handles invalid upgrades, unauthorized requests, and event replay', async () => {
   const wrongPathSocket = createFakeSocket();
   const wrongPathServer = createRankedMatchmakingWebSocketServer({

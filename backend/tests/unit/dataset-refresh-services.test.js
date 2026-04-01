@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createCandidateDatasetService } from '../../src/services/datasetRefresh/candidateDatasetService.js';
 import { createDatasetRefreshMetricsService } from '../../src/services/datasetRefresh/datasetRefreshMetricsService.js';
 import { createDatasetVersionRepository } from '../../src/services/datasetRefresh/datasetVersionRepository.js';
+import { createRefreshRunAuditService } from '../../src/services/datasetRefresh/refreshRunAuditService.js';
 import { createRefreshRetryPolicy } from '../../src/services/datasetRefresh/refreshRetryPolicy.js';
 import { createRefreshRunRepository } from '../../src/services/datasetRefresh/refreshRunRepository.js';
 import { createSourceFailureClassifier } from '../../src/services/datasetRefresh/sourceFailureClassifier.js';
@@ -1545,5 +1546,136 @@ test('player relationship repository replacement handles removed relationship id
   assert.equal(
     replaced[0].relationshipId,
     '8477934::8478402::22::2025-2026::2025021042::regular_season'
+  );
+});
+
+test('dataset metadata and audit helpers fall back to legacy repository methods when metadata helpers are absent', () => {
+  const clock = createFakeClock('2026-03-15T13:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+
+  assert.equal(
+    datasetVersionRepository.getCurrentDatasetMetadata().datasetVersionId,
+    'dataset-bootstrap'
+  );
+  assert.throws(
+    () => datasetVersionRepository.getDatasetMetadataById('missing-dataset'),
+    /No published validation dataset exists/u
+  );
+
+  datasetVersionRepository.createCandidateVersion({
+    appliedAt: '2026-03-15T13:00:00.000Z',
+    candidateVersionId: 'candidate-metadata',
+    changeRecordCount: 1,
+    integrityStatus: 'passed',
+    refreshRunId: 'refresh-metadata',
+    relationshipSnapshot: [createSourceRecord()],
+    sourceWindowEndAt: '2026-03-15T13:00:00.000Z',
+    sourceWindowStartAt: '2026-03-14T00:00:00.000Z',
+    validationStatus: 'validated'
+  });
+  datasetVersionRepository.publishCandidate({
+    candidateVersionId: 'candidate-metadata',
+    datasetVersionId: 'dataset-metadata',
+    publishedAt: '2026-03-15T13:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-metadata',
+    sourceCutoffAt: '2026-03-15T13:00:00.000Z'
+  });
+
+  assert.equal(
+    datasetVersionRepository.getCurrentDatasetMetadata().datasetVersionId,
+    'dataset-metadata'
+  );
+  assert.equal(
+    datasetVersionRepository.getDatasetMetadataById('dataset-metadata').datasetVersionId,
+    'dataset-metadata'
+  );
+
+  const fallbackBindingService = createDatasetBindingService({
+    clock,
+    datasetVersionRepository: {
+      getCurrentDatasetOrThrow() {
+        return {
+          datasetVersionId: 'dataset-fallback-current',
+          publishedAt: '2026-03-15T13:00:00.000Z'
+        };
+      },
+      getDatasetById(datasetVersionId) {
+        return {
+          datasetVersionId,
+          publishedAt: '2026-03-15T13:00:00.000Z'
+        };
+      }
+    },
+    matchValidationBindingRepository: {
+      createBinding(input) {
+        return input;
+      },
+      findActiveBinding() {
+        return {
+          datasetVersionId: 'dataset-bound',
+          matchId: 'match-bound'
+        };
+      }
+    }
+  });
+
+  assert.equal(
+    fallbackBindingService.getDatasetForRequest({
+      matchId: 'match-bound',
+      requestContext: 'new_match'
+    }).datasetVersionId,
+    'dataset-bound'
+  );
+
+  const auditService = createRefreshRunAuditService({
+    clock,
+    datasetVersionRepository: {
+      getCurrentDatasetOrThrow() {
+        return {
+          datasetVersionId: 'dataset-audit-fallback'
+        };
+      },
+      markCurrentDatasetAsLastKnownGood() {
+        return {
+          datasetVersionId: 'dataset-audit-fallback'
+        };
+      }
+    },
+    refreshRunRepository: {
+      createRun(input) {
+        return input;
+      },
+      findInProgressRun() {
+        return null;
+      },
+      getRun() {
+        return null;
+      },
+      hasOpenAlertForRunId() {
+        return false;
+      },
+      updateRun(refreshRunId, update) {
+        return {
+          refreshRunId,
+          ...update
+        };
+      }
+    }
+  });
+
+  assert.equal(
+    auditService.completeNoChangeRun('refresh-audit-fallback').activeDatasetVersionAfterRun,
+    'dataset-audit-fallback'
+  );
+  assert.equal(
+    auditService.createRun({
+      scheduledStartAt: '2026-03-15T13:00:00.000Z',
+      sourceCutoffAt: '2026-03-15T13:00:00.000Z',
+      triggerType: 'scheduled_daily'
+    }).activeDatasetVersionAfterRun,
+    'dataset-audit-fallback'
   );
 });

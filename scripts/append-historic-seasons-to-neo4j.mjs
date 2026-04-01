@@ -136,7 +136,7 @@ function buildSqliteIterator(db, startYear, endYear) {
 async function getExistingRelationshipCount(session, startYear, endYear) {
   const result = await session.run(
     `MATCH ()-[relationship:TEAMMATE]->()
-     WHERE relationship.supportingSeasonLabel =~ '^\\\d{4}.*'
+     WHERE relationship.supportingSeasonLabel =~ '^\\\\d{4}.*'
        AND toInteger(substring(relationship.supportingSeasonLabel, 0, 4)) >= $startYear
        AND toInteger(substring(relationship.supportingSeasonLabel, 0, 4)) <= $endYear
      RETURN count(relationship) AS relationshipCount`,

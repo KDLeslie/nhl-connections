@@ -348,10 +348,8 @@ export function createPowerupFeedbackService({
 
       const entries = [...runtime.historyEntriesByOutcomeId.values()];
       entries.sort((left, right) => {
-        const leftOutcome = runtime.outcomesById.get(left.feedbackOutcomeId);
-        const rightOutcome = runtime.outcomesById.get(right.feedbackOutcomeId);
-        const leftVersion = leftOutcome?.authoritativeStateVersion ?? 0;
-        const rightVersion = rightOutcome?.authoritativeStateVersion ?? 0;
+        const leftVersion = runtime.outcomesById.get(left.feedbackOutcomeId).authoritativeStateVersion;
+        const rightVersion = runtime.outcomesById.get(right.feedbackOutcomeId).authoritativeStateVersion;
 
         if (leftVersion === rightVersion) {
           return left.recordedAt.localeCompare(right.recordedAt);

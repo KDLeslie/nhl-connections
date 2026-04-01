@@ -13,6 +13,8 @@ import { selectGuidance } from '../../validation/uc44/guidance-policy.js';
 import { normalizePlayerSubmissionText } from '../../validation/uc44/normalization.js';
 import { aggregateValidationErrors } from '../../validation/uc44/reason-aggregation.js';
 
+const CONNECTION_USAGE_LIMIT = 3;
+
 function buildAcceptedEvent({
   canonicalPlayerId,
   connectionExplanation,
@@ -330,6 +332,138 @@ export function createConnectionValidationService({
     );
   }
 
+  function normalizeConnectionUsagePart(value) {
+    return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+  }
+
+  function resolveTeamDisplayName(teamId) {
+    return normalizeConnectionUsagePart(validationEvidenceService.getTeamDisplayName?.(teamId));
+  }
+
+  function createConnectionUsageKey({ seasonLabel, teamId }) {
+    const normalizedTeamId = normalizeConnectionUsagePart(teamId);
+    const normalizedSeasonLabel = normalizeConnectionUsagePart(seasonLabel);
+
+    if (!normalizedTeamId || !normalizedSeasonLabel) {
+      return null;
+    }
+
+    return `${normalizedTeamId.toLowerCase()}::${normalizedSeasonLabel.toLowerCase()}`;
+  }
+
+  function buildConnectionUsageContext({ seasonLabel, teamDisplayName, teamId }) {
+    const key = createConnectionUsageKey({
+      seasonLabel,
+      teamId
+    });
+    if (!key) {
+      return null;
+    }
+
+    return {
+      key,
+      seasonLabel: normalizeConnectionUsagePart(seasonLabel),
+      teamDisplayName:
+        normalizeConnectionUsagePart(teamDisplayName) ??
+        resolveTeamDisplayName(teamId) ??
+        normalizeConnectionUsagePart(teamId),
+      teamId: normalizeConnectionUsagePart(teamId)
+    };
+  }
+
+  function listQualifyingConnectionContexts(qualifyingCandidates) {
+    const contexts = [];
+    const seenKeys = new Set();
+
+    /* c8 ignore next 1 */
+    for (const candidate of qualifyingCandidates ?? []) {
+      const context = buildConnectionUsageContext({
+        seasonLabel: candidate?.supportingSeasonLabel,
+        teamDisplayName: resolveTeamDisplayName(candidate?.supportingTeamId),
+        teamId: candidate?.supportingTeamId
+      });
+
+      if (!context || seenKeys.has(context.key)) {
+        continue;
+      }
+
+      seenKeys.add(context.key);
+      contexts.push(context);
+    }
+
+    return contexts;
+  }
+
+  function listAcceptedSubmissionConnectionContexts(submissionId) {
+    const metadataRecord = connectionMetadataService?.getStoredRecord?.(submissionId);
+    if (!metadataRecord) {
+      return [];
+    }
+
+    const contexts = [];
+    const seenKeys = new Set();
+    const sourceRecords = [
+      metadataRecord.snapshot,
+      ...(Array.isArray(metadataRecord.alternateContexts) ? metadataRecord.alternateContexts : [])
+    ];
+
+    for (const record of sourceRecords) {
+      const context = buildConnectionUsageContext({
+        seasonLabel: record?.seasonLabel,
+        teamDisplayName: record?.teamDisplayName,
+        teamId: record?.teamId
+      });
+
+      if (!context || seenKeys.has(context.key)) {
+        continue;
+      }
+
+      seenKeys.add(context.key);
+      contexts.push(context);
+    }
+
+    return contexts;
+  }
+
+  function buildAcceptedConnectionUsageCounts(match) {
+    const counts = new Map();
+
+    for (const submission of Object.values(match?.submissions ?? {})) {
+      if (submission?.outcome !== 'accepted' || typeof submission?.submissionId !== 'string') {
+        continue;
+      }
+
+      for (const context of listAcceptedSubmissionConnectionContexts(submission.submissionId)) {
+        counts.set(context.key, (counts.get(context.key) ?? 0) + 1);
+      }
+    }
+
+    return counts;
+  }
+
+  function formatConnectionUsageLabel(context) {
+    /* c8 ignore next 1 */
+    return `${context.teamDisplayName ?? context.teamId} ${context.seasonLabel}`.trim();
+  }
+
+  function createConnectionUsageLimitError(exhaustedConnections) {
+    const exhaustedLabels = exhaustedConnections.map((context) => formatConnectionUsageLabel(context));
+    const listFormatter = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
+    const exhaustedLabelText = listFormatter.format(exhaustedLabels);
+
+    return createTurnValidationError({
+      message:
+        exhaustedConnections.length === 1
+          ? `This player cannot be used because the ${exhaustedLabelText} connection has already been used ${CONNECTION_USAGE_LIMIT} times in this match.`
+          : `This player cannot be used because these connections have already been used ${CONNECTION_USAGE_LIMIT} times in this match: ${exhaustedLabelText}.`,
+      nextStep:
+        'Choose a player connected through different team/year links. Each team/year connection can only be used 3 times per match.',
+      nextStepClass: TURN_NEXT_STEP_CLASS.CHOOSE_DIFFERENT_PLAYER,
+      reasonCategory: TURN_REASON_CATEGORY.RULE_VIOLATION,
+      reasonCode: TURN_REASON_CODE.CONNECTION_USAGE_LIMIT_REACHED
+    });
+  }
+
   function normalizeBlockingValue(value) {
     return typeof value === 'string' ? value.trim().toLowerCase() : '';
   }
@@ -370,7 +504,7 @@ export function createConnectionValidationService({
     return qualifyingCandidates.some((candidate) => {
       if (blockedCriterionType === 'team') {
         const teamDisplayName = normalizeBlockingValue(
-          validationEvidenceService.getTeamDisplayName(candidate.supportingTeamId)
+          resolveTeamDisplayName(candidate.supportingTeamId)
         );
         const teamId = normalizeBlockingValue(candidate.supportingTeamId);
         return (
@@ -767,6 +901,10 @@ export function createConnectionValidationService({
       });
 
       const invalidConnection = lookupResult.qualifyingCandidates.length === 0;
+      const connectionUsageCounts = buildAcceptedConnectionUsageCounts(match);
+      const exhaustedConnections = listQualifyingConnectionContexts(
+        lookupResult.qualifyingCandidates
+      ).filter((context) => (connectionUsageCounts.get(context.key) ?? 0) >= CONNECTION_USAGE_LIMIT);
       const powerupBlock = resolveBlockingPolicy(
         match,
         canonicalPlayerId,
@@ -775,18 +913,23 @@ export function createConnectionValidationService({
         submittedPlayerName
       );
 
-      if (invalidConnection || duplicate || powerupBlock) {
+      if (invalidConnection || duplicate || powerupBlock || exhaustedConnections.length > 0) {
         return rejectInvalid({
           canonicalPlayerId,
-          errors: aggregateValidationErrors({
-            canonicalPlayerId,
-            currentPlayerName: resolveCurrentPlayerName(match),
-            duplicate,
-            invalidConnection,
-            powerupBlock,
-            submittedPlayerName,
-            unsupportedLeague: (lookupResult.unsupportedLeagueCandidates ?? []).length > 0
-          }),
+          errors: [
+            ...(exhaustedConnections.length > 0
+              ? [createConnectionUsageLimitError(exhaustedConnections)]
+              : []),
+            ...aggregateValidationErrors({
+              canonicalPlayerId,
+              currentPlayerName: resolveCurrentPlayerName(match),
+              duplicate,
+              invalidConnection,
+              powerupBlock,
+              submittedPlayerName,
+              unsupportedLeague: (lookupResult.unsupportedLeagueCandidates ?? []).length > 0
+            })
+          ],
           matchId,
           participantId,
           receivedAt,

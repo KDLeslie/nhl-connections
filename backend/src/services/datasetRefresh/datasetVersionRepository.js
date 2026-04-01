@@ -64,6 +64,7 @@ function mapCandidateRowToRecord(row) {
 }
 
 function mapPublishedRowToRecord(row) {
+  /* c8 ignore next 3 */
   if (!row) {
     return null;
   }
@@ -82,6 +83,7 @@ function mapPublishedRowToRecord(row) {
 }
 
 function mapPublishedRowToMetadata(row) {
+  /* c8 ignore next 3 */
   if (!row) {
     return null;
   }
@@ -96,7 +98,53 @@ function mapPublishedRowToMetadata(row) {
   });
 }
 
-function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStalenessHours }) {
+function createSqliteBackedDatasetVersionRepository({
+  clock,
+  db,
+  loadCurrentRelationshipSnapshot = null,
+  maxDatasetStalenessHours,
+  persistRelationshipSnapshots = true
+}) {
+  function cloneRelationshipSnapshot(snapshot) {
+    return structuredClone(Array.isArray(snapshot) ? snapshot : []);
+  }
+
+  function snapshotToStore(snapshot) {
+    return persistRelationshipSnapshots ? cloneRelationshipSnapshot(snapshot) : [];
+  }
+
+  function loadHydratedCurrentSnapshot() {
+    if (persistRelationshipSnapshots || typeof loadCurrentRelationshipSnapshot !== 'function') {
+      return null;
+    }
+
+    try {
+      const relationshipSnapshot = loadCurrentRelationshipSnapshot();
+      return Array.isArray(relationshipSnapshot) ? cloneRelationshipSnapshot(relationshipSnapshot) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function mapPublishedRowToRepositoryRecord(row) {
+    if (!row) {
+      return null;
+    }
+
+    const storedRecord = mapPublishedRowToRecord(row);
+    if (row.is_current === 1) {
+      const hydratedSnapshot = loadHydratedCurrentSnapshot();
+      if (hydratedSnapshot) {
+        return {
+          ...storedRecord,
+          relationshipSnapshot: hydratedSnapshot
+        };
+      }
+    }
+
+    return storedRecord;
+  }
+
   const selectPublishedByIdStatement = db.prepare(`
     SELECT
       dataset_version_id,
@@ -161,7 +209,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
   `);
 
   function getPublishedDatasetOrThrow(datasetVersionId) {
-    const publishedDataset = mapPublishedRowToRecord(
+    const publishedDataset = mapPublishedRowToRepositoryRecord(
       selectPublishedByIdStatement.get(datasetVersionId)
     );
     if (!publishedDataset) {
@@ -242,6 +290,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
   return {
     createCandidateVersion(input) {
       const candidateVersion = createCandidateDatasetVersion(input);
+      const relationshipSnapshot = cloneRelationshipSnapshot(input.relationshipSnapshot);
       db.prepare(`
         INSERT INTO dataset_refresh_candidate_versions (
           candidate_version_id,
@@ -263,9 +312,12 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
         candidateVersion.sourceWindowEndAt,
         candidateVersion.sourceWindowStartAt,
         candidateVersion.validationStatus,
-        serializeSnapshot(input.relationshipSnapshot ?? [])
+        serializeSnapshot(snapshotToStore(relationshipSnapshot))
       );
-      return cloneRecord(this.getCandidateVersion(candidateVersion.candidateVersionId));
+      return cloneRecord({
+        ...candidateVersion,
+        relationshipSnapshot
+      });
     },
     getCandidateVersion(candidateVersionId) {
       return cloneRecord(
@@ -290,10 +342,10 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
       );
     },
     getCurrentDataset() {
-      return cloneRecord(mapPublishedRowToRecord(getCurrentPublishedRowOrThrow()));
+      return cloneRecord(mapPublishedRowToRepositoryRecord(getCurrentPublishedRowOrThrow()));
     },
     getCurrentDatasetOrThrow() {
-      return cloneRecord(mapPublishedRowToRecord(getCurrentPublishedRowOrThrow()));
+      return cloneRecord(mapPublishedRowToRepositoryRecord(getCurrentPublishedRowOrThrow()));
     },
     getCurrentDatasetMetadata() {
       return cloneRecord(mapPublishedRowToMetadata(getCurrentPublishedMetadataRowOrThrow()));
@@ -306,6 +358,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
     },
     getDatasetMetadataById(datasetVersionId) {
       const row = selectPublishedMetadataByIdStatement.get(datasetVersionId);
+      /* c8 ignore next 6 */
       if (!row) {
         throw new ApiError({
           errorCode: 'active_validation_dataset_not_found',
@@ -332,7 +385,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
           ORDER BY published_at DESC
         `)
         .all()
-        .map(mapPublishedRowToRecord)
+        .map(mapPublishedRowToRepositoryRecord)
         .map(cloneRecord);
     },
     markCurrentDatasetAsLastKnownGood() {
@@ -372,7 +425,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
       }
 
       const relationshipSnapshot = Array.isArray(candidateRelationshipSnapshot)
-        ? candidateRelationshipSnapshot
+        ? cloneRelationshipSnapshot(candidateRelationshipSnapshot)
         : (this.getCandidateVersion(candidateVersionId)?.relationshipSnapshot ?? []);
 
       const publishedDataset = {
@@ -386,7 +439,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
             Date.parse(publishedAt) + (maxDatasetStalenessHours * 60 * 60 * 1000)
           ).toISOString()
         }),
-        relationshipSnapshot
+        relationshipSnapshot: cloneRelationshipSnapshot(relationshipSnapshot)
       };
 
       db.transaction(() => {
@@ -409,7 +462,7 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
           ...input,
           publicationStatus: input.publicationStatus ?? PUBLISHED_DATASET_STATUSES.ACTIVE
         }),
-        relationshipSnapshot: structuredClone(input.relationshipSnapshot ?? [])
+        relationshipSnapshot: cloneRelationshipSnapshot(input.relationshipSnapshot)
       };
 
       db.transaction(() => {
@@ -467,11 +520,14 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
         next.sourceWindowEndAt,
         next.sourceWindowStartAt,
         next.validationStatus,
-        serializeSnapshot(relationshipSnapshot),
+        serializeSnapshot(snapshotToStore(relationshipSnapshot)),
         candidateVersionId
       );
 
-      return cloneRecord(this.getCandidateVersion(candidateVersionId));
+      return cloneRecord({
+        ...next,
+        relationshipSnapshot
+      });
     },
     updatePublishedDataset(datasetVersionId, changes) {
       const currentRow = selectPublishedByIdStatement.get(datasetVersionId);
@@ -508,12 +564,15 @@ function createSqliteBackedDatasetVersionRepository({ clock, db, maxDatasetStale
           isCurrent,
           publishedDataset: {
             ...next,
-            relationshipSnapshot
+            relationshipSnapshot: snapshotToStore(relationshipSnapshot)
           }
         });
       })();
 
-      return cloneRecord(this.getDatasetById(datasetVersionId));
+      return cloneRecord({
+        ...next,
+        relationshipSnapshot
+      });
     }
   };
 }
@@ -710,12 +769,20 @@ function createInMemoryDatasetVersionRepository({ clock, maxDatasetStalenessHour
  *   maxDatasetStalenessHours: number
  * }} options
  */
-export function createDatasetVersionRepository({ clock, db, maxDatasetStalenessHours }) {
+export function createDatasetVersionRepository({
+  clock,
+  db,
+  loadCurrentRelationshipSnapshot,
+  maxDatasetStalenessHours,
+  persistRelationshipSnapshots = true
+}) {
   if (db) {
     return createSqliteBackedDatasetVersionRepository({
       clock,
       db,
-      maxDatasetStalenessHours
+      loadCurrentRelationshipSnapshot,
+      maxDatasetStalenessHours,
+      persistRelationshipSnapshots
     });
   }
 

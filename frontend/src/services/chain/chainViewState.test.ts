@@ -21,6 +21,7 @@ describe('chainViewState', () => {
                   'Connection accepted: both players were teammates on Edmonton Oilers during the 2025-2026 regular season.',
                 gameType: 'regular_season',
                 isPrimary: true,
+                numStrikes: 8,
                 seasonLabel: ' 2025-2026 ',
                 teamDisplayName: ' Edmonton Oilers ',
                 teamId: ' 22 '
@@ -142,6 +143,7 @@ describe('chainViewState', () => {
     expect(snapshot.entries[2].validationDetail).toBeNull();
     expect(snapshot.entries[1].explanationDetail?.supportingRecords).toHaveLength(1);
     expect(snapshot.entries[1].explanationDetail?.supportingRecords[0].teamDisplayName).toBe('Edmonton Oilers');
+    expect(snapshot.entries[1].explanationDetail?.supportingRecords[0].numStrikes).toBe(3);
     expect(snapshot.entries[1].explanationDetail?.transparencyWarning).toBe('explanation warning');
     expect(snapshot.entries[2].explanationDetail).toBeNull();
     expect(snapshot.entries.find((entry) => entry.entryId === 'chain-entry-unknown')?.explanationDetail).toBeNull();

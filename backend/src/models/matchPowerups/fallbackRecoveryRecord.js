@@ -28,15 +28,15 @@ export function createFallbackRecoveryRecord(input) {
   }
 
   if (input.refreshStatus === 'reconciled') {
+    if (input.stalePresentationCleared !== true) {
+      throw new TypeError('stalePresentationCleared must be true when refreshStatus is reconciled.');
+    }
+
     if (
       !Number.isInteger(input.reconciledStateVersion) ||
       Number(input.reconciledStateVersion) < 0
     ) {
       throw new TypeError('reconciledStateVersion must be set when refreshStatus is reconciled.');
-    }
-
-    if (input.stalePresentationCleared !== true) {
-      throw new TypeError('stalePresentationCleared must be true when refreshStatus is reconciled.');
     }
   }
 

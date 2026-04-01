@@ -29,6 +29,7 @@ function createFieldError(field, reason, message) {
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
  *   lobbyIdService: ReturnType<import('./lobbyIdService.js').createLobbyIdService>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   playerAccountModel?: { findById: (accountId: string) => { username?: string | null } | null },
  *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null
  * }} options
  */
@@ -39,6 +40,11 @@ export function createLobbyCreateService({
   lobbyEventsPublisher,
   lobbyIdService,
   lobbyRepository,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  },
   prematchPowerupLoadoutService = null
 }) {
   function buildFingerprint(settings) {
@@ -148,12 +154,18 @@ export function createLobbyCreateService({
         throw errorCatalog.create(LOBBY_ERROR_CODES.LOBBY_ID_COLLISION);
       }
 
+      const hostAccount = playerAccountModel.findById(authenticatedSession.accountId);
+      const hostPlayerLabel =
+        typeof hostAccount?.username === 'string' && hostAccount.username.trim().length > 0
+          ? hostAccount.username.trim()
+          : authenticatedSession.accountId;
+
       const hostParticipant = createLobbyParticipant({
         accountId: authenticatedSession.accountId,
         canInvite: true,
         joinedAt: now.toISOString(),
         participantId: `participant-${lobbyId}-host`,
-        playerLabel: authenticatedSession.accountId,
+        playerLabel: hostPlayerLabel,
         playerId: `account:${authenticatedSession.accountId}`,
         role: LOBBY_PARTICIPANT_ROLES.HOST
       });

@@ -69,6 +69,32 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
     }
   }
 
+  if (typeof playerRelationshipRepository?.listRelationships === 'function') {
+    const candidatePlayerIds = playerRelationshipRepository
+      .listRelationships()
+      .flatMap((relationship) => [relationship?.playerAId, relationship?.playerBId])
+      .filter((playerId) => typeof playerId === 'string' && playerId.trim().length > 0)
+      .map((playerId) => playerId.trim());
+
+    if (candidatePlayerIds.length === 1) {
+      return candidatePlayerIds[0];
+    }
+
+    if (candidatePlayerIds.length > 1) {
+      const nextRandomIndex =
+        typeof randomIntImplementation === 'function'
+          ? randomIntImplementation(candidatePlayerIds.length)
+          : null;
+      const normalizedIndex =
+        Number.isInteger(nextRandomIndex) &&
+        nextRandomIndex >= 0 &&
+        nextRandomIndex < candidatePlayerIds.length
+          ? nextRandomIndex
+          : 0;
+      return candidatePlayerIds[normalizedIndex];
+    }
+  }
+
   return DEFAULT_STARTING_PLAYER_ID;
 }
 
@@ -80,6 +106,7 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
  *   lobbyConnectionService: ReturnType<import('./lobbyConnectionService.js').createLobbyConnectionService>,
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   matchPowerupActivationService?: ReturnType<import('./matchPowerups/matchPowerupActivationService.js').createMatchPowerupActivationService> | null,
  *   matchRuntimeService: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null,
  *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
@@ -94,6 +121,7 @@ export function createPrivateLobbyStartService({
   lobbyConnectionService,
   lobbyEventsPublisher,
   lobbyRepository,
+  matchPowerupActivationService = null,
   matchRuntimeService,
   prematchPowerupLoadoutService = null,
   playerRelationshipRepository,
@@ -129,6 +157,9 @@ export function createPrivateLobbyStartService({
         matchId: lobby.lobbyId
       });
       timeoutResolutionService.clearForMatch({
+        matchId: lobby.lobbyId
+      });
+      matchPowerupActivationService?.clearMatch?.({
         matchId: lobby.lobbyId
       });
     }

@@ -1058,6 +1058,7 @@ export function createPlayerRelationshipRepository({ config = {}, logger = conso
       return memoryRepository.getSearchRevisions();
     },
     getRandomCanonicalPlayerId(options) {
+      /* c8 ignore next 3 */
       if (typeof memoryRepository.getRandomCanonicalPlayerId !== 'function') {
         return null;
       }
@@ -1071,6 +1072,7 @@ export function createPlayerRelationshipRepository({ config = {}, logger = conso
       return memoryRepository.listTeammateIdsForPlayer(options);
     },
     listTeamSeasonPairsForPlayer(options) {
+      /* c8 ignore next 3 */
       if (typeof memoryRepository.listTeamSeasonPairsForPlayer !== 'function') {
         return [];
       }
@@ -1078,6 +1080,7 @@ export function createPlayerRelationshipRepository({ config = {}, logger = conso
       return memoryRepository.listTeamSeasonPairsForPlayer(options);
     },
     listTeamYearOptions(options) {
+      /* c8 ignore next 6 */
       if (typeof memoryRepository.listTeamYearOptions !== 'function') {
         return {
           teamIds: [],

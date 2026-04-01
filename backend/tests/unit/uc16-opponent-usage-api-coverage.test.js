@@ -146,6 +146,16 @@ test('UC-16 access middleware enforces authentication and participant restrictio
     }
   });
   assert.equal(invalidGuestError.status, 401);
+
+  const guestWithoutSessionIdError = await runMiddleware(requireOpponentUsageAccess(), {
+    headers: {
+      'x-player-role': 'guest_user'
+    },
+    params: {
+      matchId: 'match-1'
+    }
+  });
+  assert.equal(guestWithoutSessionIdError.status, 401);
 });
 
 test('UC-16 access middleware supports registered, guest, and admin-review callers', async () => {

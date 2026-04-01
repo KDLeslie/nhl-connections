@@ -96,6 +96,34 @@ function toMatchParticipant(participant) {
   };
 }
 
+function readConfirmedSelectedPowerupIds({
+  lobbyId,
+  participant,
+  prematchPowerupLoadoutService
+}) {
+  if (typeof prematchPowerupLoadoutService?.getDebugSnapshot !== 'function') {
+    return [];
+  }
+
+  const participantId = toPrematchParticipantIdentity(participant);
+  if (!participantId) {
+    return [];
+  }
+
+  const snapshot = prematchPowerupLoadoutService.getDebugSnapshot({
+    matchId: lobbyId,
+    participantId
+  });
+  const selectedPowerupIds = snapshot?.currentConfirmedLoadout?.selectedPowerupIds;
+  if (!Array.isArray(selectedPowerupIds)) {
+    return [];
+  }
+
+  return selectedPowerupIds
+    .filter((value) => typeof value === 'string' && value.trim().length > 0)
+    .map((value) => value.trim());
+}
+
 function toPrematchParticipantIdentity(participant) {
   if (typeof participant.playerId !== 'string') {
     return null;
@@ -130,6 +158,32 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
     });
     if (typeof randomCanonicalPlayerId === 'string' && randomCanonicalPlayerId.trim().length > 0) {
       return randomCanonicalPlayerId.trim();
+    }
+  }
+
+  if (typeof playerRelationshipRepository?.listRelationships === 'function') {
+    const candidatePlayerIds = playerRelationshipRepository
+      .listRelationships()
+      .flatMap((relationship) => [relationship?.playerAId, relationship?.playerBId])
+      .filter((playerId) => typeof playerId === 'string' && playerId.trim().length > 0)
+      .map((playerId) => playerId.trim());
+
+    if (candidatePlayerIds.length === 1) {
+      return candidatePlayerIds[0];
+    }
+
+    if (candidatePlayerIds.length > 1) {
+      const nextRandomIndex =
+        typeof randomIntImplementation === 'function'
+          ? randomIntImplementation(candidatePlayerIds.length)
+          : null;
+      const normalizedIndex =
+        Number.isInteger(nextRandomIndex) &&
+        nextRandomIndex >= 0 &&
+        nextRandomIndex < candidatePlayerIds.length
+          ? nextRandomIndex
+          : 0;
+      return candidatePlayerIds[normalizedIndex];
     }
   }
 
@@ -414,7 +468,14 @@ export function createJoinAttemptService({
       return;
     }
 
-    const participants = listActiveParticipants(lobby).map(toMatchParticipant);
+    const participants = listActiveParticipants(lobby).map((participant) => ({
+      ...toMatchParticipant(participant),
+      selectedPowerupIds: readConfirmedSelectedPowerupIds({
+        lobbyId: lobby.lobbyId,
+        participant,
+        prematchPowerupLoadoutService
+      })
+    }));
     if (participants.length < 2) {
       return;
     }

@@ -104,12 +104,18 @@ test('rematch request resets matchStartedAt and transfers host when original hos
 test('rematch request keeps existing host when the owner is still active', () => {
   const lobbyRepository = createLobbyRepository();
   seedPrivateLobby(lobbyRepository);
+  const clearCalls = [];
   const service = createPrivateLobbyRematchService({
     errorCatalog: createLobbyErrorCatalog(),
     lobbyConnectionService: {
       assertLobbyIsRecoverable() {}
     },
     lobbyRepository,
+    matchPowerupActivationService: {
+      clearMatch({ matchId }) {
+        clearCalls.push(matchId);
+      }
+    },
     matchRuntimeService: {
       getMatch() {
         return {
@@ -131,6 +137,7 @@ test('rematch request keeps existing host when the owner is still active', () =>
   assert.equal(result.ownerTransferred, false);
   assert.equal(result.lobby.hostParticipantId, 'participant-host');
   assert.equal(result.lobby.matchStartedAt, null);
+  assert.deepEqual(clearCalls, ['LOBBY-REMATCH']);
 });
 
 test('rematch request rejects attempts before the active match is completed', () => {

@@ -848,6 +848,100 @@ test('repository and observability services keep current and query-ready graph s
   assert.deepEqual(observability.listAlerts(), []);
 });
 
+test('repository listTeamYearOptions and random-player selection cover single-player and extracted-year branches', () => {
+  const repository = createPlayerRelationshipRepository();
+  repository.upsertCanonicalPlayer(
+    createCanonicalPlayerRecord({
+      canonicalPlayerId: '8478402',
+      displayName: 'Connor McDavid',
+      lastGraphWriteAt: '2026-03-14T19:00:00.000Z',
+      lastSourceUpdateAt: '2026-03-14T19:00:00.000Z',
+      normalizedName: 'connor mcdavid'
+    })
+  );
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-team-years',
+      lastValidatedFromSourceAt: '2026-03-14T19:00:00.000Z',
+      playerAId: '8478402',
+      playerBId: '8477934',
+      sourceSnapshotId: 'snapshot-team-years',
+      supportingGameId: '2025021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    })
+  );
+
+  const options = repository.listTeamYearOptions();
+  assert.deepEqual(options.teamIds, ['22']);
+  assert.deepEqual(options.years, ['2025', '2026']);
+  assert.equal(repository.getRandomCanonicalPlayerId(), '8478402');
+});
+
+test('repository team-season and team-year queries skip inactive rows by default and include them when requested', () => {
+  const repository = createPlayerRelationshipRepository();
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-active-team-season',
+      lastValidatedFromSourceAt: '2026-03-14T19:00:00.000Z',
+      playerAId: '8478402',
+      playerBId: '8477934',
+      sourceSnapshotId: 'snapshot-active-team-season',
+      supportingGameId: '2025021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    })
+  );
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-inactive-team-season',
+      lastValidatedFromSourceAt: '2026-03-14T19:00:00.000Z',
+      playerAId: '8478402',
+      playerBId: '8477000',
+      relationshipStatus: TEAMMATE_RELATIONSHIP_STATUSES.INACTIVE,
+      sourceSnapshotId: 'snapshot-inactive-team-season',
+      supportingGameId: '2024021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2024-2025',
+      supportingTeamId: '11'
+    })
+  );
+
+  assert.deepEqual(repository.listTeamSeasonPairsForPlayer({ playerId: '8478402' }), [
+    {
+      seasonLabel: '2025-2026',
+      teamId: '22'
+    }
+  ]);
+  assert.deepEqual(
+    repository.listTeamSeasonPairsForPlayer({
+      includeInactive: true,
+      playerId: '8478402'
+    }),
+    [
+      {
+        seasonLabel: '2025-2026',
+        teamId: '22'
+      },
+      {
+        seasonLabel: '2024-2025',
+        teamId: '11'
+      }
+    ]
+  );
+
+  assert.deepEqual(repository.listTeamYearOptions(), {
+    teamIds: ['22'],
+    years: ['2025', '2026']
+  });
+  assert.deepEqual(repository.listTeamYearOptions({ includeInactive: true }), {
+    teamIds: ['22', '11'],
+    years: ['2025', '2026', '2024']
+  });
+});
+
 test('request validator and identity resolver enforce malformed-input and duplicate-identity rules', () => {
   const validator = createGraphMaintenanceRequestValidator();
   const identityResolutionService = createCanonicalPlayerIdentityResolutionService();

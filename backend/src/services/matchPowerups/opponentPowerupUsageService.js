@@ -316,11 +316,6 @@ export function createOpponentPowerupUsageService({
         stateVersion
       });
 
-      if (Number.isInteger(stateVersion) && stateVersion > runtime.lastStateVersion) {
-        runtime.lastStateVersion = stateVersion;
-        runtime.lastStateSnapshot = clone(stateSnapshot);
-      }
-
       const publishedAt = clock.now().toISOString();
       const summaries = opponentUsageReconnectService.createSummaries({
         deliveryRecords: runtime.deliveryRecords,

@@ -556,7 +556,15 @@ test('lobby create service replays matching fingerprints and maps lobby-id colli
         return generatedLobbyIdCount === 1 ? 'LOBBY-FP' : 'LOBBY-DEFAULT';
       }
     },
-    lobbyRepository: repository
+    lobbyRepository: repository,
+    playerAccountModel: {
+      findById(accountId) {
+        return {
+          accountId,
+          username: accountId === 'account-fingerprint' ? 'fingerprint_user' : 'default_user'
+        };
+      }
+    }
   });
   const authenticatedSession = {
     accountId: 'account-fingerprint'
@@ -585,6 +593,8 @@ test('lobby create service replays matching fingerprints and maps lobby-id colli
 
   assert.equal(createdLobby.lobbyId, 'LOBBY-FP');
   assert.equal(replayedLobby.lobbyId, 'LOBBY-FP');
+  assert.equal(createdLobby.participants[0].playerLabel, 'fingerprint_user');
+  assert.equal(defaultSettingsLobby.participants[0].playerLabel, 'default_user');
   assert.deepEqual(defaultSettingsLobby.settings, settings);
   assert.equal(repository.countLobbies(), 2);
   assert.equal(lobbyEventsPublisher.listPublishedEvents('LOBBY-FP').length, 1);

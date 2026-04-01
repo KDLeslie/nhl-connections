@@ -578,6 +578,11 @@ test('private lobby start service clears stale timers when an already-started lo
       publish() {}
     },
     lobbyRepository,
+    matchPowerupActivationService: {
+      clearMatch({ matchId }) {
+        clearCalls.push(`powerups:${matchId}`);
+      }
+    },
     matchRuntimeService: {
       createMatch(payload) {
         createMatchCalls += 1;
@@ -615,7 +620,11 @@ test('private lobby start service clears stale timers when an already-started lo
 
   assert.equal(returnedLobby.matchStartedAt, '2026-03-24T20:10:00.000Z');
   assert.equal(createMatchCalls, 1);
-  assert.deepEqual(clearCalls, ['timer:LOBBY-PRIVATE', 'timeout:LOBBY-PRIVATE']);
+  assert.deepEqual(clearCalls, [
+    'timer:LOBBY-PRIVATE',
+    'timeout:LOBBY-PRIVATE',
+    'powerups:LOBBY-PRIVATE'
+  ]);
 });
 
 test('private lobby start service finalizes prematch setup using account fallback identities and skips identity-less participants', () => {

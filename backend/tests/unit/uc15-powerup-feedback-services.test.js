@@ -621,3 +621,45 @@ test('UC-15 reconnect sync skips irrelevant records and still emits sorted summa
   assert.equal(eventLog.length, 1);
   assert.equal(eventLog[0].eventType, 'powerup_feedback_reconnect_summary');
 });
+
+test('UC-15 feedback runtime keeps default state version for invalid seeds and ignores older snapshots', () => {
+  const feedbackService = createPowerupFeedbackService({
+    clock: createFixedClock('2026-03-28T20:00:00.000Z'),
+    matchPowerupFeedbackGateway: createMatchPowerupFeedbackGateway(),
+    powerupFallbackRecoveryService: createPowerupFallbackRecoveryService({
+      clock: createFixedClock('2026-03-28T20:00:00.000Z')
+    }),
+    powerupFeedbackAudienceService: createPowerupFeedbackAudienceService(),
+    powerupHistoryService: createPowerupHistoryService({
+      clock: createFixedClock('2026-03-28T20:00:00.000Z')
+    }),
+    powerupReconnectSyncService: createPowerupReconnectSyncService({
+      clock: createFixedClock('2026-03-28T20:00:00.000Z'),
+      matchPowerupFeedbackGateway: createMatchPowerupFeedbackGateway()
+    })
+  });
+
+  feedbackService.seedMatch({
+    matchId: 'match-runtime-defaults',
+    participants: ['participant-1'],
+    state: {
+      board: 'seeded'
+    },
+    stateVersion: Number.NaN
+  });
+  feedbackService.seedMatch({
+    matchId: 'match-runtime-defaults',
+    participants: ['participant-2'],
+    state: {
+      board: 'older-should-not-replace'
+    },
+    stateVersion: -1
+  });
+
+  const snapshot = feedbackService.getDebugSnapshot({
+    matchId: 'match-runtime-defaults'
+  });
+  assert.equal(snapshot.lastStateVersion, 0);
+  assert.equal(snapshot.lastStateSnapshot.board, 'seeded');
+  assert.deepEqual(snapshot.participants.sort(), ['participant-1', 'participant-2']);
+});
