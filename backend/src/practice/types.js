@@ -6,6 +6,11 @@ export const PRACTICE_ATTEMPT_STATUS = Object.freeze({
   COMPLETED: 'completed'
 });
 
+export const PRACTICE_COMPLETION_OUTCOME = Object.freeze({
+  GAVE_UP: 'gave_up',
+  SOLVED: 'solved'
+});
+
 export const PRACTICE_NEXT_STEP = Object.freeze({
   RETRY_SUBMISSION: 'retry_submission',
   SUBMIT_NEW_PLAYER: 'submit_new_player',
@@ -68,6 +73,7 @@ export function toPracticePlayer(player) {
  * Convert one persisted completion snapshot into the response payload.
  * @param {null | {
  *   completedAt: string,
+ *   outcome?: string,
  *   shortestPathLength: number,
  *   stepCount: number
  * }} completionResult
@@ -79,6 +85,7 @@ export function toPracticeCompletionResult(completionResult) {
 
   return {
     completedAt: completionResult.completedAt,
+    outcome: completionResult.outcome ?? PRACTICE_COMPLETION_OUTCOME.SOLVED,
     shortestPathLength: completionResult.shortestPathLength,
     stepCount: completionResult.stepCount
   };

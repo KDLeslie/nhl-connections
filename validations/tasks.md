@@ -826,6 +826,14 @@ The documented parallel execution examples explicitly show which tasks can run c
 
 So, there are no invalid blocking dependencies in the UC-32 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+### UC-32 execution evidence
+
+- Added focused backend UC-32 contract tests for active-state access, accepted submissions, invalid recognized submissions, and unrecognized-player submissions.
+- Added focused backend UC-32 contract tests for dependency-unavailable retry-window boundary semantics, including automatic recovery before the boundary and finalized temporary-unavailable responses at the boundary.
+- Added focused backend UC-32 integration tests for consecutive valid progression and invalid-then-valid unchanged-state behavior with authorization denials.
+- `node --test backend/tests/unit/uc30-practice-services.test.js backend/tests/contract/uc32-*.test.js backend/tests/integration/uc32-*.test.js` -> passed with 8 tests passed, 0 failed.
+- `npm run prepush` -> passed, including repository build, lint, backend 100% coverage, and frontend 100% coverage.
+
 ## UC-33
 
 There are phase-level blocking dependencies in `specs/033-view-connection-path/tasks.md`, but they are intentional and valid (not problematic blockers).

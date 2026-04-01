@@ -10,18 +10,25 @@ import { CompletionResultPanel } from '../../components/practice/CompletionResul
 import { SubmissionErrorBanner } from '../../components/practice/SubmissionErrorBanner/SubmissionErrorBanner';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
 import {
+  closeSinglePlayerPracticeFullPath as closeSinglePlayerPracticeFullPathRequest,
   exitSinglePlayerPractice as exitSinglePlayerPracticeRequest,
+  giveUpSinglePlayerPractice as giveUpSinglePlayerPracticeRequest,
+  getSinglePlayerPracticeFullPath as getSinglePlayerPracticeFullPathRequest,
   getSinglePlayerPracticeState as getSinglePlayerPracticeStateRequest,
   searchSinglePlayerPracticePlayers as searchSinglePlayerPracticePlayersRequest,
   startSinglePlayerPractice as startSinglePlayerPracticeRequest,
   submitSinglePlayerConnection as submitSinglePlayerConnectionRequest,
   type PracticeAccessDeniedResult,
+  type PracticeAvailableFullPathResult,
   type PracticeAttemptState,
   type PracticeGenerationFailedResult,
   type PracticeGenerationTimeoutResult,
   type PracticeNotFoundResult,
   type PracticePlayerSearchCandidate,
   type PracticeRejectedSubmissionResult,
+  type PracticeGiveUpResult,
+  type PracticeTemporaryUnavailableFullPathResult,
+  type PracticeUnavailableFullPathResult,
 } from '../../services/practice/singlePlayerPracticeClient';
 import { SinglePlayerPracticeStartPage } from './SinglePlayerPracticeStartPage';
 
@@ -31,8 +38,21 @@ type PracticeLoadFailure =
   | PracticeGenerationTimeoutResult
   | PracticeNotFoundResult;
 
+type PracticeVisibleFullPathResult =
+  | PracticeAvailableFullPathResult
+  | PracticeTemporaryUnavailableFullPathResult
+  | PracticeUnavailableFullPathResult;
+
+type PracticeFullPathViewState =
+  | { kind: 'hidden' }
+  | { kind: 'loading' }
+  | { kind: 'visible', result: PracticeVisibleFullPathResult };
+
 export interface SinglePlayerPracticePageProps {
+  closePracticeFullPath?: typeof closeSinglePlayerPracticeFullPathRequest;
   exitPractice?: typeof exitSinglePlayerPracticeRequest;
+  giveUpPractice?: typeof giveUpSinglePlayerPracticeRequest;
+  getPracticeFullPath?: typeof getSinglePlayerPracticeFullPathRequest;
   getPracticeState?: typeof getSinglePlayerPracticeStateRequest;
   initialPracticeAttemptId?: string | null;
   onActiveExit?: () => void;
@@ -65,6 +85,22 @@ function nextRetryLabel(failure: PracticeLoadFailure | null) {
   return failure?.kind === 'not_found' ? 'Start New Challenge' : 'Try Again';
 }
 
+function createGenericTemporaryFullPathResult(
+  practiceAttemptId: string
+): PracticeTemporaryUnavailableFullPathResult {
+  return {
+    attemptEligibilityUnchanged: true,
+    attemptId: practiceAttemptId,
+    interruptionRecoverable: true,
+    kind: 'temporary_unavailable',
+    message: 'The optimal solution is temporarily unavailable. Please retry.',
+    nextStep: 'retry_manually',
+    pathStatus: 'temporary_unavailable',
+    retryEligible: true,
+    showPath: false
+  };
+}
+
 const MIN_SEARCH_QUERY_LENGTH = 3;
 const SEARCH_DEBOUNCE_MS = 70;
 const SEARCH_CACHE_MAX_ENTRIES = 30;
@@ -73,7 +109,10 @@ const SEARCH_CACHE_MAX_ENTRIES = 30;
  * Render the session-scoped single-player practice route.
  */
 export function SinglePlayerPracticePage({
+  closePracticeFullPath = closeSinglePlayerPracticeFullPathRequest,
   exitPractice = exitSinglePlayerPracticeRequest,
+  giveUpPractice = giveUpSinglePlayerPracticeRequest,
+  getPracticeFullPath = getSinglePlayerPracticeFullPathRequest,
   getPracticeState = getSinglePlayerPracticeStateRequest,
   initialPracticeAttemptId = null,
   onActiveExit,
@@ -87,15 +126,20 @@ export function SinglePlayerPracticePage({
 }: SinglePlayerPracticePageProps) {
   const [attemptState, setAttemptState] = useState<PracticeAttemptState | null>(null);
   const [isExiting, setIsExiting] = useState(false);
+  const [isGivingUp, setIsGivingUp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadFailure, setLoadFailure] = useState<PracticeLoadFailure | null>(null);
   const [loadPhase, setLoadPhase] = useState<'restoring' | 'starting' | null>(null);
+  const [fullPathView, setFullPathView] = useState<PracticeFullPathViewState>({
+    kind: 'hidden'
+  });
   const [searchResults, setSearchResults] = useState<PracticePlayerSearchCandidate[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [submissionError, setSubmissionError] = useState<PracticeRejectedSubmissionResult | null>(
     null
   );
   const [submittedPlayerText, setSubmittedPlayerText] = useState('');
+  const latestFullPathRequestIdRef = useRef(0);
   const initializationKeyRef = useRef<string | null>(null);
   const latestSearchRequestIdRef = useRef(0);
   const searchCacheRef = useRef(new Map<string, PracticePlayerSearchCandidate[]>());
@@ -105,6 +149,8 @@ export function SinglePlayerPracticePage({
   const isAttemptActive = attemptState?.status === 'active';
   const isAttemptCompleted = attemptState?.status === 'completed';
   const isAttemptAbandoned = attemptState?.status === 'abandoned';
+  const isFullPathLoading = fullPathView.kind === 'loading';
+  const fullPathResult = fullPathView.kind === 'visible' ? fullPathView.result : null;
 
   const handleStartPractice = useCallback(async () => {
     /* v8 ignore next 3 -- this callback is only invoked from session-bound paths */
@@ -202,8 +248,12 @@ export function SinglePlayerPracticePage({
   useEffect(() => {
     if (!sessionContext) {
       initializationKeyRef.current = null;
+      latestFullPathRequestIdRef.current += 1;
       startTransition(() => {
         setAttemptState(null);
+        setFullPathView({
+          kind: 'hidden'
+        });
         setLoadFailure(null);
         setLoadPhase(null);
         setSearchResults([]);
@@ -238,6 +288,13 @@ export function SinglePlayerPracticePage({
     sessionContext,
     sessionSignature
   ]);
+
+  useEffect(() => {
+    latestFullPathRequestIdRef.current += 1;
+    setFullPathView({
+      kind: 'hidden'
+    });
+  }, [attemptState?.practiceAttemptId, sessionSignature]);
 
   function resolveCanonicalCandidateIdFromText(submittedText: string) {
     const exactVisibleCandidate = findExactCandidateMatch(submittedText, searchResults);
@@ -460,6 +517,146 @@ export function SinglePlayerPracticePage({
     };
   }, []);
 
+  const requestFullPath = useCallback(async (practiceAttemptId: string) => {
+    /* v8 ignore next 3 -- the review action only renders while a session is still available */
+    if (!sessionContext) {
+      return;
+    }
+
+    const nextRequestId = latestFullPathRequestIdRef.current + 1;
+    latestFullPathRequestIdRef.current = nextRequestId;
+    setFullPathView({
+      kind: 'loading'
+    });
+    setStatusMessage(null);
+
+    try {
+      const result = await getPracticeFullPath(practiceAttemptId, sessionContext);
+
+      if (latestFullPathRequestIdRef.current !== nextRequestId) {
+        return;
+      }
+
+      startTransition(() => {
+        if (
+          result.kind === 'available' ||
+          result.kind === 'temporary_unavailable' ||
+          result.kind === 'unavailable_invalid_or_incomplete'
+        ) {
+          setFullPathView({
+            kind: 'visible',
+            result
+          });
+          return;
+        }
+
+        setFullPathView({
+          kind: 'hidden'
+        });
+        setStatusMessage(result.message);
+      });
+    } catch {
+      if (latestFullPathRequestIdRef.current !== nextRequestId) {
+        return;
+      }
+
+      startTransition(() => {
+        setFullPathView({
+          kind: 'visible',
+          result: createGenericTemporaryFullPathResult(practiceAttemptId)
+        });
+      });
+    }
+  }, [getPracticeFullPath, sessionContext]);
+
+  const handleOpenFullPath = useCallback(async () => {
+    /* v8 ignore next 3 -- the review action only renders for completed attempts with a live session */
+    if (!attemptState || attemptState.status !== 'completed') {
+      return;
+    }
+
+    await requestFullPath(attemptState.practiceAttemptId);
+  }, [attemptState, requestFullPath]);
+
+  const handleCloseFullPath = useCallback(async () => {
+    /* v8 ignore next 3 -- close actions only render while a completed attempt is still present */
+    if (!attemptState) {
+      return;
+    }
+
+    latestFullPathRequestIdRef.current += 1;
+    startTransition(() => {
+      setFullPathView({
+        kind: 'hidden'
+      });
+    });
+
+    /* v8 ignore next 3 -- the close request only runs while the session remains bound */
+    if (!sessionContext) {
+      return;
+    }
+
+    try {
+      await closePracticeFullPath(attemptState.practiceAttemptId, sessionContext);
+    } catch {
+      // The review closes locally even when the best-effort close acknowledgement fails.
+    }
+  }, [attemptState, closePracticeFullPath, sessionContext]);
+
+  async function handleGiveUpPractice() {
+    /* v8 ignore next 3 -- defensive guard; the give-up button only renders for active attempts with a session */
+    if (!sessionContext || !attemptState || attemptState.status !== 'active' || isGivingUp) {
+      return;
+    }
+
+    setIsGivingUp(true);
+    setStatusMessage(null);
+    setSubmissionError(null);
+
+    try {
+      const result: PracticeGiveUpResult = await giveUpPractice({
+        practiceAttemptId: attemptState.practiceAttemptId,
+        sessionContext
+      });
+
+      if (result.kind === 'given_up') {
+        startTransition(() => {
+          setAttemptState(result.attemptState);
+          setSearchResults([]);
+          setSubmittedPlayerText('');
+        });
+        void requestFullPath(result.attemptState.practiceAttemptId);
+        return;
+      }
+
+      if (result.kind === 'attempt_not_active') {
+        startTransition(() => {
+          setAttemptState({
+            ...attemptState,
+            completionResult: result.completionResult,
+            status: result.status
+          });
+          setStatusMessage(result.message);
+        });
+        return;
+      }
+
+      startTransition(() => {
+        setStatusMessage(result.message);
+      });
+
+      if (result.kind === 'not_found') {
+        onPracticeAttemptChange?.(null);
+      }
+    } catch {
+      startTransition(() => {
+        setStatusMessage('The practice attempt could not be given up right now. Please try again.');
+      });
+    } finally {
+      setIsGivingUp(false);
+    }
+  }
+
   async function handleExitPractice() {
     /* v8 ignore next 3 -- defensive guard; the exit button only renders when both session and attempt are present */
     if (!sessionContext || !attemptState || isExiting) {
@@ -602,7 +799,16 @@ export function SinglePlayerPracticePage({
                 {isSubmitting ? 'Submitting...' : 'Submit Connection'}
               </button>
               <button
-                disabled={isExiting}
+                disabled={isExiting || isGivingUp || isSubmitting}
+                onClick={() => {
+                  void handleGiveUpPractice();
+                }}
+                type="button"
+              >
+                {isGivingUp ? 'Giving Up...' : 'Give Up'}
+              </button>
+              <button
+                disabled={isExiting || isGivingUp}
                 onClick={() => {
                   void handleExitPractice();
                 }}
@@ -621,8 +827,19 @@ export function SinglePlayerPracticePage({
           <CompletionResultPanel
             completionResult={attemptState!.completionResult}
             endPlayer={attemptState!.endPlayer}
+            fullPathResult={fullPathResult}
+            isLoadingFullPath={isFullPathLoading}
+            onCloseFullPath={() => {
+              void handleCloseFullPath();
+            }}
+            onRetryFullPath={() => {
+              void handleOpenFullPath();
+            }}
             onStartNewChallenge={() => {
               void handleStartNewChallenge();
+            }}
+            onViewFullPath={() => {
+              void handleOpenFullPath();
             }}
           />
           <div className="guest-action-row">

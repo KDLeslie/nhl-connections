@@ -750,6 +750,13 @@ textarea {
   white-space: nowrap;
 }
 
+.practice-chain-copy--detailed span {
+  line-height: 1.2;
+  overflow: visible;
+  text-overflow: unset;
+  white-space: normal;
+}
+
 .practice-chain-player-card {
   flex: 1 1 auto;
   min-width: 0;
@@ -763,6 +770,13 @@ textarea {
   font-size: 0.82rem;
   font-weight: 700;
   padding: 0.28rem 0.6rem;
+}
+
+.practice-chain-badge-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  justify-content: flex-end;
 }
 
 .practice-submission-form {
@@ -831,6 +845,11 @@ textarea {
   font-size: 1.5rem;
   font-weight: 700;
   margin: 0;
+}
+
+.practice-full-path-meta {
+  color: #9ab2c7;
+  font-size: 0.9rem;
 }
 
 .guest-entry-controls {

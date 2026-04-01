@@ -1523,6 +1523,22 @@ Gap closure check:
 
 Conclusion: previously reported UC-31 congruence gaps are fixed; plan/design artifacts are now congruent with the current FR set.
 
+### UC-31 implementation validation
+
+Status: **pass**
+
+Implementation note:
+
+- UC-31 is implemented through the existing single-player practice completion/state surfaces rather than a separate dedicated `/solution-details` endpoint. The equivalent read behavior is exposed by `GET /api/practice/single-player/:practiceAttemptId` and by the completed response from `POST /api/practice/single-player/:practiceAttemptId/submissions`.
+
+Implementation evidence recorded on 2026-03-29:
+
+- Focused backend UC-31 verification passed at `2026-03-29 15:31:08 MDT` via `node --test tests/contract/uc31_*.test.js tests/integration/uc31_*.test.js` with 10 test files passed and 0 failed.
+- Focused frontend practice verification passed via `npm run test -w frontend -- src/components/practice/CompletionResultPanel/CompletionResultPanel.test.tsx src/services/practice/singlePlayerPracticeClient.test.ts src/pages/practice/SinglePlayerPracticePage.test.tsx` with 3 test files passed and 32 tests passed.
+- Full workspace coverage passed via `npm run test:coverage`; both backend and frontend reported 100% statements, branches, functions, and lines.
+- Full repository pre-push validation passed at `2026-03-29 15:42:58 MDT` via `npm run prepush` with exit code 0.
+- `specs/031-view-solution-steps/tasks.md` is fully checked off and aligned to the implemented equivalent surface, and supporting usability evidence is captured in `validations/uc31-usability.md`.
+
 ## UC-32
 
 ### plan.md check
@@ -1574,6 +1590,24 @@ Gap closure check:
 - Contract policy + traceability annotations now explicitly use canonical **active challenge rule profile** terminology and cross-reference spec terminology/rule-precedence clarifications.
 
 Conclusion: previously reported UC-32 congruence gaps are fixed; plan/design artifacts are now congruent with FR-015a boundary precedence and terminology/rule-precedence requirements in `spec.md`.
+
+### UC-32 implementation validation
+
+Status: **implementation validated for the existing practice flow**
+
+Implementation evidence recorded on 2026-03-29:
+
+- Added UC-32-focused backend contract coverage for active challenge state, accepted submissions, invalid recognized submissions, and unrecognized-player submissions.
+- Added UC-32-focused backend contract coverage for dependency-unavailable retry-window boundary semantics, including before-boundary recovery and finalized post-boundary temporary-unavailable behavior.
+- Added UC-32-focused backend integration coverage for consecutive valid progression and invalid-then-valid unchanged-state behavior, including non-owner/admin denial checks.
+- The existing single-player practice submission flow now retries teammate-validation outages for up to 2 seconds and finalizes the dependency-unavailable outcome at the retry boundary without mutating chain state.
+- Focused backend UC-32 slice passes via `node --test backend/tests/contract/uc32-*.test.js backend/tests/integration/uc32-*.test.js` with 7 tests passed and 0 failed.
+- Repository quality gate passes via `npm run prepush`, including build, lint, backend coverage, and frontend coverage.
+- Repository coverage remains at 100% statements, branches, functions, and lines in both workspaces during the successful `npm run prepush` run.
+
+Implementation note:
+
+- The generated UC-32 task plan names a standalone solo-challenge module layout, but the shipped implementation lives in the existing single-player practice stack under `backend/src/practice/` and `frontend/src/pages/practice/`. The new tests validate that current architecture rather than introducing duplicate feature surfaces.
 
 ## UC-33
 
