@@ -1564,6 +1564,22 @@ test('match runtime and validation service cover replay, forbidden, not-found, a
       }),
     /participants must contain at least one active participant/u
   );
+  assert.throws(
+    () =>
+      runtime.createMatch({
+        currentPlayerId: null,
+        matchId: 'invalid-current-player-id-type',
+        participants: [
+          {
+            accountId: 'account-1',
+            participantId: 'participant-1',
+            role: 'registered_user'
+          }
+        ],
+        turnId: 'turn-1'
+      }),
+    /currentPlayerId must be a string/u
+  );
 
   runtime.createMatch({
     activeTurnParticipantId: 'missing-participant',

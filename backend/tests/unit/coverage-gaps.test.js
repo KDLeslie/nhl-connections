@@ -1076,3 +1076,52 @@ test('createApp turn-duration resolver falls back when runtime match data is mis
     app.locals.registrationContext.db.close();
   }
 });
+
+test('createApp hydrates active dataset snapshots from graph state when SQLite snapshot persistence is disabled', () => {
+  const envKey = 'DATASET_REFRESH_PERSIST_RELATIONSHIP_SNAPSHOTS_IN_SQLITE';
+  const originalEnvValue = process.env[envKey];
+  process.env[envKey] = 'false';
+
+  const app = createApp({
+    databasePath: ':memory:'
+  });
+
+  try {
+    const datasetVersionRepository = app.locals.datasetRefreshContext.repositories.datasetVersionRepository;
+    const playerRelationshipRepository = app.locals.graphContext.repository;
+
+    playerRelationshipRepository.upsertTeammateRelationship({
+      lastValidatedFromSourceAt: '2026-04-01T12:00:00.000Z',
+      playerAId: '8477934',
+      playerBId: '8478402',
+      sourceSnapshotId: 'snapshot-hydrate-current',
+      supportingGameId: '2025021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    });
+
+    datasetVersionRepository.seedPublishedDataset({
+      datasetVersionId: 'dataset-hydrate-current',
+      publishedAt: '2026-04-01T12:00:00.000Z',
+      publishedFromRefreshRunId: 'refresh-hydrate-current',
+      relationshipSnapshot: [],
+      sourceCutoffAt: '2026-04-01T11:59:00.000Z',
+      stalenessDeadlineAt: '2026-04-02T12:00:00.000Z'
+    });
+
+    const currentDataset = datasetVersionRepository.getCurrentDataset();
+    assert.equal(currentDataset.relationshipSnapshot.length, 1);
+    assert.equal(
+      currentDataset.relationshipSnapshot[0].relationshipId,
+      '8477934::8478402::22::2025-2026::2025021042::regular_season'
+    );
+  } finally {
+    app.locals.registrationContext.db.close();
+    if (originalEnvValue === undefined) {
+      delete process.env[envKey];
+    } else {
+      process.env[envKey] = originalEnvValue;
+    }
+  }
+});

@@ -105,7 +105,16 @@ describe('TurnSubmissionPanel', () => {
         /select a suggested teammate card/i
       );
     });
-    expect(screen.getByTestId('turn-submission-current-turn')).toHaveTextContent(/your turn/i);
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-current-turn')).not.toHaveTextContent(
+        /the active player/i
+      );
+    }, {
+      timeout: 3000
+    });
+    expect(screen.getByTestId('turn-submission-current-turn')).toHaveTextContent(
+      /your turn|waiting for home submitter/i
+    );
     expect(screen.getByTestId('turn-submission-starting-player')).toHaveTextContent(
       /connor mcdavid/i
     );

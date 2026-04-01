@@ -1051,20 +1051,81 @@ describe('MatchPage', () => {
       selectTargetParticipant: vi.fn(),
       subscribe: () => () => undefined
     } as ReturnType<typeof createMatchPowerupStore>;
+    const participantRatingsStore = {
+      dispose: vi.fn(),
+      getState: () => ({
+        autoRetryScheduled: false,
+        manualRetryAvailable: false,
+        matchId: 'match-list-teams',
+        message: null,
+        nextAutoRetrySeconds: null,
+        panelState: 'loaded',
+        participants: [],
+        phase: null,
+        visibilityPolicy: null
+      }),
+      loadParticipantRatings: vi.fn().mockResolvedValue({}),
+      reloadAfterReconnect: vi.fn().mockResolvedValue({}),
+      retry: vi.fn().mockResolvedValue({}),
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createMatchParticipantRatingsStore>;
+    const powerupFeedbackStore = {
+      applyRealtimeEvent: vi.fn(),
+      dispose: vi.fn(),
+      getState: () => ({
+        fallbackNotice: null,
+        feedbackHistory: [],
+        latestExplicitFeedback: null,
+        loadState: 'loaded',
+        matchId: 'match-list-teams',
+        participantId: null,
+        reconnectSummaries: [],
+        staleVersionDrops: 0,
+        stateVersion: 0
+      }),
+      loadHistory: vi.fn().mockResolvedValue({}),
+      loadReconnectSummary: vi.fn().mockResolvedValue({}),
+      recoverFeedback: vi.fn(),
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createMatchPowerupFeedbackStore>;
+    const opponentPowerupUsageStore = {
+      applyRealtimeEvent: vi.fn(),
+      dispose: vi.fn(),
+      getState: () => ({
+        fallbackNotice: null,
+        latestNotice: null,
+        loadState: 'loaded',
+        matchId: 'match-list-teams',
+        orderedNotices: [],
+        participantId: null,
+        reconnectSummaries: [],
+        reviewRecords: [],
+        sequenceNumber: 0,
+        staleSequenceDrops: 0
+      }),
+      loadReconnectSummary: vi.fn().mockResolvedValue({}),
+      loadReviewRecords: vi.fn().mockResolvedValue({}),
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createOpponentPowerupUsageStore>;
 
     render(
       <MatchPage
         matchId="match-list-teams"
+        opponentPowerupUsageStore={opponentPowerupUsageStore}
+        participantRatingsStore={participantRatingsStore}
+        powerupFeedbackStore={powerupFeedbackStore}
         powerupStore={powerupStore}
         sessionContext={null}
         store={competitiveRatingStore}
       />
     );
 
-    expect(screen.getByTestId('list-teams-popup')).toBeInTheDocument();
-    expect(screen.getByTestId('list-teams-popup-team-list')).toHaveTextContent(
-      'Edmonton Oilers (2025-2026)'
-    );
+    await waitFor(() => {
+      expect(screen.getByTestId('list-teams-popup')).toBeInTheDocument();
+      expect(screen.getByTestId('list-teams-popup-team-list')).toHaveTextContent(
+        'Edmonton Oilers (2025-2026)'
+      );
+    });
   });
 
   it('refreshes powerup availability when turn ownership changes', async () => {

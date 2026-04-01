@@ -314,8 +314,19 @@ describe('JoinPublicLobby', () => {
 
     await user.click(screen.getByRole('button', { name: /join public lobby/i }));
     await waitFor(() => {
-      expect(onJoinMatch).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('public-lobby-assignment')).toBeInTheDocument();
+    }, {
+      timeout: 3000
     });
+    await waitFor(() => {
+      expect(onJoinMatch).toHaveBeenCalledWith(expect.objectContaining({
+        lobbyId: 'PUBLIC-1',
+        participantId: 'participant-joiner'
+      }));
+    }, {
+      timeout: 3000
+    });
+    expect(onJoinMatch).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       intervalCallbacks[0]?.();

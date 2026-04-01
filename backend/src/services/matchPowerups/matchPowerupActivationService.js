@@ -503,7 +503,6 @@ export function createMatchPowerupActivationService({
       ...(powerup ? { powerupId: powerup.powerupId } : {}),
       ...(outcome === 'rejected_timing' ? { timingWindowType } : {}),
       ...(outcome === 'rejected_target' ? { targetRequired } : {}),
-      ...(outcome === 'rejected_conflict' ? { reason: 'first_valid_server_received' } : {}),
       ...((outcome === 'rejected_no_uses' || outcome === 'rejected_apply_validation') &&
       typeof remainingUsesCurrent === 'number'
         ? { remainingUsesCurrent }
@@ -1358,9 +1357,9 @@ export function createMatchPowerupActivationService({
               }
             : {}),
           currentTurnOwnerParticipantId: matchRuntime.currentTurnOwnerParticipantId,
-          ...(listTeamsResult
+          ...(typeof listTeamsResolver === 'function'
             ? {
-                listTeamsResult
+                listTeamsResult: listTeamsResult ?? null
               }
             : {}),
           matchId,
@@ -1491,7 +1490,7 @@ export function createMatchPowerupActivationService({
 
       const powerupInventoryMetaByParticipant = new Map();
       for (const participantId of participantSet) {
-        const powerupMap = seededPowerupsByParticipant.get(participantId) ?? new Map();
+        const powerupMap = seededPowerupsByParticipant.get(participantId);
         const metaMap = new Map();
         for (const powerupId of powerupMap.keys()) {
           metaMap.set(powerupId, {

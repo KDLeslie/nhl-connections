@@ -19,6 +19,7 @@ import { createPowerupActivationOutcome } from '../../src/models/matchPowerups/p
 import { createPowerupSyncRetention } from '../../src/models/matchPowerups/powerupSyncRetention.js';
 import { createPowerupTargetEvaluation } from '../../src/models/matchPowerups/powerupTargetEvaluation.js';
 import { createPowerupTimingWindow } from '../../src/models/matchPowerups/powerupTimingWindow.js';
+import { createTeammateRelationshipRecord } from '../../src/models/teammate-relationship-record.js';
 import { createMatchPowerupFeedbackGateway } from '../../src/realtime/matchPowerupFeedbackGateway.js';
 import { createMatchPowerupGateway } from '../../src/realtime/matchPowerupGateway.js';
 import { createMatchTurnWebSocketServer } from '../../src/realtime/matchTurnWebSocketServer.js';
@@ -1084,6 +1085,55 @@ test('match powerup participant middleware covers trust, runtime seeding, invali
   assert.equal(forbiddenError?.status, 403);
   assert.equal(forbiddenError?.errorCode, 'MATCH_POWERUP_PARTICIPANT_FORBIDDEN');
 
+  const notFoundFallbackMiddleware = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel: {
+      findById() {
+        return {
+          accountId: 'registered-1',
+          role: 'registered_user',
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    matchPowerupActivationService: {
+      hasMatchParticipant({ participantId }) {
+        return participantId === 'account:registered-1';
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {
+        throw new ApiError({
+          errorCode: 'match_not_found',
+          message: 'missing match runtime',
+          status: 404
+        });
+      }
+    }
+  });
+  const notFoundFallbackRequest = {
+    headers: {
+      'x-match-participant-id': 'participant-from-missing-runtime',
+      'x-session-id': 'session-1'
+    },
+    params: {
+      matchId: 'match-not-found-fallback'
+    }
+  };
+  const notFoundFallbackError = await runMiddleware(
+    notFoundFallbackMiddleware,
+    notFoundFallbackRequest
+  );
+  assert.equal(notFoundFallbackError, null);
+  assert.equal(
+    notFoundFallbackRequest.matchPowerupParticipant.participantId,
+    'account:registered-1'
+  );
+
   const passthroughMiddleware = createMatchPowerupRequireParticipant({
     authenticatedSessionModel: {
       findById() {
@@ -1476,6 +1526,178 @@ test('match powerup participant middleware covers trust, runtime seeding, invali
     }
   });
   assert.equal(seedWithoutHydrationError?.status, 403);
+});
+
+test('match powerup participant middleware seeds runtime when debug snapshots are unavailable and selectedPowerupIds are malformed', async () => {
+  const seededMatches = [];
+  const knownParticipants = new Set();
+  const middleware = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel: {
+      findById() {
+        return {
+          accountId: 'registered-1',
+          role: 'registered_user',
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    matchPowerupActivationService: {
+      hasMatchParticipant({ participantId }) {
+        return knownParticipants.has(participantId);
+      },
+      seedMatch(input) {
+        seededMatches.push(input);
+        for (const participantId of input.participants) {
+          knownParticipants.add(participantId);
+        }
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {},
+      getMatch() {
+        return {
+          activeTurnParticipantId: 'participant-1',
+          participants: [
+            {
+              participantId: 'participant-1',
+              selectedPowerupIds: {
+                invalid: true
+              }
+            }
+          ],
+          status: 'active',
+          turnTimerSeconds: 30
+        };
+      }
+    }
+  });
+
+  const request = {
+    headers: {
+      'x-match-participant-id': 'participant-1',
+      'x-session-id': 'session-1'
+    },
+    params: {
+      matchId: 'match-no-debug-snapshot'
+    }
+  };
+
+  const error = await runMiddleware(middleware, request);
+  assert.equal(error, null);
+  assert.equal(request.matchPowerupParticipant.participantId, 'participant-1');
+  assert.equal(seededMatches.length, 1);
+  assert.deepEqual(seededMatches[0].powerupsByParticipant['participant-1'], []);
+});
+
+test('app-backed match powerup validation checks graph flags, relationship lookup, and default pass-through', () => {
+  const { context } = createTestApp();
+  const validationService = context.matchPowerup.services.matchPowerupValidationService;
+  const evaluationInput = {
+    activationRequestId: 'activation-graph-checks',
+    matchId: 'match-graph-checks',
+    participantId: 'participant-1',
+    powerup: {
+      powerupId: 'block',
+      requiresGraphValidation: true,
+      requiresTarget: true,
+      validTargetParticipantIds: ['participant-2']
+    }
+  };
+
+  const graphFlagRejected = validationService.evaluateTarget({
+    ...evaluationInput,
+    target: {
+      graphValid: false,
+      participantId: 'participant-2'
+    }
+  });
+  assert.equal(graphFlagRejected.targetValid, false);
+
+  const missingRelationshipRejected = validationService.evaluateTarget({
+    ...evaluationInput,
+    target: {
+      participantId: 'participant-2',
+      sourcePlayerId: '8478402',
+      targetPlayerId: '8477934'
+    }
+  });
+  assert.equal(missingRelationshipRejected.targetValid, false);
+
+  context.graph.repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-graph-coverage',
+      lastValidatedFromSourceAt: '2026-03-30T10:00:00.000Z',
+      playerAId: '8478402',
+      playerBId: '8477934',
+      sourceSnapshotId: 'snapshot-graph-coverage',
+      supportingGameId: '2025021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    })
+  );
+
+  const relationshipAccepted = validationService.evaluateTarget({
+    ...evaluationInput,
+    target: {
+      participantId: 'participant-2',
+      sourcePlayerId: '8478402',
+      targetPlayerId: '8477934'
+    }
+  });
+  assert.equal(relationshipAccepted.targetValid, true);
+
+  const defaultAccepted = validationService.evaluateTarget({
+    ...evaluationInput,
+    target: {
+      participantId: 'participant-2'
+    }
+  });
+  assert.equal(defaultAccepted.targetValid, true);
+});
+
+test('match powerup activation rejects missing participants and unknown powerups', () => {
+  const { context } = createTestApp();
+  const activationService = context.matchPowerup.services.matchPowerupActivationService;
+
+  const unknownParticipantResult = activationService.activatePowerup({
+    activationRequestId: 'activation-missing-runtime',
+    matchId: 'missing-match',
+    participantId: 'participant-1',
+    powerupId: 'speed_up'
+  });
+  assert.equal(unknownParticipantResult.httpStatus, 403);
+  assert.equal(unknownParticipantResult.body.errorCode, 'MATCH_POWERUP_PARTICIPANT_FORBIDDEN');
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-missing-powerup',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const unknownPowerupResult = activationService.activatePowerup({
+    activationRequestId: 'activation-unknown-powerup',
+    matchId: 'match-missing-powerup',
+    participantId: 'participant-1',
+    powerupId: 'not-owned'
+  });
+  assert.equal(unknownPowerupResult.httpStatus, 409);
+  assert.equal(unknownPowerupResult.body.outcome, 'rejected_match_state');
 });
 
 test('match powerup activation, feedback, and opponent usage services cover remaining small branches', () => {
@@ -1926,6 +2148,211 @@ test('match turn websocket server relays feedback and opponent usage events and 
 
   assert.equal(socket.writes.length >= 3, true);
   assert.equal(socket.writes.at(-1)[1], 127);
+});
+
+test('app-level block target catalog resolver skips malformed optimized team/year entries', () => {
+  const { context } = createTestApp();
+  context.graph.repository.listTeamYearOptions = () => ({
+    teamIds: ['22', '   ', null, '1'],
+    years: ['2025', '   ', null, '2024']
+  });
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '   ',
+    matchId: 'match-block-catalog-optimized',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-block-catalog-optimized',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const result = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-block-catalog-optimized',
+    participantId: 'participant-1'
+  });
+
+  assert.equal(result.httpStatus, 200);
+  assert.deepEqual(result.body.blockTargetCatalog.yearOptions, ['2025', '2024']);
+  assert.equal(result.body.blockTargetCatalog.teamOptions.length, 2);
+  assert.equal(
+    result.body.blockTargetCatalog.teamOptions.every(
+      (teamOption) => typeof teamOption === 'string' && teamOption.trim().length > 0
+    ),
+    true
+  );
+});
+
+test('app-level block target catalog resolver falls back to relationship scans when optimized options are empty', () => {
+  const { context } = createTestApp();
+  context.graph.repository.listTeamYearOptions = () => ({
+    teamIds: [],
+    years: []
+  });
+  context.graph.repository.listRelationships = () => [
+    {
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    },
+    {
+      supportingSeasonLabel: '2024-2025',
+      supportingTeamId: '1'
+    },
+    {
+      supportingSeasonLabel: '   ',
+      supportingTeamId: '44'
+    },
+    {
+      supportingSeasonLabel: null,
+      supportingTeamId: '   '
+    }
+  ];
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '   ',
+    matchId: 'match-block-catalog-fallback',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-block-catalog-fallback',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const result = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-block-catalog-fallback',
+    participantId: 'participant-1'
+  });
+
+  assert.equal(result.httpStatus, 200);
+  assert.deepEqual(result.body.blockTargetCatalog.yearOptions, ['2026', '2025', '2024']);
+  assert.equal(result.body.blockTargetCatalog.teamOptions.length, 3);
+});
+
+test('app-level block target catalog resolver covers nullish year fallbacks in optimized and relationship-scan paths', () => {
+  const { context } = createTestApp();
+
+  context.graph.repository.listTeamYearOptions = () => ({
+    teamIds: ['22'],
+    years: undefined
+  });
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-block-catalog-nullish-optimized-years',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-block-catalog-nullish-optimized-years',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const optimizedNullishYears = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-block-catalog-nullish-optimized-years',
+    participantId: 'participant-1'
+  });
+  assert.equal(optimizedNullishYears.httpStatus, 200);
+  assert.deepEqual(optimizedNullishYears.body.blockTargetCatalog.yearOptions, []);
+
+  context.graph.repository.listTeamYearOptions = () => ({
+    teamIds: [],
+    years: undefined
+  });
+  context.graph.repository.listRelationships = () => [
+    {
+      supportingSeasonLabel: 'playoff-round',
+      supportingTeamId: '22'
+    }
+  ];
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-2',
+    currentPlayerId: '8478402',
+    matchId: 'match-block-catalog-nullish-season-match',
+    participants: [
+      {
+        participantId: 'participant-2',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-2'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-2',
+    matchId: 'match-block-catalog-nullish-season-match',
+    participants: ['participant-2'],
+    powerupsByParticipant: {
+      'participant-2': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const relationshipScanNullishYears =
+    context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+      matchId: 'match-block-catalog-nullish-season-match',
+      participantId: 'participant-2'
+    });
+  assert.equal(relationshipScanNullishYears.httpStatus, 200);
+  assert.deepEqual(relationshipScanNullishYears.body.blockTargetCatalog.yearOptions, []);
 });
 
 test('app-level powerup list team resolver returns sorted unique team-season options for the current player', () => {
@@ -2559,6 +2986,176 @@ test('app-level list teams resolver ignores invalid optimized pairs and returns 
   assert.equal(noCurrentPlayerResult.body.listTeamsResult, null);
 });
 
+test('app-level list teams resolver uses default player name fallback and skips relationships with missing team ids in both fallback paths', () => {
+  const { context } = createTestApp();
+
+  context.validation.services.playerIdentityResolutionService.getCanonicalPlayerDisplayName = () => null;
+
+  context.graph.repository.listTeamSeasonPairsForPlayer = () => [];
+  context.graph.repository.listRelationships = () => [
+    {
+      playerAId: '8478402',
+      playerBId: '9100000',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    },
+    {
+      playerAId: '8478402',
+      playerBId: '9100001',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '   '
+    }
+  ];
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-list-teams-default-name',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-list-teams-default-name',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'List Teams',
+          effectSummary: 'List teams activated.',
+          powerupId: 'list_teams',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const optimizedFallbackResult = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-list-teams-default-name',
+    participantId: 'participant-1'
+  });
+  assert.equal(optimizedFallbackResult.body.listTeamsResult.currentPlayerDisplayName, 'Connor McDavid');
+  assert.deepEqual(
+    optimizedFallbackResult.body.listTeamsResult.teams.map((entry) => entry.teamId),
+    ['22']
+  );
+
+  context.graph.repository.listTeamSeasonPairsForPlayer = undefined;
+  context.graph.repository.listRelationships = () => [
+    {
+      playerAId: '8478402',
+      playerBId: '9200001',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: 'A2'
+    },
+    {
+      playerAId: '8478402',
+      playerBId: '9200002',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: 'A1'
+    },
+    {
+      playerAId: '8478402',
+      playerBId: '9200003',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '  '
+    }
+  ];
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-list-teams-string-sort',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-2'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-list-teams-string-sort',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'List Teams',
+          effectSummary: 'List teams activated.',
+          powerupId: 'list_teams',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const nonOptimizedResult = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-list-teams-string-sort',
+    participantId: 'participant-1'
+  });
+  assert.deepEqual(
+    nonOptimizedResult.body.listTeamsResult.teams.map((entry) => entry.teamId),
+    ['A2', 'A1']
+  );
+});
+
+test('app-level list teams resolver falls back to the current player id when no canonical/default name exists', () => {
+  const { context } = createTestApp();
+
+  context.validation.services.playerIdentityResolutionService.getCanonicalPlayerDisplayName = () => null;
+  context.graph.repository.listTeamSeasonPairsForPlayer = () => [];
+  context.graph.repository.listRelationships = () => [
+    {
+      playerAId: '9000000',
+      playerBId: '9000001',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    }
+  ];
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '9000000',
+    matchId: 'match-list-teams-current-player-fallback-name',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-list-teams-current-player-fallback-name',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'List Teams',
+          effectSummary: 'List teams activated.',
+          powerupId: 'list_teams',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const result = context.matchPowerup.services.matchPowerupActivationService.getParticipantPowerups({
+    matchId: 'match-list-teams-current-player-fallback-name',
+    participantId: 'participant-1'
+  });
+
+  assert.equal(result.httpStatus, 200);
+  assert.equal(result.body.listTeamsResult.currentPlayerDisplayName, '9000000');
+});
+
 test('match powerup activation clones list-teams resolver output into runtime state and response payloads', () => {
   const { context } = createTestApp();
   context.graph.repository.listTeamSeasonPairsForPlayer = () => [
@@ -2630,6 +3227,147 @@ test('match powerup activation clones list-teams resolver output into runtime st
   assert.equal(replayed.body.listTeamsResult.teams[0].teamId, '22');
 });
 
+test('match powerup activation rejects malformed block targets and returns conflict payloads for near-simultaneous requests', () => {
+  const { context } = createTestApp();
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-activation-conflict-and-block-target',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      },
+      {
+        participantId: 'participant-2',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  context.matchPowerup.services.matchPowerupActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-activation-conflict-and-block-target',
+    participants: ['participant-1', 'participant-2'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          conflictGroup: 'shared-slot',
+          displayName: 'Block',
+          effectSummary: 'Block activated.',
+          powerupId: 'block',
+          remainingUses: 1,
+          requiresGraphValidation: false,
+          requiresTarget: true,
+          timingWindowType: 'default_active_turn',
+          validTargetParticipantIds: ['participant-2']
+        },
+        {
+          conflictGroup: 'shared-slot',
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 2,
+          requiresGraphValidation: false,
+          requiresTarget: false,
+          timingWindowType: 'default_active_turn'
+        }
+      ],
+      'participant-2': []
+    }
+  });
+
+  const malformedBlockTarget = context.matchPowerup.services.matchPowerupActivationService.activatePowerup({
+    activationRequestId: 'activation-block-malformed-target',
+    matchId: 'match-activation-conflict-and-block-target',
+    participantId: 'participant-1',
+    powerupId: 'block',
+    target: {
+      participantId: 'participant-2'
+    }
+  });
+  assert.equal(malformedBlockTarget.httpStatus, 422);
+  assert.equal(malformedBlockTarget.body.outcome, 'rejected_target');
+
+  const firstAccepted = context.matchPowerup.services.matchPowerupActivationService.activatePowerup({
+    activationRequestId: 'activation-conflict-first',
+    matchId: 'match-activation-conflict-and-block-target',
+    participantId: 'participant-1',
+    powerupId: 'speed_up'
+  });
+  assert.equal(firstAccepted.httpStatus, 200);
+  assert.equal(firstAccepted.body.outcome, 'consumed');
+
+  const rejectedConflict = context.matchPowerup.services.matchPowerupActivationService.activatePowerup({
+    activationRequestId: 'activation-conflict-second',
+    matchId: 'match-activation-conflict-and-block-target',
+    participantId: 'participant-1',
+    powerupId: 'speed_up'
+  });
+  assert.equal(rejectedConflict.httpStatus, 409);
+  assert.equal(rejectedConflict.body.outcome, 'rejected_conflict');
+  assert.equal(rejectedConflict.body.reason, 'first_valid_server_received');
+});
+
+test('match powerup activation supports target-driven post-apply rollback and clearMatch invalid-id guard', () => {
+  const { context } = createTestApp();
+  const activationService = context.matchPowerup.services.matchPowerupActivationService;
+
+  context.validation.services.matchRuntimeService.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-target-post-apply-failure',
+    participants: [
+      {
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-target-post-apply-failure',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const rolledBackResult = activationService.activatePowerup({
+    activationRequestId: 'activation-target-post-apply-failure',
+    matchId: 'match-target-post-apply-failure',
+    participantId: 'participant-1',
+    powerupId: 'speed_up',
+    target: {
+      forcePostApplyFailure: true
+    }
+  });
+  assert.equal(rolledBackResult.httpStatus, 409);
+  assert.equal(rolledBackResult.body.outcome, 'rolled_back_after_failure');
+
+  assert.equal(
+    activationService.clearMatch({
+      matchId: '   '
+    }),
+    false
+  );
+  assert.equal(
+    activationService.clearMatch({
+      matchId: null
+    }),
+    false
+  );
+});
+
 test('powerup feedback reconnect summary defaults missing snapshots and non-integer versions', () => {
   const feedbackService = createPowerupFeedbackService({
     clock: {
@@ -2671,4 +3409,1098 @@ test('powerup feedback reconnect summary defaults missing snapshots and non-inte
 
   assert.deepEqual(summary.stateSnapshot, {});
   assert.equal(summary.participantId, 'participant-1');
+});
+
+test('match powerup activation covers malformed block targets, forced apply-validation failure, and block-policy updates', () => {
+  const clock = createFakeClock('2026-04-01T12:00:00.000Z');
+  const powerupGateway = createMatchPowerupGateway();
+  const authoritativeMatch = {
+    activeTurnParticipantId: 'participant-2',
+    blockedPlayerPolicies: undefined,
+    currentPlayerId: '8478402',
+    participants: [
+      {
+        displayName: 'Participant One',
+        participantId: 'participant-1'
+      },
+      {
+        displayName: 'Participant Two',
+        participantId: 'participant-2'
+      }
+    ],
+    status: 'active',
+    turnId: 'turn-1'
+  };
+  const blockedPolicyUpdates = [];
+
+  const activationService = createMatchPowerupActivationService({
+    clock: {
+      now: () => clock.now()
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return authoritativeMatch;
+      },
+      setBlockedPlayerPolicies(_matchId, nextPolicies) {
+        blockedPolicyUpdates.push(nextPolicies);
+        authoritativeMatch.blockedPlayerPolicies = nextPolicies;
+      }
+    },
+    matchPowerupAvailabilityService: {
+      evaluateAvailability() {
+        return {
+          availability: {
+            availabilityState: 'usable'
+          },
+          timingWindow: {
+            windowType: 'default_active_turn'
+          }
+        };
+      }
+    },
+    matchPowerupGateway: powerupGateway,
+    matchPowerupResyncService: createMatchPowerupResyncService({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    matchPowerupValidationService: {
+      evaluateTarget({ powerup }) {
+        return {
+          targetRequired: powerup.requiresTarget === true,
+          targetValid: true
+        };
+      }
+    },
+    powerupConflictPolicy: createPowerupConflictPolicy({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    powerupStateVersionService: createPowerupStateVersionService()
+  });
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-block-target-branches',
+    participants: ['participant-1', 'participant-2'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Block',
+          effectSummary: 'Block applied.',
+          powerupId: 'block',
+          remainingUses: 2,
+          requiresTarget: true,
+          validTargetParticipantIds: ['participant-2']
+        },
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up applied.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ],
+      'participant-2': []
+    }
+  });
+
+  const nonObjectTarget = activationService.activatePowerup({
+    activationRequestId: '   ',
+    matchId: 'match-block-target-branches',
+    participantId: 'participant-1',
+    powerupId: 'block',
+    target: 'invalid-target'
+  });
+  assert.equal(nonObjectTarget.body.outcome, 'rejected_target');
+
+  const blankCriterionValue = activationService.activatePowerup({
+    activationRequestId: 'activation-blank-criterion-value',
+    matchId: 'match-block-target-branches',
+    participantId: 'participant-1',
+    powerupId: 'block',
+    target: {
+      criterionType: 'team',
+      criterionValue: '   ',
+      participantId: 'participant-2'
+    }
+  });
+  assert.equal(blankCriterionValue.body.outcome, 'rejected_target');
+
+  const unsupportedCriterionType = activationService.activatePowerup({
+    activationRequestId: 'activation-unsupported-criterion',
+    matchId: 'match-block-target-branches',
+    participantId: 'participant-1',
+    powerupId: 'block',
+    target: {
+      criterionType: 'position',
+      criterionValue: 'C',
+      participantId: 'participant-2'
+    }
+  });
+  assert.equal(unsupportedCriterionType.body.outcome, 'rejected_target');
+
+  const forcedApplyValidationFailure = activationService.activatePowerup({
+    activationRequestId: 'activation-force-apply-failure',
+    matchId: 'match-block-target-branches',
+    participantId: 'participant-1',
+    powerupId: 'speed_up',
+    target: {
+      forceApplyValidationFailure: true
+    }
+  });
+  assert.equal(forcedApplyValidationFailure.body.outcome, 'rejected_apply_validation');
+
+  const consumedBlock = activationService.activatePowerup({
+    activationRequestId: 'activation-valid-block',
+    matchId: 'match-block-target-branches',
+    participantId: 'participant-1',
+    powerupId: 'block',
+    target: {
+      criterionType: 'team',
+      criterionValue: 'EDM',
+      participantId: 'participant-2'
+    }
+  });
+  assert.equal(consumedBlock.body.outcome, 'consumed');
+  assert.equal(blockedPolicyUpdates.length > 0, true);
+});
+
+test('match powerup activation covers skip-turn publish guards and paused-turn pause notifications', () => {
+  const clock = createFakeClock('2026-04-01T12:00:00.000Z');
+
+  function createSkipActivationService({ turnChannel, snapshotAfter }) {
+    return createMatchPowerupActivationService({
+      clock: {
+        now: () => clock.now()
+      },
+      matchRuntimeService: {
+        advanceTurnWithoutSubmission() {
+          return snapshotAfter;
+        },
+        getMatch() {
+          return {
+            activeTurnParticipantId: 'participant-1',
+            currentPlayerId: '8478402',
+            participants: [
+              {
+                displayName: 'Participant One',
+                participantId: 'participant-1'
+              }
+            ],
+            status: 'active',
+            turnId: 'turn-1'
+          };
+        }
+      },
+      matchPowerupAvailabilityService: {
+        evaluateAvailability() {
+          return {
+            availability: {
+              availabilityState: 'usable'
+            },
+            timingWindow: {
+              windowType: 'default_active_turn'
+            }
+          };
+        }
+      },
+      matchPowerupGateway: createMatchPowerupGateway(),
+      matchPowerupResyncService: createMatchPowerupResyncService({
+        clock: {
+          now: () => clock.now()
+        }
+      }),
+      matchPowerupValidationService: {
+        evaluateTarget() {
+          return {
+            targetRequired: false,
+            targetValid: true
+          };
+        }
+      },
+      powerupConflictPolicy: createPowerupConflictPolicy({
+        clock: {
+          now: () => clock.now()
+        }
+      }),
+      powerupStateVersionService: createPowerupStateVersionService(),
+      turnChannel
+    });
+  }
+
+  function seedSkipMatch(activationService, matchId) {
+    activationService.seedMatch({
+      currentTurnOwnerParticipantId: 'participant-1',
+      matchId,
+      participants: ['participant-1'],
+      powerupsByParticipant: {
+        'participant-1': [
+          {
+            displayName: 'Skip',
+            effectSummary: 'Skip turn.',
+            powerupId: 'skip',
+            remainingUses: 1
+          }
+        ]
+      }
+    });
+  }
+
+  const noChannelService = createSkipActivationService({
+    snapshotAfter: {
+      paused: false,
+      skippedParticipantIds: []
+    },
+    turnChannel: null
+  });
+  seedSkipMatch(noChannelService, 'match-skip-no-channel');
+  assert.equal(
+    noChannelService.activatePowerup({
+      activationRequestId: 'activation-skip-no-channel',
+      matchId: 'match-skip-no-channel',
+      participantId: 'participant-1',
+      powerupId: 'skip'
+    }).httpStatus,
+    200
+  );
+
+  const missingAdvancePublisherService = createSkipActivationService({
+    snapshotAfter: {
+      paused: false,
+      skippedParticipantIds: []
+    },
+    turnChannel: {
+      publishTurnState() {}
+    }
+  });
+  seedSkipMatch(missingAdvancePublisherService, 'match-skip-missing-advance');
+  assert.equal(
+    missingAdvancePublisherService.activatePowerup({
+      activationRequestId: 'activation-skip-missing-advance',
+      matchId: 'match-skip-missing-advance',
+      participantId: 'participant-1',
+      powerupId: 'skip'
+    }).httpStatus,
+    200
+  );
+
+  const publishedAdvancePayloads = [];
+  const publishedPausePayloads = [];
+  const pausedTurnService = createSkipActivationService({
+    snapshotAfter: {
+      paused: true,
+      skippedParticipantIds: ['participant-2']
+    },
+    turnChannel: {
+      publishTurnAdvance({ payload }) {
+        publishedAdvancePayloads.push(payload);
+      },
+      publishTurnPause({ payload }) {
+        publishedPausePayloads.push(payload);
+      },
+      publishTurnState() {}
+    }
+  });
+  seedSkipMatch(pausedTurnService, 'match-skip-paused');
+  assert.equal(
+    pausedTurnService.activatePowerup({
+      activationRequestId: 'activation-skip-paused',
+      matchId: 'match-skip-paused',
+      participantId: 'participant-1',
+      powerupId: 'skip'
+    }).httpStatus,
+    200
+  );
+  assert.equal(publishedAdvancePayloads[0].nextParticipantId, null);
+  assert.equal(publishedPausePayloads.length, 1);
+});
+
+test('match powerup activation covers runtime-map fallbacks, timer fallbacks, replay cloning, and partial-effect defaults', () => {
+  const clock = createFakeClock('2026-04-01T12:00:00.000Z');
+  const feedbackPayloads = [];
+  let seededReplayEntry = false;
+
+  const activationService = createMatchPowerupActivationService({
+    clock: {
+      now: () => clock.now()
+    },
+    getTurnTimerService() {
+      return {
+        setTurnTimer() {
+          return {
+            remainingMs: 9_500
+          };
+        }
+      };
+    },
+    matchRuntimeService: {
+      getMatch(matchId) {
+        if (matchId === 'match-timer-positive') {
+          return {
+            activeTurnParticipantId: 'participant-1',
+            currentPlayerId: '8478402',
+            participants: [
+              {
+                displayName: 'Participant One',
+                participantId: 'participant-1'
+              }
+            ],
+            status: 'active',
+            turnTimerSeconds: 15
+          };
+        }
+
+        if (matchId === 'match-timer-fallback') {
+          return {
+            activeTurnParticipantId: 'participant-1',
+            currentPlayerId: '8478402',
+            participants: [
+              {
+                displayName: 'Participant One',
+                participantId: 'participant-1'
+              }
+            ],
+            status: 'active',
+            turnTimerSeconds: 0
+          };
+        }
+
+        return {
+          activeTurnParticipantId: 'participant-1',
+          currentPlayerId: '8478402',
+          participants: [
+            {
+              displayName: 'Participant One',
+              participantId: 'participant-1'
+            }
+          ],
+          status: 'active',
+          turnId: 'turn-1'
+        };
+      }
+    },
+    matchPowerupAvailabilityService: {
+      evaluateAvailability({ matchSnapshot, participantId, powerup }) {
+        if (!seededReplayEntry && powerup.powerupId === 'speed_up') {
+          matchSnapshot.finalizedByRequestId.set('activation-replay-without-outcome', {
+            body: {
+              replayed: true
+            },
+            httpStatus: 202
+          });
+          seededReplayEntry = true;
+        }
+
+        if (matchSnapshot.matchId === 'match-map-fallbacks') {
+          matchSnapshot.participantRealtimeState.delete(participantId);
+          matchSnapshot.powerupInventoryMetaByParticipant.delete(participantId);
+        }
+
+        if (matchSnapshot.matchId === 'match-powerup-map-missing') {
+          matchSnapshot.participantRealtimeState.delete(participantId);
+          matchSnapshot.powerupInventoryMetaByParticipant.delete(participantId);
+          matchSnapshot.powerupsByParticipant.delete(participantId);
+        }
+
+        if (matchSnapshot.matchId === 'match-meta-fallbacks') {
+          matchSnapshot.powerupInventoryMetaByParticipant.delete(participantId);
+        }
+
+        return {
+          availability: {
+            availabilityState: 'usable'
+          },
+          timingWindow: {
+            windowType: 'default_active_turn'
+          }
+        };
+      }
+    },
+    matchPowerupGateway: createMatchPowerupGateway(),
+    matchPowerupResyncService: createMatchPowerupResyncService({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    matchPowerupValidationService: {
+      evaluateTarget({ powerup, target }) {
+        if (target?.rejectBeforeApply === true) {
+          return {
+            targetRequired: powerup.requiresTarget === true,
+            targetValid: false
+          };
+        }
+
+        return {
+          targetRequired: powerup.requiresTarget === true,
+          targetValid: true
+        };
+      }
+    },
+    powerupConflictPolicy: createPowerupConflictPolicy({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    powerupFeedbackService: {
+      seedMatch() {},
+      recordSuccessfulOutcome(payload) {
+        feedbackPayloads.push(payload);
+      }
+    },
+    powerupStateVersionService: createPowerupStateVersionService()
+  });
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-map-fallbacks',
+    participants: ['participant-1', 'participant-2'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 2
+        },
+        {
+          displayName: 'Mystery',
+          powerupId: 'mystery',
+          remainingUses: 1
+        }
+      ],
+      'participant-2': []
+    }
+  });
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-meta-fallbacks',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-powerup-map-missing',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-timer-positive',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Add Time',
+          effectSummary: 'Add time.',
+          powerupId: 'add_time',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-timer-fallback',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const rejectedBeforeApply = activationService.activatePowerup({
+    activationRequestId: 'activation-reject-before-apply',
+    matchId: 'match-map-fallbacks',
+    participantId: 'participant-1',
+    powerupId: 'speed_up',
+    target: {
+      rejectBeforeApply: true
+    }
+  });
+  assert.equal(rejectedBeforeApply.body.outcome, 'rejected_target');
+  assert.equal(
+    activationService.markParticipantConnected({
+      matchId: 'match-map-fallbacks',
+      participantId: 'participant-1'
+    }),
+    true
+  );
+
+  const consumedWithMapFallbacks = activationService.activatePowerup({
+    activationRequestId: 'activation-consumed-with-map-fallbacks',
+    matchId: 'match-map-fallbacks',
+    participantId: 'participant-1',
+    powerupId: 'speed_up'
+  });
+  assert.equal(consumedWithMapFallbacks.httpStatus, 200);
+
+  const consumedWithMissingPowerupMap = activationService.activatePowerup({
+    activationRequestId: 'activation-consumed-with-missing-powerup-map',
+    matchId: 'match-powerup-map-missing',
+    participantId: 'participant-1',
+    powerupId: 'speed_up'
+  });
+  assert.equal(consumedWithMissingPowerupMap.httpStatus, 200);
+
+  const replayWithoutActivationOutcome = activationService.activatePowerup({
+    activationRequestId: 'activation-replay-without-outcome',
+    matchId: 'match-map-fallbacks',
+    participantId: 'participant-1',
+    powerupId: 'speed_up'
+  });
+  assert.equal(replayWithoutActivationOutcome.httpStatus, 202);
+  assert.equal(replayWithoutActivationOutcome.body.replayed, true);
+
+  assert.deepEqual(
+    activationService.getParticipantPowerupInventory({
+      matchId: 'match-powerup-map-missing',
+      participantId: 'participant-1'
+    }).body.powerups,
+    []
+  );
+  assert.deepEqual(
+    activationService.getParticipantPowerups({
+      matchId: 'match-powerup-map-missing',
+      participantId: 'participant-1'
+    }).body.powerups,
+    []
+  );
+  assert.equal(
+    activationService.resyncParticipant({
+      matchId: 'match-powerup-map-missing',
+      participantId: 'participant-1'
+    }).httpStatus,
+    200
+  );
+
+  const consumedWithMetaFallbacks = activationService.activatePowerup({
+    activationRequestId: 'activation-consumed-with-meta-fallbacks',
+    matchId: 'match-meta-fallbacks',
+    participantId: 'participant-1',
+    powerupId: 'speed_up',
+    target: {
+      forcePartialEffect: true
+    }
+  });
+  assert.equal(consumedWithMetaFallbacks.httpStatus, 200);
+
+  const inventoryWithMetaDefaults = activationService.getParticipantPowerupInventory({
+    matchId: 'match-meta-fallbacks',
+    participantId: 'participant-1'
+  });
+  assert.equal(inventoryWithMetaDefaults.httpStatus, 200);
+  assert.equal(inventoryWithMetaDefaults.body.powerups[0].lastOutcome, 'consumed');
+
+  const powerupsWithMetaDefaults = activationService.getParticipantPowerups({
+    matchId: 'match-meta-fallbacks',
+    participantId: 'participant-1'
+  });
+  assert.equal(powerupsWithMetaDefaults.httpStatus, 200);
+  assert.equal(powerupsWithMetaDefaults.body.powerups[0].lastOutcome, 'none');
+  assert.equal(typeof powerupsWithMetaDefaults.body.powerups[0].lastUpdatedAt, 'string');
+  const inventoryAfterMetaDeletion = activationService.getParticipantPowerupInventory({
+    matchId: 'match-meta-fallbacks',
+    participantId: 'participant-1'
+  });
+  assert.equal(inventoryAfterMetaDeletion.httpStatus, 200);
+  assert.equal(inventoryAfterMetaDeletion.body.powerups[0].lastOutcome, 'none');
+  assert.equal(typeof inventoryAfterMetaDeletion.body.powerups[0].lastUpdatedAt, 'string');
+
+  const timerPositive = activationService.getParticipantPowerups({
+    matchId: 'match-timer-positive',
+    participantId: 'participant-1'
+  });
+  assert.equal(timerPositive.body.turnTimerRemainingMs, 15000);
+
+  const timerFallback = activationService.getParticipantPowerups({
+    matchId: 'match-timer-fallback',
+    participantId: 'participant-1'
+  });
+  assert.equal(timerFallback.body.turnTimerRemainingMs >= 0, true);
+
+  const addTimeActivation = activationService.activatePowerup({
+    activationRequestId: 'activation-add-time-no-turn-channel',
+    matchId: 'match-timer-positive',
+    participantId: 'participant-1',
+    powerupId: 'add_time'
+  });
+  assert.equal(addTimeActivation.httpStatus, 200);
+
+  const timerFallbackActivation = activationService.activatePowerup({
+    activationRequestId: 'activation-speed-up-timer-fallback',
+    matchId: 'match-timer-fallback',
+    participantId: 'participant-1',
+    powerupId: 'speed_up'
+  });
+  assert.equal(timerFallbackActivation.httpStatus, 200);
+
+  const mysteryActivation = activationService.activatePowerup({
+    activationRequestId: 'activation-mystery-default-summary',
+    matchId: 'match-map-fallbacks',
+    participantId: 'participant-1',
+    powerupId: 'mystery'
+  });
+  assert.equal(mysteryActivation.httpStatus, 200);
+  assert.match(mysteryActivation.stateChange.effectSummary, /activated/u);
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-empty-participants-branch'
+  });
+
+  const partialEffectPayload = feedbackPayloads.find((payload) => payload.partialEffect);
+  assert.equal(Boolean(partialEffectPayload), true);
+  assert.equal(feedbackPayloads.length > 0, true);
+  assert.deepEqual(
+    partialEffectPayload.partialEffect,
+    {
+      appliedEffects: ['Speed Up applied to the available in-match targets.'],
+      constraintReason: 'current_match_constraints',
+      unappliedEffects: ['Some intended effects were blocked by current match constraints.']
+    }
+  );
+
+  const noRuntimeActivationService = createMatchPowerupActivationService({
+    clock: {
+      now: () => clock.now()
+    },
+    matchPowerupAvailabilityService: {
+      evaluateAvailability() {
+        return {
+          availability: {
+            availabilityState: 'usable'
+          },
+          timingWindow: {
+            windowType: 'default_active_turn'
+          }
+        };
+      }
+    },
+    matchPowerupGateway: createMatchPowerupGateway(),
+    matchPowerupResyncService: createMatchPowerupResyncService({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    matchPowerupValidationService: {
+      evaluateTarget() {
+        return {
+          targetRequired: false,
+          targetValid: true
+        };
+      }
+    },
+    powerupConflictPolicy: createPowerupConflictPolicy({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    powerupStateVersionService: createPowerupStateVersionService()
+  });
+  noRuntimeActivationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-no-runtime-service',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+  assert.equal(
+    noRuntimeActivationService.getParticipantPowerups({
+      matchId: 'match-no-runtime-service',
+      participantId: 'participant-1'
+    }).httpStatus,
+    200
+  );
+  const resyncWithoutRetainedSnapshot = noRuntimeActivationService.resyncParticipant({
+    matchId: 'match-no-runtime-service',
+    participantId: 'participant-1'
+  });
+  assert.equal(resyncWithoutRetainedSnapshot.httpStatus, 200);
+  assert.equal(resyncWithoutRetainedSnapshot.body.stateVersion, 0);
+  assert.deepEqual(resyncWithoutRetainedSnapshot.body.state, {});
+});
+
+test('match powerup activation covers sync and publish early-return guards when runtime/timer channels are partially wired', () => {
+  const clock = createFakeClock('2026-04-01T15:00:00.000Z');
+  const availabilityService = {
+    evaluateAvailability() {
+      return {
+        availability: {
+          availabilityState: 'usable'
+        },
+        timingWindow: {
+          windowType: 'default_active_turn'
+        }
+      };
+    }
+  };
+  const validationService = {
+    evaluateTarget() {
+      return {
+        targetRequired: false,
+        targetValid: true
+      };
+    }
+  };
+
+  const missingRuntimeGetterService = createMatchPowerupActivationService({
+    clock: {
+      now: () => clock.now()
+    },
+    matchRuntimeService: {},
+    matchPowerupAvailabilityService: availabilityService,
+    matchPowerupGateway: createMatchPowerupGateway(),
+    matchPowerupResyncService: createMatchPowerupResyncService({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    matchPowerupValidationService: validationService,
+    powerupConflictPolicy: createPowerupConflictPolicy({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    powerupStateVersionService: createPowerupStateVersionService()
+  });
+
+  missingRuntimeGetterService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-missing-runtime-getter',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  assert.equal(
+    missingRuntimeGetterService.getParticipantPowerups({
+      matchId: 'match-missing-runtime-getter',
+      participantId: 'participant-1'
+    }).httpStatus,
+    200
+  );
+
+  let ensuredDurationMilliseconds = 'unset';
+  const nullConfiguredDurationService = createMatchPowerupActivationService({
+    clock: {
+      now: () => clock.now()
+    },
+    getTurnTimerService() {
+      return {
+        ensureTurnTimer({ durationMilliseconds }) {
+          ensuredDurationMilliseconds = durationMilliseconds;
+          return {
+            remainingMs: 4_321
+          };
+        }
+      };
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          activeTurnParticipantId: 'participant-1',
+          currentPlayerId: '8478402',
+          participants: [
+            {
+              displayName: 'Participant One',
+              participantId: 'participant-1'
+            }
+          ],
+          status: 'active',
+          turnId: 'turn-null-duration',
+          turnTimerSeconds: 0
+        };
+      }
+    },
+    matchPowerupAvailabilityService: availabilityService,
+    matchPowerupGateway: createMatchPowerupGateway(),
+    matchPowerupResyncService: createMatchPowerupResyncService({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    matchPowerupValidationService: validationService,
+    powerupConflictPolicy: createPowerupConflictPolicy({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    powerupStateVersionService: createPowerupStateVersionService()
+  });
+
+  nullConfiguredDurationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-null-configured-duration',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const nullConfiguredDurationResult = nullConfiguredDurationService.getParticipantPowerups({
+    matchId: 'match-null-configured-duration',
+    participantId: 'participant-1'
+  });
+  assert.equal(nullConfiguredDurationResult.httpStatus, 200);
+  assert.equal(nullConfiguredDurationResult.body.turnTimerRemainingMs, 4321);
+  assert.equal(ensuredDurationMilliseconds, null);
+
+  let turnTimerSetCallCount = 0;
+  const missingTurnStatePublisherService = createMatchPowerupActivationService({
+    clock: {
+      now: () => clock.now()
+    },
+    getTurnTimerService() {
+      return {
+        setTurnTimer() {
+          turnTimerSetCallCount += 1;
+          return {
+            remainingMs: 12_000
+          };
+        }
+      };
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          activeTurnParticipantId: 'participant-1',
+          currentPlayerId: '8478402',
+          participants: [
+            {
+              displayName: 'Participant One',
+              participantId: 'participant-1'
+            }
+          ],
+          status: 'active',
+          turnId: 'turn-1',
+          turnTimerSeconds: 30
+        };
+      }
+    },
+    matchPowerupAvailabilityService: availabilityService,
+    matchPowerupGateway: createMatchPowerupGateway(),
+    matchPowerupResyncService: createMatchPowerupResyncService({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    matchPowerupValidationService: validationService,
+    powerupConflictPolicy: createPowerupConflictPolicy({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    powerupStateVersionService: createPowerupStateVersionService(),
+    turnChannel: {}
+  });
+
+  missingTurnStatePublisherService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-missing-turn-state-publisher',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Add Time',
+          effectSummary: 'Add time.',
+          powerupId: 'add_time',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  assert.equal(
+    missingTurnStatePublisherService.activatePowerup({
+      activationRequestId: 'activation-missing-turn-state-publisher',
+      matchId: 'match-missing-turn-state-publisher',
+      participantId: 'participant-1',
+      powerupId: 'add_time'
+    }).httpStatus,
+    200
+  );
+  assert.equal(turnTimerSetCallCount, 1);
+});
+
+test('match powerup activation initializes missing realtime-state entries for connection and accepted-delivery paths', () => {
+  const clock = createFakeClock('2026-04-01T17:00:00.000Z');
+  const activationService = createMatchPowerupActivationService({
+    clock: {
+      now: () => clock.now()
+    },
+    matchPowerupAvailabilityService: {
+      evaluateAvailability({ matchSnapshot, participantId }) {
+        matchSnapshot.participantRealtimeState.delete(participantId);
+        if (matchSnapshot.matchId === 'match-missing-realtime-state-on-connect') {
+          return {
+            availability: {
+              availabilityState: 'no_uses_remaining'
+            },
+            timingWindow: {
+              windowType: 'default_active_turn'
+            }
+          };
+        }
+
+        return {
+          availability: {
+            availabilityState: 'usable'
+          },
+          timingWindow: {
+            windowType: 'default_active_turn'
+          }
+        };
+      }
+    },
+    matchPowerupGateway: createMatchPowerupGateway(),
+    matchPowerupResyncService: createMatchPowerupResyncService({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    matchPowerupValidationService: {
+      evaluateTarget() {
+        return {
+          targetRequired: false,
+          targetValid: true
+        };
+      }
+    },
+    powerupConflictPolicy: createPowerupConflictPolicy({
+      clock: {
+        now: () => clock.now()
+      }
+    }),
+    powerupStateVersionService: createPowerupStateVersionService()
+  });
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-missing-realtime-state-on-connect',
+    participants: ['participant-1'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ]
+    }
+  });
+
+  const rejectedActivation = activationService.activatePowerup({
+    activationRequestId: 'activation-no-uses-after-state-delete',
+    matchId: 'match-missing-realtime-state-on-connect',
+    participantId: 'participant-1',
+    powerupId: 'speed_up'
+  });
+  assert.equal(rejectedActivation.body.outcome, 'rejected_no_uses');
+  assert.equal(
+    activationService.markParticipantConnected({
+      matchId: 'match-missing-realtime-state-on-connect',
+      participantId: 'participant-1'
+    }),
+    true
+  );
+  const connectedSnapshot = activationService.getDebugSnapshot({
+    matchId: 'match-missing-realtime-state-on-connect'
+  });
+  assert.equal(
+    connectedSnapshot.participantRealtimeState.some(
+      (entry) =>
+        entry.participantId === 'participant-1' && entry.connectionState === 'reconnected'
+    ),
+    true
+  );
+
+  activationService.seedMatch({
+    currentTurnOwnerParticipantId: 'participant-1',
+    matchId: 'match-missing-realtime-state-on-accept',
+    participants: ['participant-1', 'participant-2'],
+    powerupsByParticipant: {
+      'participant-1': [
+        {
+          displayName: 'Speed Up',
+          effectSummary: 'Speed up activated.',
+          powerupId: 'speed_up',
+          remainingUses: 1
+        }
+      ],
+      'participant-2': []
+    }
+  });
+
+  const consumedActivation = activationService.activatePowerup({
+    activationRequestId: 'activation-consumed-after-state-delete',
+    matchId: 'match-missing-realtime-state-on-accept',
+    participantId: 'participant-1',
+    powerupId: 'speed_up'
+  });
+  assert.equal(consumedActivation.httpStatus, 200);
+
+  const acceptedSnapshot = activationService.getDebugSnapshot({
+    matchId: 'match-missing-realtime-state-on-accept'
+  });
+  assert.equal(
+    acceptedSnapshot.participantRealtimeState.some(
+      (entry) =>
+        entry.participantId === 'participant-1' && entry.lastDeliveredStateVersion === 1
+    ),
+    true
+  );
 });

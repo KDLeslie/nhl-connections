@@ -358,7 +358,7 @@ function createSqliteBackedDatasetVersionRepository({
     },
     getDatasetMetadataById(datasetVersionId) {
       const row = selectPublishedMetadataByIdStatement.get(datasetVersionId);
-      /* c8 ignore next 6 */
+      /* c8 ignore next 7 */
       if (!row) {
         throw new ApiError({
           errorCode: 'active_validation_dataset_not_found',

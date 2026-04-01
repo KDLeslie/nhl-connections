@@ -379,3 +379,86 @@ test('scheduled refresh job treats blank dataset ids as unknown in ratio-based i
   assert.match(failedRuns[0].classification.summary, /datasetVersionId=unknown/u);
   assert.match(failedRuns[0].classification.summary, /ratio=0\.333/u);
 });
+
+test('scheduled refresh job treats nullish dataset ids as unknown in empty-snapshot integrity failures', async () => {
+  const failedRuns = [];
+  const job = createRunScheduledDatasetRefreshJob({
+    candidateDatasetService: {
+      createCandidateDataset() {
+        throw new Error('should-not-create-candidate');
+      }
+    },
+    datasetPublicationService: {
+      getActiveDataset() {
+        return {
+          relationshipSnapshot: [],
+          sourceCutoffAt: '2026-03-15T11:00:00.000Z'
+        };
+      },
+      markFallbackDatasetActive() {
+        return {
+          datasetVersionId: 'dataset-fallback'
+        };
+      },
+      async publishCandidate() {
+        throw new Error('should-not-publish');
+      }
+    },
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [{ relationshipId: 'neo4j-1' }];
+      }
+    },
+    refreshFailureAlertService: {
+      raiseAlert() {}
+    },
+    refreshRetryPolicy: {
+      async run(operation) {
+        return operation();
+      }
+    },
+    refreshRunAuditService: {
+      completeFailedRun(input) {
+        failedRuns.push(input);
+        return {
+          refreshRunId: input.refreshRunId,
+          runStatus: input.classification.runStatus
+        };
+      },
+      getRun(refreshRunId) {
+        return {
+          refreshRunId,
+          sourceCutoffAt: '2026-03-15T12:00:00.000Z',
+          triggerType: 'scheduled_daily'
+        };
+      },
+      markRunStatus() {
+        throw new Error('should-not-mark-status');
+      }
+    },
+    sourceFailureClassifier: {
+      classify(error) {
+        return {
+          alertType: 'dataset_refresh_failed',
+          failureReason: error.code,
+          runStatus: 'failed_integrity',
+          summary: error.message
+        };
+      }
+    },
+    sourceIngestionClient: {
+      async fetchEligibleChanges() {
+        throw new Error('should-not-fetch');
+      }
+    },
+    sourceNormalizationService: {
+      normalizeRecords(records) {
+        return records;
+      }
+    }
+  });
+
+  const result = await job.run('refresh-nullish-dataset-id');
+  assert.equal(result.runStatus, 'failed_integrity');
+  assert.match(failedRuns[0].classification.summary, /datasetVersionId=unknown/u);
+});

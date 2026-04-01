@@ -100,14 +100,8 @@ export function createMatchPowerupRequireParticipant({
     if (
       !requestedParticipantId ||
       !matchRuntimeService ||
-      typeof matchRuntimeService.getMatch !== 'function' ||
       typeof matchRuntimeService.authorizeParticipantActor !== 'function'
     ) {
-      return false;
-    }
-
-    const runtimeMatch = matchRuntimeService.getMatch(matchId);
-    if (!runtimeMatch) {
       return false;
     }
 
@@ -123,6 +117,10 @@ export function createMatchPowerupRequireParticipant({
       });
       return true;
     } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        return false;
+      }
+
       if (error instanceof ApiError && error.status === 403) {
         throw new ApiError({
           errorCode: 'MATCH_POWERUP_PARTICIPANT_FORBIDDEN',

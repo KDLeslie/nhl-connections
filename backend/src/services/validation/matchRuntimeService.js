@@ -217,7 +217,9 @@ export function createMatchRuntimeService({
     },
     createMatch(matchInput) {
       assertNonEmptyString(matchInput.matchId, 'matchId');
-      assertNonEmptyString(matchInput.currentPlayerId, 'currentPlayerId');
+      if (typeof matchInput.currentPlayerId !== 'string') {
+        throw new TypeError('currentPlayerId must be a string.');
+      }
       assertNonEmptyString(matchInput.turnId, 'turnId');
 
       if (!Array.isArray(matchInput.participants) || matchInput.participants.length === 0) {

@@ -189,6 +189,46 @@ test('dataset version metadata helpers throw when no published dataset rows rema
   }
 });
 
+test('sqlite dataset version repository serializes malformed cloned snapshots as empty arrays', () => {
+  const db = createSqliteConnection({
+    databasePath: ':memory:'
+  });
+  const originalStructuredClone = global.structuredClone;
+
+  try {
+    const datasetVersionRepository = createDatasetVersionRepository({
+      clock: createFakeClock('2026-04-01T12:00:00.000Z'),
+      db,
+      maxDatasetStalenessHours: 24
+    });
+
+    global.structuredClone = (value) =>
+      Array.isArray(value) ? { malformedClone: true } : originalStructuredClone(value);
+
+    datasetVersionRepository.seedPublishedDataset({
+      datasetVersionId: 'dataset-malformed-snapshot',
+      publishedAt: '2026-04-01T12:00:00.000Z',
+      publishedFromRefreshRunId: 'refresh-malformed-snapshot',
+      relationshipSnapshot: [
+        createSourceRecord({
+          playerAId: '8478402',
+          playerBId: '8477934'
+        })
+      ],
+      sourceCutoffAt: '2026-04-01T12:00:00.000Z',
+      stalenessDeadlineAt: '2026-04-02T12:00:00.000Z'
+    });
+
+    const storedSnapshotRow = db
+      .prepare('SELECT relationship_snapshot FROM dataset_refresh_published_versions WHERE dataset_version_id = ?')
+      .get('dataset-malformed-snapshot');
+    assert.equal(storedSnapshotRow.relationship_snapshot, '[]');
+  } finally {
+    global.structuredClone = originalStructuredClone;
+    db.close();
+  }
+});
+
 test('chain snapshot service treats non-array alternate contexts as empty while still counting snapshot usage', () => {
   const chainSnapshotService = createChainSnapshotService({
     clock: {

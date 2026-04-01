@@ -12,10 +12,10 @@ function cloneRecords(records) {
   return records.map((record) => cloneRecord(record));
 }
 
-function createRelationshipMap(records, { clone = true } = {}) {
+function createRelationshipMap(records) {
   return new Map(records.map((record) => [
     record.relationshipId,
-    clone ? cloneRecord(record) : record
+    cloneRecord(record)
   ]));
 }
 
