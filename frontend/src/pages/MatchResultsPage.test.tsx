@@ -4,8 +4,22 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { MatchResultsPage } from './MatchResultsPage';
 import type { ProfileSessionContext } from '../services/profileApiClient';
-import { createMatchRatingOutcomeStore } from '../state/competitiveRating/matchRatingOutcomeState';
+import {
+  createInitialMatchRatingOutcomeState,
+  createMatchRatingOutcomeStore,
+  type MatchRatingOutcomeState
+} from '../state/competitiveRating/matchRatingOutcomeState';
 import type { MatchRatingOutcomeResult } from '../services/competitiveRating/matchRatingOutcomeApiClient';
+
+function createStubOutcomeStore(
+  state: MatchRatingOutcomeState
+): ReturnType<typeof createMatchRatingOutcomeStore> {
+  return {
+    getState: () => state,
+    subscribe: () => () => {},
+    loadOutcome: async () => state
+  };
+}
 
 describe('MatchResultsPage', () => {
   it('renders a finalized rating outcome when loaded', async () => {
@@ -138,7 +152,37 @@ describe('MatchResultsPage', () => {
 
     cleanup();
 
-    render(<MatchResultsPage matchId={null} sessionContext={null} store={store} />);
+    const idleStore = createMatchRatingOutcomeStore();
+    render(<MatchResultsPage matchId={null} sessionContext={null} store={idleStore} />);
+    expect(screen.getByTestId('match-results-idle')).toBeInTheDocument();
+  });
+
+  it('falls back to default messages when outcome text is missing', () => {
+    const pendingStore = createStubOutcomeStore({
+      ...createInitialMatchRatingOutcomeState(),
+      status: 'pending'
+    });
+
+    render(<MatchResultsPage matchId={null} sessionContext={null} store={pendingStore} />);
+    expect(screen.getByTestId('rating-pending-status')).toHaveTextContent(
+      'Rating update pending.'
+    );
+
+    cleanup();
+
+    const errorStore = createStubOutcomeStore({
+      ...createInitialMatchRatingOutcomeState(),
+      status: 'error'
+    });
+
+    render(<MatchResultsPage matchId={null} sessionContext={null} store={errorStore} />);
+    expect(screen.getByTestId('match-results-error')).toHaveTextContent(
+      'Match rating outcome is unavailable.'
+    );
+  });
+
+  it('creates a default store when one is not provided', () => {
+    render(<MatchResultsPage matchId={null} sessionContext={null} />);
     expect(screen.getByTestId('match-results-idle')).toBeInTheDocument();
   });
 
