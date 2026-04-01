@@ -100,6 +100,7 @@ import { createGuestThrottlePolicyModel } from '../models/guest/guestThrottlePol
 import { createPlayerAccountModel } from '../models/player-account.js';
 import { createPlayerCompetitiveProfileModel } from '../models/player-competitive-profile.js';
 import { createPlayerMatchHistoryModel } from '../models/player-match-history.js';
+import { VALIDATION_READ_MODES } from '../models/relationship-update-batch.js';
 import { createPlayerRelationshipRepository } from '../graph/player-relationship-repository.js';
 import { createRegistrationAttemptWindowModel } from '../models/registration-attempt-window.js';
 import { createRegistrationIdempotencyModel } from '../models/registration-idempotency.js';
@@ -729,6 +730,36 @@ export function createApp(options = {}) {
     blockTargetCatalogResolver() {
       const teamOptions = new Set();
       const yearOptions = new Set();
+      const readMode = VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE;
+
+      if (typeof playerRelationshipRepository.listTeamYearOptions === 'function') {
+        const optionResult = playerRelationshipRepository.listTeamYearOptions({
+          readMode
+        });
+        const hasOptimizedData =
+          Array.isArray(optionResult?.teamIds) && optionResult.teamIds.length > 0;
+
+        if (hasOptimizedData) {
+          for (const teamId of optionResult.teamIds ?? []) {
+            if (typeof teamId !== 'string' || teamId.trim().length === 0) {
+              continue;
+            }
+
+            teamOptions.add(validationEvidenceService.getTeamDisplayName(teamId) ?? teamId);
+          }
+
+          for (const year of optionResult.years ?? []) {
+            if (typeof year === 'string' && year.trim().length > 0) {
+              yearOptions.add(year.trim());
+            }
+          }
+
+          return {
+            teamOptions: [...teamOptions].sort((left, right) => left.localeCompare(right)),
+            yearOptions: [...yearOptions].sort((left, right) => Number(right) - Number(left))
+          };
+        }
+      }
 
       for (const relationship of playerRelationshipRepository.listRelationships()) {
         const teamId =
@@ -773,37 +804,102 @@ export function createApp(options = {}) {
       const currentPlayerDisplayName =
         playerIdentityResolutionService.getCanonicalPlayerDisplayName(currentPlayerId) ?? currentPlayerId;
       const uniqueTeamSeasonPairsByKey = new Map();
-      for (const relationship of playerRelationshipRepository.listRelationships()) {
-        if (
-          relationship.playerAId !== currentPlayerId &&
-          relationship.playerBId !== currentPlayerId
-        ) {
-          continue;
-        }
 
-        const teamId =
-          typeof relationship.supportingTeamId === 'string' && relationship.supportingTeamId.trim().length > 0
-            ? relationship.supportingTeamId.trim()
-            : null;
-        const seasonLabel =
-          typeof relationship.supportingSeasonLabel === 'string' &&
-          relationship.supportingSeasonLabel.trim().length > 0
-            ? relationship.supportingSeasonLabel.trim()
-            : null;
-        if (!teamId || !seasonLabel) {
-          continue;
-        }
-
-        const teamSeasonKey = `${teamId}::${seasonLabel}`;
-        if (uniqueTeamSeasonPairsByKey.has(teamSeasonKey)) {
-          continue;
-        }
-
-        uniqueTeamSeasonPairsByKey.set(teamSeasonKey, {
-          seasonLabel,
-          teamDisplayName: validationEvidenceService.getTeamDisplayName(teamId),
-          teamId
+      if (typeof playerRelationshipRepository.listTeamSeasonPairsForPlayer === 'function') {
+        const teamSeasonPairs = playerRelationshipRepository.listTeamSeasonPairsForPlayer({
+          playerId: currentPlayerId,
+          readMode: VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE
         });
+        const hasOptimizedData = Array.isArray(teamSeasonPairs) && teamSeasonPairs.length > 0;
+
+        if (hasOptimizedData) {
+          for (const teamSeasonPair of teamSeasonPairs) {
+            const teamId =
+              typeof teamSeasonPair?.teamId === 'string' && teamSeasonPair.teamId.trim().length > 0
+                ? teamSeasonPair.teamId.trim()
+                : null;
+            const seasonLabel =
+              typeof teamSeasonPair?.seasonLabel === 'string' && teamSeasonPair.seasonLabel.trim().length > 0
+                ? teamSeasonPair.seasonLabel.trim()
+                : null;
+            if (!teamId || !seasonLabel) {
+              continue;
+            }
+
+            const teamSeasonKey = `${teamId}::${seasonLabel}`;
+            uniqueTeamSeasonPairsByKey.set(teamSeasonKey, {
+              seasonLabel,
+              teamDisplayName: validationEvidenceService.getTeamDisplayName(teamId),
+              teamId
+            });
+          }
+        } else {
+          for (const relationship of playerRelationshipRepository.listRelationships()) {
+            if (
+              relationship.playerAId !== currentPlayerId &&
+              relationship.playerBId !== currentPlayerId
+            ) {
+              continue;
+            }
+
+            const teamId =
+              typeof relationship.supportingTeamId === 'string' && relationship.supportingTeamId.trim().length > 0
+                ? relationship.supportingTeamId.trim()
+                : null;
+            const seasonLabel =
+              typeof relationship.supportingSeasonLabel === 'string' &&
+              relationship.supportingSeasonLabel.trim().length > 0
+                ? relationship.supportingSeasonLabel.trim()
+                : null;
+            if (!teamId || !seasonLabel) {
+              continue;
+            }
+
+            const teamSeasonKey = `${teamId}::${seasonLabel}`;
+            if (uniqueTeamSeasonPairsByKey.has(teamSeasonKey)) {
+              continue;
+            }
+
+            uniqueTeamSeasonPairsByKey.set(teamSeasonKey, {
+              seasonLabel,
+              teamDisplayName: validationEvidenceService.getTeamDisplayName(teamId),
+              teamId
+            });
+          }
+        }
+      } else {
+        for (const relationship of playerRelationshipRepository.listRelationships()) {
+          if (
+            relationship.playerAId !== currentPlayerId &&
+            relationship.playerBId !== currentPlayerId
+          ) {
+            continue;
+          }
+
+          const teamId =
+            typeof relationship.supportingTeamId === 'string' && relationship.supportingTeamId.trim().length > 0
+              ? relationship.supportingTeamId.trim()
+              : null;
+          const seasonLabel =
+            typeof relationship.supportingSeasonLabel === 'string' &&
+            relationship.supportingSeasonLabel.trim().length > 0
+              ? relationship.supportingSeasonLabel.trim()
+              : null;
+          if (!teamId || !seasonLabel) {
+            continue;
+          }
+
+          const teamSeasonKey = `${teamId}::${seasonLabel}`;
+          if (uniqueTeamSeasonPairsByKey.has(teamSeasonKey)) {
+            continue;
+          }
+
+          uniqueTeamSeasonPairsByKey.set(teamSeasonKey, {
+            seasonLabel,
+            teamDisplayName: validationEvidenceService.getTeamDisplayName(teamId),
+            teamId
+          });
+        }
       }
 
       const teams = [...uniqueTeamSeasonPairsByKey.values()].sort((left, right) => {
@@ -1565,6 +1661,7 @@ export function createApp(options = {}) {
   const scheduledDatasetRefreshJob = createRunScheduledDatasetRefreshJob({
     candidateDatasetService,
     datasetPublicationService,
+    playerRelationshipRepository,
     refreshFailureAlertService,
     refreshRetryPolicy,
     refreshRunAuditService,

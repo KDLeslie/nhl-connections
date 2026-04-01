@@ -35,6 +35,8 @@ export const TURN_NEXT_STEP_CLASS = Object.freeze({
  *   message: string,
  *   nextStep: string,
  *   nextStepClass: string,
+ *   blockedCriterionType?: string,
+ *   blockedCriterionValue?: string,
  *   blockedPlayerName?: string,
  *   blockingOpponentDisplayName?: string,
  *   canonicalPlayerId?: string | null,
@@ -44,6 +46,16 @@ export const TURN_NEXT_STEP_CLASS = Object.freeze({
  */
 export function createTurnValidationError(input) {
   return {
+    ...(input.blockedCriterionType
+      ? {
+          blockedCriterionType: input.blockedCriterionType
+        }
+      : {}),
+    ...(input.blockedCriterionValue
+      ? {
+          blockedCriterionValue: input.blockedCriterionValue
+        }
+      : {}),
     ...(input.blockedPlayerName
       ? {
           blockedPlayerName: input.blockedPlayerName

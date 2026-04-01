@@ -18,6 +18,8 @@ const LEON_PLAYER_ID = '8477934';
 function createBlockedPolicy() {
   return [
     {
+      blockedCriterionType: 'team',
+      blockedCriterionValue: 'Edmonton Oilers',
       blockedCanonicalPlayerId: LEON_PLAYER_ID,
       blockedPlayerName: 'Leon Draisaitl',
       blockingOpponentDisplayName: 'Away Opponent',
@@ -297,6 +299,9 @@ test('AT-44-10 shows a specific powerup-blocked message with player and opponent
     assert.match(response.body.errors[0].message, /leon draisaitl/i);
     assert.match(response.body.errors[0].message, /away opponent/i);
     assert.match(response.body.errors[0].message, /blocking powerup/i);
+    assert.match(response.body.errors[0].message, /edmonton oilers/i);
+    assert.equal(response.body.errors[0].blockedCriterionType, 'team');
+    assert.equal(response.body.errors[0].blockedCriterionValue, 'Edmonton Oilers');
   } finally {
     await harness.close();
   }

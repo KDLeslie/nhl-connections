@@ -8,6 +8,7 @@ import { TeamConnectionBundle, type TeamConnection } from './TeamConnectionBundl
 import { getTeamDisplayName, getTeamLogoUrl, resolveTeamConnection } from './teamLogo';
 
 export interface ChainEntryRowProps {
+  attachmentSlotId?: string;
   entry: ChainEntryView;
   isNewest: boolean;
 }
@@ -95,6 +96,7 @@ function buildPlayerImageUrl(canonicalPlayerId?: string | null) {
  * Render one read-only chain entry row.
  */
 export function ChainEntryRow({
+  attachmentSlotId,
   entry,
   isNewest
 }: ChainEntryRowProps) {
@@ -185,6 +187,16 @@ export function ChainEntryRow({
           <strong>{entry.displayName}</strong>
         </p>
         {isNewest ? <p className="chain-entry-player-newest" data-testid="chain-entry-newest-badge">Newest</p> : null}
+        {attachmentSlotId ? (
+          <div
+            className="chain-entry-newest-attachment-slot"
+            data-chain-entry-id={entry.entryId}
+            data-chain-entry-newest={isNewest ? 'true' : 'false'}
+            data-chain-player-id={entry.playerId}
+            data-testid="chain-entry-attachment-slot"
+            id={attachmentSlotId}
+          />
+        ) : null}
       </article>
     </li>
   );

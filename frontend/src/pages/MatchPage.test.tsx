@@ -1,6 +1,6 @@
 /* Purpose: Verify match page self-rating visibility plus in-match participant-rating loading, retry, restriction, and reconnect behavior. */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -893,8 +893,90 @@ describe('MatchPage', () => {
     });
   });
 
+  it('shows and auto-dismisses powerup usage popup notifications after 3 seconds', async () => {
+    const competitiveRatingStore = createStaticStore({
+      context: 'ranked_match',
+      contextAccessAllowed: true,
+      eloRating: 1500,
+      ensureStatus: null,
+      initializedAt: '2026-03-16T00:00:00.000Z',
+      lastRetrievedAt: '2026-03-16T00:00:01.000Z',
+      message: null,
+      messageCode: 'NONE',
+      rankedEntryBlocked: false,
+      reason: null,
+      status: 'available'
+    });
+    const opponentPowerupUsageStore = {
+      applyRealtimeEvent: vi.fn(),
+      dispose: vi.fn(),
+      getState: () => ({
+        fallbackNotice: null,
+        latestNotice: {
+          activationRequestId: 'activation-1',
+          affectedView: {
+            availableActionsChanged: true,
+            chainStateChanged: true,
+            timerStateChanged: false,
+            turnStateChanged: false
+          },
+          authoritativeStateVersion: 3,
+          effectSummary: 'Opponent blocked team Edmonton Oilers.',
+          headlineText: 'Opponent used Block',
+          initiatingParticipantId: 'participant-opponent',
+          matchId: 'match-uc16',
+          powerupId: 'block',
+          presentationMode: 'rich_notice',
+          publishedAt: '2026-03-31T20:00:00.000Z',
+          recipientParticipantId: 'participant-viewer',
+          sequenceNumber: 3,
+          usageOutcomeId: 'usage-1'
+        },
+        loadState: 'loaded',
+        matchId: 'match-uc16',
+        orderedNotices: [],
+        participantId: 'participant-viewer',
+        reconnectSummaries: [],
+        reviewRecords: [],
+        sequenceNumber: 3,
+        staleSequenceDrops: 0
+      }),
+      loadReconnectSummary: vi.fn().mockResolvedValue({}),
+      loadReviewRecords: vi.fn().mockResolvedValue({}),
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createOpponentPowerupUsageStore>;
+
+    render(
+      <MatchPage
+        matchId="match-uc16"
+        opponentPowerupUsageStore={opponentPowerupUsageStore}
+        participantSessionContext={{
+          participantId: 'participant-viewer',
+          playerType: 'registered_user',
+          sessionId: 'session-uc16'
+        }}
+        powerupAlertDismissMs={20}
+        sessionContext={null}
+        store={competitiveRatingStore}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('match-powerup-transient-alert')).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, 40);
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('match-powerup-transient-alert')).not.toBeInTheDocument();
+    });
+  });
+
   it('renders a toggleable popup for the List Teams powerup when data is available', async () => {
-    const user = userEvent.setup();
     const competitiveRatingStore = createStaticStore({
       context: 'ranked_match',
       contextAccessAllowed: true,
@@ -941,6 +1023,7 @@ describe('MatchPage', () => {
           {
             availabilityState: 'usable',
             displayName: 'List Teams',
+            lastOutcome: 'consumed',
             powerupId: 'list_teams',
             remainingUses: 0,
             requiresGraphValidation: false,
@@ -978,8 +1061,6 @@ describe('MatchPage', () => {
       />
     );
 
-    expect(screen.getByTestId('list-teams-popup-toggle')).toBeInTheDocument();
-    await user.click(screen.getByTestId('list-teams-popup-toggle'));
     expect(screen.getByTestId('list-teams-popup')).toBeInTheDocument();
     expect(screen.getByTestId('list-teams-popup-team-list')).toHaveTextContent(
       'Edmonton Oilers (2025-2026)'

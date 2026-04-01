@@ -334,6 +334,14 @@ export function createConnectionValidationService({
     return typeof value === 'string' ? value.trim().toLowerCase() : '';
   }
 
+  function readBlockingDisplayValue(value) {
+    if (typeof value !== 'string') {
+      return '';
+    }
+
+    return value.trim();
+  }
+
   function matchesBlockedSeason(criterionValue, seasonLabel) {
     const normalizedCriterion = normalizeBlockingValue(criterionValue);
     const normalizedSeasonLabel = normalizeBlockingValue(seasonLabel);
@@ -408,6 +416,8 @@ export function createConnectionValidationService({
 
     return {
       blockedPlayerName: matchingPolicy.blockedPlayerName ?? submittedPlayerName,
+      blockedCriterionType: normalizeBlockingValue(matchingPolicy.blockedCriterionType),
+      blockedCriterionValue: readBlockingDisplayValue(matchingPolicy.blockedCriterionValue),
       blockingOpponentDisplayName: matchingPolicy.blockingOpponentDisplayName ?? 'the opponent'
     };
   }

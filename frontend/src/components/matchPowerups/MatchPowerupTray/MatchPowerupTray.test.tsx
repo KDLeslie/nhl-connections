@@ -1,4 +1,4 @@
-/* Purpose: Verify UC-13 match powerup tray behavior for selection, target-required discoverability, and activation submit flow. */
+/* Purpose: Verify UC-13 match powerup tray behavior for direct-click activation and target-required flows. */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -48,7 +48,7 @@ describe('MatchPowerupTray', () => {
     expect(screen.getByText(/target required/i)).toBeInTheDocument();
   });
 
-  it('renders target picker for targeted powerups and enables activation when target is selected', () => {
+  it('renders target picker for targeted powerups and activates when target is selected', () => {
     const onActivate = vi.fn();
     const onSelectTarget = vi.fn();
 
@@ -66,7 +66,6 @@ describe('MatchPowerupTray', () => {
     );
 
     expect(screen.getByTestId('powerup-target-picker')).toBeInTheDocument();
-    expect(screen.getByTestId('match-powerup-activate')).toBeDisabled();
 
     fireEvent.change(screen.getByTestId('powerup-target-picker'), {
       target: {
@@ -75,9 +74,10 @@ describe('MatchPowerupTray', () => {
     });
 
     expect(onSelectTarget).toHaveBeenCalledWith('guest-1');
+    expect(onActivate).toHaveBeenCalled();
   });
 
-  it('submits activation for an eligible untargeted powerup', () => {
+  it('activates an eligible untargeted powerup on click', () => {
     const onActivate = vi.fn();
 
     render(
@@ -93,12 +93,13 @@ describe('MatchPowerupTray', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('match-powerup-activate'));
+    fireEvent.click(screen.getByTestId('match-powerup-option-powerup-momentum'));
 
     expect(onActivate).toHaveBeenCalled();
   });
 
-  it('renders block criterion search and only forwards selected verified year targets', () => {
+  it('opens centered block modal and activates only after confirm', () => {
+    const onActivate = vi.fn();
     const onSelectTarget = vi.fn();
 
     function Harness() {
@@ -111,7 +112,7 @@ describe('MatchPowerupTray', () => {
             year: ['2026', '2025', '2014']
           }}
           matchStateAllowsPowerups
-          onActivate={() => {}}
+          onActivate={onActivate}
           onSelectPowerup={() => {}}
           onSelectTarget={(value) => {
             onSelectTarget(value);
@@ -137,8 +138,10 @@ describe('MatchPowerupTray', () => {
 
     render(<Harness />);
 
+    fireEvent.click(screen.getByTestId('match-powerup-option-block'));
+
+    expect(screen.getByTestId('match-powerup-block-modal')).toBeInTheDocument();
     expect(screen.getByTestId('match-powerup-block-target')).toBeInTheDocument();
-    expect(screen.getByTestId('match-powerup-activate')).toBeDisabled();
 
     fireEvent.change(screen.getByTestId('match-powerup-block-criterion'), {
       target: {
@@ -150,13 +153,15 @@ describe('MatchPowerupTray', () => {
         value: '202'
       }
     });
-    expect(onSelectTarget).toHaveBeenNthCalledWith(1, 'year:');
-    expect(onSelectTarget).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('match-powerup-activate')).toBeDisabled();
+    expect(onSelectTarget).not.toHaveBeenCalled();
+    expect(onActivate).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByText('2025'));
+    fireEvent.click(screen.getByTestId('match-powerup-block-confirm'));
 
-    expect(onSelectTarget).toHaveBeenNthCalledWith(2, 'year:2025');
+    expect(onSelectTarget).toHaveBeenNthCalledWith(1, 'year:2025');
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('match-powerup-block-modal')).not.toBeInTheDocument();
   });
 
   it('shows helper copy when verified block options are unavailable', () => {
@@ -187,11 +192,12 @@ describe('MatchPowerupTray', () => {
       />
     );
 
+    fireEvent.click(screen.getByTestId('match-powerup-option-block'));
+
     expect(screen.getByTestId('match-powerup-block-helper')).toHaveTextContent(
       /verified team data is unavailable/i
     );
     expect(screen.getByTestId('match-powerup-block-value')).toBeDisabled();
-    expect(screen.getByTestId('match-powerup-activate')).toBeDisabled();
   });
 
   it('reflects selected powerup state when a different option is chosen', () => {

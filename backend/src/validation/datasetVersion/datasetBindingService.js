@@ -16,9 +16,25 @@ export function createDatasetBindingService({
   datasetVersionRepository,
   matchValidationBindingRepository
 }) {
+  function getCurrentDatasetMetadata() {
+    if (typeof datasetVersionRepository.getCurrentDatasetMetadataOrThrow === 'function') {
+      return datasetVersionRepository.getCurrentDatasetMetadataOrThrow();
+    }
+
+    return datasetVersionRepository.getCurrentDatasetOrThrow();
+  }
+
+  function getDatasetMetadataById(datasetVersionId) {
+    if (typeof datasetVersionRepository.getDatasetMetadataById === 'function') {
+      return datasetVersionRepository.getDatasetMetadataById(datasetVersionId);
+    }
+
+    return datasetVersionRepository.getDatasetById(datasetVersionId);
+  }
+
   return {
     getDatasetForRequest({ matchId = null, requestContext }) {
-      const activeDataset = datasetVersionRepository.getCurrentDatasetOrThrow();
+      const activeDataset = getCurrentDatasetMetadata();
 
       if (requestContext === 'new_match') {
         if (!matchId) {
@@ -34,7 +50,7 @@ export function createDatasetBindingService({
           return {
             bindingPreserved: true,
             boundMatchId: existingBinding.matchId,
-            ...datasetVersionRepository.getDatasetById(existingBinding.datasetVersionId)
+            ...getDatasetMetadataById(existingBinding.datasetVersionId)
           };
         }
 
@@ -73,7 +89,7 @@ export function createDatasetBindingService({
         return {
           bindingPreserved: true,
           boundMatchId: existingBinding.matchId,
-          ...datasetVersionRepository.getDatasetById(existingBinding.datasetVersionId)
+          ...getDatasetMetadataById(existingBinding.datasetVersionId)
         };
       }
 
@@ -95,4 +111,3 @@ export function createDatasetBindingService({
     }
   };
 }
-

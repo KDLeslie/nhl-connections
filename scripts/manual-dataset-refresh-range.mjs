@@ -5,11 +5,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createApp } from '../backend/src/api/server.js';
+import { createCanonicalPlayerRecord } from '../backend/src/models/canonical-player-record.js';
+import { normalizePlayerName } from '../backend/src/models/normalized-player-record.js';
+import { createTeammateRelationshipRecord } from '../backend/src/models/teammate-relationship-record.js';
 
 const TERMINAL_FAILURE_STATUSES = new Set(['failed_fetch', 'failed_integrity']);
 const DEFAULT_BACKEND_SERVICE_NAME = 'backend';
 const DEFAULT_COMPOSE_FILE_NAME = 'docker-compose.production.yml';
+const DEFAULT_PERSIST_INTERMEDIATE_SNAPSHOTS = false;
+const DEFAULT_SNAPSHOT_CHECKPOINT_INTERVAL = 30;
 const DEFAULT_STALE_RUN_MS = 5 * 60 * 1000;
+const DEFAULT_SYNC_NEO4J_EACH_PUBLISH = false;
 const STALE_RUN_RECOVERY_REASON = 'stale_in_progress_run_recovered_by_manual_script';
 
 function printUsage() {
@@ -29,6 +35,9 @@ function printUsage() {
     '  --max-wait <count>  Max retries while waiting for active refresh to finish (default: 60)',
     `  --stale-run-ms <ms> Mark in-progress runs stale after this age (default: ${DEFAULT_STALE_RUN_MS})`,
     '  --auto-recover-stale-run <true|false> Auto-fail stale in-progress runs (default: true)',
+    `  --persist-intermediate-snapshots <true|false> Keep full candidate + superseded published snapshots during backfill (default: ${DEFAULT_PERSIST_INTERMEDIATE_SNAPSHOTS})`,
+    `  --snapshot-checkpoint-interval <count> Persist a full published snapshot every N published days in lean mode (default: ${DEFAULT_SNAPSHOT_CHECKPOINT_INTERVAL})`,
+    `  --sync-neo4j-each-publish <true|false> Sync Neo4j after every publish instead of once at the end (default: ${DEFAULT_SYNC_NEO4J_EACH_PUBLISH})`,
     '  --resolve-full-names <true|false> Enable extra landing-name enrichment + candidate repair (default: false)',
     `  --compose-file <p>  Docker compose file path (default: ${DEFAULT_COMPOSE_FILE_NAME})`,
     `  --backend-service <name> Docker compose backend service name (default: ${DEFAULT_BACKEND_SERVICE_NAME})`,
@@ -504,6 +513,340 @@ function repairCandidateDisplayNames({
   return {
     candidateDataset: updatedCandidateDataset,
     repairedNameCount: replacedNamesCount
+  };
+}
+
+function mapSnapshotRecordToRelationship({ datasetVersionId, occurredAt, snapshotRecord }) {
+  return createTeammateRelationshipRecord({
+    batchId: `refresh-publish::${datasetVersionId}`,
+    lastQueryReadyAt: occurredAt,
+    lastValidatedFromSourceAt: occurredAt,
+    playerAId: snapshotRecord.playerAId,
+    playerBId: snapshotRecord.playerBId,
+    relationshipId: snapshotRecord.relationshipId,
+    sourceSnapshotId: datasetVersionId,
+    supportingGameId: snapshotRecord.supportingGameId,
+    supportingGameType: snapshotRecord.supportingGameType,
+    supportingSeasonLabel: snapshotRecord.supportingSeasonLabel,
+    supportingTeamId: snapshotRecord.supportingTeamId
+  });
+}
+
+async function syncPublishedDatasetToGraph({
+  datasetVersion,
+  playerRelationshipRepository
+}) {
+  const occurredAt = datasetVersion.publishedAt;
+  const relationshipSnapshot = Array.isArray(datasetVersion.relationshipSnapshot)
+    ? datasetVersion.relationshipSnapshot
+    : [];
+  const playersById = new Map();
+
+  relationshipSnapshot.forEach((snapshotRecord) => {
+    const pairs = [
+      {
+        canonicalPlayerId: snapshotRecord.playerAId,
+        displayName: snapshotRecord.playerADisplayName
+      },
+      {
+        canonicalPlayerId: snapshotRecord.playerBId,
+        displayName: snapshotRecord.playerBDisplayName
+      }
+    ];
+
+    pairs.forEach(({ canonicalPlayerId, displayName }) => {
+      const playerId = String(canonicalPlayerId ?? '').trim();
+      if (playerId.length === 0) {
+        return;
+      }
+
+      playersById.set(
+        playerId,
+        choosePreferredDisplayName(
+          playersById.get(playerId),
+          displayName,
+          playerId,
+          { preferIncomingOnConflict: true }
+        )
+      );
+    });
+  });
+
+  playersById.forEach((displayName, canonicalPlayerId) => {
+    if (!displayName) {
+      return;
+    }
+
+    const existingPlayer = playerRelationshipRepository.findCanonicalPlayer(canonicalPlayerId);
+    const preferredDisplayName = choosePreferredDisplayName(
+      existingPlayer?.displayName,
+      displayName,
+      canonicalPlayerId,
+      { preferIncomingOnConflict: true }
+    );
+    if (!preferredDisplayName || existingPlayer?.displayName === preferredDisplayName) {
+      return;
+    }
+
+    playerRelationshipRepository.upsertCanonicalPlayer(
+      createCanonicalPlayerRecord({
+        canonicalPlayerId,
+        displayName: preferredDisplayName,
+        lastGraphWriteAt: occurredAt,
+        lastSourceUpdateAt: occurredAt,
+        normalizedName: normalizePlayerName(preferredDisplayName),
+        sourceAttributes: existingPlayer?.sourceAttributes ?? {},
+        status: existingPlayer?.status ?? 'active'
+      })
+    );
+  });
+
+  playerRelationshipRepository.replaceActiveRelationships({
+    occurredAt,
+    relationshipRecords: relationshipSnapshot.map((snapshotRecord) =>
+      mapSnapshotRecordToRelationship({
+        datasetVersionId: datasetVersion.datasetVersionId,
+        occurredAt,
+        snapshotRecord
+      })
+    )
+  });
+  await playerRelationshipRepository.waitForIdle();
+}
+
+function createAppWithGraphSyncEnabled(graphSyncEnabled) {
+  const priorValue = process.env.GRAPH_NEO4J_ENABLED;
+  process.env.GRAPH_NEO4J_ENABLED = graphSyncEnabled ? 'true' : 'false';
+  try {
+    return createApp();
+  } finally {
+    if (typeof priorValue === 'undefined') {
+      delete process.env.GRAPH_NEO4J_ENABLED;
+    } else {
+      process.env.GRAPH_NEO4J_ENABLED = priorValue;
+    }
+  }
+}
+
+function parseSnapshotJson(snapshot) {
+  try {
+    const parsed = JSON.parse(snapshot ?? '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function mapPublishedSnapshotRow(row) {
+  if (!row) {
+    return null;
+  }
+
+  return {
+    datasetVersionId: row.dataset_version_id,
+    publicationStatus: row.publication_status,
+    publishedAt: row.published_at,
+    publishedFromRefreshRunId: row.published_from_refresh_run_id,
+    relationshipSnapshot: parseSnapshotJson(row.relationship_snapshot),
+    sourceCutoffAt: row.source_cutoff_at,
+    stalenessDeadlineAt: row.staleness_deadline_at
+  };
+}
+
+function pruneBackfillSnapshotHistory({ db }) {
+  const deleteCandidateVersions = db.prepare(`
+    DELETE FROM dataset_refresh_candidate_versions
+  `);
+  const deleteSupersededPublishedVersions = db.prepare(`
+    DELETE FROM dataset_refresh_published_versions
+    WHERE is_current = 0
+      AND (
+        LENGTH(relationship_snapshot) <= 2
+        OR dataset_version_id NOT IN (
+          SELECT dataset_version_id
+          FROM dataset_refresh_published_versions
+          WHERE is_current = 0
+            AND LENGTH(relationship_snapshot) > 2
+          ORDER BY published_at DESC
+          LIMIT 1
+        )
+      )
+  `);
+  const findLatestCheckpointSnapshot = db.prepare(`
+    SELECT
+      dataset_version_id,
+      publication_status,
+      published_at,
+      published_from_refresh_run_id,
+      relationship_snapshot,
+      source_cutoff_at,
+      staleness_deadline_at
+    FROM dataset_refresh_published_versions
+    WHERE LENGTH(relationship_snapshot) > 2
+    ORDER BY published_at DESC
+    LIMIT 1
+  `);
+
+  let latestCheckpoint = null;
+
+  return db.transaction(() => {
+    const candidateResult = deleteCandidateVersions.run();
+    const publishedResult = deleteSupersededPublishedVersions.run();
+    latestCheckpoint = mapPublishedSnapshotRow(findLatestCheckpointSnapshot.get());
+    return {
+      candidateVersionsDeleted: candidateResult.changes,
+      latestCheckpoint,
+      publishedVersionsDeleted: publishedResult.changes
+    };
+  })();
+}
+
+function enableLeanBackfillPersistence({
+  db,
+  datasetVersionRepository,
+  snapshotCheckpointInterval
+}) {
+  const transientCandidateSnapshots = new Map();
+  const originalCreateCandidateVersion =
+    datasetVersionRepository.createCandidateVersion.bind(datasetVersionRepository);
+  const originalGetCandidateVersion =
+    datasetVersionRepository.getCandidateVersion.bind(datasetVersionRepository);
+  const originalGetCurrentDataset =
+    datasetVersionRepository.getCurrentDataset.bind(datasetVersionRepository);
+  const originalGetCurrentDatasetOrThrow =
+    datasetVersionRepository.getCurrentDatasetOrThrow.bind(datasetVersionRepository);
+  const originalMarkCurrentDatasetAsLastKnownGood =
+    datasetVersionRepository.markCurrentDatasetAsLastKnownGood.bind(datasetVersionRepository);
+  const originalUpdateCandidateVersion =
+    datasetVersionRepository.updateCandidateVersion.bind(datasetVersionRepository);
+  const originalUpdatePublishedDataset =
+    datasetVersionRepository.updatePublishedDataset.bind(datasetVersionRepository);
+  const originalPublishCandidate =
+    datasetVersionRepository.publishCandidate.bind(datasetVersionRepository);
+
+  const startupPruneResult = pruneBackfillSnapshotHistory({ db });
+  let publishedSinceCheckpoint = 0;
+  let transientCurrentDataset = originalGetCurrentDatasetOrThrow();
+
+  if (
+    Array.isArray(transientCurrentDataset.relationshipSnapshot) &&
+    transientCurrentDataset.relationshipSnapshot.length === 0 &&
+    startupPruneResult.latestCheckpoint
+  ) {
+    transientCurrentDataset = startupPruneResult.latestCheckpoint;
+  }
+
+  function cloneDataset(dataset) {
+    return dataset ? structuredClone(dataset) : null;
+  }
+
+  function flushCurrentSnapshotCheckpoint() {
+    if (!transientCurrentDataset) {
+      return null;
+    }
+
+    const flushedDataset = originalUpdatePublishedDataset(
+      transientCurrentDataset.datasetVersionId,
+      {
+        relationshipSnapshot: transientCurrentDataset.relationshipSnapshot
+      }
+    );
+    transientCurrentDataset = {
+      ...flushedDataset,
+      relationshipSnapshot: structuredClone(transientCurrentDataset.relationshipSnapshot)
+    };
+    publishedSinceCheckpoint = 0;
+    pruneBackfillSnapshotHistory({ db });
+    return cloneDataset(transientCurrentDataset);
+  }
+
+  datasetVersionRepository.getCurrentDataset = () => cloneDataset(transientCurrentDataset);
+  datasetVersionRepository.getCurrentDatasetOrThrow = () => cloneDataset(transientCurrentDataset);
+
+  datasetVersionRepository.createCandidateVersion = (input) => {
+    const relationshipSnapshot = structuredClone(input.relationshipSnapshot ?? []);
+    const persistedCandidateVersion = originalCreateCandidateVersion({
+      ...input,
+      relationshipSnapshot: []
+    });
+    transientCandidateSnapshots.set(
+      persistedCandidateVersion.candidateVersionId,
+      relationshipSnapshot
+    );
+    return {
+      ...persistedCandidateVersion,
+      relationshipSnapshot
+    };
+  };
+
+  datasetVersionRepository.getCandidateVersion = (candidateVersionId) => {
+    const persistedCandidateVersion = originalGetCandidateVersion(candidateVersionId);
+    if (!persistedCandidateVersion) {
+      return null;
+    }
+
+    const relationshipSnapshot = transientCandidateSnapshots.get(candidateVersionId) ?? [];
+    return {
+      ...persistedCandidateVersion,
+      relationshipSnapshot: structuredClone(relationshipSnapshot)
+    };
+  };
+
+  datasetVersionRepository.updateCandidateVersion = (candidateVersionId, changes) => {
+    const currentSnapshot = transientCandidateSnapshots.get(candidateVersionId) ?? [];
+    const nextSnapshot = structuredClone(
+      changes.relationshipSnapshot ?? currentSnapshot
+    );
+    const persistedCandidateVersion = originalUpdateCandidateVersion(candidateVersionId, {
+      ...changes,
+      relationshipSnapshot: []
+    });
+    transientCandidateSnapshots.set(candidateVersionId, nextSnapshot);
+    return {
+      ...persistedCandidateVersion,
+      relationshipSnapshot: nextSnapshot
+    };
+  };
+
+  datasetVersionRepository.markCurrentDatasetAsLastKnownGood = () => {
+    const persistedDataset = originalMarkCurrentDatasetAsLastKnownGood();
+    transientCurrentDataset = {
+      ...persistedDataset,
+      relationshipSnapshot: structuredClone(transientCurrentDataset?.relationshipSnapshot ?? [])
+    };
+    return cloneDataset(transientCurrentDataset);
+  };
+
+  datasetVersionRepository.publishCandidate = (input) => {
+    const relationshipSnapshot = Array.isArray(input.candidateRelationshipSnapshot)
+      ? structuredClone(input.candidateRelationshipSnapshot)
+      : structuredClone(transientCandidateSnapshots.get(input.candidateVersionId) ?? []);
+    const shouldCheckpoint =
+      snapshotCheckpointInterval <= 0 ||
+      publishedSinceCheckpoint + 1 >= snapshotCheckpointInterval;
+    const publishedDataset = originalPublishCandidate({
+      ...input,
+      candidateRelationshipSnapshot: shouldCheckpoint ? relationshipSnapshot : []
+    });
+    transientCandidateSnapshots.delete(input.candidateVersionId);
+    transientCurrentDataset = {
+      ...publishedDataset,
+      relationshipSnapshot
+    };
+    if (shouldCheckpoint) {
+      publishedSinceCheckpoint = 0;
+    } else {
+      publishedSinceCheckpoint += 1;
+    }
+    pruneBackfillSnapshotHistory({ db });
+    return cloneDataset(transientCurrentDataset);
+  };
+
+  return {
+    ...startupPruneResult,
+    flushCurrentSnapshotCheckpoint,
+    getCurrentDataset: () => cloneDataset(transientCurrentDataset),
+    originalCurrentDataset: originalGetCurrentDataset()
   };
 }
 
@@ -1072,8 +1415,20 @@ async function run() {
 
   const waitMs = parsePositiveInteger(args.get('wait-ms'), 1000);
   const maxWaitAttempts = parsePositiveInteger(args.get('max-wait'), 60);
+  const persistIntermediateSnapshots = parseBooleanOption(
+    args.get('persist-intermediate-snapshots'),
+    DEFAULT_PERSIST_INTERMEDIATE_SNAPSHOTS
+  );
+  const snapshotCheckpointInterval = parsePositiveInteger(
+    args.get('snapshot-checkpoint-interval'),
+    DEFAULT_SNAPSHOT_CHECKPOINT_INTERVAL
+  );
   const staleRunMs = parseNonNegativeInteger(args.get('stale-run-ms'), DEFAULT_STALE_RUN_MS);
   const staleRunRecoveryEnabled = parseBooleanOption(args.get('auto-recover-stale-run'), true);
+  const syncNeo4jEachPublish = parseBooleanOption(
+    args.get('sync-neo4j-each-publish'),
+    DEFAULT_SYNC_NEO4J_EACH_PUBLISH
+  );
   const resolveFullNames = parseBooleanOption(args.get('resolve-full-names'), false);
   const allDays = [...iterateUtcDatePartsInclusive(startDate, endDate)];
 
@@ -1089,17 +1444,34 @@ async function run() {
     : 'disabled';
   console.log(`Stale run recovery: ${staleRecoveryText}`);
   console.log('Mode: historical backfill (date-window ingestion independent of active cutoff)');
+  console.log(
+    `Snapshot persistence: ${persistIntermediateSnapshots ? 'full candidate + published history' : 'current published snapshot only'}`
+  );
+  if (!persistIntermediateSnapshots) {
+    console.log(`Snapshot checkpoint interval: every ${snapshotCheckpointInterval} published day(s)`);
+  }
+  console.log(
+    `Neo4j sync strategy: ${syncNeo4jEachPublish ? 'after every publish' : 'deferred until final sync'}`
+  );
   console.log(`Extra full-name enrichment: ${resolveFullNames ? 'enabled' : 'disabled'}`);
 
-  const app = createApp();
+  const app = createAppWithGraphSyncEnabled(syncNeo4jEachPublish);
   const services = app.locals.datasetRefreshContext.services;
   const datasetRefreshConfig = app.locals.datasetRefreshContext.config;
   const datasetVersionRepository = app.locals.datasetRefreshContext.repositories.datasetVersionRepository;
   const refreshRunRepository = app.locals.datasetRefreshContext.repositories.refreshRunRepository;
-  await app.locals.graphContext.repository.waitForIdle();
-  console.log(
-    `SQLite refresh snapshot persistence: ${datasetRefreshConfig.persistRelationshipSnapshotsInSqlite ? 'enabled' : 'disabled'}`
-  );
+  const leanPersistencePruneResult = !persistIntermediateSnapshots
+    ? enableLeanBackfillPersistence({
+      db: app.locals.registrationContext.db,
+      datasetVersionRepository,
+      snapshotCheckpointInterval
+    })
+    : null;
+  if (leanPersistencePruneResult) {
+    console.log(
+      `Lean backfill cleanup: removed ${leanPersistencePruneResult.candidateVersionsDeleted} candidate snapshot row(s) and ${leanPersistencePruneResult.publishedVersionsDeleted} superseded published snapshot row(s).`
+    );
+  }
   const resolvePlayerFullName = resolveFullNames
     ? createPlayerFullNameResolver({
       requestTimeoutMs: datasetRefreshConfig.apiRequestTimeoutMs,
@@ -1110,8 +1482,10 @@ async function run() {
 
   let publishedCount = 0;
   let noChangeCount = 0;
+  let finalNeo4jSyncSucceeded = syncNeo4jEachPublish;
   const failed = [];
 
+  let processingError = null;
   try {
     for (const datePart of allDays) {
       process.stdout.write(`\n[${datePart}] processing ... `);
@@ -1155,8 +1529,19 @@ async function run() {
         `${result.runStatus}, outcome=${result.publicationOutcomeReason}, sourceChanges=${result.sourceChangeCount}${resolvedNamesText}${repairedNamesText}`
       );
     }
-  } finally {
-    await closeAppResources(app);
+  } catch (error) {
+    processingError = error;
+  }
+
+  if (!syncNeo4jEachPublish && publishedCount > 0 && leanPersistencePruneResult?.flushCurrentSnapshotCheckpoint) {
+    console.log('\nPreparing final SQLite snapshot checkpoint...');
+    leanPersistencePruneResult.flushCurrentSnapshotCheckpoint();
+  }
+
+  await closeAppResources(app);
+
+  if (processingError) {
+    throw processingError;
   }
 
   console.log('\nSummary:');
@@ -1164,7 +1549,37 @@ async function run() {
   console.log(`  No-change days: ${noChangeCount}`);
   console.log(`  Failed days: ${failed.length}`);
 
-  if (restartBackendEnabled && publishedCount > 0) {
+  if (!syncNeo4jEachPublish && publishedCount > 0) {
+    console.log('\nSyncing final published dataset to Neo4j...');
+    const syncApp = createAppWithGraphSyncEnabled(true);
+    try {
+      const finalDataset = syncApp
+        .locals
+        .datasetRefreshContext
+        .repositories
+        .datasetVersionRepository
+        .getCurrentDatasetOrThrow();
+      await runWithProgress({
+        label: '[final-sync] sync active dataset to Neo4j',
+        operation: () =>
+          syncPublishedDatasetToGraph({
+            datasetVersion: finalDataset,
+            playerRelationshipRepository: syncApp.locals.graphContext.repository
+          })
+      });
+      finalNeo4jSyncSucceeded = true;
+      console.log(`  Final Neo4j sync completed for ${finalDataset.datasetVersionId}.`);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.log('  Warning: final Neo4j sync failed.');
+      console.log(`  Detail: ${detail}`);
+      process.exitCode = 1;
+    } finally {
+      await closeAppResources(syncApp);
+    }
+  }
+
+  if (restartBackendEnabled && publishedCount > 0 && finalNeo4jSyncSucceeded) {
     console.log('\nRefreshing backend runtime graph cache...');
     const restartResult = restartBackendRuntime({
       backendServiceName,
@@ -1181,6 +1596,8 @@ async function run() {
         `  Run manually: docker compose -f ${composeFilePath} restart ${backendServiceName}`
       );
     }
+  } else if (restartBackendEnabled && publishedCount > 0 && !finalNeo4jSyncSucceeded) {
+    console.log('\nBackend restart skipped because final Neo4j sync did not complete.');
   } else if (restartBackendEnabled && publishedCount === 0) {
     console.log('\nNo published dataset changes detected; backend restart skipped.');
   }

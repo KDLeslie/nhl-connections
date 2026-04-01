@@ -20,6 +20,14 @@ export function createRefreshRunAuditService({
   datasetVersionRepository,
   refreshRunRepository
 }) {
+  function getCurrentDatasetMetadata() {
+    if (typeof datasetVersionRepository.getCurrentDatasetMetadataOrThrow === 'function') {
+      return datasetVersionRepository.getCurrentDatasetMetadataOrThrow();
+    }
+
+    return datasetVersionRepository.getCurrentDatasetOrThrow();
+  }
+
   return {
     completeFailedRun({ classification, refreshRunId }) {
       const fallbackDataset = datasetVersionRepository.markCurrentDatasetAsLastKnownGood();
@@ -34,7 +42,7 @@ export function createRefreshRunAuditService({
       });
     },
     completeNoChangeRun(refreshRunId) {
-      const currentDataset = datasetVersionRepository.getCurrentDatasetOrThrow();
+      const currentDataset = getCurrentDatasetMetadata();
       return refreshRunRepository.updateRun(refreshRunId, {
         activeDatasetStateAfterRun: ACTIVE_DATASET_STATES.LAST_KNOWN_GOOD,
         activeDatasetVersionAfterRun: currentDataset.datasetVersionId,
@@ -65,7 +73,7 @@ export function createRefreshRunAuditService({
         });
       }
 
-      const currentDataset = datasetVersionRepository.getCurrentDatasetOrThrow();
+      const currentDataset = getCurrentDatasetMetadata();
       return refreshRunRepository.createRun({
         activeDatasetStateAfterRun: ACTIVE_DATASET_STATES.LAST_KNOWN_GOOD,
         activeDatasetVersionAfterRun: currentDataset.datasetVersionId,

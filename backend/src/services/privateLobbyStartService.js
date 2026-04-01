@@ -59,44 +59,17 @@ function toMatchParticipant(participant) {
   };
 }
 
-function listStartingPlayerCandidates(playerRelationshipRepository) {
-  if (typeof playerRelationshipRepository?.listRelationships !== 'function') {
-    return [];
-  }
-
-  const activeRelationships = playerRelationshipRepository.listRelationships();
-  if (!Array.isArray(activeRelationships) || activeRelationships.length === 0) {
-    return [];
-  }
-
-  const candidateIds = new Set();
-  activeRelationships.forEach((relationship) => {
-    [relationship?.playerAId, relationship?.playerBId].forEach((playerId) => {
-      if (typeof playerId === 'string' && playerId.trim().length > 0) {
-        candidateIds.add(playerId.trim());
-      }
-    });
-  });
-
-  return [...candidateIds];
-}
-
 function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplementation }) {
-  const candidates = listStartingPlayerCandidates(playerRelationshipRepository);
-  if (candidates.length === 0) {
-    return DEFAULT_STARTING_PLAYER_ID;
+  if (typeof playerRelationshipRepository?.getRandomCanonicalPlayerId === 'function') {
+    const randomCanonicalPlayerId = playerRelationshipRepository.getRandomCanonicalPlayerId({
+      randomIntImplementation
+    });
+    if (typeof randomCanonicalPlayerId === 'string' && randomCanonicalPlayerId.trim().length > 0) {
+      return randomCanonicalPlayerId.trim();
+    }
   }
 
-  if (candidates.length === 1) {
-    return candidates[0];
-  }
-
-  const randomIndex = randomIntImplementation(candidates.length);
-  if (!Number.isInteger(randomIndex) || randomIndex < 0 || randomIndex >= candidates.length) {
-    return candidates[0];
-  }
-
-  return candidates[randomIndex];
+  return DEFAULT_STARTING_PLAYER_ID;
 }
 
 /**

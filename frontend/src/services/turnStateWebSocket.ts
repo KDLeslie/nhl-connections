@@ -2,6 +2,7 @@
 import type { MatchSessionContext } from './connectionValidationApi';
 import { connectSharedMatchRealtimeSocket } from './sharedMatchRealtimeSocket';
 import type { TurnStateRealtimeEvent } from './turnStateEvents';
+import type { TimeoutRealtimeEvent } from './timeout/timeoutRealtime';
 
 export interface MatchTurnWebSocketClient {
   close: () => void;
@@ -34,6 +35,31 @@ function isTurnStateRealtimeEvent(input: unknown): input is TurnStateRealtimeEve
   return typeof payload.matchId === 'string' && payload.matchId.length > 0;
 }
 
+function isTimeoutRealtimeEvent(input: unknown): input is TimeoutRealtimeEvent {
+  if (!input || typeof input !== 'object') {
+    return false;
+  }
+
+  const candidate = input as {
+    eventType?: unknown;
+    payload?: unknown;
+  };
+
+  if (candidate.eventType !== 'timeout.resolved' && candidate.eventType !== 'timer.resync') {
+    return false;
+  }
+
+  if (!candidate.payload || typeof candidate.payload !== 'object') {
+    return false;
+  }
+
+  const payload = candidate.payload as {
+    matchId?: unknown;
+  };
+
+  return typeof payload.matchId === 'string' && payload.matchId.length > 0;
+}
+
 /**
  * Connect one browser WebSocket and fan out typed turn-state realtime events.
  */
@@ -42,6 +68,7 @@ export function connectTurnStateWebSocket({
   onClose,
   onError,
   onEvent,
+  onTimeoutEvent,
   onOpen,
   sessionContext,
   webSocketFactory = (url: string) => new WebSocket(url)
@@ -50,6 +77,7 @@ export function connectTurnStateWebSocket({
   onClose?: () => void;
   onError?: () => void;
   onEvent: (event: TurnStateRealtimeEvent) => void;
+  onTimeoutEvent?: (event: TimeoutRealtimeEvent) => void;
   onOpen?: () => void;
   sessionContext: MatchSessionContext;
   webSocketFactory?: (url: string) => WebSocket;
@@ -67,6 +95,10 @@ export function connectTurnStateWebSocket({
       }
 
       if (!isTurnStateRealtimeEvent(parsed)) {
+        if (isTimeoutRealtimeEvent(parsed)) {
+          onTimeoutEvent?.(parsed);
+        }
+
         return;
       }
 

@@ -1076,26 +1076,28 @@ export function App() {
             <p>Turn token: {activePrivateMatch!.turnId ?? 'turn-1'}</p>
             {activePrivateMatch!.matchStatus === 'active' ? (
               <>
-                <TurnSubmissionPanel
-                  enableTimeoutEndgameFeedback
-                initialCurrentPlayerId={activePrivateMatch!.currentPlayerId ?? undefined}
-                  initialTurnId={activePrivateMatch!.turnId ?? 'turn-1'}
-                  lobbyIdForRematchAndChat={activePrivateMatch!.matchId}
-                matchId={activePrivateMatch!.matchId}
-                  onLeaveAfterMatchEnd={() => {
-                  void handleLeavePrivateMatchAfterTimeout();
-                }}
-                onRequestRematch={() => {
-                  void handleRequestPrivateMatchRematch();
-                }}
-                profileSessionContext={profileSessionContext}
-                sessionContext={activeMatchSessionContext!}
-                />
-                <MatchPage
-                  displayMode="participant_panel_only"
-                  matchId={activePrivateMatch!.matchId}
-                  participantSessionContext={activeMatchSessionContext!}
-                />
+                <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
+                  <TurnSubmissionPanel
+                    enableTimeoutEndgameFeedback
+                    initialCurrentPlayerId={activePrivateMatch!.currentPlayerId ?? undefined}
+                    initialTurnId={activePrivateMatch!.turnId ?? 'turn-1'}
+                    lobbyIdForRematchAndChat={activePrivateMatch!.matchId}
+                    matchId={activePrivateMatch!.matchId}
+                    onLeaveAfterMatchEnd={() => {
+                      void handleLeavePrivateMatchAfterTimeout();
+                    }}
+                    onRequestRematch={() => {
+                      void handleRequestPrivateMatchRematch();
+                    }}
+                    profileSessionContext={profileSessionContext}
+                    sessionContext={activeMatchSessionContext!}
+                  />
+                  <MatchPage
+                    displayMode="participant_panel_only"
+                    matchId={activePrivateMatch!.matchId}
+                    participantSessionContext={activeMatchSessionContext!}
+                  />
+                </div>
               </>
             ) : (
               <>
@@ -1128,22 +1130,24 @@ export function App() {
             <p>Participant slot: {activePublicMatch!.participantId}</p>
             <p>Turn token: {activePublicMatch!.turnId}</p>
             <>
-              <TurnSubmissionPanel
-                enableTimeoutEndgameFeedback
-              initialTurnId={activePublicMatch!.turnId}
-                matchId={activePublicMatch!.matchId}
-                onLeaveAfterMatchEnd={() => {
-                setActivePublicMatch(null);
-                navigateHome();
-              }}
-              profileSessionContext={profileSessionContext}
-              sessionContext={activePublicMatchSessionContext!}
-              />
-              <MatchPage
-                displayMode="participant_panel_only"
-                matchId={activePublicMatch!.matchId}
-                participantSessionContext={activePublicMatchSessionContext!}
-              />
+              <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
+                <TurnSubmissionPanel
+                  enableTimeoutEndgameFeedback
+                  initialTurnId={activePublicMatch!.turnId}
+                  matchId={activePublicMatch!.matchId}
+                  onLeaveAfterMatchEnd={() => {
+                    setActivePublicMatch(null);
+                    navigateHome();
+                  }}
+                  profileSessionContext={profileSessionContext}
+                  sessionContext={activePublicMatchSessionContext!}
+                />
+                <MatchPage
+                  displayMode="participant_panel_only"
+                  matchId={activePublicMatch!.matchId}
+                  participantSessionContext={activePublicMatchSessionContext!}
+                />
+              </div>
             </>
           </section>
         </section>
@@ -1166,26 +1170,28 @@ export function App() {
             <p>Turn token: {activePrivateMatch.turnId ?? 'turn-1'}</p>
             {activePrivateMatch.matchStatus === 'active' ? (
               <>
-                <TurnSubmissionPanel
-                  enableTimeoutEndgameFeedback
-                initialCurrentPlayerId={activePrivateMatch.currentPlayerId ?? undefined}
-                  initialTurnId={activePrivateMatch.turnId ?? 'turn-1'}
-                  lobbyIdForRematchAndChat={activePrivateMatch.matchId}
-                matchId={activePrivateMatch.matchId}
-                  onLeaveAfterMatchEnd={() => {
-                  void handleLeavePrivateMatchAfterTimeout();
-                }}
-                onRequestRematch={() => {
-                  void handleRequestPrivateMatchRematch();
-                }}
-                profileSessionContext={profileSessionContext}
-                sessionContext={activeMatchSessionContext}
-                />
-                <MatchPage
-                  displayMode="participant_panel_only"
-                  matchId={activePrivateMatch.matchId}
-                  participantSessionContext={activeMatchSessionContext}
-                />
+                <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
+                  <TurnSubmissionPanel
+                    enableTimeoutEndgameFeedback
+                    initialCurrentPlayerId={activePrivateMatch.currentPlayerId ?? undefined}
+                    initialTurnId={activePrivateMatch.turnId ?? 'turn-1'}
+                    lobbyIdForRematchAndChat={activePrivateMatch.matchId}
+                    matchId={activePrivateMatch.matchId}
+                    onLeaveAfterMatchEnd={() => {
+                      void handleLeavePrivateMatchAfterTimeout();
+                    }}
+                    onRequestRematch={() => {
+                      void handleRequestPrivateMatchRematch();
+                    }}
+                    profileSessionContext={profileSessionContext}
+                    sessionContext={activeMatchSessionContext}
+                  />
+                  <MatchPage
+                    displayMode="participant_panel_only"
+                    matchId={activePrivateMatch.matchId}
+                    participantSessionContext={activeMatchSessionContext}
+                  />
+                </div>
               </>
             ) : (
               <>
@@ -1217,22 +1223,24 @@ export function App() {
             <p>Participant slot: {activePublicMatch.participantId}</p>
             <p>Turn token: {activePublicMatch.turnId}</p>
             <>
-              <TurnSubmissionPanel
-                enableTimeoutEndgameFeedback
-              initialTurnId={activePublicMatch.turnId}
-                matchId={activePublicMatch.matchId}
-                onLeaveAfterMatchEnd={() => {
-                setActivePublicMatch(null);
-                navigateHome();
-              }}
-              profileSessionContext={profileSessionContext}
-              sessionContext={activePublicMatchSessionContext}
-              />
-              <MatchPage
-                displayMode="participant_panel_only"
-                matchId={activePublicMatch.matchId}
-                participantSessionContext={activePublicMatchSessionContext}
-              />
+              <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
+                <TurnSubmissionPanel
+                  enableTimeoutEndgameFeedback
+                  initialTurnId={activePublicMatch.turnId}
+                  matchId={activePublicMatch.matchId}
+                  onLeaveAfterMatchEnd={() => {
+                    setActivePublicMatch(null);
+                    navigateHome();
+                  }}
+                  profileSessionContext={profileSessionContext}
+                  sessionContext={activePublicMatchSessionContext}
+                />
+                <MatchPage
+                  displayMode="participant_panel_only"
+                  matchId={activePublicMatch.matchId}
+                  participantSessionContext={activePublicMatchSessionContext}
+                />
+              </div>
             </>
           </section>
         </section>

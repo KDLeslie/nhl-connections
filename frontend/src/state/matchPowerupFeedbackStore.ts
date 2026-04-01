@@ -71,6 +71,49 @@ export function createMatchPowerupFeedbackStore({
     listeners.forEach((listener) => listener(state));
   }
 
+  function formatPowerupLabel(powerupId: string) {
+    if (powerupId === 'double_down') {
+      return 'Double Down';
+    }
+
+    if (powerupId === 'list_teams') {
+      return 'List Teams';
+    }
+
+    if (powerupId === 'steal') {
+      return 'Steal';
+    }
+
+    if (powerupId === 'block') {
+      return 'Block';
+    }
+
+    return powerupId;
+  }
+
+  function buildFallbackSummary(eventPayload: MatchPowerupFeedbackRealtimeEvent['payload']) {
+    const changedAreas: string[] = [];
+    if (eventPayload.affectedView.turnStateChanged) {
+      changedAreas.push('turn flow');
+    }
+    if (eventPayload.affectedView.timerStateChanged) {
+      changedAreas.push('timer');
+    }
+    if (eventPayload.affectedView.chainStateChanged) {
+      changedAreas.push('chain');
+    }
+    if (eventPayload.affectedView.availableActionsChanged) {
+      changedAreas.push('available actions');
+    }
+
+    const powerupLabel = formatPowerupLabel(eventPayload.powerupId);
+    if (changedAreas.length === 0) {
+      return `${powerupLabel} was used.`;
+    }
+
+    return `${powerupLabel} was used. It changed ${changedAreas.join(', ')}.`;
+  }
+
   function upsertHistoryEntryFromEvent(eventPayload: MatchPowerupFeedbackRealtimeEvent['payload']) {
     const existing = state.feedbackHistory.find(
       (entry) => entry.historyEntryId === eventPayload.historyEntryId
@@ -87,7 +130,7 @@ export function createMatchPowerupFeedbackStore({
     const nextEntry: MatchPowerupFeedbackHistoryEntry = {
       feedbackOutcomeId: eventPayload.feedbackOutcomeId,
       historyEntryId: eventPayload.historyEntryId,
-      historySummary: summary.length > 0 ? summary : 'Powerup outcome recorded.',
+      historySummary: summary.length > 0 ? summary : buildFallbackSummary(eventPayload),
       initiatingParticipantId: eventPayload.initiatingParticipantId,
       matchId: eventPayload.matchId,
       outcomeType: eventPayload.outcomeType,

@@ -58,13 +58,17 @@ export function ChainEntryList({
       ) : null}
 
       <ol className="chain-entry-list-items" ref={listRef}>
-        {visibleEntries.map((entry) => (
-          <ChainEntryRow
-            entry={entry}
-            isNewest={entry.orderIndex === entries.length - 1}
-            key={entry.entryId}
-          />
-        ))}
+        {visibleEntries.map((entry) => {
+          const isNewest = entry.orderIndex === entries.length - 1;
+          return (
+            <ChainEntryRow
+              attachmentSlotId={`chain-entry-attachment-${entry.entryId}`}
+              entry={entry}
+              isNewest={isNewest}
+              key={entry.entryId}
+            />
+          );
+        })}
       </ol>
     </section>
   );

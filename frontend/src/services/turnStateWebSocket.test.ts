@@ -19,6 +19,18 @@ class FakeWebSocket {
     this.listeners.set(type, listeners);
   }
 
+  removeEventListener(type: string, listener: (event?: unknown) => void) {
+    const listeners = this.listeners.get(type);
+    if (!listeners) {
+      return;
+    }
+
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      this.listeners.delete(type);
+    }
+  }
+
   emit(type: string, event?: unknown) {
     for (const listener of this.listeners.get(type) ?? []) {
       listener(event);
@@ -30,6 +42,7 @@ describe('turnStateWebSocket', () => {
   it('connects with registered-session query parameters and forwards message events', () => {
     const createdSockets: FakeWebSocket[] = [];
     const onEvent = vi.fn();
+    const onTimeoutEvent = vi.fn();
     const onOpen = vi.fn();
     const onClose = vi.fn();
     const onError = vi.fn();
@@ -39,6 +52,7 @@ describe('turnStateWebSocket', () => {
       onClose,
       onError,
       onEvent,
+      onTimeoutEvent,
       onOpen,
       sessionContext: {
         participantId: 'participant-1',
@@ -57,6 +71,19 @@ describe('turnStateWebSocket', () => {
     expect(createdSockets[0].url).toContain('sessionId=session-123');
 
     createdSockets[0].emit('open');
+    createdSockets[0].emit('message', {
+      data: JSON.stringify({
+        eventType: 'timeout.resolved',
+        payload: {
+          matchId: 'match-1',
+          outcome: 'match_ended',
+          participantId: 'participant-2',
+          reason: 'timeout',
+          resolvedAt: '2026-03-25T18:00:10.000Z',
+          winnerParticipantId: 'participant-1'
+        }
+      })
+    });
     createdSockets[0].emit('message', {
       data: JSON.stringify({
         eventType: 'match.turn.state',
@@ -79,10 +106,18 @@ describe('turnStateWebSocket', () => {
         eventType: 'match.turn.state'
       })
     );
+    expect(onTimeoutEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'timeout.resolved'
+      })
+    );
     expect(onError).toHaveBeenCalledTimes(1);
 
-    client.close();
+    createdSockets[0].emit('close');
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    client.close();
+    expect(createdSockets[0].close).toHaveBeenCalledTimes(1);
   });
 
   it('connects with guest-session query parameters', () => {
