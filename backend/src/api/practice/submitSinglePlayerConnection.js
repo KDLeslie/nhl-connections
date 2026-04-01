@@ -9,14 +9,18 @@
 export function createSubmitSinglePlayerConnectionHandler({
   submitConnectionService
 }) {
-  return (request, response) => {
-    const result = submitConnectionService.submit({
-      practiceAttemptId: request.params.practiceAttemptId,
-      sessionKey: request.practiceActor.sessionKey,
-      submittedCanonicalPlayerId: String(request.body?.submittedCanonicalPlayerId ?? ''),
-      submittedPlayerText: String(request.body?.submittedPlayerText ?? '')
-    });
+  return async (request, response, next) => {
+    try {
+      const result = await submitConnectionService.submit({
+        practiceAttemptId: request.params.practiceAttemptId,
+        sessionKey: request.practiceActor.sessionKey,
+        submittedCanonicalPlayerId: String(request.body?.submittedCanonicalPlayerId ?? ''),
+        submittedPlayerText: String(request.body?.submittedPlayerText ?? '')
+      });
 
-    response.status(result.status).json(result.body);
+      response.status(result.status).json(result.body);
+    } catch (error) {
+      next(error);
+    }
   };
 }

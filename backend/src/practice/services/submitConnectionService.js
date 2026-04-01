@@ -6,15 +6,29 @@ import {
   toAcceptedSubmissionPayload
 } from '../types.js';
 
+const DEFAULT_DEPENDENCY_RETRY_DELAY_MS = 50;
+const DEFAULT_DEPENDENCY_RETRY_WINDOW_MS = 2000;
+
+function isDependencyUnavailableError(error) {
+  return (
+    error instanceof ApiError &&
+    error.status === 503 &&
+    error.errorCode === 'nhl_validation_temporarily_unavailable'
+  );
+}
+
 /**
  * Create the UC-30 submission orchestration service.
  * @param {{
  *   chainProgressService: ReturnType<import('./chainProgressService.js').createChainProgressService>,
  *   clock: { now: () => Date },
  *   completionResultService: ReturnType<import('./completionResultService.js').createCompletionResultService>,
+ *   dependencyRetryDelayMs?: number,
+ *   dependencyRetryWindowMs?: number,
  *   nhlValidationGateway: ReturnType<import('./nhlValidationGateway.js').createNhlValidationGateway>,
  *   practiceRepository: ReturnType<import('../repository/practiceRepository.js').createPracticeRepository>,
  *   rejectionEvaluationService: ReturnType<import('./rejectionEvaluationService.js').createRejectionEvaluationService>,
+ *   sleep?: (delayMs: number) => Promise<void>,
  *   submissionOutcomeTimingService: ReturnType<import('./submissionOutcomeTimingService.js').createSubmissionOutcomeTimingService>
  * }} options
  */
@@ -22,11 +36,68 @@ export function createSubmitConnectionService({
   chainProgressService,
   clock,
   completionResultService,
+  dependencyRetryDelayMs = DEFAULT_DEPENDENCY_RETRY_DELAY_MS,
+  dependencyRetryWindowMs = DEFAULT_DEPENDENCY_RETRY_WINDOW_MS,
   nhlValidationGateway,
   practiceRepository,
   rejectionEvaluationService,
+  sleep = (delayMs) => new Promise((resolve) => setTimeout(resolve, delayMs)),
   submissionOutcomeTimingService
 }) {
+  async function findTeammateEvidenceWithRetry({
+    currentPlayerId,
+    submittedCanonicalPlayerId
+  }) {
+    let retryWindowStartedAtMs = null;
+
+    while (true) {
+      if (retryWindowStartedAtMs !== null) {
+        const nowMs = clock.now().getTime();
+        if (nowMs > retryWindowStartedAtMs + dependencyRetryWindowMs) {
+          return {
+            dependencyUnavailable: true,
+            retryWindowClosed: true,
+            retryWindowMs: dependencyRetryWindowMs,
+            teammateEvidence: null
+          };
+        }
+      }
+
+      try {
+        return {
+          dependencyUnavailable: false,
+          retryWindowClosed: false,
+          retryWindowMs: dependencyRetryWindowMs,
+          teammateEvidence: nhlValidationGateway.findTeammateEvidence({
+            currentPlayerId,
+            submittedCanonicalPlayerId
+          })
+        };
+      } catch (error) {
+        if (!isDependencyUnavailableError(error)) {
+          throw error;
+        }
+
+        const nowMs = clock.now().getTime();
+        if (retryWindowStartedAtMs === null) {
+          retryWindowStartedAtMs = nowMs;
+        }
+
+        const retryWindowClosedAtMs = retryWindowStartedAtMs + dependencyRetryWindowMs;
+        if (nowMs >= retryWindowClosedAtMs) {
+          return {
+            dependencyUnavailable: true,
+            retryWindowClosed: true,
+            retryWindowMs: dependencyRetryWindowMs,
+            teammateEvidence: null
+          };
+        }
+
+        await sleep(Math.min(dependencyRetryDelayMs, retryWindowClosedAtMs - nowMs));
+      }
+    }
+  }
+
   return {
     /**
      * Submit one player guess against an active practice attempt.
@@ -37,7 +108,7 @@ export function createSubmitConnectionService({
      *   submittedPlayerText: string
      * }} options
      */
-    submit({
+    async submit({
       practiceAttemptId,
       sessionKey,
       submittedCanonicalPlayerId,
@@ -50,12 +121,14 @@ export function createSubmitConnectionService({
       });
 
       function recordTiming(outcome, currentAttempt) {
+        const durationMs = Math.max(clock.now().getTime() - startedAtMs, 0);
         submissionOutcomeTimingService.record({
           attemptStatus: currentAttempt?.status,
-          durationMs: Math.max(clock.now().getTime() - startedAtMs, 0),
+          durationMs,
           outcome,
           practiceAttemptId
         });
+        return durationMs;
       }
 
       if (attempt.status !== PRACTICE_ATTEMPT_STATUS.ACTIVE) {
@@ -89,35 +162,37 @@ export function createSubmitConnectionService({
             });
 
       let teammateEvidence = null;
-      let dependencyUnavailable = false;
+      let dependencyRetryResult = {
+        dependencyUnavailable: false,
+        retryWindowClosed: false,
+        retryWindowMs: dependencyRetryWindowMs
+      };
       if (identityResolution.resolutionStatus === 'resolved') {
-        try {
-          teammateEvidence = nhlValidationGateway.findTeammateEvidence({
-            currentPlayerId: attempt.currentPlayerId,
-            submittedCanonicalPlayerId: identityResolution.canonicalPlayerId
-          });
-        } catch (error) {
-          if (
-            error instanceof ApiError &&
-            error.status === 503 &&
-            error.errorCode === 'nhl_validation_temporarily_unavailable'
-          ) {
-            dependencyUnavailable = true;
-          } else {
-            throw error;
-          }
-        }
+        dependencyRetryResult = await findTeammateEvidenceWithRetry({
+          currentPlayerId: attempt.currentPlayerId,
+          submittedCanonicalPlayerId: identityResolution.canonicalPlayerId
+        });
+        teammateEvidence = dependencyRetryResult.teammateEvidence;
       }
 
       const evaluation = rejectionEvaluationService.evaluate({
         attempt,
-        dependencyUnavailable,
+        dependencyUnavailable: dependencyRetryResult.dependencyUnavailable,
         identityResolution,
         teammateEvidence
       });
 
       if (evaluation.kind === 'rejected') {
-        recordTiming(evaluation.rejection.body.submissionOutcome, attempt);
+        const feedbackLatencyMs = recordTiming(evaluation.rejection.body.submissionOutcome, attempt);
+        if (
+          evaluation.rejection.body.submissionOutcome ===
+          PRACTICE_SUBMISSION_OUTCOME.REJECTED_DEPENDENCY_UNAVAILABLE
+        ) {
+          evaluation.rejection.body.feedbackLatencyMs = feedbackLatencyMs;
+          evaluation.rejection.body.retryWindowClosed = dependencyRetryResult.retryWindowClosed;
+          evaluation.rejection.body.retryWindowMs = dependencyRetryResult.retryWindowMs;
+        }
+
         return evaluation.rejection;
       }
 

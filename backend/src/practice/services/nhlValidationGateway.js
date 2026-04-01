@@ -98,27 +98,23 @@ export function createNhlValidationGateway({
       });
     },
     /**
-     * Compute the shortest teammate-chain length between two canonical players.
+     * Compute one shortest teammate chain between two canonical players.
      * @param {{ endPlayerId: string, startPlayerId: string }} options
      */
-    findShortestPathLength({ endPlayerId, startPlayerId }) {
+    findShortestPath({ endPlayerId, startPlayerId }) {
       if (startPlayerId === endPlayerId) {
-        return 0;
+        return [startPlayerId];
       }
 
-      const queue = [
-        {
-          distance: 0,
-          playerId: startPlayerId
-        }
-      ];
+      const queue = [startPlayerId];
+      const previousPlayerById = new Map();
       const visited = new Set([startPlayerId]);
 
       while (queue.length > 0) {
-        const currentEntry = queue.shift();
+        const currentPlayerId = queue.shift();
 
         const teammates = playerRelationshipRepository.listTeammateIdsForPlayer({
-          playerId: currentEntry.playerId
+          playerId: currentPlayerId
         });
 
         for (const teammateId of teammates) {
@@ -126,20 +122,40 @@ export function createNhlValidationGateway({
             continue;
           }
 
-          const nextDistance = currentEntry.distance + 1;
+          previousPlayerById.set(teammateId, currentPlayerId);
           if (teammateId === endPlayerId) {
-            return nextDistance;
+            const path = [endPlayerId];
+            let cursor = endPlayerId;
+
+            while (cursor !== startPlayerId) {
+              cursor = previousPlayerById.get(cursor);
+              if (!cursor) {
+                return null;
+              }
+
+              path.unshift(cursor);
+            }
+
+            return path;
           }
 
           visited.add(teammateId);
-          queue.push({
-            distance: nextDistance,
-            playerId: teammateId
-          });
+          queue.push(teammateId);
         }
       }
 
       return null;
+    },
+    /**
+     * Compute the shortest teammate-chain length between two canonical players.
+     * @param {{ endPlayerId: string, startPlayerId: string }} options
+     */
+    findShortestPathLength({ endPlayerId, startPlayerId }) {
+      const path = this.findShortestPath({
+        endPlayerId,
+        startPlayerId
+      });
+      return Array.isArray(path) ? Math.max(path.length - 1, 0) : null;
     }
   };
 }

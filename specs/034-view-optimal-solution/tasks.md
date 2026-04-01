@@ -52,16 +52,16 @@
 - [ ] T011 [P] [US1] Add contract test for `GET /optimal-solution` available response schema and tied-minimum-path acceptance semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/optimal-solution-api.contract.test.js`
 - [ ] T012 [P] [US1] Add contract test for ownership-denied `403` non-disclosure schema in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/optimal-solution-api.contract.test.js`
 - [ ] T013 [P] [US1] Add integration test for owned completed-game optimal path retrieval including tied minimum-length path cases and teammate/minimum-length validity in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/optimal-solution-flow.integration.test.js`
-- [ ] T014 [P] [US1] Add frontend component test for ordered optimal path rendering in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.test.tsx`
+- [X] T014 [P] [US1] Add frontend component test for ordered optimal path rendering in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.test.tsx`
 
 ### Implementation for User Story 1
 
-- [ ] T015 [P] [US1] Implement backend retrieval workflow for owned completed games in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/optimal-solution/optimal-solution.service.js`
-- [ ] T016 [P] [US1] Implement minimum-length, adjacent-teammate validation, and tie-case acceptance policy logic in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/optimal-solution/optimal-path-validation.service.js`
+- [X] T015 [P] [US1] Implement backend retrieval workflow for owned completed games in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/optimal-solution/optimal-solution.service.js`
+- [X] T016 [P] [US1] Implement minimum-length, adjacent-teammate validation, and tie-case acceptance policy logic in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/optimal-solution/optimal-path-validation.service.js`
 - [ ] T017 [US1] Implement `GET /optimal-solution` controller path for available responses in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/controllers/optimal-solution.controller.js`
 - [ ] T018 [US1] Implement explicit ownership-denied (`403`) handling with non-disclosure fields in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/controllers/optimal-solution.controller.js`
-- [ ] T019 [P] [US1] Implement frontend API client mapping for available and access-denied responses in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/optimalSolutionService.ts`
-- [ ] T020 [US1] Implement optimal solution display component with numbered sequence and explicit start/end labels in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx`
+- [X] T019 [P] [US1] Implement frontend API client mapping for available and access-denied responses in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/services/optimalSolutionService.ts`
+- [X] T020 [US1] Implement optimal solution display component with numbered sequence and explicit start/end labels in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx`
 - [ ] T021 [US1] Add access-denied UI state with no leaked path metadata and clear player-facing denial guidance in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx`
 
 **Checkpoint**: User Story 1 is independently functional and testable.
@@ -76,8 +76,8 @@
 
 ### Tests for User Story 2 (REQUIRED) ⚠️
 
-- [ ] T022 [P] [US2] Add contract test for `409 unavailable` response semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/optimal-solution-api.contract.test.js`
-- [ ] T023 [P] [US2] Add contract test for `503 temporary_unavailable` retry-eligible response semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/optimal-solution-api.contract.test.js`
+- [X] T022 [P] [US2] Add contract test for `409 unavailable` response semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/optimal-solution-api.contract.test.js`
+- [X] T023 [P] [US2] Add contract test for `503 temporary_unavailable` retry-eligible response semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/contract/optimal-solution-api.contract.test.js`
 - [ ] T024 [P] [US2] Add integration test for unavailable vs temporary-unavailable classification in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/optimal-solution-flow.integration.test.js`
 - [ ] T025 [P] [US2] Add integration test for FR-015 rolling-window conformance evaluation in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/tests/integration/optimal-solution-flow.integration.test.js`
 
@@ -86,8 +86,8 @@
 - [ ] T026 [US2] Implement unavailable and temporary-recoverable classification flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/optimal-solution/optimal-solution.service.js`
 - [ ] T027 [US2] Implement temporary-unavailable retry guidance and response mapping in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/controllers/optimal-solution.controller.js`
 - [ ] T028 [US2] Implement FR-015 rolling-window aggregation and pass/fail evaluation in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/optimal-solution/slo-policy.service.js`
-- [ ] T029 [P] [US2] Add frontend unavailable and temporary-unavailable UI states in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx`
-- [ ] T030 [US2] Add frontend retry action wiring for temporary-unavailable state in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx`
+- [X] T029 [P] [US2] Add frontend unavailable and temporary-unavailable UI states in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx`
+- [X] T030 [US2] Add frontend retry action wiring for temporary-unavailable state in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx`
 
 **Checkpoint**: User Stories 1 and 2 are independently functional and testable.
 
@@ -119,8 +119,8 @@
 
 **Purpose**: Final quality, traceability, and documentation updates across stories.
 
-- [ ] T037 [P] Update player-facing guidance text explaining optimal solution and unavailable outcomes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/034-view-optimal-solution/quickstart.md`
-- [ ] T038 [P] Create or update Storybook scenarios for available/unavailable/temporary_unavailable/access_denied/closed states in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.stories.tsx`
+- [X] T037 [P] Update player-facing guidance text explaining optimal solution and unavailable outcomes in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/034-view-optimal-solution/quickstart.md`
+- [X] T038 [P] Create or update Storybook scenarios for available/unavailable/temporary_unavailable/access_denied/closed states in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.stories.tsx`
 - [ ] T039 Run full UC-34 test suite and capture SC-006 usability evidence (>=20 participants, >=90% first-view identification) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/034-view-optimal-solution/quickstart.md`
 - [ ] T040 Update FR-to-test traceability and constitutional compliance evidence (CR-005/CR-006/CR-007) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/034-view-optimal-solution/contracts/optimal-solution-api.md` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/034-view-optimal-solution/quickstart.md`
 - [ ] T041 [P] Apply source-file purpose comments and function-level documentation updates in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/optimal-solution/optimal-solution.service.js`, `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/optimal-solution/optimal-path-validation.service.js`, and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/results/OptimalSolutionView/OptimalSolutionView.tsx`

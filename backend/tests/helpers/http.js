@@ -1574,6 +1574,21 @@ export async function getSinglePlayerPracticeState(baseUrl, practiceAttemptId, h
 }
 
 /**
+ * Read the UC-33 full-path review payload for one single-player practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function getSinglePlayerPracticeFullPath(baseUrl, practiceAttemptId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/practice/single-player/attempts/${practiceAttemptId}/full-path`
+  });
+}
+
+/**
  * Search player suggestions for an active single-player practice attempt.
  * @param {import('express').Express} baseUrl
  * @param {string} practiceAttemptId
@@ -1613,6 +1628,42 @@ export async function postSinglePlayerPracticeSubmission(
     headers,
     method: 'POST',
     url: `/api/practice/single-player/${practiceAttemptId}/submissions`
+  });
+}
+
+/**
+ * Give up one active single-player practice attempt and unlock optimal-solution review.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function postGiveUpSinglePlayerPractice(baseUrl, practiceAttemptId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/practice/single-player/${practiceAttemptId}/give-up`
+  });
+}
+
+/**
+ * Close the UC-33 full-path review flow for one practice attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {string} practiceAttemptId
+ * @param {Record<string, string>} headers
+ */
+export async function postCloseSinglePlayerPracticeFullPath(
+  baseUrl,
+  practiceAttemptId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    body: {},
+    headers,
+    method: 'POST',
+    url: `/api/practice/single-player/attempts/${practiceAttemptId}/full-path/close`
   });
 }
 

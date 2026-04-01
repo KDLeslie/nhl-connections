@@ -25,6 +25,7 @@ export function createFakeClock(isoTimestamp = '2026-03-13T12:00:00.000Z') {
  *   datasetRefreshFetchImplementation?: typeof fetch,
  *   hashPasswordImplementation?: (password: string) => Promise<string>,
  *   now?: () => Date,
+ *   sleep?: (delayMs: number) => Promise<void>,
  *   testControls?: {
  *     afterGuestStartFailure?: () => void,
  *     authVerifyPasswordImplementation?: (storedHash: string, password: string) => Promise<boolean>,
@@ -63,6 +64,7 @@ export function createTestApp(options = {}) {
     datasetRefreshFetchImplementation: options.datasetRefreshFetchImplementation,
     hashPasswordImplementation: options.hashPasswordImplementation,
     now: options.now,
+    sleep: options.sleep,
     testControls: options.testControls
   });
   const registrationContext = app.locals.registrationContext;

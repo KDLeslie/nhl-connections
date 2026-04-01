@@ -2,7 +2,7 @@
 
 ## Objective
 
-Verify that completed solo games expose a valid minimum-length optimal solution for owned requests, with deterministic unavailable/cancel behavior and measurable display-time performance.
+Verify that completed solo games expose a valid minimum-length optimal solution for owned requests, with deterministic unavailable/cancel behavior, give-up reveal behavior, and measurable display-time performance.
 
 ## Preconditions
 
@@ -10,6 +10,7 @@ Verify that completed solo games expose a valid minimum-length optimal solution 
 - Test data includes:
   - completed owned game with known optimal path
   - completed owned game with tied minimum-length optimal paths
+  - active owned game that can be given up to reveal the optimal path
   - completed owned game where solution retrieval is unavailable
   - completed owned game with temporary retrieval interruption simulation
   - non-owned completed game id for access-control validation
@@ -77,7 +78,16 @@ Expected:
 - During-display close returns to prior state.
 - Completed-game result remains unchanged.
 
-### 8) Verify clarity and completeness of presentation (AT-34-07)
+### 8) Verify give-up reveal behavior
+1. Start an owned solo practice attempt.
+2. Choose Give Up before reaching the end player.
+
+Expected:
+- The practice attempt ends immediately and no further submissions are accepted.
+- The optimal solution view opens automatically.
+- The ordered player chain is still numbered with clear start/end labels.
+
+### 9) Verify clarity and completeness of presentation (AT-34-07)
 1. Request optimal solution.
 2. Inspect path presentation.
 
@@ -86,7 +96,7 @@ Expected:
 - Start and end are identifiable.
 - Player can interpret sequence without ambiguity.
 
-### 9) Verify owner-only access control
+### 10) Verify owner-only access control
 1. Request optimal solution for owned completed game.
 2. Request optimal solution for non-owned completed game.
 
@@ -96,7 +106,7 @@ Expected:
 - Non-owned denial payload contains `solutionStatus = access_denied`, `errorCode = ownership_denied`, `pathContentDisclosed = false`, and `pathMetadataDisclosed = false`.
 - Non-owned denial payload omits `optimalPath`, `minimumStepCount`, `startPlayer`, `endPlayer`, and `solutionId`.
 
-### 10) Verify performance target (SC-007)
+### 11) Verify performance target (SC-007)
 1. Execute at least 300 valid available-solution requests under normal operation.
 2. Record `displayLatencyMs` for each request.
 

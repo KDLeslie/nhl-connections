@@ -12,9 +12,14 @@ const sharedIgnores = [
   '**/coverage/**',
   '**/.vite/**',
   '**/.cache/**',
+  '**/.vscode/**',
+  '**/.idea/**',
+  '**/.DS_Store',
+  '**/Thumbs.db',
   '**/*.min.js',
   '**/*.log',
   '**/*.tmp',
+  '**/*.swp',
   '**/.env*',
   '!**/.env.example'
 ];

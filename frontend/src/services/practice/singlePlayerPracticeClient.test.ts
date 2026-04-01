@@ -1,7 +1,10 @@
 /* Purpose: Verify UC-30 single-player practice client mappings across success, rejection, access, and error branches. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  closeSinglePlayerPracticeFullPath,
   exitSinglePlayerPractice,
+  giveUpSinglePlayerPractice,
+  getSinglePlayerPracticeFullPath,
   getSinglePlayerPracticeState,
   searchSinglePlayerPracticePlayers,
   startSinglePlayerPractice,
@@ -463,8 +466,460 @@ describe('singlePlayerPracticeClient', () => {
     });
   });
 
-  it('throws for unexpected start, state, submission, and exit responses', async () => {
+  it('maps completed practice-state payloads into the existing solution-step review shape', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          chain: [
+            {
+              displayName: 'Mid Skater',
+              playerId: 'player-mid'
+            },
+            {
+              displayName: 'Finish Skater',
+              playerId: 'player-finish'
+            }
+          ],
+          completionResult: {
+            completedAt: '2026-03-27T12:05:00.000Z',
+            shortestPathLength: 2,
+            stepCount: 1
+          },
+          currentPlayer: {
+            displayName: 'Finish Skater',
+            playerId: 'player-finish'
+          },
+          endPlayer: {
+            displayName: 'Finish Skater',
+            playerId: 'player-finish'
+          },
+          practiceAttemptId: 'practice-completed',
+          startPlayer: {
+            displayName: 'Mid Skater',
+            playerId: 'player-mid'
+          },
+          status: 'completed',
+          stepCount: 1
+        }),
+        {
+          status: 200
+        }
+      )
+    );
+
+    await expect(
+      getSinglePlayerPracticeState('practice-completed', {
+        guestSessionId: 'guest-completed',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      attemptState: {
+        completionResult: {
+          outcome: 'solved',
+          shortestPathLength: 2,
+          stepCount: 1
+        },
+        practiceAttemptId: 'practice-completed',
+        status: 'completed',
+        stepCount: 1
+      },
+      kind: 'loaded'
+    });
+  });
+
+  it('maps give-up responses across success, inactive, missing, and access-denied branches', async () => {
     vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            chain: [
+              {
+                displayName: 'Start Skater',
+                playerId: 'player-start'
+              }
+            ],
+            completionResult: {
+              completedAt: '2026-03-29T12:05:00.000Z',
+              outcome: 'gave_up',
+              shortestPathLength: 2,
+              stepCount: 0
+            },
+            currentPlayer: {
+              displayName: 'Start Skater',
+              playerId: 'player-start'
+            },
+            endPlayer: {
+              displayName: 'Finish Skater',
+              playerId: 'player-finish'
+            },
+            practiceAttemptId: 'practice-give-up',
+            startPlayer: {
+              displayName: 'Start Skater',
+              playerId: 'player-start'
+            },
+            status: 'completed',
+            stepCount: 0
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            completionResult: {
+              completedAt: '2026-03-29T12:05:00.000Z',
+              outcome: 'solved',
+              shortestPathLength: 2,
+              stepCount: 2
+            },
+            errorCode: 'practice_attempt_not_active',
+            message: 'Attempt already completed.',
+            status: 'completed'
+          }),
+          {
+            status: 409
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_not_found',
+            message: 'Missing attempt.'
+          }),
+          {
+            status: 404
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_forbidden',
+            message: 'Start a new guest session.'
+          }),
+          {
+            status: 403
+          }
+        )
+      );
+
+    await expect(
+      giveUpSinglePlayerPractice({
+        practiceAttemptId: 'practice-give-up',
+        sessionContext: {
+          guestSessionId: 'guest-give-up',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      attemptState: {
+        completionResult: {
+          outcome: 'gave_up',
+          stepCount: 0
+        },
+        practiceAttemptId: 'practice-give-up',
+        status: 'completed'
+      },
+      kind: 'given_up'
+    });
+
+    await expect(
+      giveUpSinglePlayerPractice({
+        practiceAttemptId: 'practice-completed',
+        sessionContext: {
+          guestSessionId: 'guest-give-up',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      completionResult: {
+        outcome: 'solved'
+      },
+      kind: 'attempt_not_active',
+      status: 'completed'
+    });
+
+    await expect(
+      giveUpSinglePlayerPractice({
+        practiceAttemptId: 'practice-missing',
+        sessionContext: {
+          guestSessionId: 'guest-give-up',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      kind: 'not_found'
+    });
+
+    await expect(
+      giveUpSinglePlayerPractice({
+        practiceAttemptId: 'practice-denied',
+        sessionContext: {
+          guestSessionId: 'guest-give-up',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      kind: 'access_denied',
+      recoveryAction: 'start_new_guest_session'
+    });
+  });
+
+  it('maps full-path retrieval and close responses across available, unavailable, temporary, and access branches', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            attemptId: 'practice-full-path',
+            displayLatencyMs: 92,
+            endPlayer: {
+              displayName: 'Finish Skater',
+              playerId: 'player-finish'
+            },
+            fullPath: [
+              {
+                displayName: 'Start Skater',
+                overlapSeasonContext: '2025-2026',
+                playerId: 'player-start',
+                sequenceIndex: 0,
+                teamContext: 'Edmonton Oilers'
+              },
+              {
+                displayName: 'Finish Skater',
+                overlapSeasonContext: '2025-2026',
+                playerId: 'player-finish',
+                sequenceIndex: 1,
+                teamContext: 'Edmonton Oilers'
+              }
+            ],
+            fullSequenceVisible: true,
+            orderIndicatorMode: 'explicit_sequence_index',
+            pathStatus: 'available',
+            startPlayer: {
+              displayName: 'Start Skater',
+              playerId: 'player-start'
+            }
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            attemptId: 'practice-full-path',
+            message: 'Full path unavailable.',
+            pathStatus: 'unavailable_invalid_or_incomplete',
+            showPath: false
+          }),
+          {
+            status: 409
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            attemptEligibilityUnchanged: true,
+            attemptId: 'practice-full-path',
+            interruptionRecoverable: true,
+            message: 'Retry later.',
+            nextStep: 'retry_manually',
+            pathStatus: 'temporary_unavailable',
+            retryEligible: true,
+            showPath: false
+          }),
+          {
+            status: 503
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_forbidden',
+            message: 'Sign in again.'
+          }),
+          {
+            status: 403
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            attemptId: 'practice-full-path',
+            message: 'Full path review closed.',
+            pathStatus: 'closed',
+            stateChanged: false
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_not_found',
+            message: 'Missing attempt.'
+          }),
+          {
+            status: 404
+          }
+        )
+      );
+
+    await expect(
+      getSinglePlayerPracticeFullPath('practice-full-path', {
+        guestSessionId: 'guest-full-path',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      displayLatencyMs: 92,
+      fullPath: [
+        {
+          playerId: 'player-start',
+          sequenceIndex: 0
+        },
+        {
+          playerId: 'player-finish',
+          sequenceIndex: 1
+        }
+      ],
+      kind: 'available',
+      orderIndicatorMode: 'explicit_sequence_index'
+    });
+
+    await expect(
+      getSinglePlayerPracticeFullPath('practice-unavailable', {
+        guestSessionId: 'guest-full-path',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      kind: 'unavailable_invalid_or_incomplete',
+      showPath: false
+    });
+
+    await expect(
+      getSinglePlayerPracticeFullPath('practice-temporary', {
+        playerType: 'registered_user',
+        sessionId: 'session-full-path'
+      })
+    ).resolves.toMatchObject({
+      kind: 'temporary_unavailable',
+      retryEligible: true
+    });
+
+    await expect(
+      getSinglePlayerPracticeFullPath('practice-denied', {
+        playerType: 'registered_user',
+        sessionId: 'session-full-path'
+      })
+    ).resolves.toMatchObject({
+      kind: 'access_denied',
+      recoveryAction: 'relogin'
+    });
+
+    await expect(
+      closeSinglePlayerPracticeFullPath('practice-full-path', {
+        guestSessionId: 'guest-full-path',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      kind: 'closed',
+      stateChanged: false
+    });
+
+    await expect(
+      closeSinglePlayerPracticeFullPath('practice-missing', {
+        guestSessionId: 'guest-full-path',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      kind: 'not_found'
+    });
+  });
+
+  it('maps full-path not-found retrieval and close access-denied branches', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_not_found'
+          }),
+          {
+            status: 404
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'practice_attempt_forbidden',
+            message: 'Sign in again.'
+          }),
+          {
+            status: 401
+          }
+        )
+      );
+
+    await expect(
+      getSinglePlayerPracticeFullPath('practice-missing', {
+        guestSessionId: 'guest-full-path',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      errorCode: 'practice_attempt_not_found',
+      kind: 'not_found',
+      message: 'That practice attempt is no longer available.'
+    });
+
+    await expect(
+      closeSinglePlayerPracticeFullPath('practice-denied', {
+        playerType: 'registered_user',
+        sessionId: 'session-full-path'
+      })
+    ).resolves.toMatchObject({
+      kind: 'access_denied',
+      recoveryAction: 'relogin'
+    });
+  });
+
+  it('uses the default close not-found message when the server omits one', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          errorCode: 'practice_attempt_not_found'
+        }),
+        {
+          status: 404
+        }
+      )
+    );
+
+    await expect(
+      closeSinglePlayerPracticeFullPath('practice-missing', {
+        guestSessionId: 'guest-full-path',
+        playerType: 'guest_user'
+      })
+    ).resolves.toMatchObject({
+      errorCode: 'practice_attempt_not_found',
+      kind: 'not_found',
+      message: 'That practice attempt is no longer available.'
+    });
+  });
+
+  it('throws for unexpected start, state, full-path, submission, give-up, close, and exit responses', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 418 }))
@@ -485,6 +940,13 @@ describe('singlePlayerPracticeClient', () => {
     ).rejects.toThrow(/Unexpected single-player practice state response/i);
 
     await expect(
+      getSinglePlayerPracticeFullPath('practice-1', {
+        playerType: 'registered_user',
+        sessionId: 'session-3'
+      })
+    ).rejects.toThrow(/Unexpected single-player practice full-path response/i);
+
+    await expect(
       submitSinglePlayerConnection({
         practiceAttemptId: 'practice-1',
         sessionContext: {
@@ -494,6 +956,23 @@ describe('singlePlayerPracticeClient', () => {
         submittedPlayerText: 'Player'
       })
     ).rejects.toThrow(/Unexpected single-player practice submission response/i);
+
+    await expect(
+      giveUpSinglePlayerPractice({
+        practiceAttemptId: 'practice-1',
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-3'
+        }
+      })
+    ).rejects.toThrow(/Unexpected single-player practice give-up response/i);
+
+    await expect(
+      closeSinglePlayerPracticeFullPath('practice-1', {
+        playerType: 'registered_user',
+        sessionId: 'session-3'
+      })
+    ).rejects.toThrow(/Unexpected single-player practice full-path close response/i);
 
     await expect(
       exitSinglePlayerPractice({
@@ -678,9 +1157,11 @@ describe('singlePlayerPracticeClient', () => {
     );
   });
 
-  it('uses fallback messaging when submit and exit errors omit optional fields', async () => {
+  it('uses fallback messaging when submit, give-up, and exit errors omit optional fields', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ errorCode: 'practice_attempt_not_active' }), { status: 409 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 404 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ errorCode: 'practice_attempt_not_active' }), { status: 409 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 404 }))
@@ -737,8 +1218,36 @@ describe('singlePlayerPracticeClient', () => {
     });
 
     await expect(
+      giveUpSinglePlayerPractice({
+        practiceAttemptId: 'practice-inactive',
+        sessionContext: {
+          guestSessionId: 'guest-fallback',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      completionResult: null,
+      kind: 'attempt_not_active',
+      message: 'This practice attempt is no longer active.',
+      status: 'completed'
+    });
+
+    await expect(
       exitSinglePlayerPractice({
         practiceAttemptId: 'practice-missing',
+        sessionContext: {
+          guestSessionId: 'guest-fallback',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toMatchObject({
+      kind: 'not_found',
+      message: 'That practice attempt is no longer available.'
+    });
+
+    await expect(
+      giveUpSinglePlayerPractice({
+        practiceAttemptId: 'practice-give-up-missing',
         sessionContext: {
           guestSessionId: 'guest-fallback',
           playerType: 'guest_user'
