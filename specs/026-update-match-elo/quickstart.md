@@ -24,7 +24,7 @@ Verify that a finalized ranked match produces one fair persistent ELO update per
 
 ### 1) Verify normal post-match ELO update processing (AT-26-01)
 1. Finalize a ranked match with a valid authoritative result between participants who have established ratings.
-2. Trigger rating processing.
+2. Trigger rating processing, including the winning participant account id (or `null` for a finalized draw).
 3. Retrieve the post-match rating outcome for each participant separately.
 
 Expected:
@@ -149,3 +149,17 @@ Expected:
 - Research: `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/026-update-match-elo/research.md`
 - Data model: `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/026-update-match-elo/data-model.md`
 - Contract: `/home/kaidenleslie/ECE493Project/ece493_2026w_group09/specs/026-update-match-elo/contracts/match-rating-outcome-api.md`
+
+## Validation Notes (Automated)
+
+- AT-26-01: Covered by `tests/integration/match-rating-outcomes/test_at26_01_valid_finalized_rating_update.integration.test.js` (pass).
+- AT-26-02: Covered by `tests/integration/match-rating-outcomes/test_at26_02_invalidation_hold.integration.test.js` (pass).
+- AT-26-03: Covered by `tests/integration/match-rating-outcomes/test_at26_03_persistence_recovery.integration.test.js` (pass).
+- AT-26-04: Covered by `tests/integration/match-rating-outcomes/test_at26_04_provisional_processing.integration.test.js` (pass).
+- Supplemental flows covered via integration/contract tests:
+  - Retrieval before processing: `test_pending_before_processing_and_missing_state_hold.integration.test.js`.
+  - Adjudication resume: `test_adjudication_resume.integration.test.js`.
+  - Duplicate-application suppression: `test_duplicate_match_rating_application.integration.test.js`.
+  - Provisional label visibility: `test_provisional_label_visibility.integration.test.js`.
+
+Performance target SC-001 visibility timing was not measured in this run; automated tests validate correctness, not wall-clock latency.

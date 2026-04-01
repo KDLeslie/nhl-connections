@@ -15,6 +15,7 @@ on:
       - 'specs/022-spectator-chain-view/**'
       - 'specs/023-lobby-chat/**'
       - 'specs/025-maintain-player-elo/**'
+      - 'specs/026-update-match-elo/**'
       - 'specs/029-competitive-leaderboard/**'
       - 'specs/030-single-player-practice/**'
       - 'specs/031-view-solution-steps/**'
@@ -32,8 +33,13 @@ on:
       - 'tests/contract/uc31_*.test.js'
       - 'tests/contract/uc33-full-connection-path.contract.test.js'
       - 'tests/integration/uc30/**'
+<<<<<<< HEAD
+      - 'tests/contract/match-rating-outcomes/**'
+      - 'tests/integration/match-rating-outcomes/**'
+=======
       - 'tests/integration/uc31_*.test.js'
       - 'tests/integration/uc33-full-connection-path.integration.test.js'
+>>>>>>> origin/main
       - '.github/workflows/ci.yml'
   push:
     branches:
@@ -163,6 +169,19 @@ jobs:
         run: >
           node --test
           tests/integration/competitive-rating/*.test.js
+
+      - name: Run UC-26 match rating backend suites
+        run: >
+          node --test
+          tests/contract/match-rating-outcomes/*.test.js
+          tests/integration/match-rating-outcomes/*.test.js
+
+      - name: Run UC-26 match rating frontend suites
+        run: >
+          npm run test -w frontend --
+          src/components/competitiveRating/PostMatchRatingOutcome/PostMatchRatingOutcome.test.tsx
+          src/components/competitiveRating/RatingPendingStatus/RatingPendingStatus.test.tsx
+          src/pages/MatchResultsPage.test.tsx
 
       - name: Run UC-29 competitive-leaderboard backend suites
         run: >

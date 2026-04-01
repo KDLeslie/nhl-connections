@@ -24,6 +24,7 @@ Define externally visible behavior for triggering post-match ELO processing from
 - `authoritativeResultId` (string)
 - `resultStatus` (`finalized_valid` | `invalidated` | `under_adjudication`)
 - `participants` (array of exactly 2 participant account identifiers for this iteration)
+- `winnerAccountId` (string or null when `resultStatus=finalized_valid`; null denotes a draw when upstream policy allows it)
 
 #### Success Response: Processing Completed
 
@@ -64,6 +65,7 @@ Define externally visible behavior for triggering post-match ELO processing from
 
 - Processing starts only from one authoritative finalized ranked result.
 - Only `resultStatus=finalized_valid` is eligible to complete rating processing; `invalidated` and `under_adjudication` are explicitly non-final inputs.
+- When `resultStatus=finalized_valid`, the request must include the winning participant account id or `null` for a finalized draw.
 - A finalized ranked result must apply at most one persistent rating change per participant, even if this operation is retried.
 - If any participant rating state is unavailable, the entire match remains non-final and no subset of participants may be left as the only finalized outcomes for that match.
 - If the match becomes invalidated or enters adjudication during processing, any already-applied persistent ELO changes for that match must be reversed and the corresponding processing records marked neutralized before the match is considered non-final.

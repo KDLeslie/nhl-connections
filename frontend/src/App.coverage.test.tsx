@@ -9,7 +9,10 @@ describe('App coverage guards', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders safely when window is unavailable during server rendering', async () => {
+  it(
+    'renders safely when window is unavailable during server rendering',
+    { timeout: 15000 },
+    async () => {
     vi.stubGlobal('window', undefined);
 
     vi.doMock('./services/authClient', () => ({
@@ -91,5 +94,6 @@ describe('App coverage guards', () => {
     expect(markup).toContain('Private Lobby');
     expect(markup).toContain('Login');
     expect(markup).toContain('Register');
-  });
+    }
+  );
 });

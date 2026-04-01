@@ -1140,3 +1140,22 @@ Phase 6 (Polish & Cross-Cutting) tasks are closure tasks (traceability updates, 
 The dependency declarations in the execution-order section are internally consistent: setup enables foundation, foundation blocks all stories, user stories depend only on foundation and can proceed in parallel after foundation completion, and polish depends on selected story completion.
 
 So, there are no invalid blocking dependencies in the UC-46 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
+
+## UC-26
+
+### Validation Evidence
+
+- Contract tests: `npm test -- tests/contract/match-rating-outcomes` (user reported pass; no summary output available).
+- Integration tests: `npm test -- tests/integration/match-rating-outcomes`
+  - Summary: tests 1208, pass 1208, fail 0, duration_ms 516978.853199
+- Lint: `npm run lint` (completed successfully after fixing unused catch bindings).
+
+### UC-26 Traceability & Review
+
+- Traceability: UC-26 / SC-26 / AT-26 mappings confirmed via spec and test coverage (contract + integration suites).
+- AT-26 automated coverage:
+  - AT-26-01: tests/integration/match-rating-outcomes/test_at26_01_valid_finalized_rating_update.integration.test.js
+  - AT-26-02: tests/integration/match-rating-outcomes/test_at26_02_invalidation_hold.integration.test.js
+  - AT-26-03: tests/integration/match-rating-outcomes/test_at26_03_persistence_recovery.integration.test.js
+  - AT-26-04: tests/integration/match-rating-outcomes/test_at26_04_provisional_processing.integration.test.js
+- SC-006 moderated player-comprehension review: not run yet (pending manual study).

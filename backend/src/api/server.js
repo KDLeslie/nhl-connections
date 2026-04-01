@@ -18,6 +18,8 @@ import { createCompetitiveRatingRouter } from './competitiveRating/competitiveRa
 import { createCompetitiveLeaderboardController } from './leaderboards/index.js';
 import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
 import { createMatchParticipantRatingsController } from './matches/matchParticipantRatingsController.js';
+import { createMatchRatingOutcomeController } from './rankedMatches/matchRatingOutcomeController.js';
+import { createMatchRatingOutcomeRoutes } from './rankedMatches/matchRatingOutcomeRoutes.js';
 import { createPrematchPowerupLoadoutController } from './prematch/powerupLoadoutController.js';
 import { createPrematchPowerupLoadoutRouter } from './prematch/powerupLoadoutRoutes.js';
 import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
@@ -93,6 +95,7 @@ import { createRegisteredPlayerAccountModel } from '../models/auth/RegisteredPla
 import { createCompetitiveLeaderboardOperationalEventModel } from '../models/leaderboards/competitiveLeaderboardOperationalEventModel.js';
 import { createCompetitiveRatingOperationalEventModel } from '../models/competitiveRating/competitiveRatingOperationalEventModel.js';
 import { createMatchParticipantRatingOperationalEventModel } from '../models/matchParticipantRatings/matchParticipantRatingOperationalEventModel.js';
+import { createMatchRatingOperationalEventModel } from '../models/matchRating/matchRatingOperationalEventModel.js';
 import { createDirectMessageRetentionPolicy } from '../models/directMessages/DirectMessageRetentionPolicy.js';
 import { createRegistrationRouter } from './routes/registration.routes.js';
 import { createGuestOperationalEventModel } from '../models/guest/guestOperationalEventModel.js';
@@ -341,6 +344,7 @@ import { createSessionValidityGuard } from '../services/auth/SessionValidityGuar
 import { createCompetitiveLeaderboardPolicy } from '../policies/leaderboards/competitiveLeaderboardPolicy.js';
 import { createCompetitiveLeaderboardRepository } from '../repositories/leaderboards/competitiveLeaderboardRepository.js';
 import { createCompetitiveRatingRepository } from '../repositories/competitiveRating/competitiveRatingRepository.js';
+import { createMatchRatingRepository } from '../repositories/matchRating/matchRatingRepository.js';
 import { createMatchParticipantRatingsRepository } from '../repositories/matchParticipantRatings/matchParticipantRatingsRepository.js';
 import { createRankedMatchmakingRepository } from '../repositories/matchmaking/rankedMatchmakingRepository.js';
 import { createCompetitiveLeaderboardService } from '../services/leaderboards/competitiveLeaderboardService.js';
@@ -350,6 +354,15 @@ import { createCompetitiveRatingMatchProjectionService } from '../services/compe
 import { createCompetitiveRatingOperationalEventService } from '../services/competitiveRating/competitiveRatingOperationalEventService.js';
 import { createCompetitiveRatingReadService } from '../services/competitiveRating/competitiveRatingReadService.js';
 import { createCompetitiveRatingRequestPolicy } from '../services/competitiveRating/competitiveRatingRequestPolicy.js';
+import { createMatchRatingOperationalEventService } from '../services/matchRating/matchRatingOperationalEventService.js';
+import { createMatchRatingOutcomeQueryService } from '../services/matchRating/matchRatingOutcomeQueryService.js';
+import { createMatchRatingProcessingOrchestrator } from '../services/matchRating/matchRatingProcessingOrchestrator.js';
+import { createMatchRatingRequestPolicy } from '../services/matchRating/matchRatingRequestPolicy.js';
+import { createParticipantRatingStateService } from '../services/matchRating/participantRatingStateService.js';
+import { createMatchRatingComputationService } from '../services/matchRating/matchRatingComputationService.js';
+import { createMatchRatingReconciliationService } from '../services/matchRating/matchRatingReconciliationService.js';
+import { createMatchRatingHoldService } from '../services/matchRating/matchRatingHoldService.js';
+import { createProvisionalRatingPolicyService } from '../services/matchRating/provisionalRatingPolicyService.js';
 import { createMatchParticipantRatingsOperationalEventService } from '../services/matchParticipantRatings/matchParticipantRatingsOperationalEventService.js';
 import { createMatchParticipantRatingsQueryService } from '../services/matchParticipantRatings/matchParticipantRatingsQueryService.js';
 import { createMatchParticipantRatingsRequestPolicy } from '../services/matchParticipantRatings/matchParticipantRatingsRequestPolicy.js';
@@ -486,6 +499,7 @@ export function createApp(options = {}) {
   const competitiveRatingOperationalEventModel = createCompetitiveRatingOperationalEventModel();
   const matchParticipantRatingOperationalEventModel =
     createMatchParticipantRatingOperationalEventModel();
+  const matchRatingOperationalEventModel = createMatchRatingOperationalEventModel();
   const lobbyRepository = createLobbyRepository();
   const spectateInviteRepository = createSpectateInviteRepository();
   const playerRelationshipRepository = createPlayerRelationshipRepository({
@@ -648,6 +662,60 @@ export function createApp(options = {}) {
     matchProjectionService: competitiveRatingMatchProjectionService,
     operationalEventService: competitiveRatingOperationalEventService,
     repository: competitiveRatingRepository
+  });
+  const matchRatingRepository = createMatchRatingRepository({
+    clock,
+    playerCompetitiveProfileModel,
+    testControls: options.testControls
+  });
+  const provisionalRatingPolicyService = createProvisionalRatingPolicyService();
+  const matchRatingComputationService = createMatchRatingComputationService({
+    clock,
+    matchRatingRepository,
+    provisionalRatingPolicyService
+  });
+  const participantRatingStateService = createParticipantRatingStateService({
+    clock,
+    matchRatingRepository,
+    playerCompetitiveProfileModel,
+    testControls: options.testControls
+  });
+  const matchRatingOperationalEventService = createMatchRatingOperationalEventService({
+    clock,
+    operationalEventModel: matchRatingOperationalEventModel
+  });
+  const matchRatingReconciliationService = createMatchRatingReconciliationService({
+    clock,
+    matchRatingRepository,
+    operationalEventService: matchRatingOperationalEventService
+  });
+  const matchRatingHoldService = createMatchRatingHoldService({
+    clock,
+    matchRatingRepository,
+    operationalEventService: matchRatingOperationalEventService,
+    reconciliationService: matchRatingReconciliationService
+  });
+  const matchRatingProcessingOrchestrator = createMatchRatingProcessingOrchestrator({
+    clock,
+    matchRatingComputationService,
+    matchRatingHoldService,
+    matchRatingOperationalEventService,
+    matchRatingRepository,
+    matchRatingReconciliationService,
+    participantRatingStateService
+  });
+  const matchRatingOutcomeQueryService = createMatchRatingOutcomeQueryService({
+    clock,
+    matchRatingRepository
+  });
+  const matchRatingRequestPolicy = createMatchRatingRequestPolicy({
+    authenticatedSessionModel,
+    guestSessionModel
+  });
+  const matchRatingOutcomeController = createMatchRatingOutcomeController({
+    matchRatingOutcomeQueryService,
+    matchRatingProcessingOrchestrator,
+    matchRatingRequestPolicy
   });
   const prematchPowerupLoadoutValidationService = createPrematchPowerupLoadoutValidationService({
     clock
@@ -1866,6 +1934,9 @@ export function createApp(options = {}) {
     competitiveRatingReadService,
     competitiveRatingRequestPolicy
   }));
+  app.use('/api', createMatchRatingOutcomeRoutes({
+    matchRatingOutcomeController
+  }));
   app.use('/api/leaderboards', createCompetitiveLeaderboardController({
     authenticatedSessionModel,
     competitiveLeaderboardPolicy,
@@ -2038,6 +2109,27 @@ export function createApp(options = {}) {
       competitiveRatingOperationalEventService,
       competitiveRatingReadService,
       competitiveRatingRequestPolicy
+    }
+  };
+  app.locals.matchRatingContext = {
+    clock,
+    models: {
+      matchRatingOperationalEventModel,
+      playerCompetitiveProfileModel
+    },
+    repositories: {
+      matchRatingRepository
+    },
+    services: {
+      matchRatingComputationService,
+      matchRatingHoldService,
+      matchRatingOperationalEventService,
+      matchRatingOutcomeQueryService,
+      matchRatingProcessingOrchestrator,
+      matchRatingReconciliationService,
+      matchRatingRequestPolicy,
+      participantRatingStateService,
+      provisionalRatingPolicyService
     }
   };
   app.locals.matchParticipantRatingsContext = {
