@@ -204,6 +204,63 @@ test('submitConnection publishes a default 30-second turn timer when runtime tur
   assert.equal(turnStateEvents[0].remainingMs, 30_000);
 });
 
+test('submitConnection falls back to the clock timestamp when the timer state omits serverTimestamp', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-missing-timer-timestamp',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const turnStateEvents = [];
+  const service = createService(runtime, {
+    timerService: {
+      ensureTimer() {
+        return {
+          expiresAt: '2026-03-15T18:00:30.000Z',
+          matchId: 'match-missing-timer-timestamp',
+          remainingMs: 4_500,
+          turnId: 'turn-1'
+        };
+      },
+      isSubmissionBeforeExpiry() {
+        return true;
+      }
+    },
+    turnChannel: {
+      publishTurnAdvance() {},
+      publishTurnPause() {},
+      publishTurnState({ payload }) {
+        turnStateEvents.push(payload);
+      },
+      publishValidationResult() {}
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-missing-timer-timestamp',
+    participantId: 'participant-1',
+    submissionId: 'submission-missing-timer-timestamp',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 202);
+  assert.equal(turnStateEvents.length >= 1, true);
+  assert.equal(turnStateEvents[0].serverTimestamp, '2026-03-15T18:00:00.000Z');
+  assert.equal(turnStateEvents[0].timerRemainingSeconds, 5);
+});
+
 test('resolveAmbiguousSubmission throws when submission does not exist', () => {
   const runtime = createMatchRuntimeService({
     clock: createClock()

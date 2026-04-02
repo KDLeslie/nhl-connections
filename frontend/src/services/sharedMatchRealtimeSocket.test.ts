@@ -4,7 +4,7 @@ import { connectSharedMatchRealtimeSocket } from './sharedMatchRealtimeSocket';
 
 class FakeWebSocket {
   listeners = new Map<string, Set<(event?: unknown) => void>>();
-  readyState = WebSocket.CONNECTING;
+  readyState: number = WebSocket.CONNECTING;
   url: string;
 
   constructor(url: string) {
