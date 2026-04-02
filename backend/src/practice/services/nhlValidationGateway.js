@@ -13,6 +13,93 @@ export function createNhlValidationGateway({
   playerRelationshipRepository,
   teammateValidationService
 }) {
+  const EMPTY_PLAYER_IDS = Object.freeze([]);
+  let cachedGraphSnapshot = null;
+  let cachedRevisions = {
+    canonicalPlayersRevision: null,
+    relationshipsRevision: null
+  };
+
+  function normalizePlayerId(playerId) {
+    if (typeof playerId !== 'string') {
+      return null;
+    }
+
+    const normalizedPlayerId = playerId.trim();
+    return normalizedPlayerId.length > 0 ? normalizedPlayerId : null;
+  }
+
+  function buildGraphSnapshot() {
+    const teammateIdSetsByPlayerId = new Map();
+
+    for (const relationship of playerRelationshipRepository.listRelationships()) {
+      const playerAId = normalizePlayerId(relationship?.playerAId);
+      const playerBId = normalizePlayerId(relationship?.playerBId);
+
+      if (!playerAId || !playerBId || playerAId === playerBId) {
+        continue;
+      }
+
+      if (!teammateIdSetsByPlayerId.has(playerAId)) {
+        teammateIdSetsByPlayerId.set(playerAId, new Set());
+      }
+      if (!teammateIdSetsByPlayerId.has(playerBId)) {
+        teammateIdSetsByPlayerId.set(playerBId, new Set());
+      }
+
+      teammateIdSetsByPlayerId.get(playerAId).add(playerBId);
+      teammateIdSetsByPlayerId.get(playerBId).add(playerAId);
+    }
+
+    const teammateIdsByPlayerId = new Map();
+    teammateIdSetsByPlayerId.forEach((teammateIdSet, playerId) => {
+      teammateIdsByPlayerId.set(playerId, [...teammateIdSet].sort((left, right) => left.localeCompare(right)));
+    });
+
+    const challengePlayerIds = playerRelationshipRepository
+      .listCanonicalPlayers()
+      .map((player) => normalizePlayerId(player?.canonicalPlayerId))
+      .filter((playerId) => Boolean(playerId) && (teammateIdsByPlayerId.get(playerId)?.length ?? 0) > 0)
+      .sort((left, right) => left.localeCompare(right));
+
+    return {
+      challengePlayerIds,
+      teammateIdsByPlayerId
+    };
+  }
+
+  function readGraphSnapshot() {
+    if (typeof playerRelationshipRepository.getSearchRevisions !== 'function') {
+      return buildGraphSnapshot();
+    }
+
+    const revisions = playerRelationshipRepository.getSearchRevisions();
+    const nextRevisions = {
+      canonicalPlayersRevision: revisions?.canonicalPlayersRevision ?? null,
+      relationshipsRevision: revisions?.relationshipsRevision ?? null
+    };
+
+    if (
+      !cachedGraphSnapshot ||
+      cachedRevisions.canonicalPlayersRevision !== nextRevisions.canonicalPlayersRevision ||
+      cachedRevisions.relationshipsRevision !== nextRevisions.relationshipsRevision
+    ) {
+      cachedGraphSnapshot = buildGraphSnapshot();
+      cachedRevisions = nextRevisions;
+    }
+
+    return cachedGraphSnapshot;
+  }
+
+  function readTeammateIdsForPlayer(playerId, graphSnapshot = readGraphSnapshot()) {
+    const normalizedPlayerId = normalizePlayerId(playerId);
+    if (!normalizedPlayerId) {
+      return EMPTY_PLAYER_IDS;
+    }
+
+    return graphSnapshot.teammateIdsByPlayerId.get(normalizedPlayerId) ?? EMPTY_PLAYER_IDS;
+  }
+
   function buildPlayerProjection(playerId) {
     const playerRecord = playerRelationshipRepository.findCanonicalPlayer(playerId);
 
@@ -34,24 +121,14 @@ export function createNhlValidationGateway({
      * Return canonical players that have at least one teammate edge.
      */
     listChallengePlayerIds() {
-      return playerRelationshipRepository
-        .listCanonicalPlayers()
-        .map((player) => player.canonicalPlayerId)
-        .filter(
-          (playerId) =>
-            playerRelationshipRepository.listTeammateIdsForPlayer({
-              playerId
-            }).length > 0
-        );
+      return [...readGraphSnapshot().challengePlayerIds];
     },
     /**
      * Return the direct teammate ids for one canonical player.
      * @param {string} playerId
      */
     listTeammateIdsForPlayer(playerId) {
-      return playerRelationshipRepository.listTeammateIdsForPlayer({
-        playerId
-      });
+      return [...readTeammateIdsForPlayer(playerId)];
     },
     /**
      * Resolve one submitted player string against the authoritative NHL catalog.
@@ -106,16 +183,16 @@ export function createNhlValidationGateway({
         return [startPlayerId];
       }
 
+      const graphSnapshot = readGraphSnapshot();
       const queue = [startPlayerId];
+      let queueReadIndex = 0;
       const previousPlayerById = new Map();
       const visited = new Set([startPlayerId]);
 
-      while (queue.length > 0) {
-        const currentPlayerId = queue.shift();
-
-        const teammates = playerRelationshipRepository.listTeammateIdsForPlayer({
-          playerId: currentPlayerId
-        });
+      while (queueReadIndex < queue.length) {
+        const currentPlayerId = queue[queueReadIndex];
+        queueReadIndex += 1;
+        const teammates = readTeammateIdsForPlayer(currentPlayerId, graphSnapshot);
 
         for (const teammateId of teammates) {
           if (visited.has(teammateId)) {

@@ -351,6 +351,47 @@ test('practice gateway returns null when selected-player resolution is unavailab
   );
 });
 
+test('practice gateway refreshes cached graph lookups when teammate relationships change', () => {
+  const occurredAt = '2026-03-27T12:00:00.000Z';
+  const repository = createPlayerRelationshipRepository();
+  seedPracticeRepository(repository);
+  const gateway = createNhlValidationGateway({
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return null;
+      }
+    },
+    playerRelationshipRepository: repository,
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: []
+        };
+      }
+    }
+  });
+
+  assert.deepEqual(gateway.listChallengePlayerIds(), ['player-a', 'player-b', 'player-c']);
+  assert.deepEqual(gateway.listTeammateIdsForPlayer('player-d'), []);
+
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-uc30-unit',
+      lastValidatedFromSourceAt: occurredAt,
+      playerAId: 'player-c',
+      playerBId: 'player-d',
+      sourceSnapshotId: 'snapshot-uc30-unit',
+      supportingGameId: '2025022003',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    })
+  );
+
+  assert.deepEqual(gateway.listChallengePlayerIds(), ['player-a', 'player-b', 'player-c', 'player-d']);
+  assert.deepEqual(gateway.listTeammateIdsForPlayer('player-d'), ['player-c']);
+});
+
 test('practice gateway returns null when shortest-path reconstruction loses a predecessor', () => {
   const repository = createPlayerRelationshipRepository();
   seedPracticeRepository(repository);
