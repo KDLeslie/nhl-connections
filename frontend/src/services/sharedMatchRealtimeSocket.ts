@@ -5,15 +5,20 @@ type Listener = () => void;
 type MessageListener = (message: string) => void;
 
 interface SharedSocketEntry {
+  closeListeners: Set<Listener>;
   errorListeners: Set<Listener>;
   messageListeners: Set<MessageListener>;
   openListeners: Set<Listener>;
   refCount: number;
+  reconnectAttemptCount: number;
+  reconnectTimerId: number | null;
   socket: WebSocket;
+  webSocketFactory: (url: string) => WebSocket;
   url: string;
 }
 
 const sharedSocketEntries = new Map<string, SharedSocketEntry>();
+const RECONNECT_DELAY_SEQUENCE_MS = [250, 500, 1000, 2000, 5000];
 
 function notify(listeners: Set<Listener>) {
   for (const listener of listeners) {
@@ -35,6 +40,78 @@ function notifyMessage(listeners: Set<MessageListener>, message: string) {
   }
 }
 
+function clearReconnectTimer(entry: SharedSocketEntry) {
+  if (entry.reconnectTimerId === null) {
+    return;
+  }
+
+  window.clearTimeout(entry.reconnectTimerId);
+  entry.reconnectTimerId = null;
+}
+
+function scheduleReconnect(entry: SharedSocketEntry) {
+  if (entry.refCount === 0 || entry.reconnectTimerId !== null) {
+    return;
+  }
+
+  const delayMs =
+    RECONNECT_DELAY_SEQUENCE_MS[
+      Math.min(entry.reconnectAttemptCount, RECONNECT_DELAY_SEQUENCE_MS.length - 1)
+    ];
+  entry.reconnectAttemptCount += 1;
+  entry.reconnectTimerId = window.setTimeout(() => {
+    entry.reconnectTimerId = null;
+    if (entry.refCount === 0) {
+      sharedSocketEntries.delete(entry.url);
+      return;
+    }
+
+    attachSocket(entry, entry.webSocketFactory(entry.url));
+  }, delayMs);
+}
+
+function attachSocket(entry: SharedSocketEntry, socket: WebSocket) {
+  entry.socket = socket;
+
+  socket.addEventListener('open', () => {
+    if (entry.socket !== socket) {
+      return;
+    }
+
+    entry.reconnectAttemptCount = 0;
+    clearReconnectTimer(entry);
+    notify(entry.openListeners);
+  });
+  socket.addEventListener('message', (event) => {
+    if (entry.socket !== socket) {
+      return;
+    }
+
+    notifyMessage(entry.messageListeners, String(event.data));
+  });
+  socket.addEventListener('error', () => {
+    if (entry.socket !== socket) {
+      return;
+    }
+
+    notify(entry.errorListeners);
+  });
+  socket.addEventListener('close', () => {
+    if (entry.socket !== socket) {
+      return;
+    }
+
+    notify(entry.closeListeners);
+    if (entry.refCount === 0) {
+      clearReconnectTimer(entry);
+      sharedSocketEntries.delete(entry.url);
+      return;
+    }
+
+    scheduleReconnect(entry);
+  });
+}
+
 function getOrCreateEntry({
   url,
   webSocketFactory
@@ -49,27 +126,19 @@ function getOrCreateEntry({
 
   const socket = webSocketFactory(url);
   const entry: SharedSocketEntry = {
+    closeListeners: new Set(),
     errorListeners: new Set(),
     messageListeners: new Set(),
     openListeners: new Set(),
     refCount: 0,
+    reconnectAttemptCount: 0,
+    reconnectTimerId: null,
     socket,
+    webSocketFactory,
     url
   };
   sharedSocketEntries.set(url, entry);
-
-  socket.addEventListener('open', () => {
-    notify(entry.openListeners);
-  });
-  socket.addEventListener('message', (event) => {
-    notifyMessage(entry.messageListeners, String(event.data));
-  });
-  socket.addEventListener('error', () => {
-    notify(entry.errorListeners);
-  });
-  socket.addEventListener('close', () => {
-    sharedSocketEntries.delete(url);
-  });
+  attachSocket(entry, socket);
 
   return entry;
 }
@@ -132,11 +201,10 @@ export function connectSharedMatchRealtimeSocket({
   if (onError) {
     entry.errorListeners.add(onError);
   }
-
   const onSocketClose = () => {
     onClose?.();
   };
-  entry.socket.addEventListener('close', onSocketClose);
+  entry.closeListeners.add(onSocketClose);
 
   if (entry.socket.readyState === WebSocket.OPEN) {
     onOpen?.();
@@ -156,12 +224,15 @@ export function connectSharedMatchRealtimeSocket({
       if (onError) {
         entry.errorListeners.delete(onError);
       }
-      entry.socket.removeEventListener('close', onSocketClose);
+      entry.closeListeners.delete(onSocketClose);
 
       entry.refCount = Math.max(0, entry.refCount - 1);
-      if (entry.refCount === 0 && entry.socket.readyState !== WebSocket.CLOSED) {
+      if (entry.refCount === 0) {
+        clearReconnectTimer(entry);
         sharedSocketEntries.delete(entry.url);
-        entry.socket.close();
+        if (entry.socket.readyState !== WebSocket.CLOSED) {
+          entry.socket.close();
+        }
       }
     }
   };

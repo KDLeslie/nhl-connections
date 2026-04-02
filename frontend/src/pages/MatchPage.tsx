@@ -412,23 +412,21 @@ export function MatchPage({
       return;
     }
 
-    let lastTurnOwnerParticipantId: string | null = null;
+    let lastObservedTurnId: string | null = null;
     const connection = connectTurnStateWebSocket({
       matchId,
+      onOpen() {
+        lastObservedTurnId = null;
+      },
       onEvent(event) {
         if (event.eventType !== 'match.turn.state') {
           return;
         }
 
-        const nextTurnOwnerParticipantId = event.payload.currentParticipantId;
-        const turnOwnerChanged =
-          lastTurnOwnerParticipantId !== null &&
-          lastTurnOwnerParticipantId !== nextTurnOwnerParticipantId;
-        lastTurnOwnerParticipantId = nextTurnOwnerParticipantId;
-
-        if (!turnOwnerChanged) {
+        if (lastObservedTurnId === event.payload.turnId) {
           return;
         }
+        lastObservedTurnId = event.payload.turnId;
 
         void matchPowerupStore.load({
           matchId,

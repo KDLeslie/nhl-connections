@@ -562,11 +562,20 @@ export function createConnectionValidationService({
       return;
     }
 
-    const serverTimestamp = clock.now().toISOString();
-    const timerRemainingSeconds =
+    const fallbackRemainingMs =
       Number.isInteger(latestMatch.turnTimerSeconds) && latestMatch.turnTimerSeconds > 0
-        ? latestMatch.turnTimerSeconds
-        : 30;
+        ? latestMatch.turnTimerSeconds * 1000
+        : 30_000;
+    const timerState = timerService.ensureTimer({
+      matchId,
+      turnId: latestMatch.turnId
+    });
+    const remainingMs =
+      Number.isInteger(timerState?.remainingMs) && timerState.remainingMs > 0
+        ? timerState.remainingMs
+        : fallbackRemainingMs;
+    const serverTimestamp = timerState?.serverTimestamp ?? clock.now().toISOString();
+    const timerRemainingSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
 
     turnChannel.publishTurnState({
       matchId,
@@ -576,7 +585,7 @@ export function createConnectionValidationService({
         currentParticipantId: latestMatch.activeTurnParticipantId,
         matchId,
         mostRecentPlayer: latestMatch.currentPlayerId,
-        remainingMs: timerRemainingSeconds * 1000,
+        remainingMs,
         serverTimestamp,
         timerRemainingSeconds,
         turnId: latestMatch.turnId

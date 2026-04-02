@@ -81,6 +81,7 @@ const POST_MATCH_PROFILE_MAX_ATTEMPTS = 5;
 const POST_MATCH_PROFILE_RETRY_DELAY_MS = 800;
 const SEARCH_DEBOUNCE_MS = 70;
 const SEARCH_CACHE_MAX_ENTRIES = 30;
+const TURN_STATE_FALLBACK_REFRESH_MS = 1500;
 
 function buildSubmissionId() {
   return `submission-${Date.now()}`;
@@ -362,12 +363,50 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
       if (event.eventType === 'match.turn.state') {
         updateTurnId(event.payload.turnId);
+        setTurnState((current) => {
+          if (!current) {
+            return current;
+          }
+
+          const nextCurrentParticipantId = event.payload.currentParticipantId;
+          const currentTurnParticipant = current.participants.find(
+            (participant) => participant.participantId === nextCurrentParticipantId
+          );
+
+          return {
+            ...current,
+            activePlayerId: event.payload.activePlayerId,
+            activePlayerName: event.payload.activePlayerName,
+            currentParticipantId: nextCurrentParticipantId,
+            currentParticipantLabel:
+              currentTurnParticipant?.playerLabel ?? current.currentParticipantLabel,
+            currentPlayer: event.payload.activePlayerId
+              ? {
+                  canonicalPlayerId: event.payload.activePlayerId,
+                  displayName: event.payload.activePlayerName || event.payload.activePlayerId
+                }
+              : current.currentPlayer,
+            errorMessage: null,
+            isCurrentUsersTurn: sessionContext?.participantId === nextCurrentParticipantId,
+            isPaused: false,
+            participants: current.participants.map((participant) => ({
+              ...participant,
+              isCurrentTurn: participant.participantId === nextCurrentParticipantId
+            })),
+            remainingMs: event.payload.remainingMs,
+            resyncRequestedAt: null,
+            resyncState: 'idle',
+            serverTimestamp: event.payload.serverTimestamp,
+            statusMessage: null,
+            turnId: event.payload.turnId
+          };
+        });
       }
 
       setTurnStateSyncState('idle');
       setTurnStateSyncError(null);
     },
-    [matchId, updateTurnId]
+    [matchId, sessionContext?.participantId, updateTurnId]
   );
 
   useEffect(() => {
@@ -698,7 +737,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     void refreshFallbackSnapshot();
     const intervalId = window.setInterval(() => {
       void refreshFallbackSnapshot();
-    }, 5000);
+    }, TURN_STATE_FALLBACK_REFRESH_MS);
 
     return () => {
       cancelled = true;

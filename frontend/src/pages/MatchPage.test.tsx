@@ -1130,7 +1130,7 @@ describe('MatchPage', () => {
     });
   });
 
-  it('refreshes powerup availability when turn ownership changes', async () => {
+  it('refreshes powerup availability when authoritative turn state updates arrive', async () => {
     const connectPowerupRealtimeSpy = vi
       .spyOn(matchPowerupRealtimeClient, 'connectMatchPowerupRealtimeClient')
       .mockImplementation(() => ({
@@ -1232,6 +1232,11 @@ describe('MatchPage', () => {
         turnId: 'turn-2'
       }
     });
+
+    await waitFor(() => {
+      expect(powerupStore.load).toHaveBeenCalledTimes(2);
+    });
+
     emitTurnStateEvent({
       eventType: 'match.turn.state',
       payload: {
@@ -1246,7 +1251,7 @@ describe('MatchPage', () => {
     });
 
     await waitFor(() => {
-      expect(powerupStore.load).toHaveBeenCalledTimes(2);
+      expect(powerupStore.load).toHaveBeenCalledTimes(3);
     });
 
     connectPowerupRealtimeSpy.mockRestore();
