@@ -10,7 +10,7 @@ import {
 } from '../../tests/matchPowerupMocks';
 
 describe('matchPowerupStore', () => {
-  it('stores verified team history from the powerup list load response', async () => {
+  it('does not overwrite list-teams history from generic list responses', async () => {
     const loadResponse = createMatchPowerupListResponse();
     loadResponse.listTeamsResult = {
       currentPlayerDisplayName: 'Connor McDavid',
@@ -45,13 +45,7 @@ describe('matchPowerupStore', () => {
       session: registeredMatchSession
     });
 
-    expect(store.getState().listTeamsResult).toMatchObject({
-      currentPlayerDisplayName: 'Connor McDavid',
-      teams: [
-        { seasonLabel: '2025-2026', teamDisplayName: 'Edmonton Oilers', teamId: '22' },
-        { seasonLabel: '2014-2015', teamDisplayName: null, teamId: 'AAA-EDM' }
-      ]
-    });
+    expect(store.getState().listTeamsResult).toBeNull();
     expect(store.getState().blockTargetCatalog).toMatchObject({
       teamOptions: ['Edmonton Oilers', 'Prince Albert Raiders'],
       yearOptions: ['2026', '2025', '2014']
@@ -255,6 +249,86 @@ describe('matchPowerupStore', () => {
         { seasonLabel: '2024-2025', teamId: '22' },
         { seasonLabel: '2012-2013', teamId: 'WHL-PAR' }
       ]
+    });
+  });
+
+  it('keeps the activated List Teams result during later turn-sync powerup loads', async () => {
+    const firstLoad = createMatchPowerupListResponse();
+    const secondLoad = createMatchPowerupListResponse();
+    secondLoad.listTeamsResult = {
+      currentPlayerDisplayName: 'Leon Draisaitl',
+      currentPlayerId: 'draisle01',
+      generatedAt: '2026-03-29T18:00:20.000Z',
+      teams: [
+        {
+          seasonLabel: '2024-2025',
+          teamDisplayName: 'Edmonton Oilers',
+          teamId: '22'
+        }
+      ]
+    };
+
+    const loadPowerups = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: firstLoad,
+        kind: 'loaded',
+        status: 200
+      })
+      .mockResolvedValue({
+        data: secondLoad,
+        kind: 'loaded',
+        status: 200
+      });
+
+    const store = createMatchPowerupStore({
+      activatePowerup: vi.fn(),
+      loadPowerups,
+      resyncPowerups: vi.fn()
+    });
+
+    await store.load({
+      matchId: 'match-uc13',
+      session: registeredMatchSession
+    });
+    store.applyRealtimeEvent({
+      eventType: 'powerup_state_applied',
+      payload: {
+        affectedParticipantIds: ['account:registered-1'],
+        dispatchedAt: '2026-03-29T18:00:10.000Z',
+        effectSummary: 'Show teams.',
+        matchId: 'match-uc13',
+        state: {
+          lastPowerupActivation: {
+            activatedByParticipantId: 'account:registered-1',
+            listTeamsResult: {
+              currentPlayerDisplayName: 'Connor McDavid',
+              currentPlayerId: 'mcdavidco01',
+              generatedAt: '2026-03-29T18:00:10.000Z',
+              teams: [
+                {
+                  seasonLabel: '2025-2026',
+                  teamDisplayName: 'Edmonton Oilers',
+                  teamId: '22'
+                }
+              ]
+            }
+          }
+        },
+        stateVersion: 1,
+        triggeringPowerupId: 'list_teams'
+      }
+    });
+
+    await store.load({
+      matchId: 'match-uc13',
+      session: registeredMatchSession
+    });
+
+    expect(store.getState().listTeamsResult).toMatchObject({
+      currentPlayerDisplayName: 'Connor McDavid',
+      currentPlayerId: 'mcdavidco01',
+      teams: [{ seasonLabel: '2025-2026', teamId: '22' }]
     });
   });
 

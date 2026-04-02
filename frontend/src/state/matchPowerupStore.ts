@@ -642,6 +642,9 @@ export function createMatchPowerupStore({
       }
 
       const selectedPowerup = findPowerupById(loaded.data.powerups, state.selectedPowerupId);
+      const listTeamsResultOwnerChanged =
+        (state.matchId !== null && state.matchId !== loaded.data.matchId) ||
+        (state.participantId !== null && state.participantId !== loaded.data.participantId);
       const preservedTargetSelection =
         selectedPowerup?.requiresTarget &&
         ((selectedPowerup.powerupId === 'block' &&
@@ -654,9 +657,7 @@ export function createMatchPowerupStore({
         blockTargetCatalog:
           parseBlockTargetCatalog((loaded.data as { blockTargetCatalog?: unknown }).blockTargetCatalog) ??
           state.blockTargetCatalog,
-        listTeamsResult:
-          parseListTeamsResult((loaded.data as { listTeamsResult?: unknown }).listTeamsResult) ??
-          state.listTeamsResult,
+        listTeamsResult: listTeamsResultOwnerChanged ? null : state.listTeamsResult,
         loadState: 'loaded',
         matchId: loaded.data.matchId,
         matchStateAllowsPowerups: loaded.data.matchStateAllowsPowerups,

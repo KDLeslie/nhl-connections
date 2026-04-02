@@ -42,6 +42,12 @@ function normalizeNumStrikes(record: ChainSupportingExplanationRecord) {
 
 function toSortedTeamConnections(teamConnections: TeamConnection[]) {
   return [...teamConnections].sort((left, right) => {
+    const leftStrikeValue = Number(left.numStrikes);
+    const rightStrikeValue = Number(right.numStrikes);
+    if (leftStrikeValue !== rightStrikeValue) {
+      return rightStrikeValue - leftStrikeValue;
+    }
+
     const leftSeasonSortValue = parseSeasonSortValue(left.seasonLabel ?? null);
     const rightSeasonSortValue = parseSeasonSortValue(right.seasonLabel ?? null);
 

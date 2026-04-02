@@ -96,7 +96,7 @@ function toValidationDetail(connectionMetadata) {
   };
 }
 
-function toExplanationRecord(record, connectionUsageCounts = new Map()) {
+function toExplanationRecord(record) {
   if (!record || typeof record !== 'object') {
     return null;
   }
@@ -122,27 +122,21 @@ function toExplanationRecord(record, connectionUsageCounts = new Map()) {
     explanationText,
     gameType,
     isPrimary: record.isPrimary === true,
-    numStrikes:
-      connectionUsageCounts.get(
-        createConnectionUsageKey({
-          seasonLabel,
-          teamId
-        })
-      ) ?? 0,
+    numStrikes: 0,
     seasonLabel,
     teamDisplayName,
     teamId
   };
 }
 
-function toExplanationDetailFromStoredRecord(storedExplanationRecord, connectionUsageCounts = new Map()) {
+function toExplanationDetailFromStoredRecord(storedExplanationRecord) {
   if (!storedExplanationRecord || typeof storedExplanationRecord !== 'object') {
     return null;
   }
 
   const supportingRecords = Array.isArray(storedExplanationRecord.supportingRecords)
     ? storedExplanationRecord.supportingRecords
-      .map((record) => toExplanationRecord(record, connectionUsageCounts))
+      .map((record) => toExplanationRecord(record))
       .filter((record) => record !== null)
       .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))
     : [];
@@ -160,8 +154,7 @@ function toExplanationDetailFromStoredRecord(storedExplanationRecord, connection
 
 function toExplanationDetailFromLivePayload({
   liveExplanation,
-  storedMetadataRecord,
-  connectionUsageCounts = new Map()
+  storedMetadataRecord
 }) {
   const supportingRecords = [];
   const primaryExplanation = liveExplanation?.primaryExplanation;
@@ -174,7 +167,7 @@ function toExplanationDetailFromLivePayload({
       seasonLabel: primaryExplanation.seasonLabel,
       teamDisplayName: primaryExplanation.teamDisplayName,
       teamId: primaryExplanation.teamId
-    }, connectionUsageCounts);
+    });
 
     if (primaryRecord) {
       supportingRecords.push(primaryRecord);
@@ -192,7 +185,7 @@ function toExplanationDetailFromLivePayload({
       seasonLabel: alternateContext?.seasonLabel,
       teamDisplayName: alternateContext?.teamDisplayName,
       teamId: alternateContext?.teamId
-    }, connectionUsageCounts);
+    });
 
     if (alternateRecord) {
       supportingRecords.push(alternateRecord);
@@ -227,43 +220,70 @@ function getAcceptedSubmissions(match) {
   return Object.values(match.submissions ?? {}).filter((submission) => submission?.outcome === 'accepted');
 }
 
-function buildAcceptedConnectionUsageCounts(acceptedSubmissions, connectionMetadataService) {
-  const counts = new Map();
+function applyCumulativeStrikeCountsByOrder(metadataByOrderIndex) {
+  const runningCounts = new Map();
+  const orderedIndexes = [...metadataByOrderIndex.keys()].sort((left, right) => left - right);
 
-  for (const submission of acceptedSubmissions) {
-    const submissionId =
-      typeof submission?.submissionId === 'string' ? submission.submissionId : null;
-    if (!submissionId || typeof connectionMetadataService?.getStoredRecord !== 'function') {
+  for (const orderIndex of orderedIndexes) {
+    const metadata = metadataByOrderIndex.get(orderIndex);
+    const connectionUsageKeys = metadata.connectionUsageKeys;
+    const explanationDetail = metadata?.explanationDetail;
+    const countedKeysForEntry = new Set();
+
+    for (const key of connectionUsageKeys) {
+      if (typeof key !== 'string' || key.length === 0 || countedKeysForEntry.has(key)) {
+        continue;
+      }
+
+      countedKeysForEntry.add(key);
+      runningCounts.set(key, (runningCounts.get(key) ?? 0) + 1);
+    }
+
+    if (!explanationDetail || !Array.isArray(explanationDetail.supportingRecords)) {
       continue;
     }
 
-    const metadataRecord = getStoredRecordSafe(connectionMetadataService, submissionId);
-    if (!metadataRecord) {
-      continue;
-    }
-
-    const seenKeys = new Set();
-    const sourceRecords = [
-      metadataRecord.snapshot,
-      ...(Array.isArray(metadataRecord.alternateContexts) ? metadataRecord.alternateContexts : [])
-    ];
-
-    for (const record of sourceRecords) {
+    for (const record of explanationDetail.supportingRecords) {
       const key = createConnectionUsageKey({
         seasonLabel: record?.seasonLabel,
         teamId: record?.teamId
       });
 
-      if (!key || seenKeys.has(key)) {
+      if (!key || countedKeysForEntry.has(key)) {
         continue;
       }
 
-      seenKeys.add(key);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      countedKeysForEntry.add(key);
+      runningCounts.set(key, (runningCounts.get(key) ?? 0) + 1);
     }
-  }
 
-  return counts;
+    const supportingRecords = explanationDetail.supportingRecords.map((record) => {
+      const key = createConnectionUsageKey({
+        seasonLabel: record?.seasonLabel,
+        teamId: record?.teamId
+      });
+
+      if (!key) {
+        return {
+          ...record,
+          numStrikes: 0
+        };
+      }
+
+      return {
+        ...record,
+        numStrikes: runningCounts.get(key)
+      };
+    });
+
+    metadataByOrderIndex.set(orderIndex, {
+      ...metadata,
+      explanationDetail: {
+        ...explanationDetail,
+        supportingRecords
+      }
+    });
+  }
 }
 
 /**
@@ -303,10 +323,6 @@ export function createChainSnapshotService({
       }
 
       const acceptedSubmissions = getAcceptedSubmissions(match);
-      const connectionUsageCounts = buildAcceptedConnectionUsageCounts(
-        acceptedSubmissions,
-        connectionMetadataService
-      );
       const metadataByOrderIndex = new Map();
 
       for (const submission of acceptedSubmissions) {
@@ -327,11 +343,9 @@ export function createChainSnapshotService({
         );
         const explanationDetail =
           toExplanationDetailFromStoredRecord(
-            getStoredRecordSafe(connectionExplanationService, submission.submissionId),
-            connectionUsageCounts
+            getStoredRecordSafe(connectionExplanationService, submission.submissionId)
           ) ??
           toExplanationDetailFromLivePayload({
-            connectionUsageCounts,
             liveExplanation: responseBody.connectionExplanation,
             storedMetadataRecord
           });
@@ -340,8 +354,24 @@ export function createChainSnapshotService({
           typeof submission.receivedAt === 'string' && submission.receivedAt.trim().length > 0
             ? submission.receivedAt
             : match.createdAt;
+        const connectionUsageKeys = [];
+        const metadataSourceRecords = [
+          storedMetadataRecord?.snapshot,
+          ...(Array.isArray(storedMetadataRecord?.alternateContexts)
+            ? storedMetadataRecord.alternateContexts
+            : [])
+        ];
+        for (const metadataRecord of metadataSourceRecords) {
+          const key = createConnectionUsageKey({
+            seasonLabel: metadataRecord?.seasonLabel,
+            teamId: metadataRecord?.teamId
+          });
+
+          connectionUsageKeys.push(key);
+        }
 
         metadataByOrderIndex.set(resolvedOrderIndex, {
+          connectionUsageKeys,
           entryId:
             typeof responseBody.chainEntryId === 'string' && responseBody.chainEntryId.trim().length > 0
               ? responseBody.chainEntryId.trim()
@@ -356,6 +386,7 @@ export function createChainSnapshotService({
           validationDetailId: validationDetail ? submission.submissionId : null
         });
       }
+      applyCumulativeStrikeCountsByOrder(metadataByOrderIndex);
 
       const createdAt =
         typeof match.createdAt === 'string' && match.createdAt.trim().length > 0
