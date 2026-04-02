@@ -28,6 +28,7 @@ import { createAuthoritativeStateGuard } from './middleware/authoritativeStateGu
 import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
 import { createMatchSessionGuard } from './middleware/matchSessionGuard.js';
 import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
+import { createSessionAuth as createSubmissionSessionAuth } from './middleware/sessionAuth.js';
 import { createRequirePracticeAccess } from './middleware/requirePracticeAccess.js';
 import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.js';
 import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
@@ -46,7 +47,9 @@ import { createMatchTurnStateController } from './controllers/matchTurnStateCont
 import { createSpectatorTurnStateController } from './controllers/spectatorTurnStateController.js';
 import { createTurnDisambiguateController } from './controllers/turnDisambiguateController.js';
 import { createTurnGuessesController } from './controllers/turnGuessesController.js';
-import { createTurnSubmissionController } from './controllers/turnSubmissionController.js';
+import { createCancelSubmission } from './submissions/cancelSubmission.js';
+import { createGetDependencyEvaluation } from './submissions/getDependencyEvaluation.js';
+import { createPostSubmission } from './submissions/postSubmission.js';
 import { createGetSinglePlayerPracticeFullPathHandler } from './practice/getSinglePlayerPracticeFullPath.js';
 import { createStartSinglePlayerPracticeHandler } from './practice/startSinglePlayerPractice.js';
 import { createGetSinglePlayerPracticeStateHandler } from './practice/getSinglePlayerPracticeState.js';
@@ -54,7 +57,6 @@ import { createSearchSinglePlayerPlayersHandler } from './practice/searchSingleP
 import { createSubmitSinglePlayerConnectionHandler } from './practice/submitSinglePlayerConnection.js';
 import { createExitSinglePlayerPracticeHandler } from './practice/exitSinglePlayerPractice.js';
 import { createOperationalSignalsController } from './operationalSignalsController.js';
-import { createSubmissionCancelController } from './submissionCancelController.js';
 import { createSubmissionRetryController } from './submissionRetryController.js';
 import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
 import { createConnectionExplanationSupportingRecordsApi } from './connectionExplanationSupportingRecordsApi.js';
@@ -117,6 +119,16 @@ import { createGuestRealtimeIntegrityService } from '../services/guest/guestReal
 import { createGuestSessionManager } from '../services/guest/guestSessionManager.js';
 import { createGuestStartFlowService } from '../services/guest/guestStartFlowService.js';
 import { createCanonicalPlayerIdentityResolutionService } from '../services/canonical-player-identity-resolution-service.js';
+import { createSubmissionFeedbackPublisher } from '../realtime/submissionFeedbackPublisher.js';
+import { createCanonicalPlayerResolver } from '../validation/canonicalPlayerResolver.js';
+import { createConflictPrecedencePolicy } from '../services/conflictPrecedencePolicy.js';
+import { createConflictResolutionStore } from '../services/conflictResolutionStore.js';
+import { createDependencyPolicyService } from '../services/dependencyPolicyService.js';
+import { createMatchProgressSnapshotService } from '../services/matchProgressSnapshotService.js';
+import { createSubmissionLatencyMetricsService } from '../services/submissionLatencyMetricsService.js';
+import { createSubmissionValidationService } from '../services/submissionValidationService.js';
+import { createUnavailableGuidanceService } from '../services/unavailableGuidanceService.js';
+import { createUsedPlayerReservationStore } from '../services/usedPlayerReservationStore.js';
 import { createDirectMessageModerationRepository } from '../services/directMessages/directMessageModerationRepository.js';
 import { createDirectMessageModerationService } from '../services/directMessages/directMessageModerationService.js';
 import { createDirectMessagePermissionService } from '../services/directMessages/directMessagePermissionService.js';
@@ -1720,6 +1732,38 @@ export function createApp(options = {}) {
     validationEvidenceService,
     validationLatencyMetricsService
   });
+  const conflictPrecedencePolicy = createConflictPrecedencePolicy();
+  const conflictResolutionStore = createConflictResolutionStore();
+  const submissionFeedbackPublisher = createSubmissionFeedbackPublisher();
+  const canonicalPlayerResolver = createCanonicalPlayerResolver({
+    playerIdentityResolutionService,
+    testControls: options.testControls
+  });
+  const usedPlayerReservationStore = createUsedPlayerReservationStore({
+    clock,
+    conflictPrecedencePolicy,
+    conflictResolutionStore,
+    testControls: options.testControls
+  });
+  const dependencyPolicyService = createDependencyPolicyService({
+    clock,
+    canonicalPlayerResolver,
+    usedPlayerReservationStore
+  });
+  const unavailableGuidanceService = createUnavailableGuidanceService();
+  const submissionLatencyMetricsService = createSubmissionLatencyMetricsService();
+  const matchProgressSnapshotService = createMatchProgressSnapshotService();
+  const submissionValidationService = createSubmissionValidationService({
+    clock,
+    canonicalPlayerResolver,
+    connectionValidationService,
+    dependencyPolicyService,
+    matchRuntimeService,
+    submissionFeedbackPublisher,
+    submissionLatencyMetricsService,
+    unavailableGuidanceService,
+    usedPlayerReservationStore
+  });
   const turnGuessService = createTurnGuessService({
     clock,
     connectionValidationService,
@@ -1751,6 +1795,11 @@ export function createApp(options = {}) {
     matchRuntimeService,
     spectatorInputGuard
   });
+  const submissionSessionAuth = createSubmissionSessionAuth({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchRuntimeService
+  });
   const uc44SubmissionAuthGuard = createUc44SubmissionAuthGuard({
     authenticatedSessionModel,
     guestSessionModel,
@@ -1781,11 +1830,17 @@ export function createApp(options = {}) {
     guestSessionModel,
     realtimeMatchService
   });
-  const turnSubmissionController = createTurnSubmissionController({
-    connectionValidationService,
+  const submissionPostController = createPostSubmission({
+    submissionValidationService,
     timeoutRealtimeService,
     timeoutResolutionService,
     turnTimerService
+  });
+  const submissionCancelController = createCancelSubmission({
+    submissionValidationService
+  });
+  const submissionDependencyEvaluationController = createGetDependencyEvaluation({
+    dependencyPolicyService
   });
   const turnGuessesController = createTurnGuessesController({
     turnGuessService
@@ -1819,9 +1874,6 @@ export function createApp(options = {}) {
     giveUpPracticeAttemptService
   });
   const submissionRetryController = createSubmissionRetryController({
-    playerSubmissionValidationService
-  });
-  const submissionCancelController = createSubmissionCancelController({
     playerSubmissionValidationService
   });
   const operationalSignalsController = createOperationalSignalsController({
@@ -2036,6 +2088,7 @@ export function createApp(options = {}) {
     joinMatchSessionController,
     matchParticipantRatingsController,
     requireSession,
+    sessionAuth: submissionSessionAuth,
     matchSessionGuard,
     matchPlayerSearchController,
     postMatchActionController,
@@ -2047,6 +2100,8 @@ export function createApp(options = {}) {
     spectatorChainHttpController,
     spectatorTurnStateController,
     submissionCancelController,
+    submissionDependencyEvaluationController,
+    submissionPostController,
     submissionRetryController,
     timeoutAuthz,
     timeoutRealtimeService,
@@ -2054,7 +2109,6 @@ export function createApp(options = {}) {
     timerResyncService,
     turnGuessesController,
     turnDisambiguateController,
-    turnSubmissionController,
     uc44SignalAccessGuard,
     uc44SubmissionAuthGuard
   }));
@@ -2473,6 +2527,7 @@ export function createApp(options = {}) {
       connectionExplanationChannel,
       connectionMetadataChannel,
       connectionValidationPublisher,
+      submissionFeedbackPublisher,
       spectatorChainWs,
       turnChannel,
       turnEventsPublisher,
@@ -2483,6 +2538,9 @@ export function createApp(options = {}) {
       chainResyncService,
       chainSnapshotService,
       chainService,
+      canonicalPlayerResolver,
+      conflictPrecedencePolicy,
+      conflictResolutionStore,
       connectionExplanationAccessService,
       connectionExplanationRepository,
       connectionExplanationService,
@@ -2490,6 +2548,8 @@ export function createApp(options = {}) {
       connectionMetadataRepository,
       connectionMetadataService,
       connectionValidationService,
+      dependencyPolicyService,
+      matchProgressSnapshotService,
       matchTurnStateService,
       matchRuntimeService,
       matchSubmissionAuthGuard,
@@ -2499,6 +2559,10 @@ export function createApp(options = {}) {
       rateLimitService,
       validationSubmissionRateLimitService,
       requireSession,
+      submissionLatencyMetricsService,
+      submissionValidationService,
+      submissionSessionAuth,
+      usedPlayerReservationStore,
       timerResyncService,
       timerService,
       spectatorChainMetrics,

@@ -32,7 +32,7 @@ test('turn error helpers build stable rejected and unavailable response payloads
     priorChainEntryId: 'chain-entry-1',
     priorOrderIndex: 1,
     reasonCategory: 'duplicate_submission',
-    reasonCode: 'duplicate_player_in_chain'
+    reasonCode: 'duplicate_player'
   });
   const blockedNameError = createTurnValidationError({
     blockedPlayerName: 'John Smith',
@@ -56,7 +56,7 @@ test('turn error helpers build stable rejected and unavailable response payloads
     submissionId: 'submission-2'
   });
 
-  assert.equal(error.reasonCode, 'duplicate_player_in_chain');
+  assert.equal(error.reasonCode, 'duplicate_player');
   assert.equal(blockedNameError.blockedPlayerName, 'John Smith');
   assert.equal(rejected.status, 422);
   assert.equal(rejected.body.validationStatus, 'rejected');

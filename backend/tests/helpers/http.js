@@ -996,6 +996,27 @@ export async function postMatchSubmissionCancel(baseUrl, matchId, submissionId, 
 }
 
 /**
+ * Fetch the UC-45 dependency evaluation record for a submission.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} submissionId
+ * @param {Record<string, string>} headers
+ */
+export async function getSubmissionDependencyEvaluation(
+  baseUrl,
+  matchId,
+  submissionId,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/submissions/${submissionId}/dependency-evaluation`
+  });
+}
+
+/**
  * Fetch UC-44 submission-level operational signals.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

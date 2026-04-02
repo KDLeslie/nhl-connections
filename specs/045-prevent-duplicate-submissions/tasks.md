@@ -11,10 +11,10 @@
 
 **Purpose**: Initialize UC-45 implementation scaffolding and test layout.
 
-- [ ] T001 Create submission feature folder structure in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/` for `api/submissions`, `services`, and `realtime`.
-- [ ] T002 Create frontend submission state/component scaffolding for UC-45 in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/`.
-- [ ] T003 [P] Create UC-45 contract test files under `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/`.
-- [ ] T004 [P] Create UC-45 integration test files under `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/`.
+- [X] T001 Create submission feature folder structure in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/` for `api/submissions`, `services`, and `realtime`.
+- [X] T002 Create frontend submission state/component scaffolding for UC-45 in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/` and `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/`.
+- [X] T003 [P] Create UC-45 contract test files under `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/`.
+- [X] T004 [P] Create UC-45 integration test files under `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/`.
 
 ---
 
@@ -24,14 +24,14 @@
 
 **⚠️ CRITICAL**: No user story implementation begins before this phase completes.
 
-- [ ] T005 Implement submission request/response schema definitions in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/schema.js`.
-- [ ] T006 [P] Implement session and role guard middleware for submission endpoints in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/middleware/sessionAuth.js`.
-- [ ] T007 [P] Implement canonical player identity resolver adapter (D-001) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/validation/canonicalPlayerResolver.js`.
-- [ ] T008 Implement match used-player reservation store (D-002) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/usedPlayerReservationStore.js`.
-- [ ] T009 Implement dependency policy evaluator and fail-closed fallback trigger (D-003) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/dependencyPolicyService.js`.
-- [ ] T010 Implement FR-015 conflict precedence utility (`serverAcceptedAt`, then lexicographic `submissionId`) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/conflictPrecedencePolicy.js`.
-- [ ] T011 [P] Implement realtime submission feedback publisher interface in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/submissionFeedbackPublisher.js`.
-- [ ] T012 Add UC-45 traceability helper document in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/045-prevent-duplicate-submissions/traceability.md`.
+- [X] T005 Implement submission request/response schema definitions in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/schema.js`.
+- [X] T006 [P] Implement session and role guard middleware for submission endpoints in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/middleware/sessionAuth.js`.
+- [X] T007 [P] Implement canonical player identity resolver adapter (D-001) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/validation/canonicalPlayerResolver.js`.
+- [X] T008 Implement match used-player reservation store (D-002) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/usedPlayerReservationStore.js`.
+- [X] T009 Implement dependency policy evaluator and fail-closed fallback trigger (D-003) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/dependencyPolicyService.js`.
+- [X] T010 Implement FR-015 conflict precedence utility (`serverAcceptedAt`, then lexicographic `submissionId`) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/conflictPrecedencePolicy.js`.
+- [X] T011 [P] Implement realtime submission feedback publisher interface in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/submissionFeedbackPublisher.js`.
+- [X] T012 Add UC-45 traceability helper document in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/045-prevent-duplicate-submissions/traceability.md`.
 
 **Checkpoint**: Foundation complete - user stories can proceed.
 
@@ -45,17 +45,17 @@
 
 ### Tests for User Story 1 (REQUIRED)
 
-- [ ] T013 [P] [US1] Add contract test for duplicate rejection response semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc45-duplicate-rejection.contract.test.js`.
-- [ ] T014 [P] [US1] Add integration test for duplicate rejection with unchanged state in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-duplicate-rejection.int.test.js`.
-- [ ] T015 [P] [US1] Add integration test for FR-015 deterministic tie-break behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-conflict-tiebreak.int.test.js`.
+- [X] T013 [P] [US1] Add contract test for duplicate rejection response semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc45-duplicate-rejection.contract.test.js`.
+- [X] T014 [P] [US1] Add integration test for duplicate rejection with unchanged state in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-duplicate-rejection.int.test.js`.
+- [X] T015 [P] [US1] Add integration test for FR-015 deterministic tie-break behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-conflict-tiebreak.int.test.js`.
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Implement duplicate validation and rejection flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/submissionValidationService.js`.
-- [ ] T017 [US1] Implement duplicate submission API handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/postSubmission.js`.
-- [ ] T018 [US1] Implement conflict resolution record persistence in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/conflictResolutionStore.js`.
-- [ ] T019 [US1] Emit realtime duplicate rejection metadata in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/submissionFeedbackPublisher.js`.
-- [ ] T020 [US1] Implement frontend duplicate-rejection state handling in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/submissionFeedbackStore.ts`.
+- [X] T016 [US1] Implement duplicate validation and rejection flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/submissionValidationService.js`.
+- [X] T017 [US1] Implement duplicate submission API handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/postSubmission.js`.
+- [X] T018 [US1] Implement conflict resolution record persistence in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/conflictResolutionStore.js`.
+- [X] T019 [US1] Emit realtime duplicate rejection metadata in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/submissionFeedbackPublisher.js`.
+- [X] T020 [US1] Implement frontend duplicate-rejection state handling in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/submissionFeedbackStore.ts`.
 
 **Checkpoint**: US1 is independently functional and testable (MVP).
 
@@ -69,15 +69,15 @@
 
 ### Tests for User Story 2 (REQUIRED)
 
-- [ ] T021 [P] [US2] Add contract test for accepted submission response semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc45-acceptance.contract.test.js`.
-- [ ] T022 [P] [US2] Add integration test for non-duplicate acceptance and reservation commit in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-non-duplicate-accept.int.test.js`.
+- [X] T021 [P] [US2] Add contract test for accepted submission response semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc45-acceptance.contract.test.js`.
+- [X] T022 [P] [US2] Add integration test for non-duplicate acceptance and reservation commit in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-non-duplicate-accept.int.test.js`.
 
 ### Implementation for User Story 2
 
-- [ ] T023 [US2] Implement acceptance path reservation commit in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/submissionValidationService.js`.
-- [ ] T024 [US2] Implement accepted submission API response and broadcast behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/postSubmission.js`.
-- [ ] T025 [US2] Implement accepted progression update handling in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/matchProgressStore.ts`.
-- [ ] T026 [US2] Implement progression snapshot checks for accepted/rejected boundaries in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/matchProgressSnapshotService.js`.
+- [X] T023 [US2] Implement acceptance path reservation commit in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/submissionValidationService.js`.
+- [X] T024 [US2] Implement accepted submission API response and broadcast behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/postSubmission.js`.
+- [X] T025 [US2] Implement accepted progression update handling in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/matchProgressStore.ts`.
+- [X] T026 [US2] Implement progression snapshot checks for accepted/rejected boundaries in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/matchProgressSnapshotService.js`.
 
 **Checkpoint**: US1 and US2 each pass independently.
 
@@ -91,20 +91,20 @@
 
 ### Tests for User Story 3 (REQUIRED)
 
-- [ ] T027 [P] [US3] Add contract test for FR-016 unavailable guidance payload requirements in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc45-unavailable-guidance.contract.test.js`.
-- [ ] T028 [P] [US3] Add contract test for dependency-evaluation endpoint semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc45-dependency-evaluation.contract.test.js`.
-- [ ] T029 [P] [US3] Add integration test for cancel-before-finalize behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-cancel.int.test.js`.
-- [ ] T030 [P] [US3] Add integration test for D-001/D-002 fallback to fail-closed rejection in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-fallback.int.test.js`.
+- [X] T027 [P] [US3] Add contract test for FR-016 unavailable guidance payload requirements in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc45-unavailable-guidance.contract.test.js`.
+- [X] T028 [P] [US3] Add contract test for dependency-evaluation endpoint semantics in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/uc45-dependency-evaluation.contract.test.js`.
+- [X] T029 [P] [US3] Add integration test for cancel-before-finalize behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-cancel.int.test.js`.
+- [X] T030 [P] [US3] Add integration test for D-001/D-002 fallback to fail-closed rejection in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-fallback.int.test.js`.
 
 ### Implementation for User Story 3
 
-- [ ] T031 [US3] Implement FR-016 guidance payload composer in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/unavailableGuidanceService.js`.
-- [ ] T032 [US3] Implement dependency evaluation query handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/getDependencyEvaluation.js`.
-- [ ] T033 [US3] Implement cancel submission endpoint behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/cancelSubmission.js`.
-- [ ] T034 [US3] Wire dependency policy checks into submission endpoint flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/postSubmission.js`.
-- [ ] T035 [US3] Implement frontend unavailable-guidance display component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/UnavailableGuidanceBanner/UnavailableGuidanceBanner.tsx`.
-- [ ] T036 [P] [US3] Add component test for unavailable-guidance UI in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/UnavailableGuidanceBanner/UnavailableGuidanceBanner.test.tsx`.
-- [ ] T037 [P] [US3] Add Storybook story for unavailable-guidance UI in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/UnavailableGuidanceBanner/UnavailableGuidanceBanner.stories.tsx`.
+- [X] T031 [US3] Implement FR-016 guidance payload composer in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/unavailableGuidanceService.js`.
+- [X] T032 [US3] Implement dependency evaluation query handler in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/getDependencyEvaluation.js`.
+- [X] T033 [US3] Implement cancel submission endpoint behavior in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/cancelSubmission.js`.
+- [X] T034 [US3] Wire dependency policy checks into submission endpoint flow in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/submissions/postSubmission.js`.
+- [X] T035 [US3] Implement frontend unavailable-guidance display component in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/UnavailableGuidanceBanner/UnavailableGuidanceBanner.tsx`.
+- [X] T036 [P] [US3] Add component test for unavailable-guidance UI in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/UnavailableGuidanceBanner/UnavailableGuidanceBanner.test.tsx`.
+- [X] T037 [P] [US3] Add Storybook story for unavailable-guidance UI in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/UnavailableGuidanceBanner/UnavailableGuidanceBanner.stories.tsx`.
 
 **Checkpoint**: All user stories are independently functional and testable.
 
@@ -114,13 +114,13 @@
 
 **Purpose**: Finalize cross-story quality, documentation, and traceability outputs.
 
-- [ ] T038 [P] Add SC-006 latency verification integration test (>=200 events, p95 threshold assertion) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-duplicate-latency.int.test.js`.
-- [ ] T039 Implement latency measurement utility for duplicate-feedback timing in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/submissionLatencyMetricsService.js`.
-- [ ] T040 [P] Add CI workflow gate for UC-45 contract/integration suites in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/.github/workflows/ci.yml`.
-- [ ] T041 [P] Update frontend component documentation notes for UC-45 submission feedback components in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/README.md`.
-- [ ] T042 [P] Update UC-45 contract documentation with final implementation-aligned fields in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/045-prevent-duplicate-submissions/contracts/duplicate-player-submission-api.md`.
-- [ ] T043 [P] Update validation runbook scenarios and metrics checks in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/045-prevent-duplicate-submissions/quickstart.md`.
-- [ ] T044 [P] Update story-level traceability matrix for delivered tasks/tests in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/045-prevent-duplicate-submissions/traceability.md`.
+- [X] T038 [P] Add SC-006 latency verification integration test (>=200 events, p95 threshold assertion) in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/uc45-duplicate-latency.int.test.js`.
+- [X] T039 Implement latency measurement utility for duplicate-feedback timing in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/submissionLatencyMetricsService.js`.
+- [X] T040 [P] Add CI workflow gate for UC-45 contract/integration suites in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/.github/workflows/ci.yml`.
+- [X] T041 [P] Update frontend component documentation notes for UC-45 submission feedback components in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/submission/README.md`.
+- [X] T042 [P] Update UC-45 contract documentation with final implementation-aligned fields in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/045-prevent-duplicate-submissions/contracts/duplicate-player-submission-api.md`.
+- [X] T043 [P] Update validation runbook scenarios and metrics checks in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/045-prevent-duplicate-submissions/quickstart.md`.
+- [X] T044 [P] Update story-level traceability matrix for delivered tasks/tests in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/045-prevent-duplicate-submissions/traceability.md`.
 - [ ] T045 Execute full UC-45 contract, integration, and latency suites and record results in `/home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/plans.md`.
 
 ---
@@ -129,7 +129,7 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T046 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [X] T046 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
 
 ## Dependencies & Execution Order
 

@@ -152,7 +152,7 @@ test('AT-06-05 reject duplicate player with prior chain reference', async () => 
     );
 
     assert.equal(response.status, 409);
-    assert.equal(response.body.errors[0].reasonCode, 'duplicate_player_in_chain');
+    assert.equal(response.body.errors[0].reasonCode, 'duplicate_player');
     assert.equal(typeof response.body.errors[0].priorChainEntryId, 'string');
     assert.equal(typeof response.body.errors[0].priorOrderIndex, 'number');
   } finally {

@@ -98,6 +98,9 @@ Expected:
 - Fallback applied whenever any required dependency is unavailable.
 - Fallback policy is fail-closed and aligns with unavailable rejection outcome.
 
+Implementation hint:
+- Use `GET /api/matches/{matchId}/submissions/{submissionId}/dependency-evaluation` to read the dependency record.
+
 ### 11) SC-006 latency verification
 1. Collect at least 200 duplicate rejection events in normal operation.
 2. Measure elapsed time from finalized submission receipt to first visible rejection feedback.

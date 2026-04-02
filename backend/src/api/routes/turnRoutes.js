@@ -6,25 +6,29 @@ import express from 'express';
  * @param {{
  *   requireSession: ReturnType<import('../middleware/requireSession.js').createRequireSession>,
  *   matchSubmissionAuthGuard: ReturnType<import('../middleware/matchSubmissionAuthGuard.js').createMatchSubmissionAuthGuard>,
+ *   sessionAuth: ReturnType<import('../middleware/sessionAuth.js').createSessionAuth>,
  *   uc44SignalAccessGuard: ReturnType<import('../middleware/uc44SignalAccessGuard.js').createUc44SignalAccessGuard>,
  *   uc44SubmissionAuthGuard: ReturnType<import('../middleware/uc44SubmissionAuthGuard.js').createUc44SubmissionAuthGuard>,
  *   operationalSignalsController: ReturnType<import('../operationalSignalsController.js').createOperationalSignalsController>,
- *   submissionCancelController: ReturnType<import('../submissionCancelController.js').createSubmissionCancelController>,
+ *   submissionCancelController: ReturnType<import('../submissions/cancelSubmission.js').createCancelSubmission>,
+ *   submissionPostController: ReturnType<import('../submissions/postSubmission.js').createPostSubmission>,
+ *   submissionDependencyEvaluationController: ReturnType<import('../submissions/getDependencyEvaluation.js').createGetDependencyEvaluation>,
  *   submissionRetryController: ReturnType<import('../submissionRetryController.js').createSubmissionRetryController>,
  *   turnGuessesController: ReturnType<import('../controllers/turnGuessesController.js').createTurnGuessesController>,
- *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
- *   turnSubmissionController: ReturnType<import('../controllers/turnSubmissionController.js').createTurnSubmissionController>
+ *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>
  * }} options
  */
 export function createTurnRoutes({
   requireSession,
   matchSubmissionAuthGuard,
+  sessionAuth,
   operationalSignalsController,
   submissionCancelController,
+  submissionPostController,
+  submissionDependencyEvaluationController,
   submissionRetryController,
   turnGuessesController,
   turnDisambiguateController,
-  turnSubmissionController,
   uc44SignalAccessGuard,
   uc44SubmissionAuthGuard
 }) {
@@ -32,8 +36,8 @@ export function createTurnRoutes({
 
   router.post(
     '/:matchId/submissions',
-    uc44SubmissionAuthGuard.requireActiveParticipant(),
-    turnSubmissionController.submit
+    sessionAuth.requireParticipant(),
+    submissionPostController.post
   );
   router.post(
     '/:matchId/submissions/:submissionId/resolve-ambiguity',
@@ -47,8 +51,13 @@ export function createTurnRoutes({
   );
   router.post(
     '/:matchId/submissions/:submissionId/cancel',
-    uc44SubmissionAuthGuard.requireActiveParticipant(),
+    sessionAuth.requireParticipant(),
     submissionCancelController.cancel
+  );
+  router.get(
+    '/:matchId/submissions/:submissionId/dependency-evaluation',
+    sessionAuth.requireParticipant({ allowAdmin: true }),
+    submissionDependencyEvaluationController.get
   );
   router.get(
     '/:matchId/submissions/:submissionId/operational-signals',

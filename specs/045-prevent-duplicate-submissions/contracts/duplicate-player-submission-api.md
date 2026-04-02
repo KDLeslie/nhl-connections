@@ -73,7 +73,7 @@ Define the duplicate-prevention branches of the shared match submission contract
     - `reasonCode` = `duplicate_check_temporarily_unavailable`
     - `retryMode` = `manual_retry_allowed`
     - `stateExpectation` = `match_progress_unchanged`
-    - `guidanceMessage` (string)
+    - `guidanceMessage` (string, includes reason + retry + unchanged-state guidance)
 
 ### 2) Cancel Pending Submission
 

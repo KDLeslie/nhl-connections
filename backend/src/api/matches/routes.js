@@ -23,6 +23,7 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   joinMatchSessionController: ReturnType<import('./joinMatchSession.js').createJoinMatchSessionController>,
  *   matchParticipantRatingsController: ReturnType<import('./matchParticipantRatingsController.js').createMatchParticipantRatingsController>,
  *   requireSession: ReturnType<import('../middleware/requireSession.js').createRequireSession>,
+ *   sessionAuth: ReturnType<import('../middleware/sessionAuth.js').createSessionAuth>,
  *   matchSessionGuard: ReturnType<import('../middleware/matchSessionGuard.js').createMatchSessionGuard>,
  *   matchPlayerSearchController: ReturnType<import('../controllers/matchPlayerSearchController.js').createMatchPlayerSearchController>,
  *   postMatchActionController: ReturnType<import('./postMatchAction.js').createPostMatchActionController>,
@@ -33,15 +34,16 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
   *   spectatorChainEvidenceController: ReturnType<import('../spectatorChainEvidence.js').createSpectatorChainEvidenceController>,
   *   spectatorChainHttpController: ReturnType<import('../spectatorChainHttp.js').createSpectatorChainHttpController>,
   *   spectatorTurnStateController: ReturnType<import('../controllers/spectatorTurnStateController.js').createSpectatorTurnStateController>,
- *   submissionCancelController: ReturnType<import('../submissionCancelController.js').createSubmissionCancelController>,
+ *   submissionCancelController: ReturnType<import('../submissions/cancelSubmission.js').createCancelSubmission>,
+ *   submissionDependencyEvaluationController: ReturnType<import('../submissions/getDependencyEvaluation.js').createGetDependencyEvaluation>,
+ *   submissionPostController: ReturnType<import('../submissions/postSubmission.js').createPostSubmission>,
  *   submissionRetryController: ReturnType<import('../submissionRetryController.js').createSubmissionRetryController>,
  *   timeoutAuthz: ReturnType<import('../../middleware/timeoutAuthz.js').createTimeoutAuthz>,
   *   timeoutRealtimeService: ReturnType<import('../../services/timeout/timeoutRealtimeService.js').createTimeoutRealtimeService>,
   *   timeoutResolutionService: ReturnType<import('../../services/timeout/timeoutResolutionService.js').createTimeoutResolutionService>,
   *   timerResyncService: ReturnType<import('../../services/timer/timerResyncService.js').createTimerResyncService>,
   *   turnGuessesController: ReturnType<import('../controllers/turnGuessesController.js').createTurnGuessesController>,
-  *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
- *   turnSubmissionController: ReturnType<import('../controllers/turnSubmissionController.js').createTurnSubmissionController>,
+ *   turnDisambiguateController: ReturnType<import('../controllers/turnDisambiguateController.js').createTurnDisambiguateController>,
  *   uc44SignalAccessGuard: ReturnType<import('../middleware/uc44SignalAccessGuard.js').createUc44SignalAccessGuard>,
  *   uc44SubmissionAuthGuard: ReturnType<import('../middleware/uc44SubmissionAuthGuard.js').createUc44SubmissionAuthGuard>
  * }} options
@@ -62,6 +64,7 @@ export function createMatchRouter({
   joinMatchSessionController,
   matchParticipantRatingsController,
   requireSession,
+  sessionAuth,
   matchSessionGuard,
   matchPlayerSearchController,
   postMatchActionController,
@@ -73,6 +76,8 @@ export function createMatchRouter({
   spectatorChainHttpController,
   spectatorTurnStateController,
   submissionCancelController,
+  submissionDependencyEvaluationController,
+  submissionPostController,
   submissionRetryController,
   timeoutAuthz,
   timeoutRealtimeService,
@@ -80,7 +85,6 @@ export function createMatchRouter({
   timerResyncService,
   turnGuessesController,
   turnDisambiguateController,
-  turnSubmissionController,
   uc44SignalAccessGuard,
   uc44SubmissionAuthGuard
 }) {
@@ -93,12 +97,14 @@ export function createMatchRouter({
   router.use(createTurnRoutes({
     requireSession,
     matchSubmissionAuthGuard,
+    sessionAuth,
     operationalSignalsController,
     submissionCancelController,
+    submissionDependencyEvaluationController,
+    submissionPostController,
     submissionRetryController,
     turnGuessesController,
     turnDisambiguateController,
-    turnSubmissionController,
     uc44SignalAccessGuard,
     uc44SubmissionAuthGuard
   }));

@@ -33,7 +33,7 @@ test('duplicate canonical player submissions are rejected with prior chain metad
 
     assert.equal(duplicateResponse.status, 409);
     assert.equal(duplicateResponse.body.validationStatus, 'rejected');
-    assert.equal(duplicateResponse.body.errors[0].reasonCode, 'duplicate_player_in_chain');
+    assert.equal(duplicateResponse.body.errors[0].reasonCode, 'duplicate_player');
     assert.equal(typeof duplicateResponse.body.errors[0].priorChainEntryId, 'string');
     assert.equal(typeof duplicateResponse.body.errors[0].priorOrderIndex, 'number');
   } finally {
