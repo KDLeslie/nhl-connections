@@ -189,6 +189,11 @@ export function createMatchOutcomeProfileSyncService({
 
   return {
     applyCompletedMatchOutcome({ match, resolvedAt, winnerParticipantId }) {
+      const matchMode =
+        typeof match?.matchMode === 'string' && match.matchMode.trim().length > 0
+          ? match.matchMode
+          : 'ranked';
+      const isRankedMatch = matchMode === 'ranked';
       const activeParticipants = (Array.isArray(match?.participants) ? match.participants : [])
         .filter((participant) => participant.role !== 'spectator');
 
@@ -225,7 +230,7 @@ export function createMatchOutcomeProfileSyncService({
       });
 
       const ratingByParticipantUpdate = {};
-      if (activeParticipants.length === 2) {
+      if (isRankedMatch && activeParticipants.length === 2) {
         const [left, right] = activeParticipants;
         Object.assign(
           ratingByParticipantUpdate,

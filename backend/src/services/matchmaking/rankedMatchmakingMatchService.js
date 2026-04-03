@@ -60,11 +60,22 @@ export function createRankedMatchmakingMatchService({
         return null;
       }
 
-      const participantsByPlayerId = mapParticipantsByPlayerId(existingLobby);
+      let lobby = existingLobby;
+      if (existingLobby.matchMode !== 'ranked') {
+        const updatedLobby = lobbyRepository.updateLobby(matchId, (currentLobby) => ({
+          ...currentLobby,
+          matchMode: 'ranked'
+        }));
+        if (updatedLobby) {
+          lobby = updatedLobby;
+        }
+      }
+
+      const participantsByPlayerId = mapParticipantsByPlayerId(lobby);
       const missingPlayerIds = playerIds.filter((playerId) => !participantsByPlayerId.has(playerId));
 
       if (missingPlayerIds.length === 0) {
-        return existingLobby;
+        return lobby;
       }
 
       const joinedAt = clock.now().toISOString();
@@ -86,12 +97,13 @@ export function createRankedMatchmakingMatchService({
         updatedAt: joinedAt
       }));
 
-      return updatedLobby ?? existingLobby;
+      return updatedLobby ?? lobby;
     }
 
     const createdAt = clock.now().toISOString();
     const participants = playerIds.map((playerId) => buildParticipant({ joinedAt: createdAt, playerId }));
-    const lobby = createPublicLobbyRecord({
+    const lobby = {
+      ...createPublicLobbyRecord({
       createdAt,
       lobbyId: matchId,
       participants,
@@ -101,7 +113,9 @@ export function createRankedMatchmakingMatchService({
       },
       status: PUBLIC_LOBBY_STATUS.OPEN,
       updatedAt: createdAt
-    });
+      }),
+      matchMode: 'ranked'
+    };
 
     return lobbyRepository.createLobby(lobby);
   }

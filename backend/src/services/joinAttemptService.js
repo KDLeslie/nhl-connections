@@ -459,7 +459,7 @@ export function createJoinAttemptService({
         randomIntImplementation
       }),
       matchId: lobby.lobbyId,
-      matchMode: 'non_ranked',
+      matchMode: lobby.matchMode === 'ranked' ? 'ranked' : 'non_ranked',
       participants,
       privacyRestricted: false,
       settingsSnapshot,

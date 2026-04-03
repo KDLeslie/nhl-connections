@@ -398,6 +398,76 @@ test('private lobby start service falls back to the first relationship candidate
   assert.equal(createdMatchPayload.currentPlayerId, 'starter-alpha');
 });
 
+test('join attempt service preserves ranked mode when a ranked public lobby starts', () => {
+  const clock = createFakeClock('2026-03-16T00:00:00.000Z');
+  const lobbyRepository = createLobbyRepository();
+  lobbyRepository.seedLobby({
+    ...createPublicLobbyRecord({
+      createdAt: clock.now().toISOString(),
+      lobbyId: 'PUBLIC-RANKED-RUNTIME',
+      participants: [
+        createPublicLobbyParticipant({
+          displayName: 'Ranked Existing',
+          joinedAt: clock.now().toISOString(),
+          participantId: 'participant-ranked-existing',
+          playerId: 'account:ranked-existing',
+          ready: true
+        })
+      ],
+      region: 'ca-central',
+      settings: {
+        maxPlayers: 2,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      },
+      status: 'open',
+      updatedAt: clock.now().toISOString()
+    }),
+    matchMode: 'ranked'
+  });
+  const matchmakingService = createMatchmakingService({
+    lobbyRepository
+  });
+  let createdMatchPayload = null;
+  const joinAttemptService = createJoinAttemptService({
+    clock,
+    lobbyRepository,
+    matchmakingService,
+    matchRuntimeService: {
+      getMatch() {
+        return null;
+      },
+      createMatch(payload) {
+        createdMatchPayload = structuredClone(payload);
+        return payload;
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher(),
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [];
+      }
+    }
+  });
+
+  const result = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'ranked-joiner',
+      displayName: 'Ranked Joiner',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences(2)
+  });
+
+  assert.equal(result.result, 'assigned');
+  joinAttemptService.synchronizePublicLobbyLifecycle({
+    lobbyId: 'PUBLIC-RANKED-RUNTIME'
+  });
+  assert.equal(createdMatchPayload.matchId, 'PUBLIC-RANKED-RUNTIME');
+  assert.equal(createdMatchPayload.matchMode, 'ranked');
+  assert.equal(lobbyRepository.getLobby('PUBLIC-RANKED-RUNTIME')?.matchMode, 'ranked');
+});
+
 test('dataset publication service exposes active/fallback accessors and rejects failed candidates', async () => {
   let resolveOpenAlertsCalls = 0;
   let publishInput = null;

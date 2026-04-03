@@ -1141,3 +1141,99 @@ test('match outcome profile sync service covers non-array participant inputs and
     0
   );
 });
+
+test('match outcome profile sync service keeps ratings unchanged for non-ranked matches', () => {
+  const competitiveProfileUpdates = [];
+  const guestSessions = new Map([
+    [
+      'guest-non-ranked',
+      {
+        guestSessionId: 'guest-non-ranked',
+        playerState: {
+          sessionCompetitiveProfile: {
+            eloRating: 1285,
+            losses: 1,
+            recentGames: [],
+            wins: 2
+          }
+        }
+      }
+    ]
+  ]);
+  const service = createMatchOutcomeProfileSyncService({
+    clock: {
+      now() {
+        return new Date('2026-03-25T10:00:00.000Z');
+      }
+    },
+    guestSessionModel: {
+      findById(guestSessionId) {
+        return guestSessions.get(guestSessionId) ?? null;
+      },
+      update(guestSessionId, updater) {
+        const nextSession = updater(guestSessions.get(guestSessionId) ?? null);
+        guestSessions.set(guestSessionId, nextSession);
+        return nextSession;
+      }
+    },
+    lobbyRepository: {
+      getLobby() {
+        return null;
+      }
+    },
+    playerCompetitiveProfileModel: {
+      create() {
+        return null;
+      },
+      findByAccountId(accountId) {
+        if (accountId === 'account-ranked') {
+          return {
+            accountId,
+            eloRating: 1200,
+            matchHistoryEnabled: false
+          };
+        }
+        return null;
+      },
+      updateByAccountId(updatePayload) {
+        competitiveProfileUpdates.push(updatePayload);
+      }
+    },
+    playerMatchHistoryModel: {
+      create() {}
+    }
+  });
+
+  const result = service.applyCompletedMatchOutcome({
+    match: {
+      matchId: 'match-non-ranked',
+      matchMode: 'non_ranked',
+      participants: [
+        {
+          accountId: 'account-ranked',
+          participantId: 'participant-registered',
+          role: 'registered_user'
+        },
+        {
+          guestSessionId: 'guest-non-ranked',
+          participantId: 'participant-guest',
+          role: 'guest_user'
+        }
+      ]
+    },
+    winnerParticipantId: 'participant-registered'
+  });
+
+  assert.equal(result.updatedParticipantCount, 2);
+  assert.deepEqual(competitiveProfileUpdates, [
+    {
+      accountId: 'account-ranked',
+      eloRating: 1200,
+      matchHistoryEnabled: false
+    }
+  ]);
+  assert.equal(
+    guestSessions.get('guest-non-ranked')?.playerState?.sessionCompetitiveProfile?.eloRating,
+    1285
+  );
+});
