@@ -10,7 +10,7 @@ export const TURN_REASON_CATEGORY = Object.freeze({
 
 export const TURN_REASON_CODE = Object.freeze({
   AMBIGUOUS_PLAYER_NAME: 'ambiguous_player_name',
-  DUPLICATE_PLAYER_IN_CHAIN: 'duplicate_player_in_chain',
+  DUPLICATE_PLAYER: 'duplicate_player',
   INVALID_SUBMITTED_PLAYER_TEXT: 'invalid_submitted_player_text',
   NO_QUALIFYING_TEAMMATE_OVERLAP: 'no_qualifying_teammate_overlap',
   NHL_VALIDATION_TEMPORARILY_UNAVAILABLE: 'nhl_validation_temporarily_unavailable',

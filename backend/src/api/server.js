@@ -1762,6 +1762,7 @@ export function createApp(options = {}) {
     playerSubmissionValidationService,
     submissionFeedbackPublisher,
     submissionLatencyMetricsService,
+    turnChannel,
     turnInputService,
     unavailableGuidanceService,
     usedPlayerReservationStore

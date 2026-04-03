@@ -41,7 +41,7 @@ export function aggregateValidationErrors({
         priorChainEntryId: duplicate.priorChainEntryId,
         priorOrderIndex: duplicate.priorOrderIndex,
         reasonCategory: TURN_REASON_CATEGORY.DUPLICATE_SUBMISSION,
-        reasonCode: TURN_REASON_CODE.DUPLICATE_PLAYER_IN_CHAIN
+        reasonCode: TURN_REASON_CODE.DUPLICATE_PLAYER
       })
     );
   }

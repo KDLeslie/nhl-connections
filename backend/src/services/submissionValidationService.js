@@ -55,6 +55,7 @@ function buildDuplicateError({
  *   playerSubmissionValidationService?: ReturnType<import('./playerSubmissionValidationService.js').createPlayerSubmissionValidationService>,
  *   submissionFeedbackPublisher: ReturnType<import('../realtime/submissionFeedbackPublisher.js').createSubmissionFeedbackPublisher>,
  *   submissionLatencyMetricsService: ReturnType<import('./submissionLatencyMetricsService.js').createSubmissionLatencyMetricsService>,
+ *   turnChannel?: { publishValidationResult: (options: { matchId: string, payload: Record<string, unknown> }) => void },
  *   turnInputService?: ReturnType<import('./turnInputService.js').createTurnInputService>,
  *   unavailableGuidanceService: ReturnType<import('./unavailableGuidanceService.js').createUnavailableGuidanceService>,
  *   usedPlayerReservationStore: ReturnType<import('./usedPlayerReservationStore.js').createUsedPlayerReservationStore>
@@ -69,6 +70,9 @@ export function createSubmissionValidationService({
   playerSubmissionValidationService,
   submissionFeedbackPublisher,
   submissionLatencyMetricsService,
+  turnChannel = {
+    publishValidationResult() {}
+  },
   turnInputService,
   unavailableGuidanceService,
   usedPlayerReservationStore
@@ -96,6 +100,47 @@ export function createSubmissionValidationService({
     }
   };
 
+  function buildRejectedEvent({
+    canonicalPlayerId,
+    participantId,
+    responseBody,
+    submissionId,
+    validationStatus
+  }) {
+    return {
+      canonicalPlayerId,
+      dismissalTimerRestarted: responseBody.dismissalTimerRestarted ?? false,
+      errors: responseBody.errors,
+      messageAutoDismissSeconds: responseBody.messageAutoDismissSeconds ?? null,
+      messageGroupId: responseBody.messageGroupId ?? null,
+      participantId,
+      replacedPriorMessageGroup: responseBody.replacedPriorMessageGroup ?? false,
+      replacedPriorMessageGroupId: responseBody.replacedPriorMessageGroupId ?? null,
+      stateChanged: false,
+      submissionId,
+      timerBehavior: responseBody.timerBehavior ?? 'running_unchanged',
+      turnAdvanced: false,
+      validationStatus
+    };
+  }
+
+  function buildUnavailableEvent({ participantId, responseBody, submissionId }) {
+    return {
+      dismissalTimerRestarted: responseBody.dismissalTimerRestarted ?? false,
+      messageAutoDismissSeconds: responseBody.messageAutoDismissSeconds ?? null,
+      messageGroupId: responseBody.messageGroupId ?? null,
+      participantId,
+      replacedPriorMessageGroup: responseBody.replacedPriorMessageGroup ?? false,
+      replacedPriorMessageGroupId: responseBody.replacedPriorMessageGroupId ?? null,
+      retryContext: responseBody.retryContext ?? null,
+      stateChanged: false,
+      submissionId,
+      timerBehavior: responseBody.timerBehavior ?? 'running_unchanged',
+      turnAdvanced: false,
+      validationStatus: responseBody.validationStatus ?? 'validation_unavailable'
+    };
+  }
+
   function publishFeedback({ matchId, participantId, responseBody }) {
     submissionFeedbackPublisher.publish({
       matchId,
@@ -110,6 +155,13 @@ export function createSubmissionValidationService({
         turnAdvanced: responseBody.turnAdvanced,
         validationStatus: responseBody.validationStatus
       }
+    });
+  }
+
+  function publishValidationResult({ matchId, payload }) {
+    turnChannel.publishValidationResult({
+      matchId,
+      payload
     });
   }
 
@@ -239,6 +291,14 @@ export function createSubmissionValidationService({
 
       if (dependencyEvaluation.fallbackApplied) {
         const response = buildUnavailableResponse({ submissionId });
+        publishValidationResult({
+          matchId,
+          payload: buildUnavailableEvent({
+            participantId,
+            responseBody: response.body,
+            submissionId
+          })
+        });
         publishFeedback({ matchId, participantId, responseBody: response.body });
         return response;
       }
@@ -275,6 +335,16 @@ export function createSubmissionValidationService({
           response,
           submissionId
         });
+        publishValidationResult({
+          matchId,
+          payload: buildRejectedEvent({
+            canonicalPlayerId: null,
+            participantId,
+            responseBody: response.body,
+            submissionId,
+            validationStatus: response.body.validationStatus
+          })
+        });
         publishFeedback({ matchId, participantId, responseBody: response.body });
         return response;
       }
@@ -289,6 +359,14 @@ export function createSubmissionValidationService({
 
       if (resolution?.resolutionStatus === 'unavailable') {
         const response = buildUnavailableResponse({ submissionId });
+        publishValidationResult({
+          matchId,
+          payload: buildUnavailableEvent({
+            participantId,
+            responseBody: response.body,
+            submissionId
+          })
+        });
         publishFeedback({ matchId, participantId, responseBody: response.body });
         return response;
       }
@@ -314,15 +392,19 @@ export function createSubmissionValidationService({
 
         if (reservation.status === 'unavailable') {
           const response = buildUnavailableResponse({ submissionId });
+          publishValidationResult({
+            matchId,
+            payload: buildUnavailableEvent({
+              participantId,
+              responseBody: response.body,
+              submissionId
+            })
+          });
           publishFeedback({ matchId, participantId, responseBody: response.body });
           return response;
         }
 
         if (reservation.status === 'duplicate') {
-          const isSeededDuplicate = reservation.reservation?.reservedByParticipantId === 'system_seed';
-          if (isSeededDuplicate) {
-            reservationStatus = null;
-          } else {
           const priorIndex = match?.chainPlayerIds?.indexOf(canonicalPlayerId) ?? -1;
           const response = uc44ValidationService.buildRejectedResponse({
             errors: [
@@ -356,20 +438,37 @@ export function createSubmissionValidationService({
             resolvedAt: clock.now().toISOString(),
             submissionId
           });
+          publishValidationResult({
+            matchId,
+            payload: buildRejectedEvent({
+              canonicalPlayerId,
+              participantId,
+              responseBody: response.body,
+              submissionId,
+              validationStatus: response.body.validationStatus
+            })
+          });
           publishFeedback({ matchId, participantId, responseBody: response.body });
           return response;
-          }
         }
       }
 
-      const result = connectionValidationService.submitConnection({
-        matchId,
-        participantId,
-        submissionId,
-        submittedCanonicalPlayerId: canonicalPlayerId ?? submittedCanonicalPlayerId,
-        submittedPlayerText: inputValidation.normalizedText,
-        turnId
-      });
+      let result;
+      try {
+        result = connectionValidationService.submitConnection({
+          matchId,
+          participantId,
+          submissionId,
+          submittedCanonicalPlayerId: canonicalPlayerId ?? submittedCanonicalPlayerId,
+          submittedPlayerText: inputValidation.normalizedText,
+          turnId
+        });
+      } catch (error) {
+        if (canonicalPlayerId && reservationStatus === 'pending') {
+          usedPlayerReservationStore.releaseReservation({ submissionId });
+        }
+        throw error;
+      }
 
       if (result.status === 202) {
         if (!result.body.serverAcceptedAt) {
