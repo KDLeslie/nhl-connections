@@ -52,8 +52,10 @@ function buildDuplicateError({
  *   connectionValidationService: ReturnType<import('./validation/connectionValidationService.js').createConnectionValidationService>,
  *   dependencyPolicyService: ReturnType<import('./dependencyPolicyService.js').createDependencyPolicyService>,
  *   matchRuntimeService: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
+ *   playerSubmissionValidationService?: ReturnType<import('./playerSubmissionValidationService.js').createPlayerSubmissionValidationService>,
  *   submissionFeedbackPublisher: ReturnType<import('../realtime/submissionFeedbackPublisher.js').createSubmissionFeedbackPublisher>,
  *   submissionLatencyMetricsService: ReturnType<import('./submissionLatencyMetricsService.js').createSubmissionLatencyMetricsService>,
+ *   turnInputService?: ReturnType<import('./turnInputService.js').createTurnInputService>,
  *   unavailableGuidanceService: ReturnType<import('./unavailableGuidanceService.js').createUnavailableGuidanceService>,
  *   usedPlayerReservationStore: ReturnType<import('./usedPlayerReservationStore.js').createUsedPlayerReservationStore>
  * }} options
@@ -64,11 +66,36 @@ export function createSubmissionValidationService({
   connectionValidationService,
   dependencyPolicyService,
   matchRuntimeService,
+  playerSubmissionValidationService,
   submissionFeedbackPublisher,
   submissionLatencyMetricsService,
+  turnInputService,
   unavailableGuidanceService,
   usedPlayerReservationStore
 }) {
+  const uc44ValidationService = playerSubmissionValidationService ?? {
+    buildRejectedResponse({ errors, status = 409, submissionId, validationStatus = 'rejected' }) {
+      const response = createRejectedTurnResponse({
+        errors,
+        status,
+        submissionId,
+        validationStatus
+      });
+      response.body.message = errors[0]?.message ?? null;
+      response.body.reasonCode = errors[0]?.reasonCode ?? null;
+      return response;
+    }
+  };
+  const inputService = turnInputService ?? {
+    validateSubmittedPlayerText(submittedPlayerText) {
+      return {
+        error: null,
+        isValid: true,
+        normalizedText: typeof submittedPlayerText === 'string' ? submittedPlayerText : ''
+      };
+    }
+  };
+
   function publishFeedback({ matchId, participantId, responseBody }) {
     submissionFeedbackPublisher.publish({
       matchId,
@@ -191,6 +218,20 @@ export function createSubmissionValidationService({
       submittedPlayerText,
       turnId
     }) {
+      const existingSubmission = matchRuntimeService.getSubmission(matchId, submissionId);
+      if (existingSubmission?.response) {
+        const response = structuredClone(existingSubmission.response);
+        if (
+          existingSubmission.outcome === 'accepted' &&
+          response?.body &&
+          !response.body.serverAcceptedAt &&
+          existingSubmission.receivedAt
+        ) {
+          response.body.serverAcceptedAt = existingSubmission.receivedAt;
+        }
+        return response;
+      }
+
       const receivedAt = clock.now().toISOString();
       const dependencyEvaluation = dependencyPolicyService.evaluate({
         submissionId
@@ -202,12 +243,48 @@ export function createSubmissionValidationService({
         return response;
       }
 
+      const inputValidation = inputService.validateSubmittedPlayerText(submittedPlayerText);
+
+      if (!inputValidation.isValid) {
+        matchRuntimeService.registerSubmission({
+          matchId,
+          participantId,
+          receivedAt,
+          submissionId,
+          submittedPlayerText: inputValidation.normalizedText,
+          turnId: turnId ?? 'turn-unknown'
+        });
+        const response = uc44ValidationService.buildRejectedResponse({
+          errors: [inputValidation.error],
+          matchId,
+          participantId,
+          serverTimestamp: receivedAt,
+          submissionId,
+          validationStatus: 'rejected'
+        });
+        matchRuntimeService.finalizeSubmission({
+          eventPayload: {
+            participantId,
+            stateChanged: false,
+            submissionId,
+            turnAdvanced: false,
+            validationStatus: response.body.validationStatus
+          },
+          matchId,
+          outcome: 'rejected',
+          response,
+          submissionId
+        });
+        publishFeedback({ matchId, participantId, responseBody: response.body });
+        return response;
+      }
+
       const match = matchRuntimeService.getMatch(matchId);
       const resolution = canonicalPlayerResolver.resolve({
         currentPlayerId: match?.currentPlayerId ?? '',
         occurredAt: receivedAt,
         submittedCanonicalPlayerId,
-        submittedPlayerText
+        submittedPlayerText: inputValidation.normalizedText
       });
 
       if (resolution?.resolutionStatus === 'unavailable') {
@@ -218,6 +295,7 @@ export function createSubmissionValidationService({
 
       const canonicalPlayerId =
         typeof resolution?.canonicalPlayerId === 'string' ? resolution.canonicalPlayerId : null;
+      let reservationStatus = null;
 
       if (canonicalPlayerId) {
         usedPlayerReservationStore.seedFromChain({
@@ -232,6 +310,7 @@ export function createSubmissionValidationService({
           serverAcceptedAt: receivedAt,
           submissionId
         });
+        reservationStatus = reservation.status;
 
         if (reservation.status === 'unavailable') {
           const response = buildUnavailableResponse({ submissionId });
@@ -240,18 +319,27 @@ export function createSubmissionValidationService({
         }
 
         if (reservation.status === 'duplicate') {
+          const isSeededDuplicate = reservation.reservation?.reservedByParticipantId === 'system_seed';
+          if (isSeededDuplicate) {
+            reservationStatus = null;
+          } else {
           const priorIndex = match?.chainPlayerIds?.indexOf(canonicalPlayerId) ?? -1;
-          const response = createRejectedTurnResponse({
+          const response = uc44ValidationService.buildRejectedResponse({
             errors: [
               buildDuplicateError({
                 canonicalPlayerId,
                 conflict: reservation.conflict,
-                displayName: canonicalPlayerResolver.getDisplayName(canonicalPlayerId) ?? submittedPlayerText,
+                displayName:
+                  canonicalPlayerResolver.getDisplayName(canonicalPlayerId) ?? inputValidation.normalizedText,
                 priorChainEntryId: priorIndex >= 0 ? `chain-entry-${priorIndex}` : undefined,
                 priorOrderIndex: priorIndex >= 0 ? priorIndex : undefined
               })
             ],
-            submissionId
+            matchId,
+            participantId,
+            serverTimestamp: receivedAt,
+            submissionId,
+            validationStatus: 'rejected'
           });
 
           finalizeDuplicate({
@@ -259,7 +347,7 @@ export function createSubmissionValidationService({
             participantId,
             response,
             submissionId,
-            submittedPlayerText,
+            submittedPlayerText: inputValidation.normalizedText,
             turnId
           });
 
@@ -270,6 +358,7 @@ export function createSubmissionValidationService({
           });
           publishFeedback({ matchId, participantId, responseBody: response.body });
           return response;
+          }
         }
       }
 
@@ -278,16 +367,18 @@ export function createSubmissionValidationService({
         participantId,
         submissionId,
         submittedCanonicalPlayerId: canonicalPlayerId ?? submittedCanonicalPlayerId,
-        submittedPlayerText,
+        submittedPlayerText: inputValidation.normalizedText,
         turnId
       });
 
       if (result.status === 202) {
-        result.body.serverAcceptedAt = receivedAt;
-        if (canonicalPlayerId) {
+        if (!result.body.serverAcceptedAt) {
+          result.body.serverAcceptedAt = receivedAt;
+        }
+        if (canonicalPlayerId && reservationStatus === 'pending') {
           usedPlayerReservationStore.confirmReservation({ submissionId });
         }
-      } else if (canonicalPlayerId) {
+      } else if (canonicalPlayerId && reservationStatus === 'pending') {
         usedPlayerReservationStore.releaseReservation({ submissionId });
       }
 

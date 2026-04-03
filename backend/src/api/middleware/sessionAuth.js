@@ -92,8 +92,24 @@ export function createSessionAuth({
     requireParticipant({ allowAdmin = false } = {}) {
       return (request, _response, next) => {
         try {
-          const actor = resolveActor(request, { allowAdmin });
           const participantId = readHeader(request, 'x-match-participant-id');
+          const playerRole = readHeader(request, 'x-player-role');
+          const hasSessionHeader =
+            Boolean(readHeader(request, 'x-session-id')) ||
+            Boolean(readHeader(request, 'x-guest-session-id')) ||
+            Boolean(playerRole);
+
+          if (!participantId && !(allowAdmin && playerRole === ROLES.ADMIN)) {
+            if (hasSessionHeader) {
+              throw new ApiError({
+                errorCode: 'match_submission_forbidden',
+                message: 'An active match participant identifier is required.',
+                status: 403
+              });
+            }
+          }
+
+          const actor = resolveActor(request, { allowAdmin });
 
           if (!participantId && actor.role !== ROLES.ADMIN) {
             throw new ApiError({

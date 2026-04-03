@@ -603,6 +603,7 @@ export function createConnectionValidationService({
           teamId: evidenceReference.teamId
         },
         nextParticipantId: snapshotAfter.nextParticipantId ?? null,
+        serverAcceptedAt: receivedAt,
         stateChanged: true,
         submissionId,
         turnAdvanced,

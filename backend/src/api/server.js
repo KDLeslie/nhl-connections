@@ -1759,8 +1759,10 @@ export function createApp(options = {}) {
     connectionValidationService,
     dependencyPolicyService,
     matchRuntimeService,
+    playerSubmissionValidationService,
     submissionFeedbackPublisher,
     submissionLatencyMetricsService,
+    turnInputService,
     unavailableGuidanceService,
     usedPlayerReservationStore
   });
