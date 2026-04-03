@@ -13,12 +13,14 @@ function readHeader(request, headerName) {
  * Create the UC-30 practice access guard.
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
- *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>
+ *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createRequirePracticeAccess({
   authenticatedSessionModel,
-  guestSessionModel
+  guestSessionModel,
+  sessionPresenceService = null
 }) {
   function resolveRegisteredActor(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -35,9 +37,10 @@ export function createRequirePracticeAccess({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
       role: ROLES.REGISTERED_USER,
-      sessionId
+      sessionId: refreshedSession.sessionId ?? sessionId
     };
   }
 

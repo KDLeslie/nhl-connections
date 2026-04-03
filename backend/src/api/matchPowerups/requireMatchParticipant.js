@@ -15,14 +15,16 @@ function readHeader(request, headerName) {
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
  *   matchPowerupActivationService: ReturnType<import('../../services/matchPowerups/matchPowerupActivationService.js').createMatchPowerupActivationService>,
- *   matchRuntimeService?: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService> | null
+ *   matchRuntimeService?: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService> | null,
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createMatchPowerupRequireParticipant({
   authenticatedSessionModel,
   guestSessionModel,
   matchPowerupActivationService,
-  matchRuntimeService = null
+  matchRuntimeService = null,
+  sessionPresenceService = null
 }) {
   function resolveRegisteredSession(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -55,9 +57,10 @@ export function createMatchPowerupRequireParticipant({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
-      accountId: session.accountId,
-      participantId: `account:${session.accountId}`,
+      accountId: refreshedSession.accountId,
+      participantId: `account:${refreshedSession.accountId}`,
       participantRole: ROLES.REGISTERED_USER,
       role: ROLES.REGISTERED_USER
     };

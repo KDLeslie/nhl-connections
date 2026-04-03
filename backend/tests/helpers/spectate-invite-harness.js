@@ -28,6 +28,7 @@ export async function createSpectateInviteHarness(options = {}) {
   });
   const hostSession = seedSession(context, {
     accountId: hostAccount.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-spectate-host'
   });
   const teammateAccount = await seedRegisteredAccount(context, {
@@ -35,6 +36,7 @@ export async function createSpectateInviteHarness(options = {}) {
   });
   const teammateSession = seedSession(context, {
     accountId: teammateAccount.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-spectate-teammate'
   });
   const onlineFriendAccount = await seedRegisteredAccount(context, {
@@ -42,6 +44,7 @@ export async function createSpectateInviteHarness(options = {}) {
   });
   const onlineFriendSession = seedSession(context, {
     accountId: onlineFriendAccount.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-spectate-friend-online'
   });
   const offlineFriendAccount = await seedRegisteredAccount(context, {
@@ -52,6 +55,7 @@ export async function createSpectateInviteHarness(options = {}) {
   });
   const intruderSession = seedSession(context, {
     accountId: intruderAccount.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-spectate-intruder'
   });
 
@@ -78,6 +82,7 @@ export async function createSpectateInviteHarness(options = {}) {
     async activateOfflineFriend(sessionId = 'session-spectate-friend-offline') {
       const session = seedSession(context, {
         accountId: offlineFriendAccount.accountId,
+        createdAt: clock.now().toISOString(),
         sessionId
       });
 

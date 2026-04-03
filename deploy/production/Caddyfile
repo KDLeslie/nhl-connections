@@ -7,5 +7,6 @@
 
   reverse_proxy /api/* backend:3100
   reverse_proxy /realtime/* backend:3100
+  reverse_proxy /ws/* backend:3100
   reverse_proxy frontend:80
 }

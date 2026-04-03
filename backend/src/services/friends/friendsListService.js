@@ -15,6 +15,7 @@ function isActiveRegisteredAccount(account) {
  *   friendshipRepository: ReturnType<import('./friendshipRepository.js').createFriendshipRepository>,
  *   friendsMetrics?: ReturnType<import('./friendsMetrics.js').createFriendsMetrics> | null,
  *   playerAccountModel: ReturnType<import('../../models/player-account.js').createPlayerAccountModel>,
+ *   sessionPresenceService?: ReturnType<import('../auth/sessionPresenceService.js').createSessionPresenceService> | null,
  *   testControls?: { friendsServiceFailuresRemaining?: number }
  * }} options
  */
@@ -25,6 +26,7 @@ export function createFriendsListService({
   friendshipRepository,
   friendsMetrics = null,
   playerAccountModel,
+  sessionPresenceService = null,
   testControls = {}
 }) {
   function maybeFailService() {
@@ -43,9 +45,14 @@ export function createFriendsListService({
     }
 
     const activeSession = authenticatedSessionModel.findActiveByAccountId(friendUserId);
+    const isOnline = sessionPresenceService
+      ? sessionPresenceService.isOnlineSession(activeSession)
+      : Boolean(activeSession);
     return createFriendPresenceSummary({
-      isOnline: Boolean(activeSession),
-      lastSeenAt: activeSession?.lastAuthenticatedAt ?? null,
+      isOnline,
+      lastSeenAt: sessionPresenceService
+        ? sessionPresenceService.getLastSeenAt(activeSession)
+        : activeSession?.lastAuthenticatedAt ?? null,
       userId: account.accountId,
       username: account.username
     });
@@ -100,4 +107,3 @@ export function createFriendsListService({
     }
   };
 }
-

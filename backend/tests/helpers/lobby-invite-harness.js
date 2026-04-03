@@ -27,6 +27,7 @@ export async function createLobbyInviteHarness(options = {}) {
   });
   const hostSession = seedSession(context, {
     accountId: hostAccount.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-invite-host'
   });
   const onlineFriendAccount = await seedRegisteredAccount(context, {
@@ -34,6 +35,7 @@ export async function createLobbyInviteHarness(options = {}) {
   });
   const onlineFriendSession = seedSession(context, {
     accountId: onlineFriendAccount.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-invite-friend-online'
   });
   const offlineFriendAccount = await seedRegisteredAccount(context, {
@@ -44,6 +46,7 @@ export async function createLobbyInviteHarness(options = {}) {
   });
   const teammateSession = seedSession(context, {
     accountId: teammateAccount.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-invite-teammate'
   });
   seedFriendship(context, {
@@ -69,6 +72,7 @@ export async function createLobbyInviteHarness(options = {}) {
     async activateOfflineFriend(sessionId = 'session-invite-friend-offline') {
       const session = seedSession(context, {
         accountId: offlineFriendAccount.accountId,
+        createdAt: clock.now().toISOString(),
         sessionId
       });
 

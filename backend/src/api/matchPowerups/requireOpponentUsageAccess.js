@@ -15,14 +15,16 @@ function readHeader(request, headerName) {
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
  *   matchPowerupActivationService: ReturnType<import('../../services/matchPowerups/matchPowerupActivationService.js').createMatchPowerupActivationService>,
- *   opponentPowerupUsageService: ReturnType<import('../../services/matchPowerups/opponentPowerupUsageService.js').createOpponentPowerupUsageService>
+ *   opponentPowerupUsageService: ReturnType<import('../../services/matchPowerups/opponentPowerupUsageService.js').createOpponentPowerupUsageService>,
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createRequireOpponentUsageAccess({
   authenticatedSessionModel,
   guestSessionModel,
   matchPowerupActivationService,
-  opponentPowerupUsageService
+  opponentPowerupUsageService,
+  sessionPresenceService = null
 }) {
   function isKnownParticipant(matchId, participantId) {
     return (
@@ -46,6 +48,7 @@ export function createRequireOpponentUsageAccess({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     if (session.role === ROLES.ADMIN) {
       if (!allowAdminReview || readHeader(request, 'x-opponent-usage-review-mode') !== 'admin') {
         throw new ApiError({
@@ -56,13 +59,13 @@ export function createRequireOpponentUsageAccess({
       }
 
       return {
-        accountId: session.accountId,
+        accountId: refreshedSession.accountId,
         participantId: null,
         role: ROLES.ADMIN
       };
     }
 
-    if (session.role !== ROLES.REGISTERED_USER) {
+    if (refreshedSession.role !== ROLES.REGISTERED_USER) {
       throw new ApiError({
         errorCode: 'MATCH_OPPONENT_USAGE_PARTICIPANT_FORBIDDEN',
         message: 'Only registered or guest match participants can access opponent usage routes.',
@@ -71,8 +74,8 @@ export function createRequireOpponentUsageAccess({
     }
 
     return {
-      accountId: session.accountId,
-      participantId: `account:${session.accountId}`,
+      accountId: refreshedSession.accountId,
+      participantId: `account:${refreshedSession.accountId}`,
       role: ROLES.REGISTERED_USER
     };
   }

@@ -9,12 +9,14 @@ import { ROLES } from '../../security/roles.js';
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null,
  *   request: import('express').Request
  * }} options
  */
 function resolveSession({
   authenticatedSessionModel,
   guestSessionModel,
+  sessionPresenceService = null,
   request
 }) {
   const registeredSessionId = request.headers['x-session-id'];
@@ -30,9 +32,10 @@ function resolveSession({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     if (
-      session.role !== ROLES.REGISTERED_USER &&
-      session.role !== ROLES.ADMIN
+      refreshedSession.role !== ROLES.REGISTERED_USER &&
+      refreshedSession.role !== ROLES.ADMIN
     ) {
       throw new ApiError({
         errorCode: 'COMPETITIVE_LEADERBOARD_FORBIDDEN',
@@ -42,9 +45,9 @@ function resolveSession({
     }
 
     return {
-      accountId: session.accountId,
-      playerType: session.role,
-      sessionId: session.sessionId
+      accountId: refreshedSession.accountId,
+      playerType: refreshedSession.role,
+      sessionId: refreshedSession.sessionId
     };
   }
 
@@ -89,14 +92,16 @@ function resolveSession({
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   competitiveLeaderboardPolicy: ReturnType<import('../../policies/leaderboards/competitiveLeaderboardPolicy.js').createCompetitiveLeaderboardPolicy>,
  *   competitiveLeaderboardService: ReturnType<import('../../services/leaderboards/competitiveLeaderboardService.js').createCompetitiveLeaderboardService>,
- *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>
+ *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createCompetitiveLeaderboardController({
   authenticatedSessionModel,
   competitiveLeaderboardPolicy,
   competitiveLeaderboardService,
-  guestSessionModel
+  guestSessionModel,
+  sessionPresenceService = null
 }) {
   const router = express.Router();
 
@@ -105,6 +110,7 @@ export function createCompetitiveLeaderboardController({
       const sessionContext = resolveSession({
         authenticatedSessionModel,
         guestSessionModel,
+        sessionPresenceService,
         request
       });
       const view = competitiveLeaderboardPolicy.assertViewRequest({

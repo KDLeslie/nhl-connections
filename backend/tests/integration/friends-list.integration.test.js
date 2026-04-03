@@ -21,3 +21,28 @@ test('registered users can load friends with online and offline presence plus an
   }
 });
 
+test('friends with stale active sessions are reported as offline', async () => {
+  const harness = await createFriendsHarness();
+
+  try {
+    const activeFriendSession = harness.context.models.authenticatedSessionModel.findActiveByAccountId(
+      harness.onlineFriend.accountId
+    );
+    harness.context.models.authenticatedSessionModel.update({
+      ...activeFriendSession,
+      lastAuthenticatedAt: '2026-03-15T19:45:00.000Z',
+      updatedAt: '2026-03-15T19:45:00.000Z'
+    });
+
+    const response = await getFriendsSummary(harness.server.baseUrl, harness.requesterHeaders);
+    const staleFriend = response.body.friends.find(
+      (friend) => friend.userId === harness.onlineFriend.accountId
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(staleFriend.isOnline, false);
+    assert.equal(staleFriend.lastSeenAt, '2026-03-15T19:45:00.000Z');
+  } finally {
+    await harness.close();
+  }
+});

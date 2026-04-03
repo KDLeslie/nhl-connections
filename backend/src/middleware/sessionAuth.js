@@ -12,12 +12,14 @@ function readHeader(request, headerName) {
  * Create middleware for resolving a join-capable session.
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
- *   guestSessionModel: ReturnType<import('../models/guest/guestSessionModel.js').createGuestSessionModel>
+ *   guestSessionModel: ReturnType<import('../models/guest/guestSessionModel.js').createGuestSessionModel>,
+ *   sessionPresenceService?: ReturnType<import('../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createSessionAuthMiddleware({
   authenticatedSessionModel,
-  guestSessionModel
+  guestSessionModel,
+  sessionPresenceService = null
 }) {
   function resolveRegisteredPlayer(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -38,11 +40,12 @@ export function createSessionAuthMiddleware({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
-      accountId: session.accountId,
-      displayName: session.accountId,
-      playerIdentity: `account:${session.accountId}`,
-      role: session.role,
+      accountId: refreshedSession.accountId,
+      displayName: refreshedSession.accountId,
+      playerIdentity: `account:${refreshedSession.accountId}`,
+      role: refreshedSession.role,
       sessionId,
       sessionType: 'registered'
     };

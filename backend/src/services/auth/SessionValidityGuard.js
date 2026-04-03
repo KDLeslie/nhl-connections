@@ -6,12 +6,14 @@ import { AUTH_ERROR_CODES } from '../../api/auth/errorCodes.js';
  * Create the session validity guard.
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
- *   roleAccessService: ReturnType<typeof import('./RoleAccessService.js').createRoleAccessService>
+ *   roleAccessService: ReturnType<typeof import('./RoleAccessService.js').createRoleAccessService>,
+ *   sessionPresenceService?: ReturnType<import('./sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createSessionValidityGuard({
   authenticatedSessionModel,
-  roleAccessService
+  roleAccessService,
+  sessionPresenceService = null
 }) {
   return {
     getRequestSessionId(request) {
@@ -42,7 +44,7 @@ export function createSessionValidityGuard({
           }
 
           roleAccessService.assertRegisteredUserSession(session);
-          request.authenticatedSession = session;
+          request.authenticatedSession = sessionPresenceService?.touchSession(session) ?? session;
           next();
         } catch (error) {
           next(error);

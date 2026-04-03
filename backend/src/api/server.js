@@ -369,6 +369,7 @@ import { createRegistrationTransactionService } from '../services/registration-t
 import { createRegistrationValidationService } from '../services/registration-validation-service.js';
 import { createRoleAccessService } from '../services/auth/RoleAccessService.js';
 import { createSessionReplacementService } from '../services/auth/SessionReplacementService.js';
+import { createSessionPresenceService } from '../services/auth/sessionPresenceService.js';
 import { createSessionValidityGuard } from '../services/auth/SessionValidityGuard.js';
 import { createCompetitiveLeaderboardPolicy } from '../policies/leaderboards/competitiveLeaderboardPolicy.js';
 import { createCompetitiveLeaderboardRepository } from '../repositories/leaderboards/competitiveLeaderboardRepository.js';
@@ -636,9 +637,14 @@ export function createApp(options = {}) {
     verifySecretImplementation:
       options.testControls?.verifyMfaSecretImplementation ?? verifyPassword
   });
+  const sessionPresenceService = createSessionPresenceService({
+    authenticatedSessionModel,
+    clock
+  });
   const sessionValidityGuard = createSessionValidityGuard({
     authenticatedSessionModel,
-    roleAccessService
+    roleAccessService,
+    sessionPresenceService
   });
   const profileDataAccessService = createProfileDataAccessService({
     clock,
@@ -1065,12 +1071,14 @@ export function createApp(options = {}) {
   });
   const idempotencyKeyMiddleware = createIdempotencyKeyMiddleware();
   const requireRole = createRequireRole({
-    authenticatedSessionModel
+    authenticatedSessionModel,
+    sessionPresenceService
   });
   const requireMatchParticipant = createRequireMatchParticipant({
     authenticatedSessionModel,
     guestSessionModel,
-    prematchPowerupLoadoutService
+    prematchPowerupLoadoutService,
+    sessionPresenceService
   });
   let matchPowerupRequireParticipant = null;
   const prematchPowerupLoadoutController = createPrematchPowerupLoadoutController({
@@ -1091,25 +1099,30 @@ export function createApp(options = {}) {
     authenticatedSessionModel,
     guestSessionModel,
     matchPowerupActivationService,
-    powerupFeedbackService
+    powerupFeedbackService,
+    sessionPresenceService
   });
   const requireOpponentUsageAccess = createRequireOpponentUsageAccess({
     authenticatedSessionModel,
     guestSessionModel,
     matchPowerupActivationService,
-    opponentPowerupUsageService
+    opponentPowerupUsageService,
+    sessionPresenceService
   });
   const publicLobbyAuthGuard = createPublicLobbyAuthGuard({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
+    sessionPresenceService
   });
   const sessionAuthMiddleware = createSessionAuthMiddleware({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
+    sessionPresenceService
   });
   const privateLobbyAccessGuard = createPrivateLobbyAccessGuard({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
+    sessionPresenceService
   });
   const requireLobbyParticipant = createRequireLobbyParticipant({
     authenticatedSessionModel,
@@ -1390,6 +1403,7 @@ export function createApp(options = {}) {
     authenticatedSessionModel,
     friendshipRepository,
     playerAccountModel,
+    sessionPresenceService,
     testControls: options.testControls
   });
   const friendsPresenceService = createFriendsPresenceService({
@@ -1408,6 +1422,7 @@ export function createApp(options = {}) {
     friendshipRepository,
     friendsMetrics,
     playerAccountModel,
+    sessionPresenceService,
     testControls: options.testControls
   });
   const friendSearchService = createFriendSearchService({
@@ -1484,7 +1499,8 @@ export function createApp(options = {}) {
     authenticatedSessionModel,
     guestSessionModel,
     matchPowerupActivationService,
-    matchRuntimeService
+    matchRuntimeService,
+    sessionPresenceService
   });
   const privateLobbyLifecycleService = createPrivateLobbyLifecycleService({
     clock,
@@ -2092,19 +2108,22 @@ export function createApp(options = {}) {
     authenticatedSessionModel,
     guestSessionModel,
     matchRuntimeService,
+    sessionPresenceService,
     spectatorInputGuard
   });
   const uc44SubmissionAuthGuard = createUc44SubmissionAuthGuard({
     authenticatedSessionModel,
     guestSessionModel,
-    matchRuntimeService
+    matchRuntimeService,
+    sessionPresenceService
   });
   const uc44SignalAccessGuard = createUc44SignalAccessGuard({
     matchRuntimeService
   });
   const requirePracticeAccess = createRequirePracticeAccess({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
+    sessionPresenceService
   });
   const timeoutAuthz = createTimeoutAuthz({
     authenticatedSessionModel,
@@ -2122,7 +2141,8 @@ export function createApp(options = {}) {
   const matchSessionGuard = createMatchSessionGuard({
     authenticatedSessionModel,
     guestSessionModel,
-    realtimeMatchService
+    realtimeMatchService,
+    sessionPresenceService
   });
   const turnSubmissionController = createTurnSubmissionController({
     connectionValidationService,
@@ -2284,7 +2304,8 @@ export function createApp(options = {}) {
     authenticatedSessionModel,
     competitiveLeaderboardPolicy,
     competitiveLeaderboardService,
-    guestSessionModel
+    guestSessionModel,
+    sessionPresenceService
   }));
   app.use('/api', createPrematchPowerupLoadoutRouter({
     prematchPowerupLoadoutController,
