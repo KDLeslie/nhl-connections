@@ -7,6 +7,7 @@ import {
   createTurnValidationError,
   createUnavailableTurnResponse
 } from '../api/errors/turnSubmissionErrors.js';
+import { createPowerupBlockedValidationError } from '../validation/uc44/powerup-blocked-message.js';
 import { ApiError } from '../api/error-handler.js';
 
 function normalizeOptionalString(value) {
@@ -42,6 +43,24 @@ function buildDuplicateError({
     tieBreakApplied: conflict?.tieBreakApplied ?? false,
     wonBySubmissionId: conflict?.wonBySubmissionId ?? null
   };
+}
+
+function resolveBlockingPolicy(match, canonicalPlayerId, participantId, submittedPlayerName) {
+  const policy = (match?.blockedPlayerPolicies ?? []).find(
+    (candidate) =>
+      candidate.blockedCanonicalPlayerId === canonicalPlayerId &&
+      (!candidate.participantId || candidate.participantId === participantId)
+  );
+
+  if (!policy) {
+    return null;
+  }
+
+  return createPowerupBlockedValidationError({
+    blockedPlayerName: policy.blockedPlayerName ?? submittedPlayerName,
+    blockingOpponentDisplayName: policy.blockingOpponentDisplayName ?? 'the opponent',
+    canonicalPlayerId
+  });
 }
 
 /**
@@ -406,17 +425,30 @@ export function createSubmissionValidationService({
 
         if (reservation.status === 'duplicate') {
           const priorIndex = match?.chainPlayerIds?.indexOf(canonicalPlayerId) ?? -1;
+          const displayName =
+            canonicalPlayerResolver.getDisplayName(canonicalPlayerId) ?? inputValidation.normalizedText;
+          const powerupBlockedError = resolveBlockingPolicy(
+            match,
+            canonicalPlayerId,
+            participantId,
+            displayName
+          );
+          const errors = [
+            buildDuplicateError({
+              canonicalPlayerId,
+              conflict: reservation.conflict,
+              displayName,
+              priorChainEntryId: priorIndex >= 0 ? `chain-entry-${priorIndex}` : undefined,
+              priorOrderIndex: priorIndex >= 0 ? priorIndex : undefined
+            })
+          ];
+
+          if (powerupBlockedError) {
+            errors.push(powerupBlockedError);
+          }
+
           const response = uc44ValidationService.buildRejectedResponse({
-            errors: [
-              buildDuplicateError({
-                canonicalPlayerId,
-                conflict: reservation.conflict,
-                displayName:
-                  canonicalPlayerResolver.getDisplayName(canonicalPlayerId) ?? inputValidation.normalizedText,
-                priorChainEntryId: priorIndex >= 0 ? `chain-entry-${priorIndex}` : undefined,
-                priorOrderIndex: priorIndex >= 0 ? priorIndex : undefined
-              })
-            ],
+            errors,
             matchId,
             participantId,
             serverTimestamp: receivedAt,
