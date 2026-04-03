@@ -767,9 +767,9 @@ export function MatchPage({
             <header>
               <h2>Participant Ratings</h2>
               <p>
-                Exact opponent ELO appears only in ranked matches. Other participants may appear as
-                provisional or unrated, rating hidden, or temporarily unavailable while refresh
-                completes.
+                Participant ratings show each user&apos;s current ELO when available. Players without
+                an established rating may appear as provisional or unrated, and temporary refresh
+                issues may briefly mark ratings unavailable.
               </p>
             </header>
 
@@ -781,7 +781,6 @@ export function MatchPage({
                 void participantRatingsStore.retry();
               }}
               panelState={participantRatingsState.panelState}
-              visibilityPolicy={participantRatingsState.visibilityPolicy}
             />
 
             {participantRatingsState.panelState !== 'access_denied' ? (

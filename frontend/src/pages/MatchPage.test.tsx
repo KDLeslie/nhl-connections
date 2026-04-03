@@ -139,24 +139,24 @@ describe('MatchPage', () => {
         participants: [
           {
             displayName: 'Viewer',
-            exactEloRating: null,
+            exactEloRating: 1508,
             participantId: 'participant-viewer',
-            policyReason: 'private_match_visibility' as const,
-            ratingState: 'rating_hidden' as const,
-            stateLabelKey: 'RATING_HIDDEN' as const
+            policyReason: 'exact_rating_display' as const,
+            ratingState: 'exact_rating' as const,
+            stateLabelKey: 'EXACT_RATING' as const
           },
           {
             displayName: 'Opponent',
-            exactEloRating: null,
+            exactEloRating: 1632,
             participantId: 'participant-opponent',
-            policyReason: 'private_match_visibility' as const,
-            ratingState: 'rating_hidden' as const,
-            stateLabelKey: 'RATING_HIDDEN' as const
+            policyReason: 'exact_rating_display' as const,
+            ratingState: 'exact_rating' as const,
+            stateLabelKey: 'EXACT_RATING' as const
           }
         ],
         phase: 'in_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'restricted_rating_hidden' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
     });
     const competitiveRatingStore = createStaticStore({
@@ -191,7 +191,8 @@ describe('MatchPage', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('match-participant-ratings-panel')).toBeInTheDocument();
-      expect(screen.getAllByText('Rating hidden')).toHaveLength(2);
+      expect(screen.getByText('1508')).toBeInTheDocument();
+      expect(screen.getByText('1632')).toBeInTheDocument();
     });
 
     expect(screen.queryByTestId('competitive-rating-warning')).not.toBeInTheDocument();
@@ -224,7 +225,7 @@ describe('MatchPage', () => {
             displayName: 'Viewer',
             exactEloRating: 1502,
             participantId: 'participant-viewer',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           },
@@ -232,7 +233,7 @@ describe('MatchPage', () => {
             displayName: 'Opponent',
             exactEloRating: 1632,
             participantId: 'participant-opponent',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           },
@@ -247,7 +248,7 @@ describe('MatchPage', () => {
         ],
         phase: 'in_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
       .mockResolvedValueOnce({
         autoRetryScheduled: true,
@@ -274,7 +275,7 @@ describe('MatchPage', () => {
             displayName: 'Viewer',
             exactEloRating: 1502,
             participantId: 'participant-viewer',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           },
@@ -282,14 +283,14 @@ describe('MatchPage', () => {
             displayName: 'Opponent',
             exactEloRating: 1632,
             participantId: 'participant-opponent',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           }
         ],
         phase: 'in_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       });
     const participantRatingsStore = createMatchParticipantRatingsStore({
       loadView: participantLoadView
@@ -414,14 +415,14 @@ describe('MatchPage', () => {
             displayName: 'Registered Opponent',
             exactEloRating: 1620,
             participantId: 'participant-registered-opponent',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           }
         ],
         phase: 'in_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
     });
 
@@ -461,7 +462,7 @@ describe('MatchPage', () => {
     expect(screen.getByText('Provisional or unrated')).toBeInTheDocument();
   });
 
-  it('renders restricted and access-denied in-match participant rating states', async () => {
+  it('renders exact and access-denied in-match participant rating states', async () => {
     const participantRatingsStore = createMatchParticipantRatingsStore({
       loadView: vi
         .fn()
@@ -475,24 +476,24 @@ describe('MatchPage', () => {
           participants: [
             {
               displayName: 'Viewer',
-              exactEloRating: null,
+              exactEloRating: 1508,
               participantId: 'participant-viewer',
-              policyReason: 'privacy_restriction' as const,
-              ratingState: 'rating_hidden' as const,
-              stateLabelKey: 'RATING_HIDDEN' as const
+              policyReason: 'exact_rating_display' as const,
+              ratingState: 'exact_rating' as const,
+              stateLabelKey: 'EXACT_RATING' as const
             },
             {
               displayName: 'Opponent',
-              exactEloRating: null,
+              exactEloRating: 1632,
               participantId: 'participant-opponent',
-              policyReason: 'privacy_restriction' as const,
-              ratingState: 'rating_hidden' as const,
-              stateLabelKey: 'RATING_HIDDEN' as const
+              policyReason: 'exact_rating_display' as const,
+              ratingState: 'exact_rating' as const,
+              stateLabelKey: 'EXACT_RATING' as const
             }
           ],
           phase: 'in_match' as const,
           temporaryNoticeVisible: false,
-          visibilityPolicy: 'restricted_rating_hidden' as const
+          visibilityPolicy: 'exact_rating_display' as const
         })
         .mockResolvedValueOnce({
           errorCode: 'MATCH_PARTICIPANT_RATINGS_FORBIDDEN',
@@ -529,10 +530,9 @@ describe('MatchPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId('participant-rating-status-restricted')).toBeInTheDocument();
+      expect(screen.getByText('1508')).toBeInTheDocument();
     });
-
-    expect(screen.getAllByText('Rating hidden')).toHaveLength(2);
+    expect(screen.getByText('1632')).toBeInTheDocument();
 
     rerender(
       <MatchPage
@@ -600,14 +600,14 @@ describe('MatchPage', () => {
             displayName: 'Viewer',
             exactEloRating: 1500,
             participantId: 'participant-viewer',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           }
         ],
         phase: 'in_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
     });
     const competitiveRatingStore = createStaticStore({
@@ -749,14 +749,14 @@ describe('MatchPage', () => {
             displayName: 'Viewer',
             exactEloRating: 1500,
             participantId: 'participant-viewer',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           }
         ],
         phase: 'in_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
     });
     const competitiveRatingStore = createStaticStore({

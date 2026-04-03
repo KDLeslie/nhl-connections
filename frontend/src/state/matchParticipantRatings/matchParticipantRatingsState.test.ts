@@ -43,14 +43,14 @@ describe('matchParticipantRatingsState', () => {
             displayName: 'opponent',
             exactEloRating: 1600,
             participantId: 'participant-2',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           }
         ],
         phase: 'pre_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
       .mockResolvedValueOnce({
         autoRetryScheduled: true,
@@ -72,7 +72,7 @@ describe('matchParticipantRatingsState', () => {
         ],
         phase: 'pre_match' as const,
         temporaryNoticeVisible: true,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       });
     const listener = vi.fn();
     const store = createMatchParticipantRatingsStore({ loadView });
@@ -122,7 +122,7 @@ describe('matchParticipantRatingsState', () => {
         participants: [],
         phase: 'in_match' as const,
         temporaryNoticeVisible: true,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
       .mockResolvedValue({
         autoRetryScheduled: false,
@@ -134,7 +134,7 @@ describe('matchParticipantRatingsState', () => {
         participants: [],
         phase: 'in_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       });
     const store = createMatchParticipantRatingsStore({ loadView });
     const sessionContext = {
@@ -198,14 +198,14 @@ describe('matchParticipantRatingsState', () => {
             displayName: 'current',
             exactEloRating: 1501,
             participantId: 'participant-current',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           }
         ],
         phase: 'in_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
       .mockResolvedValueOnce({
         errorCode: 'MATCH_PARTICIPANT_RATINGS_FORBIDDEN',
@@ -246,14 +246,14 @@ describe('matchParticipantRatingsState', () => {
           displayName: 'stale',
           exactEloRating: 1400,
           participantId: 'participant-stale',
-          policyReason: 'ranked_exact_display',
+          policyReason: 'exact_rating_display',
           ratingState: 'exact_rating',
           stateLabelKey: 'EXACT_RATING'
         }
       ],
       phase: 'in_match',
       temporaryNoticeVisible: false,
-      visibilityPolicy: 'ranked_exact_display'
+      visibilityPolicy: 'exact_rating_display'
     });
 
     await Promise.all([firstLoad, secondLoad]);
@@ -300,7 +300,7 @@ describe('matchParticipantRatingsState', () => {
         participants: [],
         phase: 'in_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       });
 
     const store = createMatchParticipantRatingsStore({ loadView });

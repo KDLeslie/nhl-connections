@@ -15,19 +15,17 @@ export type MatchParticipantRatingState =
   | 'provisional_unrated'
   | 'rating_hidden'
   | 'temporarily_unavailable';
-export type MatchParticipantRatingsVisibilityPolicy =
-  | 'ranked_exact_display'
-  | 'restricted_rating_hidden';
+export type MatchParticipantRatingsVisibilityPolicy = 'exact_rating_display';
 
 export interface MatchParticipantRatingItem {
   displayName: string;
   exactEloRating: number | null;
   participantId: string;
   policyReason:
+    | 'exact_rating_display'
     | 'no_established_rating'
     | 'non_ranked_restriction'
     | 'privacy_restriction'
-    | 'ranked_exact_display'
     | 'retrieval_temporarily_unavailable';
   ratingState: MatchParticipantRatingState;
   stateLabelKey:

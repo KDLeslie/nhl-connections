@@ -88,7 +88,7 @@ test('participant-rating view model maps label keys and rejects inconsistent exa
     exactEloRating: 1632,
     generatedAt: '2026-03-24T00:00:00.000Z',
     participantId: ' participant-2 ',
-    policyReason: 'ranked_exact_display',
+    policyReason: 'exact_rating_display',
     ratingState: 'exact_rating',
     requestId: ' request-1 ',
     viewId: 'view-1'
@@ -100,7 +100,7 @@ test('participant-rating view model maps label keys and rejects inconsistent exa
     generatedAt: '2026-03-24T00:00:00.000Z',
     isCurrentRosterMember: true,
     participantId: 'participant-2',
-    policyReason: 'ranked_exact_display',
+    policyReason: 'exact_rating_display',
     ratingState: 'exact_rating',
     requestId: 'request-1',
     stateLabelKey: 'EXACT_RATING',
@@ -126,7 +126,7 @@ test('participant-rating view model maps label keys and rejects inconsistent exa
         displayName: 'Opponent',
         generatedAt: '2026-03-24T00:00:00.000Z',
         participantId: 'participant-2',
-        policyReason: 'ranked_exact_display',
+        policyReason: 'exact_rating_display',
         ratingState: 'exact_rating',
         requestId: 'request-1'
       }),
@@ -147,7 +147,7 @@ test('participant-rating view model maps label keys and rejects inconsistent exa
   );
 });
 
-test('visibility-policy evaluation model allows ranked exact visibility and rejects invalid combinations', () => {
+test('visibility-policy evaluation model allows exact visibility across match types and rejects invalid combinations', () => {
   const evaluation = createMatchRatingVisibilityPolicyEvaluation({
     allowedDisplay: 'rating_hidden',
     evaluatedAt: '2026-03-24T00:00:00.000Z',
@@ -187,17 +187,6 @@ test('visibility-policy evaluation model allows ranked exact visibility and reje
         requestId: 'request-1'
       }),
     /evaluatedAt must be a non-empty string/i
-  );
-  assert.throws(
-    () =>
-      createMatchRatingVisibilityPolicyEvaluation({
-        allowedDisplay: 'exact_rating',
-        evaluatedAt: '2026-03-24T00:00:00.000Z',
-        matchMode: 'non_ranked',
-        privacyRestricted: false,
-        requestId: 'request-1'
-      }),
-    /exact_rating visibility is allowed only/i
   );
   assert.throws(
     () =>

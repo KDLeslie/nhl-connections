@@ -1,10 +1,10 @@
-/* Purpose: Verify AT-27-01 ranked exact opponent-rating loads for pre-match, in-match, and guest-enabled participant views. */
+/* Purpose: Verify AT-27-01 exact opponent-rating loads for pre-match, in-match, and guest-enabled participant views. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getMatchParticipantRatings } from '../../../backend/tests/helpers/http.js';
 import { createUc27Harness } from '../../helpers/uc27-test-harness.js';
 
-test('ranked pre-match, in-match, and guest-enabled views show exact opponent ELO beside the correct participant identities', async () => {
+test('pre-match, in-match, and guest-enabled views show exact opponent ELO beside the correct participant identities', async () => {
   const registeredHarness = await createUc27Harness({
     phase: 'pre_match'
   });
@@ -48,7 +48,7 @@ test('ranked pre-match, in-match, and guest-enabled views show exact opponent EL
     for (const response of [preMatchResponse, inMatchResponse]) {
       assert.equal(response.status, 200);
       assert.equal(response.body.panelState, 'loaded');
-      assert.equal(response.body.visibilityPolicy, 'ranked_exact_display');
+      assert.equal(response.body.visibilityPolicy, 'exact_rating_display');
       assert.equal(
         response.body.participants.every(
           (participant) =>
@@ -61,7 +61,7 @@ test('ranked pre-match, in-match, and guest-enabled views show exact opponent EL
 
     assert.equal(guestResponse.status, 200);
     assert.equal(guestResponse.body.panelState, 'loaded');
-    assert.equal(guestResponse.body.visibilityPolicy, 'ranked_exact_display');
+    assert.equal(guestResponse.body.visibilityPolicy, 'exact_rating_display');
 
     const opponentInGuestResponse = guestResponse.body.participants.find(
       (participant) => participant.participantId === guestHarness.opponentParticipant.participantId
@@ -71,7 +71,8 @@ test('ranked pre-match, in-match, and guest-enabled views show exact opponent EL
     );
     assert.equal(opponentInGuestResponse.displayName, 'opponent_uc27');
     assert.equal(opponentInGuestResponse.ratingState, 'exact_rating');
-    assert.equal(guestViewerParticipant.ratingState, 'provisional_unrated');
+    assert.equal(guestViewerParticipant.ratingState, 'exact_rating');
+    assert.equal(guestViewerParticipant.exactEloRating, 1474);
   } finally {
     await registeredHarness.close();
     await guestHarness.close();

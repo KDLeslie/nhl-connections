@@ -19,7 +19,7 @@ describe('ParticipantRatingBadge', () => {
         participantRating={{
           exactEloRating: 1632,
           participantId: 'participant-2',
-          policyReason: 'ranked_exact_display',
+          policyReason: 'exact_rating_display',
           ratingState: 'exact_rating',
           stateLabelKey: 'EXACT_RATING'
         }}

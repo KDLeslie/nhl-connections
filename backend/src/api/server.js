@@ -1561,6 +1561,7 @@ export function createApp(options = {}) {
   });
   const matchParticipantRatingsRepository = createMatchParticipantRatingsRepository({
     clock,
+    guestSessionModel,
     matchRuntimeService,
     playerAccountModel,
     playerCompetitiveProfileModel,

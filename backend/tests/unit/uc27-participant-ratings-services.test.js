@@ -81,6 +81,30 @@ test('participant-rating repository resolves roster labels, snapshots, timestamp
     clock: {
       now: () => new Date('2026-03-24T00:00:00.000Z')
     },
+    guestSessionModel: {
+      findById(guestSessionId) {
+        if (guestSessionId === 'guest-4') {
+          return {
+            createdAt: '2026-03-19T00:00:00.000Z',
+            playerState: {
+              sessionCompetitiveProfile: {
+                eloRating: 1042,
+                initializedAt: '2026-03-19T00:00:00.000Z'
+              }
+            }
+          };
+        }
+
+        if (guestSessionId === 'guest-5') {
+          return {
+            createdAt: '2026-03-18T00:00:00.000Z',
+            playerState: {}
+          };
+        }
+
+        return null;
+      }
+    },
     matchRuntimeService: {
       getMatch(matchId) {
         return matches.get(matchId) ?? null;
@@ -250,8 +274,10 @@ test('participant-rating repository resolves roster labels, snapshots, timestamp
   assert.deepEqual(repository.getTemporarilyUnavailableParticipantIds('missing'), new Set());
   assert.deepEqual(await repository.listRosterParticipants('match-pending'), []);
 
-  assert.equal(repository.loadRatingRecord('account-label').eloRating, 1550);
-  assert.equal(repository.loadRatingRecord(''), null);
+  assert.equal(repository.loadRatingRecord({ accountId: 'account-label' }).eloRating, 1550);
+  assert.equal(repository.loadRatingRecord({ guestSessionId: 'guest-4' }).eloRating, 1042);
+  assert.equal(repository.loadRatingRecord({ guestSessionId: 'guest-5' }).eloRating, 1000);
+  assert.equal(repository.loadRatingRecord({ accountId: '' }), null);
   assert.equal(repository.normalizeViewerKey({ matchId: 'match-active', participantId: 'viewer' }), 'match-active::viewer');
   assert.equal(repository.getRetrySequence('viewer-key'), 0);
   assert.equal(repository.setRetrySequence('viewer-key', 3), 3);

@@ -1,5 +1,6 @@
 /* Purpose: Read current match-roster participant identities and persist UC-027 request, retry, and panel snapshots. */
 import { ApiError } from '../../api/error-handler.js';
+import { DEFAULT_MATCHMAKING_ELO } from '../../models/profileSummaryModel.js';
 
 function cloneValue(value) {
   return structuredClone(value);
@@ -75,6 +76,7 @@ function normalizeRatingsMatchMode(matchMode) {
  * Create one match-participant-ratings repository.
  * @param {{
  *   clock: { now: () => Date },
+ *   guestSessionModel?: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
  *   matchRuntimeService: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   playerAccountModel: ReturnType<import('../../models/player-account.js').createPlayerAccountModel>,
  *   playerCompetitiveProfileModel: ReturnType<import('../../models/player-competitive-profile.js').createPlayerCompetitiveProfileModel>,
@@ -87,6 +89,11 @@ function normalizeRatingsMatchMode(matchMode) {
  */
 export function createMatchParticipantRatingsRepository({
   clock,
+  guestSessionModel = {
+    findById() {
+      return null;
+    }
+  },
   matchRuntimeService,
   playerAccountModel,
   playerCompetitiveProfileModel,
@@ -177,19 +184,37 @@ export function createMatchParticipantRatingsRepository({
         role: participant.role
       }));
     },
-    loadRatingRecord(accountId) {
-      if (typeof accountId !== 'string' || accountId.trim().length === 0) {
-        return null;
-      }
-
-      const profile = playerCompetitiveProfileModel.findByAccountId(accountId);
-      return profile
-        ? {
+    loadRatingRecord({ accountId = null, guestSessionId = null } = {}) {
+      if (typeof accountId === 'string' && accountId.trim().length > 0) {
+        const profile = playerCompetitiveProfileModel.findByAccountId(accountId);
+        if (profile) {
+          return {
             accountId,
             eloRating: Number(profile.eloRating),
             initializedAt: profile.initializedAt
-          }
-        : null;
+          };
+        }
+      }
+
+      if (typeof guestSessionId === 'string' && guestSessionId.trim().length > 0) {
+        const guestSession = guestSessionModel.findById(guestSessionId);
+        if (!guestSession) {
+          return null;
+        }
+
+        const guestProfile = guestSession.playerState?.sessionCompetitiveProfile;
+
+        return {
+          eloRating:
+            typeof guestProfile?.eloRating === 'number' && Number.isFinite(guestProfile.eloRating)
+              ? Number(guestProfile.eloRating)
+              : DEFAULT_MATCHMAKING_ELO,
+          guestSessionId,
+          initializedAt: guestProfile?.initializedAt ?? guestSession.createdAt ?? null
+        };
+      }
+
+      return null;
     },
     normalizeViewerKey({ matchId, participantId }) {
       return `${matchId}::${participantId}`;

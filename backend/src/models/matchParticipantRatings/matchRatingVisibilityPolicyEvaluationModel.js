@@ -1,4 +1,4 @@
-/* Purpose: Normalize ranked-vs-restricted visibility policy decisions for UC-027 participant-rating responses. */
+/* Purpose: Normalize participant-rating visibility policy decisions for UC-027 responses. */
 import { randomUUID } from 'node:crypto';
 
 export const MATCH_PARTICIPANT_ALLOWED_DISPLAYS = Object.freeze(['exact_rating', 'rating_hidden']);
@@ -31,13 +31,6 @@ export function createMatchRatingVisibilityPolicyEvaluation(input) {
   assertEnum(input.matchMode, 'matchMode', ['ranked', 'non_ranked']);
   assertNonEmptyString(input.evaluatedAt, 'evaluatedAt');
   assertNonEmptyString(input.requestId, 'requestId');
-
-  if (
-    input.allowedDisplay === 'exact_rating' &&
-    (input.matchMode !== 'ranked' || Boolean(input.privacyRestricted))
-  ) {
-    throw new TypeError('exact_rating visibility is allowed only for non-restricted ranked matches.');
-  }
 
   if (
     input.allowedDisplay === 'rating_hidden' &&

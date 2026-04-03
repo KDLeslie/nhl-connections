@@ -17,7 +17,7 @@ export const MATCH_PARTICIPANT_RATING_POLICY_REASONS = Object.freeze([
   'no_established_rating',
   'non_ranked_restriction',
   'privacy_restriction',
-  'ranked_exact_display',
+  'exact_rating_display',
   'retrieval_temporarily_unavailable'
 ]);
 
@@ -50,7 +50,7 @@ export function toMatchParticipantRatingLabelKey(ratingState) {
  *   generatedAt: string,
  *   isCurrentRosterMember?: boolean,
  *   participantId: string,
- *   policyReason: 'no_established_rating' | 'non_ranked_restriction' | 'privacy_restriction' | 'ranked_exact_display' | 'retrieval_temporarily_unavailable',
+ *   policyReason: 'no_established_rating' | 'non_ranked_restriction' | 'privacy_restriction' | 'exact_rating_display' | 'retrieval_temporarily_unavailable',
  *   ratingState: 'exact_rating' | 'provisional_unrated' | 'rating_hidden' | 'temporarily_unavailable',
  *   requestId: string,
  *   stateLabelKey?: 'EXACT_RATING' | 'PROVISIONAL_OR_UNRATED' | 'RATING_HIDDEN' | 'RATING_TEMPORARILY_UNAVAILABLE',

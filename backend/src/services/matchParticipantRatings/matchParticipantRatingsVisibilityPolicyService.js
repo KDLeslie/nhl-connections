@@ -1,4 +1,4 @@
-/* Purpose: Evaluate ranked-only exact visibility and restricted-mode hiding for UC-027 participant-rating requests. */
+/* Purpose: Evaluate exact-rating visibility for UC-027 participant-rating requests. */
 import { createMatchRatingVisibilityPolicyEvaluation } from '../../models/matchParticipantRatings/matchRatingVisibilityPolicyEvaluationModel.js';
 
 /**
@@ -8,10 +8,8 @@ import { createMatchRatingVisibilityPolicyEvaluation } from '../../models/matchP
 export function createMatchParticipantRatingsVisibilityPolicyService({ clock }) {
   return {
     evaluate({ matchMode, privacyRestricted, requestId }) {
-      const restricted = matchMode !== 'ranked' || Boolean(privacyRestricted);
-
       return createMatchRatingVisibilityPolicyEvaluation({
-        allowedDisplay: restricted ? 'rating_hidden' : 'exact_rating',
+        allowedDisplay: 'exact_rating',
         evaluatedAt: clock.now().toISOString(),
         matchMode,
         privacyRestricted: Boolean(privacyRestricted),

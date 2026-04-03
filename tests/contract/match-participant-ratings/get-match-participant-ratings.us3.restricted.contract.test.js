@@ -1,10 +1,10 @@
-/* Purpose: Verify UC-027 restricted-mode contract semantics so exact values are suppressed behind rating_hidden states. */
+/* Purpose: Verify UC-027 non-ranked and privacy-restricted matches still expose exact ratings when available. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getMatchParticipantRatings } from '../../../backend/tests/helpers/http.js';
 import { createUc27Harness } from '../../helpers/uc27-test-harness.js';
 
-test('GET /api/matches/:matchId/participants/ratings returns rating_hidden items for non-ranked or privacy-restricted matches', async () => {
+test('GET /api/matches/:matchId/participants/ratings returns exact-rating items for non-ranked or privacy-restricted matches when ratings exist', async () => {
   const nonRankedHarness = await createUc27Harness({
     matchMode: 'non_ranked'
   });
@@ -47,14 +47,14 @@ test('GET /api/matches/:matchId/participants/ratings returns rating_hidden items
     for (const response of [nonRankedResponse, privateLobbyResponse, privacyResponse]) {
       assert.equal(response.status, 200);
       assert.equal(response.body.panelState, 'loaded');
-      assert.equal(response.body.visibilityPolicy, 'restricted_rating_hidden');
+      assert.equal(response.body.visibilityPolicy, 'exact_rating_display');
       assert.equal(
         response.body.participants.every((participant) => {
-          if (participant.ratingState !== 'rating_hidden') {
+          if (participant.ratingState !== 'exact_rating') {
             return false;
           }
 
-          return participant.exactEloRating === null;
+          return typeof participant.exactEloRating === 'number';
         }),
         true
       );
