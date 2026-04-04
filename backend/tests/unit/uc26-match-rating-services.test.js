@@ -856,6 +856,133 @@ test('match rating repository decrements with nullish failure values', () => {
   }
 });
 
+test('match rating repository reuses existing lists on subsequent saves', () => {
+  const { db, repository } = createRepoFixture();
+  try {
+    const request = createMatchRatingProcessingRequest({
+      processingRequestId: 'request-reuse',
+      matchId: 'match-reuse',
+      authoritativeResultId: 'result-reuse',
+      participantCount: 2,
+      matchStatusAtStart: 'finalized_valid',
+      processingStatus: 'pending_retrieval',
+      triggeredAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.createProcessingRequest(request);
+    const updated = repository.updateProcessingRequest('request-reuse', (current) => ({
+      ...current,
+      processingStatus: 'completed'
+    }));
+    assert.equal(updated.processingStatus, 'completed');
+
+    repository.saveParticipantAccounts('request-reuse', ['account-a', 'account-a', null, undefined]);
+
+    const state = createParticipantRatingState({
+      participantRatingStateId: 'state-reuse-1',
+      processingRequestId: 'request-reuse',
+      participantAccountId: 'account-a',
+      participantRole: 'registered_user',
+      ratingPolicyType: 'standard',
+      currentEloRating: 1200,
+      stateAvailability: 'available',
+      evaluatedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveParticipantRatingState(state);
+    repository.saveParticipantRatingState({
+      ...state,
+      participantRatingStateId: 'state-reuse-2',
+      participantAccountId: 'account-b'
+    });
+    assert.equal(repository.listParticipantRatingStates('request-reuse').length, 2);
+
+    const computation = createRatingDeltaComputation({
+      ratingDeltaComputationId: 'comp-reuse-1',
+      processingRequestId: 'request-reuse',
+      participantAccountId: 'account-a',
+      preMatchEloRating: 1200,
+      expectedOutcomeProfile: 'standard_expected',
+      actualOutcome: 'win',
+      appliedPolicyType: 'standard',
+      ratingDelta: 10,
+      postMatchEloRating: 1210,
+      computationStatus: 'calculated',
+      computedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveRatingDeltaComputation(computation);
+    repository.saveRatingDeltaComputation({
+      ...computation,
+      ratingDeltaComputationId: 'comp-reuse-2',
+      participantAccountId: 'account-b'
+    });
+    assert.equal(repository.listRatingDeltaComputations('request-reuse').length, 2);
+
+    const attempt = createMatchRatingPersistenceAttempt({
+      persistenceAttemptId: 'attempt-reuse-1',
+      ratingDeltaComputationId: 'comp-reuse-1',
+      attemptNumber: 1,
+      attemptStatus: 'persisted',
+      attemptedAt: '2026-03-24T00:00:00.000Z',
+      resolvedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.savePersistenceAttempt(attempt);
+    repository.savePersistenceAttempt({
+      ...attempt,
+      persistenceAttemptId: 'attempt-reuse-2',
+      attemptNumber: 2
+    });
+    assert.equal(repository.listPersistenceAttempts('comp-reuse-1').length, 2);
+
+    const reconciliationItem = createRatingReconciliationItem({
+      reconciliationItemId: 'recon-reuse-1',
+      processingRequestId: 'request-reuse',
+      participantAccountId: 'account-a',
+      pendingReason: 'storage_failure',
+      reconciliationStatus: 'pending_retry',
+      nextRetryAt: '2026-03-24T00:00:10.000Z',
+      createdAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveReconciliationItem(reconciliationItem);
+    repository.saveReconciliationItem({
+      ...reconciliationItem,
+      reconciliationItemId: 'recon-reuse-2',
+      participantAccountId: 'account-b'
+    });
+    assert.equal(repository.listReconciliationItems('request-reuse').length, 2);
+  } finally {
+    db.close();
+  }
+});
+
+test('match rating repository handles array failures with undefined entries', () => {
+  const arrayFailures = [undefined, { key: 'account-array-undefined', value: 1 }];
+  const { db, repository, createProfile } = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: arrayFailures
+    }
+  });
+
+  try {
+    createProfile('account-array-undefined', 1500);
+    assert.throws(() => {
+      repository.applyRatingUpdate({
+        accountId: 'account-array-undefined',
+        matchId: 'match-array-undefined',
+        nextEloRating: 1501
+      });
+    }, /Match rating persistence failed/i);
+
+    createProfile('account-array-miss', 1500);
+    const updated = repository.applyRatingUpdate({
+      accountId: 'account-array-miss',
+      matchId: 'match-array-miss',
+      nextEloRating: 1502
+    });
+    assert.equal(updated.eloRating, 1502);
+  } finally {
+    db.close();
+  }
+});
+
 test('participant rating state service normalizes inputs and captures missing states', () => {
   const { db, repository, playerCompetitiveProfileModel, createProfile } = createRepoFixture();
   try {
