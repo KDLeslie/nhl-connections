@@ -6,13 +6,25 @@ import {
   CHAT_STREAM_STATUS,
   CHAT_SUBMISSION_STATUS
 } from './chatTypes.js';
+import { resolveRegisteredPlayerDisplayName } from '../../services/registeredPlayerDisplayName.js';
 
 function getSenderId(participant) {
   return participant.playerId ?? participant.accountId ?? participant.participantId;
 }
 
-function getSenderDisplayName(participant) {
-  return participant.playerLabel ?? participant.displayName ?? participant.participantId;
+function getSenderDisplayName(participant, playerAccountModel) {
+  return (
+    participant.playerLabel ??
+    participant.displayName ??
+    (participant.accountId
+      ? resolveRegisteredPlayerDisplayName({
+          accountId: participant.accountId,
+          fallback: 'Registered player',
+          playerAccountModel
+        })
+      : null) ??
+    'Unknown player'
+  );
 }
 
 /**
@@ -28,7 +40,8 @@ function getSenderDisplayName(participant) {
  *   clock?: { now: () => Date },
  *   lobbyChatRealtimePublisher?: ReturnType<import('../../realtime/lobby/index.js').createLobbyChatRealtimePublisher>,
  *   matchRuntimeService?: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService>,
- *   lobbyRepository: ReturnType<import('../../services/lobbyRepository.js').createLobbyRepository>
+ *   lobbyRepository: ReturnType<import('../../services/lobbyRepository.js').createLobbyRepository>,
+ *   playerAccountModel?: { findById: (accountId: string) => { username?: string | null } | null }
  * }} options
  */
 export function createChatSendService({
@@ -46,7 +59,12 @@ export function createChatSendService({
       return null;
     }
   },
-  lobbyRepository
+  lobbyRepository,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  }
 }) {
   function ensureLobbyParticipant({ lobbyId, participant }) {
     const lobby = lobbyRepository.getLobby(lobbyId);
@@ -416,7 +434,7 @@ export function createChatSendService({
         createdAt: clock.now().toISOString(),
         lobbyId,
         messageId: `message-${randomUUID()}`,
-        senderDisplayName: getSenderDisplayName(activeParticipant),
+        senderDisplayName: getSenderDisplayName(activeParticipant, playerAccountModel),
         senderId: playerId
       });
       chatIdempotencyStore.recordAccepted({

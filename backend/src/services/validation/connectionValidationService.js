@@ -15,6 +15,10 @@ import { aggregateValidationErrors } from '../../validation/uc44/reason-aggregat
 
 const CONNECTION_USAGE_LIMIT = 3;
 
+function normalizeOptionalString(value) {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
 function buildAcceptedEvent({
   canonicalPlayerId,
   connectionExplanation,
@@ -562,6 +566,14 @@ export function createConnectionValidationService({
       return;
     }
 
+    const activeParticipant = (latestMatch.participants ?? []).find(
+      (participant) => participant.participantId === latestMatch.activeTurnParticipantId
+    );
+    const activePlayerName =
+      normalizeOptionalString(activeParticipant?.displayName) ??
+      normalizeOptionalString(activeParticipant?.playerLabel) ??
+      'Unknown player';
+
     const fallbackRemainingMs =
       Number.isInteger(latestMatch.turnTimerSeconds) && latestMatch.turnTimerSeconds > 0
         ? latestMatch.turnTimerSeconds * 1000
@@ -581,7 +593,7 @@ export function createConnectionValidationService({
       matchId,
       payload: {
         activePlayerId: latestMatch.currentPlayerId,
-        activePlayerName: latestMatch.currentPlayerId,
+        activePlayerName,
         currentParticipantId: latestMatch.activeTurnParticipantId,
         matchId,
         mostRecentPlayer: latestMatch.currentPlayerId,

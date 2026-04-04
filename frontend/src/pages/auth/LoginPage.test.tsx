@@ -20,7 +20,8 @@ describe('LoginPage', () => {
       role: 'registered_user',
       sessionId: 'session-1',
       sessionStatus: 'active',
-      supportReference: null
+      supportReference: null,
+      username: 'registered_user_one'
     });
     const logout = vi.fn().mockResolvedValue(undefined);
 
@@ -43,6 +44,7 @@ describe('LoginPage', () => {
     expect(screen.getByText(/previous session replaced/i)).toBeInTheDocument();
     expect(screen.getByText(/re authenticate displaced device/i)).toBeInTheDocument();
     expect(screen.getByText(/AUTH-SESSION-REPLACED/i)).toBeInTheDocument();
+    expect(screen.getByText('Signed in as: registered_user_one')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /log out/i }));
     await waitFor(() => {
@@ -52,7 +54,8 @@ describe('LoginPage', () => {
     expect(onSessionActivated).toHaveBeenCalledWith({
       accountId: 'account-1',
       playerType: 'registered_user',
-      sessionId: 'session-1'
+      sessionId: 'session-1',
+      username: 'registered_user_one'
     });
     expect(onSessionCleared).toHaveBeenCalledTimes(1);
   });
@@ -147,7 +150,8 @@ describe('LoginPage', () => {
       role: 'registered_user',
       sessionId: 'session-2',
       sessionStatus: 'active',
-      supportReference: null
+      supportReference: null,
+      username: 'registered_user_two'
     });
 
     render(<LoginPage login={login} verifyMfa={verifyMfa} />);

@@ -1112,21 +1112,25 @@ export function createApp(options = {}) {
   const publicLobbyAuthGuard = createPublicLobbyAuthGuard({
     authenticatedSessionModel,
     guestSessionModel,
+    playerAccountModel,
     sessionPresenceService
   });
   const sessionAuthMiddleware = createSessionAuthMiddleware({
     authenticatedSessionModel,
     guestSessionModel,
+    playerAccountModel,
     sessionPresenceService
   });
   const privateLobbyAccessGuard = createPrivateLobbyAccessGuard({
     authenticatedSessionModel,
     guestSessionModel,
+    playerAccountModel,
     sessionPresenceService
   });
   const requireLobbyParticipant = createRequireLobbyParticipant({
     authenticatedSessionModel,
     guestSessionModel,
+    playerAccountModel,
     lobbyRepository
   });
   const lobbyRateLimitMiddleware = createLobbyRateLimitMiddleware({
@@ -1312,6 +1316,7 @@ export function createApp(options = {}) {
     operationalSignalRepository,
     orderingService: matchStateOrderingService,
     outageActionRejectionService,
+    playerAccountModel,
     rapidUpdateBatchDispatcher,
     rejoinResyncService,
     reliabilitySummaryService,
@@ -1548,7 +1553,8 @@ export function createApp(options = {}) {
     clock,
     lobbyChatRealtimePublisher,
     matchRuntimeService,
-    lobbyRepository
+    lobbyRepository,
+    playerAccountModel
   });
   const lobbyChatSocket = createLobbyChatSocket({
     chatSendService,
@@ -1610,6 +1616,7 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyInviteEventsPublisher,
     lobbyRepository,
+    playerAccountModel,
     spectateRealtimeJoinService,
     testControls: options.testControls
   });
@@ -1887,6 +1894,7 @@ export function createApp(options = {}) {
     clock,
     guestSessionModel,
     lobbyRepository,
+    playerAccountModel,
     playerCompetitiveProfileModel,
     playerMatchHistoryModel
   });
@@ -2004,6 +2012,7 @@ export function createApp(options = {}) {
     clock,
     lobbyRepository,
     matchRuntimeService,
+    playerAccountModel,
     playerRelationshipRepository,
     turnStateEventsPublisher,
     turnTimerService

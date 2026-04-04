@@ -179,7 +179,8 @@ export function createLoginService({
         role: session.role,
         sessionId,
         sessionStatus: session.status,
-        supportReference: replacementOutcome.supportReference ?? null
+        supportReference: replacementOutcome.supportReference ?? null,
+        username: account.username
       };
     },
     async login({ emailCanonical, password, rememberMe }) {
@@ -290,7 +291,8 @@ export function createLoginService({
         role: session.role,
         sessionId: session.sessionId,
         sessionStatus: 'active',
-        supportReference: null
+        supportReference: null,
+        username: account.username
       };
     },
     logout({ sessionId }) {

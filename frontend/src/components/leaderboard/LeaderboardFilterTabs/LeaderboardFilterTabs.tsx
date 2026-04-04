@@ -22,9 +22,10 @@ export function LeaderboardFilterTabs({
   seasonalQualifier = String(new Date().getUTCFullYear())
 }: LeaderboardFilterTabsProps) {
   return (
-    <div aria-label="Leaderboard view filters" role="tablist">
+    <div aria-label="Leaderboard view filters" className="leaderboard-filter-tabs" role="tablist">
       <button
         aria-pressed={activeScope === 'global'}
+        className="leaderboard-filter-tabs__button"
         data-testid="leaderboard-tab-global"
         disabled={disabled}
         onClick={() => {
@@ -39,6 +40,7 @@ export function LeaderboardFilterTabs({
       </button>
       <button
         aria-pressed={activeScope === 'regional'}
+        className="leaderboard-filter-tabs__button"
         data-testid="leaderboard-tab-regional"
         disabled={disabled}
         onClick={() => {
@@ -53,6 +55,7 @@ export function LeaderboardFilterTabs({
       </button>
       <button
         aria-pressed={activeScope === 'seasonal'}
+        className="leaderboard-filter-tabs__button"
         data-testid="leaderboard-tab-seasonal"
         disabled={disabled}
         onClick={() => {

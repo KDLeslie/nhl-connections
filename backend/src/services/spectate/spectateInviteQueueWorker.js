@@ -25,6 +25,19 @@ export function createSpectateInviteQueueWorker({
   spectateInviteNotifier,
   spectateInviteRepository
 }) {
+  function resolveSenderDisplayName(senderUserId) {
+    try {
+      const presenceDisplayName = friendsPresenceService.getPresence(senderUserId)?.displayName;
+      if (typeof presenceDisplayName === 'string' && presenceDisplayName.trim().length > 0) {
+        return presenceDisplayName.trim();
+      }
+    } catch {
+      // fall through
+    }
+
+    return 'Registered player';
+  }
+
   function expireInvite(invite) {
     const expiredInvite = spectateInviteRepository.updateInvite(invite.inviteId, (currentInvite) => ({
       ...currentInvite,
@@ -75,7 +88,7 @@ export function createSpectateInviteQueueWorker({
         const delivery = spectateInviteNotifier.deliverQueuedInvite({
           invite,
           presence,
-          senderDisplayName: invite.senderUserId
+          senderDisplayName: resolveSenderDisplayName(invite.senderUserId)
         });
         const deliveredAt = clock.now().toISOString();
         const deliveredInvite = spectateInviteRepository.updateInvite(

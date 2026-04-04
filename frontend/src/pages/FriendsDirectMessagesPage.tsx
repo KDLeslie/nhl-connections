@@ -381,6 +381,7 @@ export function FriendsDirectMessagesPage({
             composerDisabled={false}
             errorMessage={errorMessage}
             friendName={selectedFriend.username}
+            friendUserId={selectedFriend.userId}
             isLoading={isLoadingThread}
             isSending={isSending}
             messages={currentThread?.messages ?? []}

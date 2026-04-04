@@ -7,6 +7,7 @@ export interface DirectMessageThreadPanelProps {
   composerDisabled?: boolean;
   errorMessage?: string | null;
   friendName: string;
+  friendUserId?: string | null;
   isLoading?: boolean;
   isSending?: boolean;
   messages: DirectMessage[];
@@ -25,6 +26,7 @@ export function DirectMessageThreadPanel({
   composerDisabled = false,
   errorMessage = null,
   friendName,
+  friendUserId = null,
   isLoading = false,
   isSending = false,
   messages,
@@ -32,6 +34,18 @@ export function DirectMessageThreadPanel({
   onSend,
   statusMessage = null
 }: DirectMessageThreadPanelProps) {
+  function resolveSenderLabel(senderId: string) {
+    if (friendUserId && senderId === friendUserId) {
+      return friendName;
+    }
+
+    if (friendUserId) {
+      return 'You';
+    }
+
+    return senderId;
+  }
+
   return (
     <section className="direct-message-thread-panel">
       <div className="direct-message-thread-panel__header">
@@ -63,7 +77,7 @@ export function DirectMessageThreadPanel({
           {messages.map((message) => (
             <li className="direct-message-thread-panel__message" key={message.messageId}>
               <div className="direct-message-thread-panel__message-meta">
-                <strong>{message.senderId}</strong>
+                <strong>{resolveSenderLabel(message.senderId)}</strong>
                 <span>{message.deliveryState}</span>
               </div>
               <p>{message.content}</p>

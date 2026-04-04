@@ -40,7 +40,7 @@ export function LeaderboardStatusNotice({
 }: LeaderboardStatusNoticeProps) {
   if (panelState === 'loading') {
     return (
-      <article data-testid="leaderboard-status-loading">
+      <article className="leaderboard-status-notice" data-testid="leaderboard-status-loading">
         <p>Loading competitive leaderboard...</p>
       </article>
     );
@@ -48,14 +48,18 @@ export function LeaderboardStatusNotice({
 
   if (panelState === 'temporary_unavailable') {
     return (
-      <article data-testid="leaderboard-status-temporary-unavailable">
-        <p>{stateMessageKey}</p>
+      <article
+        className="leaderboard-status-notice leaderboard-status-notice--warning"
+        data-testid="leaderboard-status-temporary-unavailable"
+      >
+        <p className="leaderboard-status-notice__key">{stateMessageKey}</p>
         <p>{message ?? 'Competitive leaderboard is temporarily unavailable.'}</p>
         {typeof nextAutoRetrySeconds === 'number' ? (
           <p data-testid="leaderboard-status-auto-retry">Auto retry in {nextAutoRetrySeconds}s</p>
         ) : null}
         {manualRetryAvailable ? (
           <button
+            className="leaderboard-status-notice__action"
             data-testid="leaderboard-status-manual-retry"
             onClick={() => {
               onManualRetry?.();
@@ -71,12 +75,16 @@ export function LeaderboardStatusNotice({
 
   if (panelState === 'empty') {
     return (
-      <article data-testid="leaderboard-status-empty">
-        <p>{stateMessageKey}</p>
+      <article
+        className="leaderboard-status-notice leaderboard-status-notice--empty"
+        data-testid="leaderboard-status-empty"
+      >
+        <p className="leaderboard-status-notice__key">{stateMessageKey}</p>
         <p>{message ?? 'No ranked players currently qualify for this leaderboard view.'}</p>
-        <div>
+        <div className="leaderboard-status-notice__fallbacks">
           {availableFallbackViews.map((view) => (
             <button
+              className="leaderboard-status-notice__action"
               data-testid={`leaderboard-fallback-${view.scope}-${view.qualifier ?? 'none'}`}
               key={`${view.scope}:${view.qualifier ?? 'none'}`}
               onClick={() => {

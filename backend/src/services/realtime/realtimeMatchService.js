@@ -28,6 +28,7 @@ import { createRapidUpdateBatchDispatcher } from './rapidUpdateBatchDispatcher.j
 import { createRejoinResyncService } from './rejoinResyncService.js';
 import { createReliabilitySummaryService } from './reliabilitySummaryService.js';
 import { createActionValidityEvaluator } from './actionValidityEvaluator.js';
+import { resolveRegisteredPlayerDisplayName } from '../registeredPlayerDisplayName.js';
 
 function cloneValue(value) {
   return structuredClone(value);
@@ -104,6 +105,11 @@ export function createRealtimeMatchService({
   }),
   outageActionRejectionService = createOutageActionRejectionService(),
   processSubmissionQueue = createProcessSubmissionQueue(),
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  },
   rapidUpdateBatchDispatcher = createRapidUpdateBatchDispatcher(),
   replayDetectionService = null,
   rejoinResyncService = createRejoinResyncService(),
@@ -245,7 +251,15 @@ export function createRealtimeMatchService({
       const createdAt = clock.now().toISOString();
       const initialParticipants = participants.map((participant) => ({
         accountId: participant.accountId ?? null,
-        displayName: participant.displayName ?? participant.participantId,
+        displayName:
+          participant.displayName ??
+          (participant.accountId
+            ? resolveRegisteredPlayerDisplayName({
+                accountId: participant.accountId,
+                fallback: 'Registered player',
+                playerAccountModel
+              })
+            : 'Guest player'),
         guestSessionId: participant.guestSessionId ?? null,
         participantId: participant.participantId,
         role: participant.role

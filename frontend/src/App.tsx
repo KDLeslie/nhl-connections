@@ -915,7 +915,7 @@ export function App() {
                 startTransition(() => {
                   setDashboardNotice(null);
                   setProfileSessionContext(session);
-                  setRegisteredGreetingName(session.accountId);
+                  setRegisteredGreetingName(session.username);
                 });
                 navigateTo(redirectTarget, {
                   replace: true
@@ -1174,7 +1174,7 @@ export function App() {
               Match ID: <strong>{activePrivateMatch!.matchId}</strong>
             </p>
             <p>Status: {activePrivateMatch!.matchStatus}</p>
-            <p>Participant slot: {activePrivateMatch!.playerSlotId}</p>
+            <p>Participant: You</p>
             <p>Turn token: {activePrivateMatch!.turnId ?? 'turn-1'}</p>
             {activePrivateMatch!.matchStatus === 'active' ? (
               <>
@@ -1229,7 +1229,7 @@ export function App() {
               Match ID: <strong>{activePublicMatch!.matchId}</strong>
             </p>
             <p>Status: active</p>
-            <p>Participant slot: {activePublicMatch!.participantId}</p>
+            <p>Participant: You</p>
             <p>Turn token: {activePublicMatch!.turnId}</p>
             <>
               <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
@@ -1268,7 +1268,7 @@ export function App() {
               Match ID: <strong>{activePrivateMatch.matchId}</strong>
             </p>
             <p>Status: {activePrivateMatch.matchStatus}</p>
-            <p>Participant slot: {activePrivateMatch.playerSlotId}</p>
+            <p>Participant: You</p>
             <p>Turn token: {activePrivateMatch.turnId ?? 'turn-1'}</p>
             {activePrivateMatch.matchStatus === 'active' ? (
               <>
@@ -1322,7 +1322,7 @@ export function App() {
               Match ID: <strong>{activePublicMatch.matchId}</strong>
             </p>
             <p>Status: active</p>
-            <p>Participant slot: {activePublicMatch.participantId}</p>
+            <p>Participant: You</p>
             <p>Turn token: {activePublicMatch.turnId}</p>
             <>
               <div className="match-gameplay-layout" data-testid="match-gameplay-layout">

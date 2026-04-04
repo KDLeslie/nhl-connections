@@ -1080,6 +1080,290 @@ textarea {
   }
 }
 
+.competitive-leaderboard-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.competitive-leaderboard-page__header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.competitive-leaderboard-page__header h1,
+.competitive-leaderboard-page__header p {
+  margin: 0;
+}
+
+.competitive-leaderboard {
+  background: rgba(9, 19, 29, 0.46);
+  border: 1px solid rgba(243, 200, 106, 0.2);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.95rem;
+  padding: 1rem;
+}
+
+.competitive-leaderboard__header {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.competitive-leaderboard__header h2,
+.competitive-leaderboard__header p {
+  margin: 0;
+}
+
+.competitive-leaderboard__header p {
+  color: rgba(245, 242, 232, 0.72);
+}
+
+.leaderboard-filter-tabs {
+  background: rgba(4, 11, 19, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.28rem;
+  width: fit-content;
+}
+
+.leaderboard-filter-tabs__button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: rgba(245, 242, 232, 0.82);
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 0.45rem 0.9rem;
+}
+
+.leaderboard-filter-tabs__button[aria-pressed='true'] {
+  background: linear-gradient(135deg, rgba(243, 200, 106, 0.94), rgba(255, 155, 84, 0.92));
+  color: #0f1d2a;
+}
+
+.leaderboard-filter-tabs__button:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.competitive-leaderboard__status-area {
+  display: grid;
+}
+
+.leaderboard-status-notice {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.95rem;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 0.9rem;
+}
+
+.leaderboard-status-notice p {
+  margin: 0;
+}
+
+.leaderboard-status-notice__key {
+  color: rgba(245, 242, 232, 0.62);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.leaderboard-status-notice--warning {
+  background: rgba(255, 155, 84, 0.08);
+  border-color: rgba(255, 155, 84, 0.3);
+}
+
+.leaderboard-status-notice--empty {
+  background: rgba(100, 231, 198, 0.08);
+  border-color: rgba(100, 231, 198, 0.3);
+}
+
+.leaderboard-status-notice__fallbacks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.leaderboard-status-notice__action {
+  background: rgba(243, 200, 106, 0.18);
+  border: 1px solid rgba(243, 200, 106, 0.42);
+  border-radius: 0.65rem;
+  color: #ffe1a1;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.4rem 0.65rem;
+}
+
+.competitive-leaderboard__table {
+  background: rgba(3, 10, 17, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.95rem;
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.75rem;
+}
+
+.competitive-leaderboard__labels {
+  color: rgba(245, 242, 232, 0.64);
+  display: grid;
+  font-size: 0.76rem;
+  font-weight: 700;
+  gap: 0.55rem;
+  grid-template-columns: 5.4rem minmax(0, 1fr) 7rem 6.5rem;
+  letter-spacing: 0.06em;
+  padding: 0.25rem 0.8rem;
+  text-transform: uppercase;
+}
+
+.competitive-leaderboard__rows {
+  display: grid;
+  gap: 0.48rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.leaderboard-entry-row {
+  align-items: center;
+  background: rgba(18, 35, 55, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 0.85rem;
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: 5.4rem minmax(0, 1fr) 7rem 6.5rem;
+  padding: 0.75rem 0.8rem;
+}
+
+.leaderboard-entry-row--requesting {
+  border-color: rgba(243, 200, 106, 0.5);
+  box-shadow: 0 0 0 1px rgba(243, 200, 106, 0.2);
+}
+
+.leaderboard-entry-row > div {
+  align-items: baseline;
+  display: flex;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.leaderboard-entry-row strong {
+  margin: 0;
+}
+
+.leaderboard-entry-row__cell-label {
+  color: rgba(245, 242, 232, 0.58);
+  display: none;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.leaderboard-entry-row__rank strong {
+  color: #ffe1a1;
+  font-size: 1.02rem;
+}
+
+.leaderboard-entry-row__player strong {
+  color: #f9fafb;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-entry-row__player [data-testid='leaderboard-entry-self'] {
+  background: rgba(243, 200, 106, 0.18);
+  border: 1px solid rgba(243, 200, 106, 0.46);
+  border-radius: 999px;
+  color: #ffe1a1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.08rem 0.5rem;
+}
+
+.leaderboard-entry-row__elo strong,
+.leaderboard-entry-row__record strong {
+  color: rgba(245, 242, 232, 0.9);
+  font-size: 0.92rem;
+}
+
+.own-rank-summary {
+  background: rgba(243, 200, 106, 0.08);
+  border: 1px solid rgba(243, 200, 106, 0.3);
+  border-radius: 0.8rem;
+  color: rgba(245, 242, 232, 0.9);
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0.68rem 0.82rem;
+}
+
+.own-rank-summary__label {
+  color: rgba(245, 242, 232, 0.65);
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.competitive-leaderboard__access-denied {
+  background: rgba(255, 155, 84, 0.08);
+  border: 1px solid rgba(255, 155, 84, 0.3);
+  border-radius: 0.8rem;
+  color: #ffd58f;
+  margin: 0;
+  padding: 0.68rem 0.82rem;
+}
+
+.competitive-leaderboard__access-denied p {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .leaderboard-filter-tabs {
+    width: 100%;
+  }
+
+  .leaderboard-filter-tabs__button {
+    flex: 1 1 30%;
+    text-align: center;
+  }
+
+  .competitive-leaderboard__labels {
+    display: none;
+  }
+
+  .leaderboard-entry-row {
+    gap: 0.45rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .leaderboard-entry-row__rank,
+  .leaderboard-entry-row__player,
+  .leaderboard-entry-row__elo,
+  .leaderboard-entry-row__record {
+    align-items: flex-start;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .leaderboard-entry-row__player {
+    grid-column: 1 / -1;
+  }
+
+  .leaderboard-entry-row__cell-label {
+    display: block;
+  }
+}
+
 .guest-entry {
   display: grid;
   gap: 1rem;
@@ -3076,7 +3360,7 @@ textarea {
   }
 
   .match-gameplay-layout > .turn-submission-panel .turn-submission-chain-list .chain-entry-list-items {
-    max-height: 13.5rem;
+    max-height: 19.5rem;
   }
 
   .match-gameplay-layout > .turn-submission-panel h3 {

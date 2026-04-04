@@ -22,7 +22,7 @@ function toGuestLabel(participant) {
     return `Guest ${participant.guestSessionId.trim()}`;
   }
 
-  return participant.participantId;
+  return 'Guest player';
 }
 
 function toDisplayName({ participant, playerAccountModel }) {
@@ -45,7 +45,7 @@ function toDisplayName({ participant, playerAccountModel }) {
     return toGuestLabel(participant);
   }
 
-  return participant.participantId;
+  return 'Registered player';
 }
 
 function normalizeUnavailableParticipantIds(unavailableByMatchId, matchId) {

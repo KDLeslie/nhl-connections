@@ -162,6 +162,7 @@ vi.mock('./pages/auth/LoginPage', () => ({
       accountId: string;
       playerType: 'registered_user';
       sessionId: string;
+      username: string;
     }) => void;
     onSessionCleared?: () => void;
   }) {
@@ -173,7 +174,8 @@ vi.mock('./pages/auth/LoginPage', () => ({
             onSessionActivated?.({
               accountId: 'account-1',
               playerType: 'registered_user',
-              sessionId: 'session-1'
+              sessionId: 'session-1',
+              username: 'registered_user_one'
             });
           }}
           type="button"
@@ -582,7 +584,7 @@ describe('App', () => {
     expect(screen.getByTestId('public-lobby-context')).toHaveTextContent(
       '"playerType":"registered_user"'
     );
-    expect(screen.getByText(/hello account-1/i)).toBeInTheDocument();
+    expect(screen.getByText(/hello registered_user_one/i)).toBeInTheDocument();
   });
 
   it('logs out a registered session from the top-right auth controls', async () => {

@@ -120,6 +120,17 @@ test('private-lobby access guard covers registered, guest, fallback, and unautho
       findById(guestSessionId) {
         return guestSessions.get(guestSessionId) ?? null;
       }
+    },
+    playerAccountModel: {
+      findById(accountId) {
+        if (accountId === 'account-player') {
+          return {
+            username: 'registered_player'
+          };
+        }
+
+        return null;
+      }
     }
   });
   let nextError = null;
@@ -175,7 +186,7 @@ test('private-lobby access guard covers registered, guest, fallback, and unautho
   assert.equal(nextError, null);
   assert.deepEqual(registeredRequest.privateLobbyPlayer, {
     accountId: 'account-player',
-    displayName: 'account-player',
+    displayName: 'registered_player',
     playerId: 'account:account-player',
     role: ROLES.REGISTERED_USER,
     sessionId: 'session-player'

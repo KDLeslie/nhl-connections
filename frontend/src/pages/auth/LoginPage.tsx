@@ -19,6 +19,7 @@ export interface LoginPageProps {
     accountId: string;
     playerType: 'registered_user';
     sessionId: string;
+    username: string;
   }) => void;
   onSessionCleared?: () => void;
   verifyMfa?: (payload: { mfaChallengeId: string; oneTimeCode: string }) => Promise<LoginResult>;
@@ -49,6 +50,7 @@ export function LoginPage({
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [successState, setSuccessState] = useState<{
     accountId: string;
+    username: string;
     sessionId: string;
   } | null>(null);
 
@@ -68,12 +70,14 @@ export function LoginPage({
     setMfaError(null);
     setSuccessState({
       accountId: result.accountId,
+      username: result.username,
       sessionId: result.sessionId
     });
     onSessionActivated?.({
       accountId: result.accountId,
       playerType: 'registered_user',
-      sessionId: result.sessionId
+      sessionId: result.sessionId,
+      username: result.username
     });
   }
 
@@ -174,7 +178,7 @@ export function LoginPage({
       {successState ? (
         <div>
           <h2>Session Active</h2>
-          <p>Account: {successState.accountId}</p>
+          <p>Signed in as: {successState.username}</p>
           <button onClick={() => void handleLogout(successState.sessionId)} type="button">
             Log Out
           </button>

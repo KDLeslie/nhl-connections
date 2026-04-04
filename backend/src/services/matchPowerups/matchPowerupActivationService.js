@@ -378,11 +378,16 @@ export function createMatchPowerupActivationService({
     });
     const timerRemainingSeconds = Math.max(0, Math.ceil(timerState.remainingMs / 1000));
 
+    const activePlayerName = resolveParticipantDisplayName({
+      authoritativeMatch,
+      participantId: authoritativeMatch.activeTurnParticipantId
+    });
+
     turnChannel.publishTurnState({
       matchId,
       payload: {
         activePlayerId: authoritativeMatch.currentPlayerId,
-        activePlayerName: authoritativeMatch.currentPlayerId,
+        activePlayerName,
         currentParticipantId: authoritativeMatch.activeTurnParticipantId,
         matchId,
         mostRecentPlayer: authoritativeMatch.currentPlayerId,

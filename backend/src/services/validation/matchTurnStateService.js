@@ -4,6 +4,7 @@ import { ApiError } from '../../api/error-handler.js';
 import { createParticipantPresence } from '../../models/participantPresence.js';
 import { createResyncStatus, RESYNC_STATE } from '../../models/resyncStatus.js';
 import { createTurnState } from '../../models/turnState.js';
+import { resolveRegisteredPlayerDisplayName } from '../registeredPlayerDisplayName.js';
 import { createPlayerSearchService } from './playerSearchService.js';
 
 function clampLimit(rawLimit, fallback = 8, max = 20) {
@@ -23,7 +24,7 @@ function toPlayerDisplayName(player, fallbackId) {
   return fallbackId;
 }
 
-function toParticipantLabel(participant) {
+function toParticipantLabel(participant, playerAccountModel) {
   if (typeof participant?.playerLabel === 'string' && participant.playerLabel.trim().length > 0) {
     return participant.playerLabel.trim();
   }
@@ -33,10 +34,21 @@ function toParticipantLabel(participant) {
   }
 
   if (
+    typeof participant?.accountId === 'string' &&
+    participant.accountId.trim().length > 0
+  ) {
+    return resolveRegisteredPlayerDisplayName({
+      accountId: participant.accountId,
+      fallback: 'Registered player',
+      playerAccountModel
+    });
+  }
+
+  if (
     typeof participant?.participantId === 'string' &&
     participant.participantId.trim().length > 0
   ) {
-    return participant.participantId.trim();
+    return 'Guest player';
   }
 
   return 'Unknown player';
@@ -48,6 +60,7 @@ function toParticipantLabel(participant) {
  * @param {{
  *   lobbyRepository?: { getLobby: (lobbyId: string) => Record<string, unknown> | null },
  *   matchRuntimeService: ReturnType<import('./matchRuntimeService.js').createMatchRuntimeService>,
+ *   playerAccountModel?: { findById: (accountId: string) => { username?: string | null } | null },
  *   playerRelationshipRepository: ReturnType<import('../../graph/player-relationship-repository.js').createPlayerRelationshipRepository>
  * }} options
  */
@@ -61,6 +74,11 @@ export function createMatchTurnStateService({
     }
   },
   matchRuntimeService,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  },
   playerRelationshipRepository,
   turnStateEventsPublisher = {
     publishDesync() {
@@ -185,7 +203,10 @@ export function createMatchTurnStateService({
         typeof participant?.participantId === 'string' &&
         participant.participantId.trim().length > 0
       ) {
-        participantLabels.set(participant.participantId, toParticipantLabel(participant));
+        participantLabels.set(
+          participant.participantId,
+          toParticipantLabel(participant, playerAccountModel)
+        );
       }
     }
 
@@ -230,7 +251,7 @@ export function createMatchTurnStateService({
             resyncState: RESYNC_STATE.IDLE
           });
     const statusMessage = resolveStatusMessage(match);
-    const activePlayerName = currentPlayer?.displayName ?? match.currentPlayerId;
+    const activePlayerName = currentPlayer?.displayName ?? 'Unknown player';
     const configuredTurnDurationSeconds =
       Number.isInteger(match.turnTimerSeconds) && match.turnTimerSeconds > 0
         ? match.turnTimerSeconds
@@ -255,7 +276,7 @@ export function createMatchTurnStateService({
       }),
       currentParticipantId: match.activeTurnParticipantId,
       currentParticipantLabel:
-        participantLabels.get(match.activeTurnParticipantId) ?? match.activeTurnParticipantId,
+        participantLabels.get(match.activeTurnParticipantId) ?? 'Unknown player',
       currentPlayer,
       errorMessage: nextResyncStatus.errorMessage,
       isCurrentUsersTurn:
@@ -268,7 +289,7 @@ export function createMatchTurnStateService({
         isCurrentTurn: matchParticipant.participantId === match.activeTurnParticipantId,
         participantId: matchParticipant.participantId,
         playerLabel:
-          participantLabels.get(matchParticipant.participantId) ?? matchParticipant.participantId,
+          participantLabels.get(matchParticipant.participantId) ?? 'Unknown player',
         role: matchParticipant.role ?? 'registered_user'
       })),
       participantPresence,

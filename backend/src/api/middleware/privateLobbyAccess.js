@@ -2,6 +2,7 @@
 import { ApiError } from '../error-handler.js';
 import { GUEST_SESSION_STATUS } from '../../models/guest/guestSessionModel.js';
 import { ROLES } from '../../security/roles.js';
+import { resolveRegisteredPlayerDisplayName } from '../../services/registeredPlayerDisplayName.js';
 
 function readHeader(request, headerName) {
   const value = request.headers[headerName];
@@ -13,12 +14,18 @@ function readHeader(request, headerName) {
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
+ *   playerAccountModel?: { findById: (accountId: string) => { username?: string | null } | null },
  *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createPrivateLobbyAccessGuard({
   authenticatedSessionModel,
   guestSessionModel,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  },
   sessionPresenceService = null
 }) {
   function resolveRegisteredPlayer(request) {
@@ -47,7 +54,11 @@ export function createPrivateLobbyAccessGuard({
     const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
       accountId: refreshedSession.accountId,
-      displayName: refreshedSession.accountId,
+      displayName: resolveRegisteredPlayerDisplayName({
+        accountId: refreshedSession.accountId,
+        fallback: 'Registered player',
+        playerAccountModel
+      }),
       playerId: `account:${refreshedSession.accountId}`,
       role: ROLES.REGISTERED_USER,
       sessionId

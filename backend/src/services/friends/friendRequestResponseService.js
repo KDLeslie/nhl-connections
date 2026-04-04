@@ -185,7 +185,7 @@ export function createFriendRequestResponseService({
       friendRequestNotifier?.notifyRequestDeclined({
         declinedAt,
         recipientUserId: declinedRequest.recipientUserId,
-        recipientUsername: recipientAccount?.username ?? declinedRequest.recipientUserId,
+        recipientUsername: recipientAccount?.username ?? 'Registered player',
         requestId: declinedRequest.requestId,
         requesterUserId: declinedRequest.requesterUserId
       });

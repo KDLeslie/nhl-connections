@@ -1,6 +1,7 @@
 /* Purpose: Apply completed timeout match outcomes to registered and guest profile stats. */
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_MATCHMAKING_ELO } from '../models/profileSummaryModel.js';
+import { resolveRegisteredPlayerDisplayName } from './registeredPlayerDisplayName.js';
 
 const ELO_K_FACTOR = 32;
 const GUEST_RECENT_GAME_LIMIT = 20;
@@ -64,6 +65,7 @@ function calculateTwoPlayerRatings({
  *   clock: { now: () => Date },
  *   guestSessionModel: ReturnType<import('../models/guest/guestSessionModel.js').createGuestSessionModel>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   playerAccountModel?: { findById: (accountId: string) => { username?: string | null } | null },
  *   playerCompetitiveProfileModel: ReturnType<import('../models/player-competitive-profile.js').createPlayerCompetitiveProfileModel>,
  *   playerMatchHistoryModel: ReturnType<import('../models/player-match-history.js').createPlayerMatchHistoryModel>
  * }} options
@@ -72,6 +74,11 @@ export function createMatchOutcomeProfileSyncService({
   clock,
   guestSessionModel,
   lobbyRepository,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  },
   playerCompetitiveProfileModel,
   playerMatchHistoryModel
 }) {
@@ -127,7 +134,13 @@ export function createMatchOutcomeProfileSyncService({
 
     return (
       displayLabelByParticipant.get(opponent.participantId) ??
-      opponent.participantId ??
+      (opponent.accountId
+        ? resolveRegisteredPlayerDisplayName({
+            accountId: opponent.accountId,
+            fallback: fallbackLabel,
+            playerAccountModel
+          })
+        : fallbackLabel) ??
       fallbackLabel
     );
   }

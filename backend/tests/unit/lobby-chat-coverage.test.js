@@ -240,7 +240,18 @@ test('requireLobbyParticipant resolves account and guest participants and reject
   const guard = createRequireLobbyParticipant({
     authenticatedSessionModel: context.models.authenticatedSessionModel,
     guestSessionModel: context.models.guestSessionModel,
-    lobbyRepository
+    lobbyRepository,
+    playerAccountModel: {
+      findById(accountId) {
+        if (accountId === account.accountId) {
+          return {
+            username: 'registered_player'
+          };
+        }
+
+        return null;
+      }
+    }
   });
 
   lobbyRepository.seedLobby(createLobbyRecord({
@@ -277,6 +288,7 @@ test('requireLobbyParticipant resolves account and guest participants and reject
   });
   assert.equal(middlewareError, null);
   assert.equal(registeredRequest.lobbyChatContext.participant.participantId, 'participant-registered');
+  assert.equal(registeredRequest.lobbyChatContext.player.displayName, 'registered_player');
 
   const guestRequest = createMockRequest({
     headers: {
@@ -568,7 +580,7 @@ test('chat send service falls back to accountId and participantId sender identit
     });
   assert.equal(
     participantDisplayNameFallbackResult.message.senderDisplayName,
-    participantDisplayNameFallbackFixture.participant.participantId
+    'Registered player'
   );
 
   const unknownFailureFixture = createChatSendFixture();

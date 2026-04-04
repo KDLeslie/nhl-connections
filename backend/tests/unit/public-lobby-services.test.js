@@ -572,6 +572,17 @@ test('public-lobby auth guard accepts registered or guest sessions and rate limi
       findById(guestSessionId) {
         return guestSessions.get(guestSessionId) ?? null;
       }
+    },
+    playerAccountModel: {
+      findById(accountId) {
+        if (accountId === 'account-1') {
+          return {
+            username: 'registered_player'
+          };
+        }
+
+        return null;
+      }
     }
   });
   let nextError = null;
@@ -623,6 +634,7 @@ test('public-lobby auth guard accepts registered or guest sessions and rate limi
   });
   assert.equal(nextError, null);
   assert.equal(registeredRequest.publicLobbyPlayer.accountId, 'account-1');
+  assert.equal(registeredRequest.publicLobbyPlayer.displayName, 'registered_player');
 
   const guestRequest = {
     headers: {

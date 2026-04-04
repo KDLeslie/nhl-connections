@@ -130,7 +130,7 @@ export function createFriendRequestService({
         recipientUserId: request.recipientUserId,
         requestId: request.requestId,
         requesterUserId: request.requesterUserId,
-        requesterUsername: requesterAccount?.username ?? request.requesterUserId
+        requesterUsername: requesterAccount?.username ?? 'Registered player'
       });
       friendsMetrics?.recordRequestCreated();
 
