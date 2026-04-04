@@ -675,3 +675,215 @@ test('participant-rating query service returns full temporary-unavailable payloa
   assert.equal(savedPanelStates[0].panelState.panelAvailability, 'temporarily_unavailable');
   assert.deepEqual(recordedEvents[0].metadata.participantIds, ['participant-1', 'participant-2']);
 });
+
+test('participant-rating query service keeps guest self exact while other guest participants stay provisional', async () => {
+  const repository = {
+    async consumeConfiguredRequestFailure() {
+      return null;
+    },
+    getCurrentMatchContext() {
+      return {
+        matchMode: 'ranked',
+        privacyRestricted: false
+      };
+    },
+    getLatestPanelState() {
+      return null;
+    },
+    getTemporarilyUnavailableParticipantIds() {
+      return new Set();
+    },
+    async listRosterParticipants() {
+      return [
+        {
+          displayName: 'Guest Viewer',
+          guestSessionId: 'guest-self',
+          participantId: 'participant-guest-self',
+          role: 'guest_user'
+        },
+        {
+          displayName: 'Guest Opponent',
+          guestSessionId: 'guest-opponent',
+          participantId: 'participant-guest-opponent',
+          role: 'guest_user'
+        },
+        {
+          accountId: 'account-registered',
+          displayName: 'Registered Opponent',
+          participantId: 'participant-registered',
+          role: 'registered_user'
+        }
+      ];
+    },
+    loadRatingRecord({ accountId = null, guestSessionId = null } = {}) {
+      if (accountId === 'account-registered') {
+        return {
+          accountId,
+          eloRating: 1610,
+          initializedAt: '2026-03-24T00:00:00.000Z'
+        };
+      }
+
+      if (guestSessionId === 'guest-self') {
+        return {
+          eloRating: 1474,
+          guestSessionId,
+          initializedAt: '2026-03-24T00:00:00.000Z'
+        };
+      }
+
+      return null;
+    },
+    normalizeViewerKey({ matchId, participantId }) {
+      return `${matchId}::${participantId}`;
+    },
+    resetRetrySequence() {},
+    saveAttempt(attempt) {
+      return attempt;
+    },
+    savePanelState(payload) {
+      return payload;
+    },
+    saveRequest(requestRecord) {
+      return requestRecord;
+    },
+    setRetrySequence(_viewerKey, nextSequence) {
+      return nextSequence;
+    }
+  };
+  const clock = {
+    now: () => new Date('2026-03-24T00:00:00.000Z')
+  };
+  const queryService = createMatchParticipantRatingsQueryService({
+    clock,
+    operationalEventService: {
+      recordEvent(event) {
+        return event;
+      }
+    },
+    repository,
+    responseMapper: createMatchParticipantRatingsResponseMapper(),
+    retryService: createMatchParticipantRatingsRetryService({ repository }),
+    visibilityPolicyService: createMatchParticipantRatingsVisibilityPolicyService({ clock })
+  });
+
+  const result = await queryService.getParticipantRatings({
+    matchId: 'match-guest',
+    participantId: 'participant-guest-self',
+    phase: 'in_match',
+    sessionContext: {
+      playerType: 'guest_user'
+    },
+    source: 'panel_open'
+  });
+
+  assert.equal(result.status, 200);
+  assert.equal(result.body.panelState, 'loaded');
+  assert.equal(
+    result.body.participants.find(
+      (participant) => participant.participantId === 'participant-guest-self'
+    ).ratingState,
+    'exact_rating'
+  );
+  assert.equal(
+    result.body.participants.find(
+      (participant) => participant.participantId === 'participant-guest-self'
+    ).exactEloRating,
+    1474
+  );
+  assert.equal(
+    result.body.participants.find(
+      (participant) => participant.participantId === 'participant-guest-opponent'
+    ).ratingState,
+    'provisional_unrated'
+  );
+  assert.equal(
+    result.body.participants.find(
+      (participant) => participant.participantId === 'participant-guest-opponent'
+    ).exactEloRating,
+    null
+  );
+  assert.equal(
+    result.body.participants.find(
+      (participant) => participant.participantId === 'participant-registered'
+    ).ratingState,
+    'exact_rating'
+  );
+});
+
+test('participant-rating repository returns null for missing guest sessions and default guest lookups', () => {
+  const repositoryWithGuestModel = createMatchParticipantRatingsRepository({
+    clock: {
+      now: () => new Date('2026-03-24T00:00:00.000Z')
+    },
+    guestSessionModel: {
+      findById(guestSessionId) {
+        if (guestSessionId === 'guest-without-created-at') {
+          return {
+            playerState: {}
+          };
+        }
+
+        return null;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return null;
+      }
+    },
+    playerAccountModel: {
+      findById() {
+        return null;
+      }
+    },
+    playerCompetitiveProfileModel: {
+      findByAccountId() {
+        return null;
+      }
+    }
+  });
+  const repositoryWithDefaultGuestModel = createMatchParticipantRatingsRepository({
+    clock: {
+      now: () => new Date('2026-03-24T00:00:00.000Z')
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return null;
+      }
+    },
+    playerAccountModel: {
+      findById() {
+        return null;
+      }
+    },
+    playerCompetitiveProfileModel: {
+      findByAccountId() {
+        return null;
+      }
+    }
+  });
+
+  assert.equal(
+    repositoryWithGuestModel.loadRatingRecord({
+      guestSessionId: 'guest-missing'
+    }),
+    null
+  );
+  assert.deepEqual(
+    repositoryWithGuestModel.loadRatingRecord({
+      guestSessionId: 'guest-without-created-at'
+    }),
+    {
+      eloRating: 1000,
+      guestSessionId: 'guest-without-created-at',
+      initializedAt: null
+    }
+  );
+  assert.equal(
+    repositoryWithDefaultGuestModel.loadRatingRecord({
+      guestSessionId: 'guest-default-missing'
+    }),
+    null
+  );
+});

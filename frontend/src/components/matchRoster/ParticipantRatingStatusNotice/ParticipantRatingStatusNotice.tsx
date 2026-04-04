@@ -44,33 +44,29 @@ export function ParticipantRatingStatusNotice({
   }
 
   return (
-    <>
-      {showTemporaryNotice ? (
-        <article data-testid="participant-rating-status-temporary">
-          <p>
-            {message ??
-              (panelState === 'partial_success'
-                ? 'Some participant ratings are temporarily unavailable. We will keep retrying.'
-                : 'Participant ratings are temporarily unavailable. We will keep retrying.')}
-          </p>
-          {typeof nextAutoRetrySeconds === 'number' ? (
-            <p data-testid="participant-rating-status-auto-retry">
-              Auto retry in {nextAutoRetrySeconds}s
-            </p>
-          ) : null}
-          {manualRetryAvailable ? (
-            <button
-              data-testid="participant-rating-status-manual-retry"
-              onClick={() => {
-                onManualRetry?.();
-              }}
-              type="button"
-            >
-              Retry participant ratings
-            </button>
-          ) : null}
-        </article>
+    <article data-testid="participant-rating-status-temporary">
+      <p>
+        {message ??
+          (panelState === 'partial_success'
+            ? 'Some participant ratings are temporarily unavailable. We will keep retrying.'
+            : 'Participant ratings are temporarily unavailable. We will keep retrying.')}
+      </p>
+      {typeof nextAutoRetrySeconds === 'number' ? (
+        <p data-testid="participant-rating-status-auto-retry">
+          Auto retry in {nextAutoRetrySeconds}s
+        </p>
       ) : null}
-    </>
+      {manualRetryAvailable ? (
+        <button
+          data-testid="participant-rating-status-manual-retry"
+          onClick={() => {
+            onManualRetry?.();
+          }}
+          type="button"
+        >
+          Retry participant ratings
+        </button>
+      ) : null}
+    </article>
   );
 }

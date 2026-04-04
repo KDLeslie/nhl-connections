@@ -253,6 +253,50 @@ test('session auth middleware covers guest fallback alias, invalid guest headers
   });
 });
 
+test('session auth middleware falls back to the original registered session when presence refresh returns null', async () => {
+  const auth = createSessionAuthMiddleware({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return {
+          accountId: 'account-presence-fallback',
+          role: 'registered_user',
+          sessionId,
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    sessionPresenceService: {
+      touchSession() {
+        return null;
+      }
+    }
+  });
+  const middleware = auth.requireSession();
+
+  await new Promise((resolve, reject) => {
+    const request = {
+      headers: {
+        'x-session-id': 'registered-presence-fallback'
+      }
+    };
+    middleware(request, {}, (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      assert.equal(request.joinPlayer.playerIdentity, 'account:account-presence-fallback');
+      assert.equal(request.joinPlayer.sessionId, 'registered-presence-fallback');
+      resolve();
+    });
+  });
+});
+
 test('join validation service normalizes valid requests and rejects invalid payloads', () => {
   const service = createJoinValidationService();
 

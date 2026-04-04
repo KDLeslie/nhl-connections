@@ -2262,3 +2262,55 @@ test('sync access control covers guest session lookup defaults and participant q
   assert.equal(nullParticipantRequest.syncParticipant, null);
   assert.deepEqual(observedParticipantIds, ['participant-query-1', null]);
 });
+
+test('sync access control falls back to the original registered session when presence refresh returns null', async () => {
+  const accessControl = createSyncAccessControl({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return {
+          accountId: 'account-sync-presence-fallback',
+          role: ROLES.REGISTERED_USER,
+          sessionId,
+          status: 'active'
+        };
+      }
+    },
+    participantLookup: {
+      isParticipant({ actor, participantId }) {
+        assert.deepEqual(actor, {
+          accountId: 'account-sync-presence-fallback',
+          role: ROLES.REGISTERED_USER,
+          sessionId: 'session-sync-presence-fallback'
+        });
+        return participantId === 'participant-sync-fallback';
+      }
+    },
+    sessionPresenceService: {
+      touchSession() {
+        return null;
+      }
+    }
+  });
+  const request = createMockRequest({
+    headers: {
+      'x-match-participant-id': 'participant-sync-fallback',
+      'x-session-id': 'session-sync-presence-fallback'
+    },
+    method: 'GET',
+    url: '/api/matches/match-sync-fallback/sync'
+  });
+  request.params = {
+    matchId: 'match-sync-fallback'
+  };
+  request.query = {};
+
+  assert.equal(
+    await runMiddleware(accessControl.requireMatchSubscription(), request),
+    null
+  );
+  assert.deepEqual(request.syncActor, {
+    accountId: 'account-sync-presence-fallback',
+    role: ROLES.REGISTERED_USER,
+    sessionId: 'session-sync-presence-fallback'
+  });
+});
