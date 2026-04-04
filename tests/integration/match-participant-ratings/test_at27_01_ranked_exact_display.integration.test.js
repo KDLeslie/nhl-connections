@@ -11,6 +11,7 @@ test('pre-match, in-match, and guest-enabled views show exact opponent ELO besid
   const guestHarness = await createUc27Harness({
     useGuestViewer: true
   });
+  const mixedRosterHarness = await createUc27Harness();
 
   try {
     const preMatchResponse = await getMatchParticipantRatings(
@@ -44,6 +45,21 @@ test('pre-match, in-match, and guest-enabled views show exact opponent ELO besid
       },
       guestHarness.guestViewerHeaders
     );
+    mixedRosterHarness.setMatch({
+      participants: [
+        mixedRosterHarness.registeredViewerParticipant,
+        mixedRosterHarness.guestOpponentParticipant
+      ]
+    });
+    const mixedRosterResponse = await getMatchParticipantRatings(
+      mixedRosterHarness.app,
+      mixedRosterHarness.matchId,
+      {
+        phase: 'in_match',
+        source: 'panel_open'
+      },
+      mixedRosterHarness.registeredViewerHeaders
+    );
 
     for (const response of [preMatchResponse, inMatchResponse]) {
       assert.equal(response.status, 200);
@@ -73,8 +89,20 @@ test('pre-match, in-match, and guest-enabled views show exact opponent ELO besid
     assert.equal(opponentInGuestResponse.ratingState, 'exact_rating');
     assert.equal(guestViewerParticipant.ratingState, 'exact_rating');
     assert.equal(guestViewerParticipant.exactEloRating, 1474);
+
+    assert.equal(mixedRosterResponse.status, 200);
+    assert.equal(mixedRosterResponse.body.panelState, 'loaded');
+    assert.equal(mixedRosterResponse.body.visibilityPolicy, 'exact_rating_display');
+
+    const guestOpponentInMixedRoster = mixedRosterResponse.body.participants.find(
+      (participant) => participant.participantId === mixedRosterHarness.guestOpponentParticipant.participantId
+    );
+    assert.equal(guestOpponentInMixedRoster.displayName, 'guest_opponent_uc27');
+    assert.equal(guestOpponentInMixedRoster.ratingState, 'exact_rating');
+    assert.equal(guestOpponentInMixedRoster.exactEloRating, 1388);
   } finally {
     await registeredHarness.close();
     await guestHarness.close();
+    await mixedRosterHarness.close();
   }
 });

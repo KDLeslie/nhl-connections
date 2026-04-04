@@ -69,7 +69,8 @@ test('reconnect reload refreshes current roster membership after partial failure
       reloaded.body.participants.some(
         (participant) =>
           participant.participantId === harness.guestOpponentParticipant.participantId &&
-          participant.ratingState === 'provisional_unrated'
+          participant.ratingState === 'exact_rating' &&
+          participant.exactEloRating === 1388
       ),
       true
     );

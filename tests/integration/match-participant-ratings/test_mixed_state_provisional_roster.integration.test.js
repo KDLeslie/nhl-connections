@@ -1,10 +1,10 @@
-/* Purpose: Verify mixed rosters can combine exact and provisional participant states without losing identity alignment. */
+/* Purpose: Verify mixed rosters can combine registered exact, guest exact, and provisional participant states without losing identity alignment. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getMatchParticipantRatings } from '../../../backend/tests/helpers/http.js';
 import { createUc27Harness } from '../../helpers/uc27-test-harness.js';
 
-test('mixed rosters preserve exact, provisional, and guest-unrated states per participant identity', async () => {
+test('mixed rosters preserve registered exact, guest exact, and provisional states per participant identity', async () => {
   const harness = await createUc27Harness();
 
   try {
@@ -37,8 +37,8 @@ test('mixed rosters preserve exact, provisional, and guest-unrated states per pa
       (participant) => participant.ratingState === 'provisional_unrated'
     ).length;
 
-    assert.equal(exactCount, 2);
-    assert.equal(provisionalCount, 2);
+    assert.equal(exactCount, 3);
+    assert.equal(provisionalCount, 1);
   } finally {
     await harness.close();
   }

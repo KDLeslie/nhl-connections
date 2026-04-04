@@ -676,7 +676,7 @@ test('participant-rating query service returns full temporary-unavailable payloa
   assert.deepEqual(recordedEvents[0].metadata.participantIds, ['participant-1', 'participant-2']);
 });
 
-test('participant-rating query service keeps guest self exact while other guest participants stay provisional', async () => {
+test('participant-rating query service returns exact ratings for all guest participants with guest-session profiles', async () => {
   const repository = {
     async consumeConfiguredRequestFailure() {
       return null;
@@ -727,6 +727,14 @@ test('participant-rating query service keeps guest self exact while other guest 
       if (guestSessionId === 'guest-self') {
         return {
           eloRating: 1474,
+          guestSessionId,
+          initializedAt: '2026-03-24T00:00:00.000Z'
+        };
+      }
+
+      if (guestSessionId === 'guest-opponent') {
+        return {
+          eloRating: 1388,
           guestSessionId,
           initializedAt: '2026-03-24T00:00:00.000Z'
         };
@@ -795,13 +803,13 @@ test('participant-rating query service keeps guest self exact while other guest 
     result.body.participants.find(
       (participant) => participant.participantId === 'participant-guest-opponent'
     ).ratingState,
-    'provisional_unrated'
+    'exact_rating'
   );
   assert.equal(
     result.body.participants.find(
       (participant) => participant.participantId === 'participant-guest-opponent'
     ).exactEloRating,
-    null
+    1388
   );
   assert.equal(
     result.body.participants.find(

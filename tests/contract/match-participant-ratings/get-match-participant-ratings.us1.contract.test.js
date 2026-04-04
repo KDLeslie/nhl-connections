@@ -12,6 +12,7 @@ test('GET /api/matches/:matchId/participants/ratings returns exact-rating payloa
   const guestHarness = await createUc27Harness({
     useGuestViewer: true
   });
+  const mixedRosterHarness = await createUc27Harness();
 
   try {
     registeredHarness.setMatch({
@@ -34,6 +35,21 @@ test('GET /api/matches/:matchId/participants/ratings returns exact-rating payloa
         source: 'panel_open'
       },
       guestHarness.guestViewerHeaders
+    );
+    mixedRosterHarness.setMatch({
+      participants: [
+        mixedRosterHarness.registeredViewerParticipant,
+        mixedRosterHarness.guestOpponentParticipant
+      ]
+    });
+    const mixedRosterResponse = await getMatchParticipantRatings(
+      mixedRosterHarness.app,
+      mixedRosterHarness.matchId,
+      {
+        phase: 'in_match',
+        source: 'panel_open'
+      },
+      mixedRosterHarness.registeredViewerHeaders
     );
 
     assert.equal(registeredResponse.status, 200);
@@ -71,9 +87,23 @@ test('GET /api/matches/:matchId/participants/ratings returns exact-rating payloa
       ),
       true
     );
+
+    assert.equal(mixedRosterResponse.status, 200);
+    assert.equal(mixedRosterResponse.body.panelState, 'loaded');
+    assert.equal(mixedRosterResponse.body.visibilityPolicy, 'exact_rating_display');
+    assert.equal(
+      mixedRosterResponse.body.participants.some(
+        (participant) =>
+          participant.participantId === mixedRosterHarness.guestOpponentParticipant.participantId &&
+          participant.ratingState === 'exact_rating' &&
+          participant.exactEloRating === 1388
+      ),
+      true
+    );
   } finally {
     await registeredHarness.close();
     await guestHarness.close();
+    await mixedRosterHarness.close();
   }
 });
 
