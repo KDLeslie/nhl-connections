@@ -203,6 +203,36 @@ test('match rating repository tracks processing requests and participant account
   }
 });
 
+test('match rating repository updates reconciliation items within existing request lists', () => {
+  const { db, repository } = createRepoFixture();
+  try {
+    const reconciliationItem = createRatingReconciliationItem({
+      reconciliationItemId: 'recon-existing',
+      processingRequestId: 'request-existing',
+      participantAccountId: 'account-existing',
+      pendingReason: 'storage_failure',
+      reconciliationStatus: 'pending_retry',
+      nextRetryAt: '2026-03-24T00:00:10.000Z',
+      createdAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveReconciliationItem(reconciliationItem);
+    const updatedItem = repository.updateReconciliationItem('recon-existing', (current) => ({
+      ...current,
+      reconciliationStatus: 'completed'
+    }));
+
+    assert.equal(updatedItem.reconciliationStatus, 'completed');
+    assert.equal(
+      repository
+        .listReconciliationItems('request-existing')
+        .some((item) => item.reconciliationStatus === 'completed'),
+      true
+    );
+  } finally {
+    db.close();
+  }
+});
+
 test('match rating repository applies persistence failure controls for map and object types', () => {
   const objectFailures = { 'account-a': 1 };
   const { db, repository, createProfile } = createRepoFixture({

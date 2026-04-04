@@ -17,7 +17,11 @@ function readFailureCount(mapLike, key) {
   }
 
   if (mapLike instanceof Map) {
-    return Number(mapLike.get(key) ?? 0);
+    const current = mapLike.get(key);
+    if (current == null) {
+      return 0;
+    }
+    return Number(current);
   }
 
   if (Array.isArray(mapLike)) {
@@ -45,13 +49,23 @@ function decrementFailureCount(mapLike, key) {
   if (Array.isArray(mapLike)) {
     const entry = mapLike.find((item) => item?.key === key);
     if (entry) {
-      entry.value = Number(entry.value ?? 0) - 1;
+      const current = entry.value;
+      if (current == null) {
+        entry.value = -1;
+      } else {
+        entry.value = Number(current) - 1;
+      }
     }
     return;
   }
 
   if (typeof mapLike === 'object') {
-    mapLike[key] = Number(mapLike[key] ?? 0) - 1;
+    const current = mapLike[key];
+    if (current == null) {
+      mapLike[key] = -1;
+    } else {
+      mapLike[key] = Number(current) - 1;
+    }
   }
 }
 
@@ -123,9 +137,10 @@ export function createMatchRatingRepository({
       return requestId ? cloneValue(processingRequestsById.get(requestId)) : null;
     },
     getProcessingRequest(processingRequestId) {
-      return processingRequestsById.has(processingRequestId)
-        ? cloneValue(processingRequestsById.get(processingRequestId))
-        : null;
+      if (!processingRequestsById.has(processingRequestId)) {
+        return null;
+      }
+      return cloneValue(processingRequestsById.get(processingRequestId));
     },
     updateProcessingRequest(processingRequestId, updater) {
       if (!processingRequestsById.has(processingRequestId)) {
@@ -146,7 +161,11 @@ export function createMatchRatingRepository({
       return [...uniqueAccounts];
     },
     listParticipantAccounts(processingRequestId) {
-      return [...(participantAccountsByRequestId.get(processingRequestId) ?? [])];
+      const list = participantAccountsByRequestId.get(processingRequestId);
+      if (!list) {
+        return [];
+      }
+      return [...list];
     },
     saveParticipantRatingState(state) {
       const list = participantStatesByRequestId.get(state.processingRequestId) ?? [];
@@ -155,7 +174,11 @@ export function createMatchRatingRepository({
       return cloneValue(state);
     },
     listParticipantRatingStates(processingRequestId) {
-      return (participantStatesByRequestId.get(processingRequestId) ?? []).map(cloneValue);
+      const list = participantStatesByRequestId.get(processingRequestId);
+      if (!list) {
+        return [];
+      }
+      return list.map(cloneValue);
     },
     saveRatingDeltaComputation(computation) {
       const list = ratingComputationsByRequestId.get(computation.processingRequestId) ?? [];
@@ -173,7 +196,11 @@ export function createMatchRatingRepository({
       return cloneValue(attempt);
     },
     listPersistenceAttempts(ratingDeltaComputationId) {
-      return (persistenceAttemptsByComputationId.get(ratingDeltaComputationId) ?? []).map(cloneValue);
+      const list = persistenceAttemptsByComputationId.get(ratingDeltaComputationId);
+      if (!list) {
+        return [];
+      }
+      return list.map(cloneValue);
     },
     saveReconciliationItem(item) {
       const list = reconciliationItemsByRequestId.get(item.processingRequestId) ?? [];
@@ -183,7 +210,11 @@ export function createMatchRatingRepository({
       return cloneValue(item);
     },
     listReconciliationItems(processingRequestId) {
-      return (reconciliationItemsByRequestId.get(processingRequestId) ?? []).map(cloneValue);
+      const list = reconciliationItemsByRequestId.get(processingRequestId);
+      if (!list) {
+        return [];
+      }
+      return list.map(cloneValue);
     },
     findReconciliationItem(processingRequestId, participantAccountId) {
       const list = reconciliationItemsByRequestId.get(processingRequestId) ?? [];
@@ -200,10 +231,12 @@ export function createMatchRatingRepository({
       const nextValue = updater(cloneValue(reconciliationItemsById.get(reconciliationItemId)));
       reconciliationItemsById.set(reconciliationItemId, cloneValue(nextValue));
 
-      const list = reconciliationItemsByRequestId.get(nextValue.processingRequestId) ?? [];
-      const updatedList = list.map((item) =>
-        item.reconciliationItemId === reconciliationItemId ? cloneValue(nextValue) : item
-      );
+      const list = reconciliationItemsByRequestId.get(nextValue.processingRequestId);
+      const updatedList = list
+        ? list.map((item) =>
+          item.reconciliationItemId === reconciliationItemId ? cloneValue(nextValue) : item
+        )
+        : [];
       reconciliationItemsByRequestId.set(nextValue.processingRequestId, updatedList);
 
       return cloneValue(nextValue);
