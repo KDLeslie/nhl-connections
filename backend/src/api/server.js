@@ -1092,6 +1092,11 @@ export function createApp(options = {}) {
   const reconnectController = createReconnectController({
     reconnectService
   });
+  const turnAdvanceService = createTurnAdvanceService();
+  const matchRuntimeService = createMatchRuntimeService({
+    clock,
+    turnAdvanceService
+  });
   const currentMatchController = createCurrentMatchController({
     matchRuntimeService
   });
@@ -1216,11 +1221,6 @@ export function createApp(options = {}) {
     errorCatalog: lobbyErrorCatalog,
     lobbyEventsPublisher,
     lobbyRepository
-  });
-  const turnAdvanceService = createTurnAdvanceService();
-  const matchRuntimeService = createMatchRuntimeService({
-    clock,
-    turnAdvanceService
   });
   const privateLobbyLifecycleService = createPrivateLobbyLifecycleService({
     clock,
