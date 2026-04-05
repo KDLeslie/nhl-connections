@@ -19,6 +19,7 @@ export interface LoginPageProps {
     accountId: string;
     playerType: 'registered_user';
     sessionId: string;
+    rememberMeToken?: string;
   }) => void;
   onSessionCleared?: () => void;
   verifyMfa?: (payload: { mfaChallengeId: string; oneTimeCode: string }) => Promise<LoginResult>;
@@ -73,7 +74,8 @@ export function LoginPage({
     onSessionActivated?.({
       accountId: result.accountId,
       playerType: 'registered_user',
-      sessionId: result.sessionId
+      sessionId: result.sessionId,
+      ...(result.rememberMeToken ? { rememberMeToken: result.rememberMeToken } : {})
     });
   }
 

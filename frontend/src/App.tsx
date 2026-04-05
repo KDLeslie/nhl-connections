@@ -25,7 +25,7 @@ import {
   getReceivedLobbyInvites
 } from './services/lobbyInviteApi';
 import { leavePrivateLobby, requestPrivateLobbyRematch } from './services/privateLobbyService';
-import { logoutPlayer } from './services/authClient';
+import { loginPlayer, logoutPlayer } from './services/authClient';
 import {
   getCurrentMatch,
   reconnectToCurrentMatch,
@@ -142,6 +142,37 @@ function sanitizeRedirectTarget(rawRedirect: string | null) {
     return `${parsedTarget.pathname}${parsedTarget.search}${parsedTarget.hash}`;
   } catch {
     return '/';
+  }
+}
+
+const REMEMBER_ME_TOKEN_STORAGE_KEY = 'remember-me-token';
+
+function readRememberMeTokenFromStorage(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  try {
+    const token = window.localStorage.getItem(REMEMBER_ME_TOKEN_STORAGE_KEY);
+    return token && token.length > 0 ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistRememberMeTokenToStorage(token: string | null) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  try {
+    if (token) {
+      window.localStorage.setItem(REMEMBER_ME_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(REMEMBER_ME_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // best effort, ignore storage failures
   }
 }
 
@@ -359,6 +390,51 @@ export function App() {
   const [privateMatchJoinResult, setPrivateMatchJoinResult] = useState<MatchJoinResult | null>(null);
   const lastResumeSessionSignatureRef = useRef('none');
 
+  useEffect(() => {
+    if (profileSessionContext?.playerType === 'registered_user') {
+      return;
+    }
+
+    const rememberMeToken = readRememberMeTokenFromStorage();
+    if (!rememberMeToken) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const restoreSession = async () => {
+      try {
+        const result = await loginPlayer({ rememberMeToken });
+        if (cancelled) {
+          return;
+        }
+
+        if (result.kind === 'success') {
+          startTransition(() => {
+            setDashboardNotice(null);
+            setProfileSessionContext({
+              playerType: 'registered_user',
+              sessionId: result.sessionId
+            });
+            setRegisteredGreetingName(result.accountId);
+          });
+          persistRememberMeTokenToStorage(result.rememberMeToken ?? null);
+          return;
+        }
+
+        persistRememberMeTokenToStorage(null);
+      } catch {
+        persistRememberMeTokenToStorage(null);
+      }
+    };
+
+    void restoreSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profileSessionContext]);
+
   const isRegisteredSession = profileSessionContext?.playerType === 'registered_user';
   const currentNoticeMessage = routeState.message ?? dashboardNotice;
 
@@ -503,6 +579,7 @@ export function App() {
   }
 
   function clearRegisteredSession() {
+    persistRememberMeTokenToStorage(null);
     setProfileSessionContext((currentSessionContext) =>
       currentSessionContext?.playerType === 'registered_user' ? null : currentSessionContext
     );
@@ -742,6 +819,8 @@ export function App() {
 
     lastResumeSessionSignatureRef.current = sessionSignature;
     let cancelled = false;
+    let retryHandle: ReturnType<typeof setTimeout> | null = null;
+    let restoreAttempts = 0;
 
     async function resumeCurrentMatch() {
       try {
@@ -790,9 +869,21 @@ export function App() {
           replace: true
         });
       } catch {
-        if (!cancelled) {
-          setDashboardNotice('Unable to restore your last match session.');
+        if (cancelled) {
+          return;
         }
+
+        restoreAttempts += 1;
+        if (restoreAttempts === 1) {
+          retryHandle = setTimeout(() => {
+            if (!cancelled) {
+              void resumeCurrentMatch();
+            }
+          }, 300);
+          return;
+        }
+
+        setDashboardNotice('Unable to restore your last match session.');
       }
     }
 
@@ -800,6 +891,9 @@ export function App() {
 
     return () => {
       cancelled = true;
+      if (retryHandle) {
+        clearTimeout(retryHandle);
+      }
     };
   }, [profileSessionContext]);
 
@@ -1074,9 +1168,13 @@ export function App() {
               onSessionActivated={(session) => {
                 startTransition(() => {
                   setDashboardNotice(null);
-                  setProfileSessionContext(session);
+                  setProfileSessionContext({
+                    playerType: 'registered_user',
+                    sessionId: session.sessionId
+                  });
                   setRegisteredGreetingName(session.accountId);
                 });
+                persistRememberMeTokenToStorage(session.rememberMeToken ?? null);
                 navigateTo(redirectTarget, {
                   replace: true
                 });
