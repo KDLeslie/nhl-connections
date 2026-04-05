@@ -42,7 +42,7 @@ describe('matchConnectionState', () => {
       occurredAt: '2026-04-01T12:06:00.000Z',
       statusText: 'ignored',
       subjectParticipantId: 'opponent-1'
-    } as ConnectionStatusEventPayload);
+    } as unknown as ConnectionStatusEventPayload);
     expect(ignored.statusType).toBe('opponent_reconnected');
 
     store.reset();
