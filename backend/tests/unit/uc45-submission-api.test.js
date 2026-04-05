@@ -192,6 +192,115 @@ test('session auth resolves guest sessions when role is guest_user', async () =>
   assert.equal(request.matchActor.role, 'guest_user');
 });
 
+test('session auth rejects invalid guest sessions', async () => {
+  const runtime = createMatchRuntimeService({ clock: createClock() });
+  runtime.createMatch({
+    matchId: 'match-guest-invalid',
+    currentPlayerId: '8478402',
+    participants: [
+      {
+        guestSessionId: 'guest-invalid',
+        participantId: 'participant-guest',
+        role: 'guest_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const guard = createSessionAuth({
+    authenticatedSessionModel: {
+      findById: () => null
+    },
+    guestSessionModel: {
+      findById: () => ({
+        guestSessionId: 'guest-invalid',
+        role: 'guest_user',
+        status: 'ended'
+      })
+    },
+    matchRuntimeService: runtime
+  });
+
+  const request = createMockRequest({
+    headers: {
+      'x-guest-session-id': 'guest-invalid',
+      'x-match-participant-id': 'participant-guest',
+      'x-player-role': 'guest_user'
+    },
+    url: '/api/matches/match-guest-invalid/submissions'
+  });
+  request.params = { matchId: 'match-guest-invalid' };
+
+  await assert.rejects(
+    runMiddleware(guard.requireParticipant(), request),
+    (error) => {
+      assert.equal(error instanceof ApiError, true);
+      assert.equal(error.status, 401);
+      assert.equal(error.errorCode, 'match_session_invalid');
+      return true;
+    }
+  );
+});
+
+test('session auth rejects missing participant for registered actor after session resolution', async () => {
+  const runtime = createMatchRuntimeService({ clock: createClock() });
+  runtime.createMatch({
+    matchId: 'match-missing-participant',
+    currentPlayerId: '8478402',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const guard = createSessionAuth({
+    authenticatedSessionModel: {
+      findById: (sessionId) =>
+        sessionId === 'session-1'
+          ? {
+              accountId: 'account-1',
+              role: 'registered_user',
+              sessionId,
+              status: 'active'
+            }
+          : null
+    },
+    guestSessionModel: {
+      findById: () => null
+    },
+    matchRuntimeService: runtime
+  });
+
+  const request = createMockRequest({
+    url: '/api/matches/match-missing-participant/submissions'
+  });
+  let sessionReads = 0;
+  const headers = {};
+  Object.defineProperty(headers, 'x-session-id', {
+    configurable: true,
+    get() {
+      sessionReads += 1;
+      return sessionReads === 1 ? '' : 'session-1';
+    }
+  });
+  request.headers = headers;
+  request.params = { matchId: 'match-missing-participant' };
+
+  await assert.rejects(
+    runMiddleware(guard.requireParticipant(), request),
+    (error) => {
+      assert.equal(error instanceof ApiError, true);
+      assert.equal(error.status, 403);
+      assert.equal(error.errorCode, 'match_submission_forbidden');
+      return true;
+    }
+  );
+});
+
 test('session auth rejects missing sessions and participant ids', async () => {
   const runtime = createMatchRuntimeService({ clock: createClock() });
   runtime.createMatch({

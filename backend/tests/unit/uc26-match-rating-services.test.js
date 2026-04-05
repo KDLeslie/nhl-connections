@@ -10,7 +10,11 @@ import { createPostMatchRatingOutcome } from '../../src/models/matchRating/postM
 import { createRatingDeltaComputation } from '../../src/models/matchRating/ratingDeltaComputationModel.js';
 import { createRatingReconciliationItem } from '../../src/models/matchRating/ratingReconciliationItemModel.js';
 import { createPlayerCompetitiveProfileModel } from '../../src/models/player-competitive-profile.js';
-import { createMatchRatingRepository } from '../../src/repositories/matchRating/matchRatingRepository.js';
+import {
+  createMatchRatingRepository,
+  readFailureCount,
+  decrementFailureCount
+} from '../../src/repositories/matchRating/matchRatingRepository.js';
 import { createMatchRatingComputationService } from '../../src/services/matchRating/matchRatingComputationService.js';
 import { createMatchRatingHoldService } from '../../src/services/matchRating/matchRatingHoldService.js';
 import { createMatchRatingOperationalEventService } from '../../src/services/matchRating/matchRatingOperationalEventService.js';
@@ -983,6 +987,123 @@ test('match rating repository handles array failures with undefined entries', ()
   }
 });
 
+test('match rating repository exercises map, array, and list branches explicitly', () => {
+  const mapFailures = new Map([['account-map-branch', 1]]);
+  const arrayEntry = { key: 'account-array-branch' };
+  let arrayReads = 0;
+  Object.defineProperty(arrayEntry, 'value', {
+    configurable: true,
+    get() {
+      arrayReads += 1;
+      return arrayReads === 1 ? 1 : undefined;
+    },
+    set(value) {
+      arrayEntry.storedValue = value;
+    }
+  });
+  const { db, repository, createProfile } = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: mapFailures
+    }
+  });
+
+  try {
+    createProfile('account-map-branch', 1500);
+    assert.throws(() => {
+      repository.applyRatingUpdate({
+        accountId: 'account-map-branch',
+        matchId: 'match-map-branch',
+        nextEloRating: 1505
+      });
+    }, /Match rating persistence failed/i);
+    assert.equal(mapFailures.get('account-map-branch'), 0);
+
+    repository.saveParticipantAccounts('request-branch', ['account-a', '', null, 'account-b']);
+
+    const request = createMatchRatingProcessingRequest({
+      processingRequestId: 'request-branch',
+      matchId: 'match-branch',
+      authoritativeResultId: 'result-branch',
+      participantCount: 2,
+      matchStatusAtStart: 'finalized_valid',
+      processingStatus: 'pending_retrieval',
+      triggeredAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.createProcessingRequest(request);
+    const duplicate = repository.createProcessingRequest({
+      ...request,
+      processingRequestId: 'request-branch-2'
+    });
+    assert.equal(duplicate.processingRequestId, 'request-branch');
+
+    const updatedRequest = repository.updateProcessingRequest('request-branch', (current) => ({
+      ...current,
+      processingStatus: 'completed'
+    }));
+    assert.equal(updatedRequest.processingStatus, 'completed');
+
+    const state = createParticipantRatingState({
+      participantRatingStateId: 'state-branch',
+      processingRequestId: 'request-branch',
+      participantAccountId: 'account-a',
+      participantRole: 'registered_user',
+      ratingPolicyType: 'standard',
+      currentEloRating: 1200,
+      stateAvailability: 'available',
+      evaluatedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveParticipantRatingState(state);
+    assert.equal(repository.listParticipantRatingStates('request-branch').length, 1);
+
+    const computation = createRatingDeltaComputation({
+      ratingDeltaComputationId: 'comp-branch',
+      processingRequestId: 'request-branch',
+      participantAccountId: 'account-a',
+      preMatchEloRating: 1200,
+      expectedOutcomeProfile: 'standard_expected',
+      actualOutcome: 'win',
+      appliedPolicyType: 'standard',
+      ratingDelta: 10,
+      postMatchEloRating: 1210,
+      computationStatus: 'calculated',
+      computedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveRatingDeltaComputation(computation);
+
+    const attempt = createMatchRatingPersistenceAttempt({
+      persistenceAttemptId: 'attempt-branch',
+      ratingDeltaComputationId: 'comp-branch',
+      attemptNumber: 1,
+      attemptStatus: 'persisted',
+      attemptedAt: '2026-03-24T00:00:00.000Z',
+      resolvedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.savePersistenceAttempt(attempt);
+    assert.equal(repository.listPersistenceAttempts('comp-branch').length, 1);
+  } finally {
+    db.close();
+  }
+
+  const arrayFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: [arrayEntry]
+    }
+  });
+  try {
+    arrayFixture.createProfile('account-array-branch', 1500);
+    assert.throws(() => {
+      arrayFixture.repository.applyRatingUpdate({
+        accountId: 'account-array-branch',
+        matchId: 'match-array-branch',
+        nextEloRating: 1506
+      });
+    }, /Match rating persistence failed/i);
+    assert.equal(arrayEntry.storedValue, -1);
+  } finally {
+    arrayFixture.db.close();
+  }
+});
+
 test('participant rating state service normalizes inputs and captures missing states', () => {
   const { db, repository, playerCompetitiveProfileModel, createProfile } = createRepoFixture();
   try {
@@ -1936,4 +2057,209 @@ test('match rating request policy enforces role and session rules', async () => 
       }
     });
   }, /Only registered participants/i);
+});
+
+test('match rating repository failure helpers cover map, array, and object branches', () => {
+  const mapLike = new Map([['account-map-branch', 1]]);
+  assert.equal(readFailureCount(mapLike, 'account-map-branch'), 1);
+
+  const arrayEntry = { key: 'account-array-branch', value: 2 };
+  const arrayLike = [arrayEntry];
+  assert.equal(readFailureCount(arrayLike, 'account-array-branch'), 2);
+  decrementFailureCount(arrayLike, 'account-array-branch');
+  assert.equal(arrayEntry.value, 1);
+
+  const arrayNullEntry = { key: 'account-array-null' };
+  const arrayNull = [arrayNullEntry];
+  decrementFailureCount(arrayNull, 'account-array-null');
+  assert.equal(arrayNull[0].value, -1);
+
+  const objectLike = { 'account-object-branch': 3 };
+  assert.equal(readFailureCount(objectLike, 'account-object-branch'), 3);
+  decrementFailureCount(objectLike, 'account-object-branch');
+  assert.equal(objectLike['account-object-branch'], 2);
+
+  assert.equal(readFailureCount(null, 'missing'), 0);
+  decrementFailureCount(null, 'missing');
+});
+
+test('match rating repository list helpers cover empty branches and missing duplicates', () => {
+  const { db, repository } = createRepoFixture();
+  try {
+    const request = createMatchRatingProcessingRequest({
+      processingRequestId: 'request-branch-list',
+      matchId: 'match-branch-list',
+      authoritativeResultId: 'result-branch-list',
+      participantCount: 1,
+      matchStatusAtStart: 'finalized_valid',
+      processingStatus: 'pending_retrieval',
+      triggeredAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.createProcessingRequest(request);
+    repository.createProcessingRequest({
+      ...request,
+      processingRequestId: 'request-branch-list-2'
+    });
+
+    assert.equal(
+      repository.updateProcessingRequest('missing-branch-list', (current) => current),
+      null
+    );
+
+    repository.saveParticipantAccounts('request-branch-list', ['account-a']);
+    repository.listParticipantAccounts('missing-branch-list');
+    repository.listParticipantRatingStates('missing-branch-list');
+    repository.listPersistenceAttempts('missing-comp-branch-list');
+    repository.listRatingDeltaComputations('missing-branch-list');
+  } finally {
+    db.close();
+  }
+});
+
+test('match rating repository covers remaining branch outcomes', () => {
+  const { db, repository, createProfile } = createRepoFixture();
+  try {
+    const request = createMatchRatingProcessingRequest({
+      processingRequestId: 'request-branch-final',
+      matchId: 'match-branch-final',
+      authoritativeResultId: 'result-branch-final',
+      participantCount: 2,
+      matchStatusAtStart: 'finalized_valid',
+      processingStatus: 'pending_retrieval',
+      triggeredAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.createProcessingRequest(request);
+    repository.createProcessingRequest({
+      ...request,
+      processingRequestId: 'request-branch-final-2'
+    });
+    const updatedRequest = repository.updateProcessingRequest('request-branch-final', (current) => ({
+      ...current,
+      processingStatus: 'pending_persistence'
+    }));
+    assert.equal(updatedRequest.processingStatus, 'pending_persistence');
+
+    repository.saveParticipantAccounts('request-branch-final', [
+      'account-a',
+      '',
+      null,
+      'account-b'
+    ]);
+
+    const state = createParticipantRatingState({
+      participantRatingStateId: 'state-branch-final-1',
+      processingRequestId: 'request-branch-final',
+      participantAccountId: 'account-a',
+      participantRole: 'registered_user',
+      ratingPolicyType: 'standard',
+      currentEloRating: 1200,
+      stateAvailability: 'available',
+      evaluatedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveParticipantRatingState(state);
+    repository.saveParticipantRatingState({
+      ...state,
+      participantRatingStateId: 'state-branch-final-2',
+      participantAccountId: 'account-b'
+    });
+    repository.listParticipantRatingStates('request-branch-final');
+    repository.listParticipantRatingStates('missing-branch-final');
+
+    const computation = createRatingDeltaComputation({
+      ratingDeltaComputationId: 'comp-branch-final-1',
+      processingRequestId: 'request-branch-final',
+      participantAccountId: 'account-a',
+      preMatchEloRating: 1200,
+      expectedOutcomeProfile: 'standard_expected',
+      actualOutcome: 'win',
+      appliedPolicyType: 'standard',
+      ratingDelta: 10,
+      postMatchEloRating: 1210,
+      computationStatus: 'calculated',
+      computedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveRatingDeltaComputation(computation);
+    repository.saveRatingDeltaComputation({
+      ...computation,
+      ratingDeltaComputationId: 'comp-branch-final-2',
+      participantAccountId: 'account-b',
+      ratingDelta: 5,
+      postMatchEloRating: 1205
+    });
+
+    const attempt = createMatchRatingPersistenceAttempt({
+      persistenceAttemptId: 'attempt-branch-final-1',
+      ratingDeltaComputationId: 'comp-branch-final-1',
+      attemptNumber: 1,
+      attemptStatus: 'persisted',
+      attemptedAt: '2026-03-24T00:00:00.000Z',
+      resolvedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.listPersistenceAttempts('missing-comp-branch-final');
+    repository.savePersistenceAttempt(attempt);
+    repository.listPersistenceAttempts('comp-branch-final-1');
+  } finally {
+    db.close();
+  }
+
+  const mapFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: new Map()
+    }
+  });
+  try {
+    mapFixture.createProfile('account-map-miss', 1500);
+    const updated = mapFixture.repository.applyRatingUpdate({
+      accountId: 'account-map-miss',
+      matchId: 'match-map-miss',
+      nextEloRating: 1501
+    });
+    assert.equal(updated.eloRating, 1501);
+  } finally {
+    mapFixture.db.close();
+  }
+
+  const arrayMissingFixture = createRepoFixture({
+    testControls: {
+      matchRatingPersistenceFailuresRemainingByAccountId: []
+    }
+  });
+  try {
+    arrayMissingFixture.createProfile('account-array-miss', 1500);
+    const updated = arrayMissingFixture.repository.applyRatingUpdate({
+      accountId: 'account-array-miss',
+      matchId: 'match-array-miss',
+      nextEloRating: 1502
+    });
+    assert.equal(updated.eloRating, 1502);
+  } finally {
+    arrayMissingFixture.db.close();
+  }
+
+  let arrayReads = 0;
+  const arrayGetterControls = {};
+  Object.defineProperty(arrayGetterControls, 'matchRatingPersistenceFailuresRemainingByAccountId', {
+    configurable: true,
+    get() {
+      arrayReads += 1;
+      return arrayReads === 1
+        ? [{ key: 'account-array-null', value: 1 }]
+        : [{ key: 'account-array-null', value: null }];
+    }
+  });
+  const arrayNullFixture = createRepoFixture({
+    testControls: arrayGetterControls
+  });
+  try {
+    arrayNullFixture.createProfile('account-array-null', 1500);
+    assert.throws(() => {
+      arrayNullFixture.repository.applyRatingUpdate({
+        accountId: 'account-array-null',
+        matchId: 'match-array-null',
+        nextEloRating: 1503
+      });
+    }, /Match rating persistence failed/i);
+  } finally {
+    arrayNullFixture.db.close();
+  }
 });

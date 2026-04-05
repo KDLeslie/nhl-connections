@@ -190,6 +190,15 @@ test('dependency policy evaluator reports available dependencies', () => {
   assert.equal(evaluation.usedPlayerRecordDependencyStatus, 'available');
 });
 
+test('canonical player resolver returns null display name without lookup helper', () => {
+  const resolver = createCanonicalPlayerResolver({
+    playerIdentityResolutionService: {},
+    testControls: {}
+  });
+
+  assert.equal(resolver.getDisplayName('8477934'), null);
+});
+
 test('submission latency metrics summarize percentiles', () => {
   const metrics = createSubmissionLatencyMetricsService();
   const empty = metrics.summarizeDuplicateLatency({ percentile: 95 });

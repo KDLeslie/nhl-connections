@@ -94,6 +94,49 @@ test('submission cancel controller forwards invalid request errors and skips ser
   assertInvalidRequestError(forwardedError, 'invalid_submission_cancel_request');
 });
 
+test('submission cancel controller returns service response on valid input', () => {
+  const controller = createSubmissionCancelController({
+    playerSubmissionValidationService: {
+      cancelSubmission() {
+        return {
+          body: { status: 'cancelled' },
+          status: 202
+        };
+      }
+    }
+  });
+
+  const response = {
+    statusCode: null,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+    }
+  };
+  let forwardedError = null;
+  controller.cancel(
+    {
+      matchParticipant: { participantId: 'participant-1' },
+      params: {
+        matchId: 'match-1',
+        submissionId: 'submission-1'
+      }
+    },
+    response,
+    (error) => {
+      forwardedError = error ?? null;
+    }
+  );
+
+  assert.equal(forwardedError, null);
+  assert.equal(response.statusCode, 202);
+  assert.deepEqual(response.body, { status: 'cancelled' });
+});
+
 test('submission retry controller forwards invalid request errors and skips service execution', () => {
   let serviceInvoked = false;
   const controller = createSubmissionRetryController({

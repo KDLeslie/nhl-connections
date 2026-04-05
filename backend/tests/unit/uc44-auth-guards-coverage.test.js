@@ -141,3 +141,87 @@ test('uc44 submission auth guard signal viewer requires participant id for non-a
   assert.match(error.message, /participant identifier is required/u);
   assert.equal(authorizeCalls, 0);
 });
+
+test('uc44 submission auth guard accepts active guest participants', () => {
+  let authorizeCalls = 0;
+  const guard = createUc44SubmissionAuthGuard({
+    authenticatedSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    guestSessionModel: {
+      findById(guestSessionId) {
+        return guestSessionId === 'guest-active'
+          ? {
+              guestSessionId,
+              role: 'guest_user',
+              status: 'active'
+            }
+          : null;
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {
+        authorizeCalls += 1;
+      }
+    }
+  });
+
+  const request = createMockRequest({
+    headers: {
+      'x-guest-session-id': 'guest-active',
+      'x-player-role': 'guest_user',
+      'x-match-participant-id': 'participant-guest'
+    }
+  });
+  request.params = {
+    matchId: 'match-guest'
+  };
+
+  const error = runMiddleware(guard.requireActiveParticipant(), request);
+  assert.equal(error, null);
+  assert.equal(authorizeCalls, 1);
+  assert.equal(request.matchActor.role, 'guest_user');
+  assert.equal(request.matchParticipant.participantId, 'participant-guest');
+});
+
+test('uc44 submission auth guard requires participant id for active sessions', () => {
+  const guard = createUc44SubmissionAuthGuard({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return sessionId === 'session-active'
+          ? {
+              accountId: 'account-1',
+              role: 'registered_user',
+              status: 'active'
+            }
+          : null;
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {
+        throw new Error('authorizeParticipantActor should not be called without participant id');
+      }
+    }
+  });
+
+  const request = createMockRequest({
+    headers: {
+      'x-session-id': 'session-active'
+    }
+  });
+  request.params = {
+    matchId: 'match-uc44'
+  };
+
+  const error = runMiddleware(guard.requireActiveParticipant(), request);
+  assert.equal(error instanceof ApiError, true);
+  assert.equal(error.status, 403);
+  assert.equal(error.errorCode, 'match_submission_forbidden');
+});

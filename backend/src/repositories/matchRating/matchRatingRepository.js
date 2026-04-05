@@ -319,3 +319,8 @@ export function createMatchRatingRepository({
     }
   };
 }
+
+export {
+  readFailureCount,
+  decrementFailureCount
+};
