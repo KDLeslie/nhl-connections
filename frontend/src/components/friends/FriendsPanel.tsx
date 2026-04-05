@@ -518,7 +518,6 @@ export function FriendsPanel({
     <section className="friends-shell" data-testid="friends-panel">
       <div className="friends-shell__header">
         <div>
-          <p className="eyebrow">UC-21</p>
           <h1>Friends</h1>
         </div>
         <p className="friends-shell__copy">

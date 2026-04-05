@@ -1,7 +1,7 @@
 /* Purpose: Verify ranked queue status rendering for idle, searching, expanded policy, reconnect, and timeout states. */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RankedMatchmakingState } from '../../../state/matchmaking/rankedMatchmakingState';
 import { RankedQueueStatus } from './RankedQueueStatus';
 
@@ -25,6 +25,10 @@ function createState(overrides: Partial<RankedMatchmakingState> = {}): RankedMat
     ...overrides
   };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('RankedQueueStatus', () => {
   it('renders idle guidance before queue entry', () => {
@@ -123,5 +127,26 @@ describe('RankedQueueStatus', () => {
     expect(screen.getByText('idle')).toBeInTheDocument();
     expect(screen.getByText('initial')).toBeInTheDocument();
     expect(screen.getByText('Starting Ranked Queue')).toBeInTheDocument();
+  });
+
+  it('increments wait progress each second while searching', () => {
+    vi.useFakeTimers();
+
+    render(
+      <RankedQueueStatus
+        state={createState({
+          viewState: 'searching',
+          waitProgressSeconds: 4
+        })}
+      />
+    );
+
+    expect(screen.getByText('4s')).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    expect(screen.getByText('7s')).toBeInTheDocument();
   });
 });

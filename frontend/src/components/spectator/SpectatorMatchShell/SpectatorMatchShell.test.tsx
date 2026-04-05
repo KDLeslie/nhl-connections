@@ -83,11 +83,17 @@ describe('SpectatorMatchShell', () => {
       snapshotVersion: 1,
       visibilityStatus: 'available' as const
     });
+    const loadPowerupFeed = vi.fn().mockResolvedValue({
+      feedbackHistory: [],
+      matchId: 'match-1',
+      opponentUsageReviewRecords: []
+    });
 
     render(
       <SpectatorMatchShell
         inviterDisplayName="friend_alpha"
         loadChainSnapshot={loadChainSnapshot}
+        loadPowerupFeed={loadPowerupFeed}
         loadTurnState={loadTurnState}
         matchId="match-1"
         sessionContext={guestSessionContext}
@@ -99,6 +105,7 @@ describe('SpectatorMatchShell', () => {
       "Watching friend_alpha's live private match."
     );
     expect(await screen.findByTestId('turn-submission-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('spectator-powerup-feed')).toBeInTheDocument();
     expect(await screen.findByTestId('spectator-chain-view')).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toBeDisabled();
     expect(screen.getByTestId('turn-submission-status')).toHaveTextContent(
@@ -108,6 +115,7 @@ describe('SpectatorMatchShell', () => {
     await waitFor(() => {
       expect(loadTurnState).toHaveBeenCalledWith('match-1', guestSessionContext);
       expect(loadChainSnapshot).toHaveBeenCalledWith('match-1', guestSessionContext);
+      expect(loadPowerupFeed).toHaveBeenCalledWith('match-1', guestSessionContext);
     });
   });
 
@@ -144,11 +152,17 @@ describe('SpectatorMatchShell', () => {
       snapshotVersion: 0,
       visibilityStatus: 'available' as const
     });
+    const loadPowerupFeed = vi.fn().mockResolvedValue({
+      feedbackHistory: [],
+      matchId: 'match-1',
+      opponentUsageReviewRecords: []
+    });
 
     render(
       <SpectatorMatchShell
         inviterDisplayName="friend_bravo"
         loadChainSnapshot={loadChainSnapshot}
+        loadPowerupFeed={loadPowerupFeed}
         loadTurnState={loadTurnState}
         matchId="match-1"
         sessionContext={registeredSessionContext}
@@ -163,6 +177,7 @@ describe('SpectatorMatchShell', () => {
     await waitFor(() => {
       expect(loadTurnState).toHaveBeenCalledWith('match-1', registeredSessionContext);
       expect(loadChainSnapshot).toHaveBeenCalledWith('match-1', registeredSessionContext);
+      expect(loadPowerupFeed).toHaveBeenCalledWith('match-1', registeredSessionContext);
     });
   });
 
@@ -183,11 +198,17 @@ describe('SpectatorMatchShell', () => {
       snapshotVersion: 0,
       visibilityStatus: 'available' as const
     });
+    const loadPowerupFeed = vi.fn().mockResolvedValue({
+      feedbackHistory: [],
+      matchId: 'match-1',
+      opponentUsageReviewRecords: []
+    });
 
     render(
       <SpectatorMatchShell
         inviterDisplayName="friend_charlie"
         loadChainSnapshot={loadChainSnapshot}
+        loadPowerupFeed={loadPowerupFeed}
         loadTurnState={loadTurnState}
         matchId="match-1"
         sessionContext={{
@@ -203,6 +224,7 @@ describe('SpectatorMatchShell', () => {
     );
     expect(screen.getByTestId('turn-submission-panel')).toBeInTheDocument();
     await waitFor(() => {
+      expect(screen.getByTestId('spectator-powerup-feed')).toBeInTheDocument();
       expect(screen.getByTestId('spectator-chain-view')).toBeInTheDocument();
     });
   });
@@ -217,8 +239,14 @@ describe('SpectatorMatchShell', () => {
       />
     );
 
-    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent('Status: active');
+    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent('Live Match Details');
+    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent('Status');
+    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent('active');
+    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent(
+      'Spectator session unavailable'
+    );
     expect(screen.queryByTestId('turn-submission-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('spectator-powerup-feed')).not.toBeInTheDocument();
     expect(screen.queryByTestId('spectator-chain-view')).not.toBeInTheDocument();
   });
 });

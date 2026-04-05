@@ -895,3 +895,110 @@ test('participant-rating repository returns null for missing guest sessions and 
     null
   );
 });
+
+test('participant-rating repository falls back to participant ids and registered labels when roster data is sparse', async () => {
+  const repository = createMatchParticipantRatingsRepository({
+    clock: {
+      now: () => new Date('2026-03-24T00:00:00.000Z')
+    },
+    matchRuntimeService: {
+      getMatch(matchId) {
+        if (matchId !== 'match-roster-fallbacks') {
+          return null;
+        }
+
+        return {
+          matchId,
+          participants: [
+            {
+              accountId: 'account-roster-1',
+              participantId: 'participant-roster-1',
+              playerId: 'account:account-roster-1',
+              playerLabel: '   ',
+              role: 'registered_user'
+            },
+            {
+              guestSessionId: 'guest-roster-1',
+              participantId: 'participant-roster-guest-session',
+              role: 'guest_user'
+            },
+            {
+              accountId: null,
+              participantId: 'participant-roster-guest',
+              playerId: 'guest:guest-roster',
+              role: 'guest_user'
+            },
+            {
+              role: 'guest_user'
+            },
+            {
+              accountId: null,
+              participantId: null,
+              playerId: null,
+              role: 'registered_user'
+            }
+          ]
+        };
+      }
+    },
+    playerAccountModel: {
+      findById(accountId) {
+        if (accountId === 'account-roster-1') {
+          return {
+            username: 'roster_username'
+          };
+        }
+
+        return null;
+      }
+    },
+    playerCompetitiveProfileModel: {
+      findByAccountId() {
+        return null;
+      }
+    }
+  });
+
+  assert.deepEqual(await repository.listRosterParticipants('match-roster-fallbacks'), [
+    {
+      accountId: 'account-roster-1',
+      displayName: 'roster_username',
+      guestSessionId: null,
+      isConnected: true,
+      participantId: 'participant-roster-1',
+      role: 'registered_user'
+    },
+    {
+      accountId: null,
+      displayName: 'Guest guest-roster-1',
+      guestSessionId: 'guest-roster-1',
+      isConnected: true,
+      participantId: 'participant-roster-guest-session',
+      role: 'guest_user'
+    },
+    {
+      accountId: null,
+      displayName: 'participant-roster-guest',
+      guestSessionId: null,
+      isConnected: true,
+      participantId: 'participant-roster-guest',
+      role: 'guest_user'
+    },
+    {
+      accountId: null,
+      displayName: 'Guest player',
+      guestSessionId: null,
+      isConnected: true,
+      participantId: undefined,
+      role: 'guest_user'
+    },
+    {
+      accountId: null,
+      displayName: 'Registered player',
+      guestSessionId: null,
+      isConnected: true,
+      participantId: null,
+      role: 'registered_user'
+    }
+  ]);
+});

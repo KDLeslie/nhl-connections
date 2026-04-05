@@ -189,13 +189,13 @@ export function createLobbyInviteService({
       const presenceDisplayName = friendPresenceService.getPresence(accountId)?.displayName ?? null;
       return resolveRegisteredPlayerDisplayName({
         accountId,
-        fallback: presenceDisplayName ?? 'Registered player',
+        fallback: presenceDisplayName ?? accountId,
         playerAccountModel
       });
     } catch {
       return resolveRegisteredPlayerDisplayName({
         accountId,
-        fallback: 'Registered player',
+        fallback: accountId,
         playerAccountModel
       });
     }
@@ -424,7 +424,7 @@ export function createLobbyInviteService({
         playerId: `account:${sessionAccountId}`,
         playerLabel: resolveRegisteredPlayerDisplayName({
           accountId: sessionAccountId,
-          fallback: friendPresence?.displayName ?? 'Registered player',
+          fallback: friendPresence?.displayName ?? sessionAccountId,
           playerAccountModel
         }),
         role: 'invited'

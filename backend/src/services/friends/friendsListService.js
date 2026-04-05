@@ -65,7 +65,7 @@ export function createFriendsListService({
       requestId: request.requestId,
       requesterUserId: request.requesterUserId,
       status: request.status,
-      username: requesterAccount?.username ?? 'Registered player'
+      username: requesterAccount?.username ?? request.requesterUserId
     };
   }
 
@@ -76,7 +76,7 @@ export function createFriendsListService({
       recipientUserId: request.recipientUserId,
       requestId: request.requestId,
       status: request.status,
-      username: recipientAccount?.username ?? 'Registered player'
+      username: recipientAccount?.username ?? request.recipientUserId
     };
   }
 

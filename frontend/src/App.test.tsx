@@ -1,6 +1,6 @@
 /* Purpose: Verify routed dashboard navigation, auth redirects, and lobby entry behavior for the frontend app shell. */
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const {
@@ -394,8 +394,14 @@ vi.mock('./pages/MatchmakingPage', () => ({
 
 vi.mock('./pages/LobbyPage', () => ({
   LobbyPage({
+    initialLobby,
     sessionContext
   }: {
+    initialLobby?: {
+      inviteCode: string;
+      lobbyId: string;
+      status: string;
+    } | null;
     sessionContext?:
       | {
           guestSessionId: string;
@@ -413,6 +419,13 @@ vi.mock('./pages/LobbyPage', () => ({
         <p data-testid="private-lobby-context">
           {sessionContext ? JSON.stringify(sessionContext) : 'none'}
         </p>
+        {initialLobby ? (
+          <>
+            <p data-testid="private-lobby-id">{initialLobby.lobbyId}</p>
+            <p data-testid="private-lobby-invite-code">{initialLobby.inviteCode}</p>
+            <button type="button">Start Match</button>
+          </>
+        ) : null}
       </section>
     );
   }
@@ -744,8 +757,9 @@ describe('App', () => {
     expect(screen.getByTestId('public-lobby-page')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /mock join active public match/i }));
 
-    expect(screen.getByTestId('active-public-match-shell')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /active public match/i })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/matches/public/PUBLIC-1');
+    expect(screen.getByTestId('match-page-shell')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /active public match/i })).toBeInTheDocument();
     expect(screen.getByTestId('turn-submission-panel')).toBeInTheDocument();
     expect(screen.getByTestId('match-page-display-mode')).toHaveTextContent(
       'participant_panel_only'
@@ -789,10 +803,11 @@ describe('App', () => {
       );
     });
     await waitFor(() => {
-      expect(screen.getByTestId('active-private-match-shell')).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/matches/private/PRIVATE-MATCH-1');
+      expect(screen.getByTestId('match-page-shell')).toBeInTheDocument();
     });
 
-    expect(screen.getByRole('heading', { level: 2, name: /active private match/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /active private match/i })).toBeInTheDocument();
     expect(screen.getByTestId('turn-submission-panel')).toBeInTheDocument();
     expect(screen.getByTestId('match-page-display-mode')).toHaveTextContent(
       'participant_panel_only'
@@ -831,7 +846,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /join private match/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId('active-private-match-shell')).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/matches/private/PRIVATE-MATCH-PRE');
+      expect(screen.getByTestId('match-page-shell')).toBeInTheDocument();
     });
 
     expect(screen.getByTestId('prematch-powerup-page')).toBeInTheDocument();
@@ -865,7 +881,8 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /join private match/i }));
     await waitFor(() => {
-      expect(screen.getByTestId('active-private-match-shell')).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/matches/private/PRIVATE-MATCH-1');
+      expect(screen.getByTestId('match-page-shell')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /request rematch/i }));
@@ -877,6 +894,76 @@ describe('App', () => {
       expect(screen.getByTestId('private-invite-page')).toBeInTheDocument();
     });
     expect(screen.getByTestId('private-invite-code')).toHaveTextContent('INVITE777');
+  });
+
+  it('returns the host to the same private lobby after a rematch is accepted', async () => {
+    const rematchLobby = {
+      graceWindowSeconds: 600,
+      hostParticipantId: 'participant-host',
+      idempotencyWindowSeconds: 30,
+      inviteCode: 'INVITE-REMATCH',
+      inviteExpiresAt: '2026-03-16T18:00:00.000Z',
+      inviteLink: 'https://example.test/lobbies/join/INVITE-REMATCH',
+      lobbyId: 'LOBBY-REMATCH',
+      participants: [
+        {
+          joinedAt: '2026-03-15T18:00:00.000Z',
+          participantId: 'participant-host',
+          playerLabel: 'Host',
+          removedAt: null,
+          role: 'host' as const
+        },
+        {
+          joinedAt: '2026-03-15T18:01:00.000Z',
+          participantId: 'participant-friend',
+          playerLabel: 'Friend',
+          removedAt: null,
+          role: 'invited' as const
+        }
+      ],
+      settings: {
+        maxPlayers: 4,
+        powerupSlotsPerPlayer: 2,
+        turnTimerSeconds: 45
+      },
+      status: 'pending' as const,
+      visibility: 'private' as const
+    };
+
+    requestPrivateLobbyRematchMock.mockResolvedValue({
+      kind: 'success',
+      lobby: rematchLobby,
+      ownerTransferred: true
+    });
+
+    render(<App />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^login$/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+
+    act(() => {
+      window.history.pushState(
+        {},
+        '',
+        '/matches/private/PRIVATE-MATCH-1?participantId=participant-host&currentPlayerId=participant-host&status=active&turnId=turn-private-1'
+      );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('match-page-shell')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /request rematch/i }));
+
+    await waitFor(() => {
+      expect(requestPrivateLobbyRematchMock).toHaveBeenCalledTimes(1);
+      expect(window.location.pathname).toBe('/lobbies/private');
+    });
+
+    expect(screen.getByRole('button', { name: /start match/i })).toBeInTheDocument();
+    expect(screen.getByText('LOBBY-REMATCH')).toBeInTheDocument();
+    expect(screen.getByText('INVITE-REMATCH')).toBeInTheDocument();
   });
 
   it('renders the ranked queue route from browser location', () => {

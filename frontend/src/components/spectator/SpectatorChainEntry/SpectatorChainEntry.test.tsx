@@ -85,5 +85,20 @@ describe('SpectatorChainEntry', () => {
       /temporarily unavailable/i
     );
   });
+
+  it('shows the collapsed evidence toggle label before expansion', () => {
+    render(
+      <SpectatorChainEntry
+        entry={{
+          entryIndex: 1,
+          playerName: 'Zach Hyman'
+        }}
+        isExpanded={false}
+        onToggleEvidence={() => {}}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /show evidence/i })).toBeInTheDocument();
+  });
 });
 

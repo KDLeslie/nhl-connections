@@ -37,6 +37,7 @@ test('spectator chain realtime channel emits update, snapshot, and resync-requir
       ['chain.update', 'chain.snapshot', 'chain.resync_required', 'chain.snapshot']
     );
     assert.equal(events[0].payload.entry.entryIndex, 1);
+    assert.equal(events[0].payload.entry.playerId, '8477934');
     assert.equal(events[0].payload.entry.playerName, 'Leon Draisaitl');
     assert.equal(events[1].payload.correlationId, 'corr-1');
     assert.equal(events[2].payload.reason, 'out_of_order_update');
@@ -89,4 +90,3 @@ test('spectator chain realtime channel emits restricted and error payloads for b
     await failingHarness.close();
   }
 });
-

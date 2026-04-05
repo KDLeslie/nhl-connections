@@ -140,8 +140,7 @@ export function createMatchOutcomeProfileSyncService({
             fallback: fallbackLabel,
             playerAccountModel
           })
-        : fallbackLabel) ??
-      fallbackLabel
+        : fallbackLabel)
     );
   }
 

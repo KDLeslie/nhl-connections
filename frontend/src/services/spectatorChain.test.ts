@@ -4,6 +4,7 @@ import {
   createSpectatorChainRealtimeClient,
   getSpectatorChainEvidence,
   getSpectatorChainSnapshot,
+  getSpectatorPowerupFeed,
   getSpectatorTurnState
 } from './spectatorChain';
 
@@ -12,7 +13,7 @@ describe('spectatorChain service', () => {
     vi.restoreAllMocks();
   });
 
-  it('requests spectator turn state, snapshots, and evidence for registered spectators', async () => {
+  it('requests spectator turn state, snapshots, evidence, and powerup activity for registered spectators', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce({
@@ -45,6 +46,7 @@ describe('spectatorChain service', () => {
               entries: [
                 {
                   entryIndex: 0,
+                  playerId: '8478402',
                   playerName: 'Connor McDavid'
                 }
               ],
@@ -64,6 +66,39 @@ describe('spectatorChain service', () => {
               teamName: 'Edmonton Oilers'
             })
           )
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 200,
+        text: () =>
+          Promise.resolve(
+            JSON.stringify({
+              feedbackHistory: [
+                {
+                  feedbackOutcomeId: 'feedback-1',
+                  historyEntryId: 'history-1',
+                  historySummary: 'Double Down applied successfully.',
+                  initiatingParticipantId: 'participant-1',
+                  matchId: 'match-1',
+                  outcomeType: 'full_effect',
+                  powerupId: 'double_down',
+                  recordedAt: '2026-04-04T10:00:00.000Z'
+                }
+              ],
+              matchId: 'match-1',
+              opponentUsageReviewRecords: [
+                {
+                  authoritativeStateVersion: 2,
+                  initiatingParticipantId: 'participant-2',
+                  powerupId: 'steal',
+                  recordedAt: '2026-04-04T10:00:01.000Z',
+                  reviewRecordId: 'review-1',
+                  reviewSummary: 'Opponent used Steal.',
+                  sequenceNumber: 1,
+                  usageOutcomeId: 'usage-1'
+                }
+              ]
+            })
+          )
       } as Response);
 
     const sessionContext = {
@@ -73,10 +108,13 @@ describe('spectatorChain service', () => {
     const turnState = await getSpectatorTurnState('match-1', sessionContext);
     const snapshot = await getSpectatorChainSnapshot('match-1', sessionContext);
     const evidence = await getSpectatorChainEvidence('match-1', 1, sessionContext);
+    const powerupFeed = await getSpectatorPowerupFeed('match-1', sessionContext);
 
     expect(turnState.currentPlayer?.displayName).toBe('Connor McDavid');
     expect(snapshot.entries?.[0].playerName).toBe('Connor McDavid');
     expect(evidence.teamName).toBe('Edmonton Oilers');
+    expect(powerupFeed.feedbackHistory[0].powerupId).toBe('double_down');
+    expect(powerupFeed.opponentUsageReviewRecords[0].powerupId).toBe('steal');
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       '/api/matches/match-1/spectator/turn-state',
@@ -100,6 +138,16 @@ describe('spectatorChain service', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
       '/api/matches/match-1/spectator/chain/links/1/evidence',
+      expect.objectContaining({
+        headers: {
+          'x-session-id': 'session-1'
+        },
+        method: 'GET'
+      })
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      '/api/matches/match-1/spectator/powerups/feed',
       expect.objectContaining({
         headers: {
           'x-session-id': 'session-1'
@@ -163,6 +211,10 @@ describe('spectatorChain service', () => {
       .mockResolvedValueOnce({
         status: 404,
         text: () => Promise.resolve(JSON.stringify({ message: 'Missing.' }))
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 500,
+        text: () => Promise.resolve(JSON.stringify({ message: 'Feed failed.' }))
       } as Response);
 
     const sessionContext = {
@@ -178,6 +230,9 @@ describe('spectatorChain service', () => {
     );
     await expect(getSpectatorChainEvidence('match-guest-1', 2, sessionContext)).rejects.toThrow(
       /unable to load spectator chain evidence/i
+    );
+    await expect(getSpectatorPowerupFeed('match-guest-1', sessionContext)).rejects.toThrow(
+      /unable to load spectator powerup activity/i
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
@@ -200,6 +255,7 @@ describe('spectatorChain service', () => {
           payload: {
             entry: {
               entryIndex: 1,
+              playerId: '8477934',
               playerName: 'Leon Draisaitl'
             },
             matchId: 'match-1'

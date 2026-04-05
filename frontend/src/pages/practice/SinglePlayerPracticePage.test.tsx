@@ -580,12 +580,6 @@ describe('SinglePlayerPracticePage', () => {
       stepCount: 2,
       submissionOutcome: 'accepted'
     });
-    const exitPractice = vi.fn().mockResolvedValue({
-      completionShown: true,
-      kind: 'exited',
-      practiceAttemptId: 'practice-restore',
-      status: 'completed'
-    });
     const startPractice = vi.fn().mockResolvedValue({
       attemptState: {
         ...activeAttemptState,
@@ -598,7 +592,6 @@ describe('SinglePlayerPracticePage', () => {
 
     render(
       <SinglePlayerPracticePage
-        exitPractice={exitPractice}
         getPracticeState={getPracticeState}
         initialPracticeAttemptId="practice-restore"
         onPracticeAttemptChange={onPracticeAttemptChange}
@@ -622,14 +615,7 @@ describe('SinglePlayerPracticePage', () => {
       expect(screen.getByTestId('practice-completion-panel')).toBeInTheDocument();
     });
     expect(screen.getByTestId('practice-status-message')).toHaveTextContent(/challenge complete/i);
-
-    await user.click(screen.getByRole('button', { name: /keep results visible/i }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('practice-status-message')).toHaveTextContent(
-        /completed results remain visible/i
-      );
-    });
+    expect(screen.queryByRole('button', { name: /keep results visible/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /start new challenge/i }));
 
@@ -1502,6 +1488,42 @@ describe('SinglePlayerPracticePage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('practice-status-message')).toHaveTextContent(
         /sign in again before exiting this practice/i
+      );
+    });
+  });
+
+  it('keeps completed results visible when exit returns a completed status', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <SinglePlayerPracticePage
+        exitPractice={vi.fn().mockResolvedValue({
+          completionShown: true,
+          kind: 'exited',
+          practiceAttemptId: 'practice-completed',
+          status: 'completed'
+        })}
+        sessionContext={{
+          guestSessionId: 'guest-completed-exit',
+          playerType: 'guest_user'
+        }}
+        startPractice={vi.fn().mockResolvedValue({
+          attemptState: activeAttemptState,
+          kind: 'started',
+          shortestPathLengthRevealed: false
+        })}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-submission-form')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /exit practice/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('practice-status-message')).toHaveTextContent(
+        /completed results remain visible for this session/i
       );
     });
   });

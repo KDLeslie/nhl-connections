@@ -73,12 +73,13 @@ describe('ChainEntryList', () => {
       />
     );
 
-    const listElement = screen.getByRole('list');
-    Object.defineProperty(listElement, 'scrollHeight', {
+    const scrollContainer = document.querySelector('.chain-entry-list-scroll') as HTMLDivElement;
+    expect(scrollContainer).not.toBeNull();
+    Object.defineProperty(scrollContainer, 'scrollHeight', {
       configurable: true,
       value: 420
     });
-    listElement.scrollTop = 0;
+    scrollContainer.scrollTop = 0;
 
     rerender(
       <ChainEntryList
@@ -87,6 +88,6 @@ describe('ChainEntryList', () => {
       />
     );
 
-    expect(listElement.scrollTop).toBe(420);
+    expect(scrollContainer.scrollTop).toBe(420);
   });
 });

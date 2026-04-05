@@ -53,6 +53,7 @@ async function sendInvitesFallback() {
 export interface PrivateLobbyPageProps {
   closeLobby?: typeof closePrivateLobbyRequest;
   connectLobby?: typeof connectPrivateLobbyRequest;
+  initialLobby?: PrivateLobbySummary | null;
   loadInviteFriends?: typeof getLobbyInviteFriends;
   loadPowerupLoadout?: typeof getPrivateLobbyPowerupLoadoutRequest;
   loadLobbyState?: typeof getPrivateLobbyStateRequest;
@@ -207,6 +208,7 @@ function describeOpenSlots({
 export function PrivateLobbyPage({
   closeLobby = closePrivateLobbyRequest,
   connectLobby = connectPrivateLobbyRequest,
+  initialLobby = null,
   loadInviteFriends = loadInviteFriendsFallback,
   loadPowerupLoadout = getPrivateLobbyPowerupLoadoutRequest,
   loadLobbyState = getPrivateLobbyStateRequest,
@@ -241,7 +243,7 @@ export function PrivateLobbyPage({
   const [isSavingPowerupLoadout, setIsSavingPowerupLoadout] = useState(false);
   const [isSendingInvites, setIsSendingInvites] = useState(false);
   const [isStartingMatch, setIsStartingMatch] = useState(false);
-  const [lobby, setLobby] = useState<PrivateLobbySummary | null>(null);
+  const [lobby, setLobby] = useState<PrivateLobbySummary | null>(initialLobby);
   const [powerupLoadout, setPowerupLoadout] = useState<PrivateLobbyLoadoutState | null>(null);
   const [powerupLoadoutErrorMessage, setPowerupLoadoutErrorMessage] = useState<string | null>(null);
   const [removingParticipantId, setRemovingParticipantId] = useState<string | null>(null);
@@ -438,6 +440,24 @@ export function PrivateLobbyPage({
     setInviteStatuses([]);
     setLobby(null);
   }, [sessionContext]);
+
+  useEffect(() => {
+    if (!initialLobby) {
+      return;
+    }
+
+    setLobby((currentLobby) => {
+      if (!currentLobby) {
+        return initialLobby;
+      }
+
+      return areLobbiesEquivalent(currentLobby, initialLobby) ? currentLobby : initialLobby;
+    });
+    setBanner({
+      kind: 'connected',
+      message: 'Host connected. Share the invite when ready.'
+    });
+  }, [initialLobby]);
 
   useEffect(() => {
     if (!lobby || !isRegisteredSession(sessionContext)) {

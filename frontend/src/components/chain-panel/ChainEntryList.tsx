@@ -20,7 +20,7 @@ export function ChainEntryList({
   entries
 }: ChainEntryListProps) {
   const [showOlderEntries, setShowOlderEntries] = useState(false);
-  const listRef = useRef<HTMLOListElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const previousEntryCountRef = useRef(entries.length);
   const shouldCollapse = shouldCollapseEntries(entries, collapseThreshold);
 
@@ -36,8 +36,8 @@ export function ChainEntryList({
 
   useEffect(() => {
     const hasNewEntry = entries.length > previousEntryCountRef.current;
-    if (hasNewEntry && listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight;
+    if (hasNewEntry && scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
     }
 
     previousEntryCountRef.current = entries.length;
@@ -57,19 +57,21 @@ export function ChainEntryList({
         </button>
       ) : null}
 
-      <ol className="chain-entry-list-items" ref={listRef}>
-        {visibleEntries.map((entry) => {
-          const isNewest = entry.orderIndex === entries.length - 1;
-          return (
-            <ChainEntryRow
-              attachmentSlotId={`chain-entry-attachment-${entry.entryId}`}
-              entry={entry}
-              isNewest={isNewest}
-              key={entry.entryId}
-            />
-          );
-        })}
-      </ol>
+      <div className="chain-entry-list-scroll" ref={scrollContainerRef}>
+        <ol className="chain-entry-list-items">
+          {visibleEntries.map((entry) => {
+            const isNewest = entry.orderIndex === entries.length - 1;
+            return (
+              <ChainEntryRow
+                attachmentSlotId={`chain-entry-attachment-${entry.entryId}`}
+                entry={entry}
+                isNewest={isNewest}
+                key={entry.entryId}
+              />
+            );
+          })}
+        </ol>
+      </div>
     </section>
   );
 }

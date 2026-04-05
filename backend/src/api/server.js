@@ -77,6 +77,7 @@ import { createGetReliabilitySummaryController } from './matches/getReliabilityS
 import { createJoinMatchSessionController } from './matches/joinMatchSession.js';
 import { createSpectatorChainEvidenceController } from './spectatorChainEvidence.js';
 import { createSpectatorChainHttpController } from './spectatorChainHttp.js';
+import { createSpectatorPowerupFeedController } from './spectatorPowerupFeed.js';
 import { createPostMatchActionController } from './matches/postMatchAction.js';
 import { createSecurityEventLogger } from '../observability/security-events.js';
 import { createRegistrationMetrics } from '../observability/registration-metrics.js';
@@ -2021,6 +2022,7 @@ export function createApp(options = {}) {
   const spectatorChainMetrics = createSpectatorChainMetrics();
   const spectatorChainRetryPolicy = createSpectatorChainRetryPolicy();
   const spectatorChainSnapshotService = createSpectatorChainSnapshotService({
+    chainSnapshotService,
     matchRuntimeService,
     playerRelationshipRepository,
     spectatorChainPolicy
@@ -2214,6 +2216,11 @@ export function createApp(options = {}) {
   });
   const spectatorChainEvidenceController = createSpectatorChainEvidenceController({
     spectatorChainSnapshotService
+  });
+  const spectatorPowerupFeedController = createSpectatorPowerupFeedController({
+    matchRuntimeService,
+    opponentPowerupUsageService,
+    powerupFeedbackService
   });
   const matchPlayerSearchController = createMatchPlayerSearchController({
     matchTurnStateService
@@ -2431,6 +2438,7 @@ export function createApp(options = {}) {
     spectatorAccessGuard,
     spectatorChainEvidenceController,
     spectatorChainHttpController,
+    spectatorPowerupFeedController,
     spectatorTurnStateController,
     submissionCancelController,
     submissionRetryController,
@@ -2975,6 +2983,18 @@ export function startServer() {
 
   const port = Number(process.env.PORT ?? 3100);
   const app = createApp();
+  const shouldRunRankedMatchmakingTick = process.env.NODE_ENV !== 'test';
+  const rankedMatchmakingTickIntervalMs = 1000;
+  const rankedMatchmakingTickHandle = shouldRunRankedMatchmakingTick
+    ? setInterval(() => {
+        app.locals.rankedMatchmakingContext?.services?.rankedMatchmakingQueueService?.processSearchTick?.();
+      }, rankedMatchmakingTickIntervalMs)
+    : null;
+
+  if (typeof rankedMatchmakingTickHandle?.unref === 'function') {
+    rankedMatchmakingTickHandle.unref();
+  }
+
   const server = app.listen(port, () => {
     console.log(`Feature API listening on port ${port}.`);
   });
@@ -3005,6 +3025,9 @@ export function startServer() {
       });
     });
     server.on('close', () => {
+      if (rankedMatchmakingTickHandle) {
+        clearInterval(rankedMatchmakingTickHandle);
+      }
       app.locals.graphContext.repository.close().catch(() => {});
       app.locals.registrationContext.db.close();
     });

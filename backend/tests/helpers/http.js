@@ -1244,6 +1244,21 @@ export async function getSpectatorChainEvidence(baseUrl, matchId, entryIndex, he
 }
 
 /**
+ * Fetch spectator-visible powerup activity for one match.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectatorPowerupFeed(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectator/powerups/feed`
+  });
+}
+
+/**
  * Search match-eligible player suggestions for the turn-submission UI.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

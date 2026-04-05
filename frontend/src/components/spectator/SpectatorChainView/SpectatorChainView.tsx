@@ -1,25 +1,18 @@
-/* Purpose: Render the full spectator chain with retry, resync, pagination, and evidence expansion states. */
-import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+/* Purpose: Render the spectator chain by reusing the same multiplayer chain rows players see in matches. */
+import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  getSpectatorChainEvidence,
   getSpectatorChainSnapshot,
   type SpectatorChainEntry as SpectatorChainEntryModel,
   type SpectatorChainRealtimeEvent,
   type SpectatorSessionContext
 } from '../../../services/spectatorChain';
-import { SpectatorChainEntry } from '../SpectatorChainEntry/SpectatorChainEntry';
+import type { ChainEntryView } from '../../../services/chain/chainViewState';
+import { ChainEntryList } from '../../chain-panel/ChainEntryList';
 
 export const SPECTATOR_CHAIN_VISIBLE_THRESHOLD = 50;
 const MAX_AUTOMATIC_RETRIES = 3;
 
-interface SpectatorChainEvidenceState {
-  evidence: Awaited<ReturnType<typeof getSpectatorChainEvidence>> | null;
-  errorMessage: string | null;
-  status: 'error' | 'idle' | 'loading' | 'ready';
-}
-
 export interface SpectatorChainViewProps {
-  loadChainEvidence?: typeof getSpectatorChainEvidence;
   loadChainSnapshot?: typeof getSpectatorChainSnapshot;
   matchId: string;
   pollIntervalMilliseconds?: number;
@@ -27,6 +20,29 @@ export interface SpectatorChainViewProps {
     subscribe: (listener: (event: SpectatorChainRealtimeEvent) => void) => () => void;
   } | null;
   sessionContext: SpectatorSessionContext;
+}
+
+function normalizeOptionalText(value: string | null | undefined) {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
+function toSharedChainEntry(
+  entry: SpectatorChainEntryModel
+): ChainEntryView {
+  return {
+    displayName: entry.playerName,
+    entryId: normalizeOptionalText(entry.entryId) ?? `chain-entry-${entry.entryIndex}`,
+    explanationDetail: entry.explanationDetail ?? null,
+    orderIndex: entry.entryIndex,
+    playerId: normalizeOptionalText(entry.playerId) ?? `spectator-chain-player-${entry.entryIndex}`,
+    submittedAt:
+      normalizeOptionalText(entry.submittedAt) ??
+      normalizeOptionalText(entry.createdAt) ??
+      new Date(0).toISOString(),
+    submittedByParticipantId: normalizeOptionalText(entry.submittedByParticipantId),
+    validationDetail: entry.validationDetail ?? null,
+    validationDetailId: normalizeOptionalText(entry.validationDetailId)
+  };
 }
 
 export function applySpectatorChainUpdate(
@@ -46,6 +62,7 @@ export function applySpectatorChainUpdate(
     const existingEntry = currentEntries[entry.entryIndex] ?? null;
     const isDuplicate =
       existingEntry?.entryIndex === entry.entryIndex &&
+      existingEntry.playerId === entry.playerId &&
       existingEntry.playerName === entry.playerName;
 
     return {
@@ -71,44 +88,50 @@ export function applySpectatorChainUpdate(
  * Render the authoritative spectator chain and keep it synchronized safely.
  */
 export function SpectatorChainView({
-  loadChainEvidence = getSpectatorChainEvidence,
   loadChainSnapshot = getSpectatorChainSnapshot,
   matchId,
   pollIntervalMilliseconds = 1000,
   realtimeClient = null,
   sessionContext
 }: SpectatorChainViewProps) {
-  const [entries, setEntries] = useState<SpectatorChainEntryModel[]>([]);
-  const [expandedEntryIndexes, setExpandedEntryIndexes] = useState<number[]>([]);
-  const [evidenceByEntryIndex, setEvidenceByEntryIndex] = useState<
-    Record<number, SpectatorChainEvidenceState>
-  >({});
+  const [entries, setEntries] = useState<ChainEntryView[]>([]);
   const [message, setMessage] = useState<string | null>(null);
-  const [showFullHistory, setShowFullHistory] = useState(false);
   const [status, setStatus] = useState<'error' | 'loading' | 'ready' | 'resyncing' | 'restricted'>(
     'loading'
   );
   const isMountedRef = useRef(true);
+  const hydrateRequestIdRef = useRef(0);
+  const spectatorEntriesRef = useRef<SpectatorChainEntryModel[]>([]);
 
-  const applySnapshotState = useCallback((
-    snapshot: Awaited<ReturnType<typeof getSpectatorChainSnapshot>>
-  ) => {
+  const hydrateEntries = useCallback((spectatorEntries: SpectatorChainEntryModel[]) => {
+    const requestId = hydrateRequestIdRef.current + 1;
+    hydrateRequestIdRef.current = requestId;
+    const hydratedEntries = spectatorEntries.map((entry) => toSharedChainEntry(entry));
+
+    spectatorEntriesRef.current = spectatorEntries;
     startTransition(() => {
-      setExpandedEntryIndexes([]);
-      setEvidenceByEntryIndex({});
-
-      if (snapshot.visibilityStatus !== 'available') {
-        setEntries([]);
-        setMessage(snapshot.message ?? 'Chain view unavailable in this match.');
-        setStatus('restricted');
-        return;
-      }
-
-      setEntries(Array.isArray(snapshot.entries) ? snapshot.entries : []);
+      setEntries(hydratedEntries);
       setMessage(null);
       setStatus('ready');
     });
   }, []);
+
+  const applySnapshotState = useCallback(async (
+    snapshot: Awaited<ReturnType<typeof getSpectatorChainSnapshot>>
+  ) => {
+    if (snapshot.visibilityStatus !== 'available') {
+      spectatorEntriesRef.current = [];
+      hydrateRequestIdRef.current += 1;
+      startTransition(() => {
+        setEntries([]);
+        setMessage(snapshot.message ?? 'Chain view unavailable in this match.');
+        setStatus('restricted');
+      });
+      return;
+    }
+
+    hydrateEntries(Array.isArray(snapshot.entries) ? snapshot.entries : []);
+  }, [hydrateEntries]);
 
   const loadSnapshotWithRetry = useCallback(async (
     nextStatus: 'loading' | 'resyncing' = 'loading'
@@ -123,7 +146,7 @@ export function SpectatorChainView({
           return;
         }
 
-        applySnapshotState(snapshot);
+        await applySnapshotState(snapshot);
         return;
       } catch (error) {
         lastError = error;
@@ -134,6 +157,8 @@ export function SpectatorChainView({
       return;
     }
 
+    spectatorEntriesRef.current = [];
+    hydrateRequestIdRef.current += 1;
     startTransition(() => {
       setEntries([]);
       setMessage(
@@ -150,7 +175,7 @@ export function SpectatorChainView({
         return;
       }
 
-      applySnapshotState(snapshot);
+      await applySnapshotState(snapshot);
     } catch {
       // Keep the last known spectator-safe view until the next refresh succeeds or a manual retry runs.
     }
@@ -174,26 +199,27 @@ export function SpectatorChainView({
 
         switch (event.eventType) {
           case 'chain.snapshot':
-            applySnapshotState(event.payload);
+            void applySnapshotState(event.payload);
             return;
-          case 'chain.update':
-            setEntries((currentEntries) => {
-              const orderingResult = applySpectatorChainUpdate(currentEntries, event.payload.entry);
-              if (orderingResult.shouldResync) {
-                void loadSnapshotWithRetry('resyncing');
-                setStatus('resyncing');
-                return currentEntries;
-              }
+          case 'chain.update': {
+            const orderingResult = applySpectatorChainUpdate(
+              spectatorEntriesRef.current,
+              event.payload.entry
+            );
+            if (orderingResult.shouldResync) {
+              setStatus('resyncing');
+              void loadSnapshotWithRetry('resyncing');
+              return;
+            }
 
-              setStatus('ready');
-              return orderingResult.nextEntries;
-            });
+            hydrateEntries(orderingResult.nextEntries);
             return;
+          }
           case 'chain.restricted':
+            spectatorEntriesRef.current = [];
+            hydrateRequestIdRef.current += 1;
             startTransition(() => {
               setEntries([]);
-              setExpandedEntryIndexes([]);
-              setEvidenceByEntryIndex({});
               setMessage(event.payload.message);
               setStatus('restricted');
             });
@@ -208,6 +234,8 @@ export function SpectatorChainView({
               return;
             }
 
+            spectatorEntriesRef.current = [];
+            hydrateRequestIdRef.current += 1;
             startTransition(() => {
               setEntries([]);
               setMessage(event.payload.message);
@@ -224,85 +252,17 @@ export function SpectatorChainView({
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [
-    applySnapshotState,
-    loadSnapshotWithRetry,
-    pollIntervalMilliseconds,
-    realtimeClient,
-    refreshSnapshotSilently
-  ]);
-
-  const collapsedEntryCount = Math.max(entries.length - SPECTATOR_CHAIN_VISIBLE_THRESHOLD, 0);
-  const visibleEntries = useMemo(
-    () =>
-      collapsedEntryCount > 0 && !showFullHistory
-        ? entries.slice(-SPECTATOR_CHAIN_VISIBLE_THRESHOLD)
-        : entries,
-    [collapsedEntryCount, entries, showFullHistory]
-  );
-
-  async function handleToggleEvidence(entryIndex: number) {
-    const isExpanded = expandedEntryIndexes.includes(entryIndex);
-    if (isExpanded) {
-      setExpandedEntryIndexes((currentIndexes) =>
-        currentIndexes.filter((currentEntryIndex) => currentEntryIndex !== entryIndex)
-      );
-      return;
-    }
-
-    setExpandedEntryIndexes((currentIndexes) => [...currentIndexes, entryIndex]);
-    const currentEvidenceState = evidenceByEntryIndex[entryIndex];
-    if (currentEvidenceState?.status === 'ready') {
-      return;
-    }
-
-    setEvidenceByEntryIndex((currentState) => ({
-      ...currentState,
-      [entryIndex]: {
-        evidence: null,
-        errorMessage: null,
-        status: 'loading'
-      }
-    }));
-
-    try {
-      const evidence = await loadChainEvidence(matchId, entryIndex, sessionContext);
-      if (!isMountedRef.current) {
-        return;
-      }
-
-      setEvidenceByEntryIndex((currentState) => ({
-        ...currentState,
-        [entryIndex]: {
-          evidence,
-          errorMessage: null,
-          status: 'ready'
-        }
-      }));
-    } catch (error) {
-      if (!isMountedRef.current) {
-        return;
-      }
-
-      setEvidenceByEntryIndex((currentState) => ({
-        ...currentState,
-        [entryIndex]: {
-          evidence: null,
-          errorMessage:
-            error instanceof Error
-              ? error.message
-              : 'Unable to load spectator chain evidence.',
-          status: 'error'
-        }
-      }));
-    }
-  }
+  }, [applySnapshotState, hydrateEntries, loadSnapshotWithRetry, pollIntervalMilliseconds, realtimeClient, refreshSnapshotSilently]);
 
   if (status === 'loading' || status === 'resyncing') {
     return (
       <section className="spectator-chain-view" data-testid="spectator-chain-loading">
         <h3>Full Connection Chain</h3>
-        <p>{status === 'loading' ? 'Loading the authoritative chain...' : 'Resynchronizing the authoritative chain...'}</p>
+        <p>
+          {status === 'loading'
+            ? 'Loading the authoritative chain...'
+            : 'Resynchronizing the authoritative chain...'}
+        </p>
       </section>
     );
   }
@@ -346,55 +306,16 @@ export function SpectatorChainView({
         ) : null}
       </div>
 
-      {collapsedEntryCount > 0 && !showFullHistory ? (
-        <button
-          className="spectator-chain-view__history-toggle"
-          data-testid="spectator-chain-history-toggle"
-          onClick={() => {
-            setShowFullHistory(true);
-          }}
-          type="button"
-        >
-          Show {collapsedEntryCount} earlier connections
-        </button>
-      ) : null}
+      <p data-testid="chain-panel-read-only">Read-only spectator view</p>
 
-      {collapsedEntryCount > 0 && showFullHistory ? (
-        <button
-          className="spectator-chain-view__history-toggle"
-          data-testid="spectator-chain-history-toggle"
-          onClick={() => {
-            setShowFullHistory(false);
-          }}
-          type="button"
-        >
-          Collapse earlier connections
-        </button>
-      ) : null}
-
-      <ol className="spectator-chain-view__list">
-        {visibleEntries.map((entry, index) => {
-          const isExpanded = expandedEntryIndexes.includes(entry.entryIndex);
-          const evidenceState = evidenceByEntryIndex[entry.entryIndex] ?? {
-            evidence: null,
-            errorMessage: null,
-            status: 'idle'
-          };
-
-          return (
-            <SpectatorChainEntry
-              entry={entry}
-              evidence={isExpanded ? evidenceState.evidence : null}
-              evidenceErrorMessage={isExpanded ? evidenceState.errorMessage : null}
-              evidenceStatus={isExpanded ? evidenceState.status : 'idle'}
-              isExpanded={isExpanded}
-              isMostRecent={index === visibleEntries.length - 1}
-              key={`${entry.entryIndex}-${entry.playerName}`}
-              onToggleEvidence={handleToggleEvidence}
-            />
-          );
-        })}
-      </ol>
+      {entries.length > 0 ? (
+        <ChainEntryList
+          collapseThreshold={SPECTATOR_CHAIN_VISIBLE_THRESHOLD}
+          entries={entries}
+        />
+      ) : (
+        <p>No chain entries available.</p>
+      )}
     </section>
   );
 }

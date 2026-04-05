@@ -42,7 +42,19 @@ function toDisplayName({ participant, playerAccountModel }) {
   }
 
   if (participant?.role === 'guest_user') {
+    if (typeof participant?.guestSessionId === 'string' && participant.guestSessionId.trim().length > 0) {
+      return toGuestLabel(participant);
+    }
+
+    if (typeof participant?.participantId === 'string' && participant.participantId.trim().length > 0) {
+      return participant.participantId.trim();
+    }
+
     return toGuestLabel(participant);
+  }
+
+  if (typeof participant?.participantId === 'string' && participant.participantId.trim().length > 0) {
+    return participant.participantId.trim();
   }
 
   return 'Registered player';

@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   getSpectatorChain,
   getSpectatorChainEvidence,
+  getSpectatorPowerupFeed,
   postMatchSubmission
 } from '../../backend/tests/helpers/http.js';
 import {
@@ -34,6 +35,10 @@ test('GET spectator chain returns an authoritative snapshot and evidence payload
     assert.equal(snapshotResponse.body.snapshotVersion, 1);
     assert.equal(snapshotResponse.body.lastEntryIndex, 1);
     assert.equal(snapshotResponse.body.entries.length, 2);
+    assert.deepEqual(
+      snapshotResponse.body.entries.map((entry) => entry.playerId),
+      ['8478402', '8477934']
+    );
     assert.deepEqual(
       snapshotResponse.body.entries.map((entry) => entry.playerName),
       ['Connor McDavid', 'Leon Draisaitl']
@@ -74,3 +79,21 @@ test('GET spectator chain returns the exact restricted-live message without part
   }
 });
 
+test('GET spectator powerup feed returns spectator-visible review history without participant auth', async () => {
+  const harness = await createUc22Harness();
+
+  try {
+    const response = await getSpectatorPowerupFeed(
+      harness.app,
+      harness.matchId,
+      harness.spectatorHeaders
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.matchId, harness.matchId);
+    assert.deepEqual(response.body.feedbackHistory, []);
+    assert.deepEqual(response.body.opponentUsageReviewRecords, []);
+  } finally {
+    await harness.close();
+  }
+});

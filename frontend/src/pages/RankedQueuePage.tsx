@@ -15,6 +15,7 @@ export interface RankedQueuePageProps {
   fallbackPollIntervalMs?: number;
   connectRealtime?: typeof connectRankedMatchmakingWebSocket;
   onMatchReady?: (payload: { matchId: string; participantId: string }) => void;
+  onLeaveQueue?: () => void;
   sessionContext?: ProfileSessionContext | null;
   store?: ReturnType<typeof createRankedMatchmakingStore>;
 }
@@ -25,12 +26,14 @@ export interface RankedQueuePageProps {
 export function RankedQueuePage({
   connectRealtime = connectRankedMatchmakingWebSocket,
   fallbackPollIntervalMs = 3000,
+  onLeaveQueue,
   onMatchReady,
   sessionContext = null,
   store
 }: RankedQueuePageProps) {
   const rankedQueueStore = useMemo(() => store ?? createRankedMatchmakingStore(), [store]);
   const [queueState, setQueueState] = useState<RankedMatchmakingState>(rankedQueueStore.getState());
+  const [hasExitedQueue, setHasExitedQueue] = useState(false);
   const autoJoinKeyRef = useRef<string | null>(null);
   const isRegisteredSession = sessionContext?.playerType === 'registered_user';
 
@@ -100,10 +103,27 @@ export function RankedQueuePage({
     Boolean(queueState.requestId) &&
     queueState.viewState !== 'matched' &&
     queueState.viewState !== 'timed_out';
-  const canEnterQueue =
-    isRegisteredSession &&
-    (queueState.requestId === null || queueState.viewState === 'timed_out') &&
-    queueState.viewState !== 'loading';
+
+  useEffect(() => {
+    if (
+      !isRegisteredSession ||
+      hasExitedQueue ||
+      queueState.requestId ||
+      queueState.viewState === 'loading' ||
+      queueState.viewState === 'matched'
+    ) {
+      return;
+    }
+
+    void rankedQueueStore.enterQueue(sessionContext);
+  }, [
+    hasExitedQueue,
+    isRegisteredSession,
+    queueState.requestId,
+    queueState.viewState,
+    rankedQueueStore,
+    sessionContext
+  ]);
 
   useEffect(() => {
     if (
@@ -131,29 +151,15 @@ export function RankedQueuePage({
     sessionContext
   ]);
 
-  const handleEnterQueue = useCallback(() => {
-    void rankedQueueStore.enterQueue(sessionContext);
-  }, [rankedQueueStore, sessionContext]);
+  const handleLeaveQueue = useCallback(async () => {
+    setHasExitedQueue(true);
 
-  const handleRefresh = useCallback(() => {
-    void rankedQueueStore.refreshStatus(sessionContext);
-  }, [rankedQueueStore, sessionContext]);
+    if (queueState.requestId && queueState.viewState !== 'matched') {
+      await rankedQueueStore.leaveQueue(sessionContext);
+    }
 
-  const handleLeaveQueue = useCallback(() => {
-    void rankedQueueStore.leaveQueue(sessionContext);
-  }, [rankedQueueStore, sessionContext]);
-
-  const handleReconnectResync = useCallback(() => {
-    void rankedQueueStore.resync(sessionContext);
-  }, [rankedQueueStore, sessionContext]);
-
-  const entryButtonLabel = canEnterQueue
-    ? 'Enter Ranked Queue'
-    : queueState.viewState === 'loading'
-      ? 'Joining Ranked Queue...'
-      : hasActiveRequest
-        ? 'Queue Active'
-        : 'Ranked Queue Unavailable';
+    onLeaveQueue?.();
+  }, [onLeaveQueue, queueState.requestId, queueState.viewState, rankedQueueStore, sessionContext]);
 
   return (
     <section className="ranked-queue-page" data-testid="ranked-queue-page">
@@ -171,36 +177,15 @@ export function RankedQueuePage({
         </p>
       ) : null}
 
-      <div>
-        <button
-          disabled={!canEnterQueue}
-          onClick={handleEnterQueue}
-          type="button"
-        >
-          {entryButtonLabel}
-        </button>
-        <button
-          disabled={!isRegisteredSession || !queueState.requestId}
-          onClick={handleRefresh}
-          type="button"
-        >
-          Refresh Queue Status
-        </button>
-        <button
-          disabled={!isRegisteredSession || !queueState.requestId || queueState.viewState === 'matched'}
-          onClick={handleLeaveQueue}
-          type="button"
-        >
-          Leave Queue
-        </button>
-        <button
-          disabled={!isRegisteredSession}
-          onClick={handleReconnectResync}
-          type="button"
-        >
-          Reconnect & Resync
-        </button>
-      </div>
+      {isRegisteredSession ? (
+        <div>
+          <button onClick={() => {
+            void handleLeaveQueue();
+          }} type="button">
+            Leave Queue
+          </button>
+        </div>
+      ) : null}
 
       <RankedQueueStatus state={queueState} />
       <MatchAssignmentNotice state={queueState} />

@@ -692,6 +692,45 @@ test('public-lobby auth guard accepts registered or guest sessions and rate limi
   assert.equal(typeof nextError.retryAfterSeconds, 'number');
 });
 
+test('public lobby auth guard uses the default player-account model when none is provided', async () => {
+  const auth = createPublicLobbyAuthGuard({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return {
+          accountId: 'account-public-default',
+          role: 'registered_user',
+          sessionId,
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    }
+  });
+  const middleware = auth.requireJoinAccess();
+
+  await new Promise((resolve, reject) => {
+    const request = {
+      headers: {
+        'x-session-id': 'public-default-session'
+      }
+    };
+    middleware(request, {}, (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      assert.equal(request.publicLobbyPlayer.accountId, 'account-public-default');
+      assert.equal(request.publicLobbyPlayer.displayName, 'Registered player');
+      resolve();
+    });
+  });
+});
+
 test('public-lobby events publisher and matchmaking service cover listener, compatibility, retry, and denial branches', () => {
   const clock = createFakeClock('2026-03-15T18:00:00.000Z');
   const publisher = createPublicLobbyEventsPublisher();

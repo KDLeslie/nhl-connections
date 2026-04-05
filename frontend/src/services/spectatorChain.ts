@@ -1,6 +1,12 @@
 /* Purpose: Fetch spectator-safe turn state, chain snapshots, evidence, and realtime events for UC-22. */
 import { getJson } from './apiClient';
+import type {
+  ChainExplanationDetail,
+  ChainValidationDetail
+} from './chain/chainViewState';
+import type { MatchPowerupFeedbackHistoryEntry } from './matchPowerupFeedbackTypes';
 import type { MatchTurnState } from './matchTurnState';
+import type { OpponentPowerupUsageReviewRecord } from './opponentPowerupUsageTypes';
 
 export interface RegisteredSpectatorSessionContext {
   playerType: 'registered_user';
@@ -18,8 +24,15 @@ export type SpectatorSessionContext =
 
 export interface SpectatorChainEntry {
   createdAt?: string;
+  entryId?: string;
   entryIndex: number;
+  explanationDetail?: ChainExplanationDetail | null;
+  playerId?: string;
   playerName: string;
+  submittedAt?: string | null;
+  submittedByParticipantId?: string | null;
+  validationDetail?: ChainValidationDetail | null;
+  validationDetailId?: string | null;
 }
 
 export interface SpectatorChainSnapshot {
@@ -36,6 +49,12 @@ export interface SpectatorChainEvidence {
   entryIndex: number;
   season: string;
   teamName: string;
+}
+
+export interface SpectatorPowerupFeed {
+  feedbackHistory: MatchPowerupFeedbackHistoryEntry[];
+  matchId: string;
+  opponentUsageReviewRecords: OpponentPowerupUsageReviewRecord[];
 }
 
 export interface SpectatorChainErrorEvent {
@@ -169,6 +188,22 @@ export async function getSpectatorChainEvidence(
   throw new Error('Unable to load spectator chain evidence.');
 }
 
+export async function getSpectatorPowerupFeed(
+  matchId: string,
+  sessionContext: SpectatorSessionContext
+): Promise<SpectatorPowerupFeed> {
+  const response = await getJson<SpectatorPowerupFeed>(
+    `/api/matches/${encodeURIComponent(matchId)}/spectator/powerups/feed`,
+    buildSpectatorHeaders(sessionContext)
+  );
+
+  if (response.status === 200) {
+    return response.data;
+  }
+
+  throw new Error('Unable to load spectator powerup activity.');
+}
+
 /**
  * Build a typed realtime subscriber for spectator-chain events.
  */
@@ -183,4 +218,3 @@ export function createSpectatorChainRealtimeClient({
     }
   };
 }
-

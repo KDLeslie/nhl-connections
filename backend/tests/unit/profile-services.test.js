@@ -73,6 +73,44 @@ test('profile summary builders create the expected payloads and win-loss totals'
   );
 });
 
+test('profile summary builders normalize unknown, blank, registered, and passthrough opponent labels', () => {
+  const snapshot = createRegisteredSummarySnapshot({
+    eloRating: 1210,
+    losses: 3,
+    recentGames: [
+      { opponentLabel: undefined },
+      { opponentLabel: '   ' },
+      { opponentLabel: 'participant-123' },
+      { opponentLabel: 'account-abc' },
+      { opponentLabel: 'account:xyz' },
+      { opponentLabel: 'Friendly Rival' }
+    ],
+    snapshotCapturedAt: '2026-03-14T12:00:00.000Z',
+    wins: 7
+  });
+
+  assert.deepEqual(snapshot.recentGames.map((game) => game.opponentLabel), [
+    'Unknown player',
+    'Unknown player',
+    'Registered player',
+    'Registered player',
+    'Registered player',
+    'Friendly Rival'
+  ]);
+
+  assert.deepEqual(
+    createPartialProfileSummary({
+      availableData: {
+        recentGames: [{ opponentLabel: 'account:abc' }]
+      },
+      message: 'Partial.',
+      missingFields: ['recentGames'],
+      snapshotCapturedAt: '2026-03-14T12:00:00.000Z'
+    }).availableData.recentGames[0].opponentLabel,
+    'Registered player'
+  );
+});
+
 test('profile data access service returns complete, partial, failed, and full-history outcomes', async () => {
   const { context } = createTestApp({
     testControls: {

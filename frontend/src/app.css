@@ -795,6 +795,27 @@ textarea {
   font-size: 0.84rem;
 }
 
+[data-testid='match-participant-ratings-panel'] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-testid='match-participant-ratings-panel'] header,
+[data-testid='match-participant-ratings'] {
+  min-width: 0;
+}
+
+[data-testid='match-participant-ratings'] {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.2rem;
+}
+
+[data-testid='match-participant-ratings'] li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 960px) {
   .match-powerups-panel {
     gap: 1.15rem;
@@ -2023,7 +2044,7 @@ textarea {
   gap: 0.75rem;
 }
 
-@media (min-width: 1040px) {
+@media (min-width: 1240px) {
   .match-gameplay-layout {
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 18rem);
   }
@@ -2043,6 +2064,26 @@ textarea {
 
   .match-gameplay-layout > .match-page .match-powerups-panel {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1040px) {
+  .spectator-match-shell__hero {
+    grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 0.9fr);
+  }
+
+  .spectator-match-shell__layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(22rem, 0.95fr);
+  }
+
+  .spectator-match-shell__sidebar {
+    align-self: start;
+    position: sticky;
+    top: 0.9rem;
+  }
+
+  .spectator-match-shell__layout--summary-only {
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 0.95fr);
   }
 }
 
@@ -2095,6 +2136,140 @@ textarea {
   background: #122337;
   border-color: #2a3f56;
   box-shadow: none;
+}
+
+.spectator-mode-banner {
+  background: rgba(11, 20, 31, 0.96);
+  border: 1px solid rgba(100, 231, 198, 0.24);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.55rem;
+  padding: 1rem 1.05rem;
+}
+
+.spectator-mode-banner h2,
+.spectator-mode-banner p {
+  margin: 0;
+}
+
+.spectator-mode-banner h2 {
+  font-size: 1.05rem;
+}
+
+.spectator-mode-banner p {
+  color: rgba(245, 242, 232, 0.8);
+}
+
+.friends-grid > .spectator-match-shell {
+  grid-column: 1 / -1;
+}
+
+.spectator-match-shell {
+  padding: clamp(1rem, 2vw, 1.35rem);
+}
+
+.spectator-match-shell__card {
+  gap: 1rem;
+}
+
+.spectator-match-shell__hero {
+  align-items: start;
+  display: grid;
+  gap: 1rem;
+}
+
+.spectator-match-shell__intro {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.spectator-match-shell__summary {
+  color: rgba(245, 242, 232, 0.82);
+  font-size: 1rem;
+  max-width: 42rem;
+}
+
+.spectator-match-shell__layout {
+  align-items: start;
+  gap: 1rem;
+}
+
+.spectator-match-shell__sidebar {
+  display: grid;
+  gap: 1rem;
+}
+
+.spectator-match-shell__overview,
+.spectator-match-shell__notice {
+  background: rgba(9, 19, 29, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+}
+
+.spectator-match-shell__overview-header {
+  align-items: start;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.spectator-match-shell__overview-header > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.spectator-match-shell__overview h3,
+.spectator-match-shell__overview p,
+.spectator-match-shell__notice p {
+  margin: 0;
+}
+
+.spectator-match-shell__stats {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+
+.spectator-match-shell__stat {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.95rem;
+  display: grid;
+  gap: 0.3rem;
+  min-height: 5.4rem;
+  padding: 0.85rem 0.9rem;
+}
+
+.spectator-match-shell__stat--wide {
+  grid-column: 1 / -1;
+}
+
+.spectator-match-shell__stat-label {
+  color: rgba(245, 242, 232, 0.62);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.spectator-match-shell__stat-value {
+  color: #f5f2e8;
+  font-size: 1rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.spectator-match-shell__sync-copy {
+  color: rgba(245, 242, 232, 0.72);
+}
+
+.spectator-match-shell__notice-title {
+  color: #f5f2e8;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .turn-submission-panel {
@@ -2388,14 +2563,22 @@ textarea {
   padding: 0;
 }
 
-.turn-submission-chain-list .chain-entry-list-items {
+.chain-entry-list-scroll {
+  min-height: 0;
+}
+
+.chain-entry-list-items {
   display: grid;
   gap: 0.55rem;
   list-style: none;
   margin: 0;
+  padding: 0;
+}
+
+.turn-submission-chain-list .chain-entry-list-scroll {
   max-height: 26rem;
   overflow-y: auto;
-  padding: 0 0.15rem 0 0;
+  padding-right: 0.15rem;
 }
 
 .chain-entry-list-toggle {
@@ -2743,7 +2926,6 @@ textarea {
 .turn-timeout-modal-overlay {
   align-items: center;
   background: rgba(3, 10, 18, 0.86);
-  backdrop-filter: blur(3px);
   border-radius: inherit;
   display: flex;
   inset: 0;
@@ -2754,18 +2936,17 @@ textarea {
 }
 
 .turn-timeout-modal-overlay.turn-timeout-modal--win {
-  background: radial-gradient(circle at center, rgba(15, 101, 43, 0.35) 0%, rgba(3, 10, 18, 0.9) 65%);
+  background: rgba(15, 101, 43, 0.92);
 }
 
 .turn-timeout-modal-overlay.turn-timeout-modal--loss {
-  background: radial-gradient(circle at center, rgba(127, 29, 29, 0.35) 0%, rgba(3, 10, 18, 0.9) 65%);
+  background: rgba(127, 29, 29, 0.92);
 }
 
 .turn-timeout-modal {
-  background: linear-gradient(170deg, rgba(11, 26, 43, 0.97), rgba(8, 18, 30, 0.97));
+  background: #0b1a2b;
   border: 1px solid rgba(100, 231, 198, 0.28);
   border-radius: 1rem;
-  box-shadow: 0 24px 55px rgba(1, 8, 18, 0.55);
   display: grid;
   gap: 0.95rem;
   max-height: min(85vh, 52rem);
@@ -2776,16 +2957,10 @@ textarea {
 
 .turn-timeout-modal.turn-timeout-modal--win {
   border-color: rgba(52, 211, 153, 0.6);
-  box-shadow:
-    0 24px 55px rgba(1, 8, 18, 0.55),
-    0 0 0 1px rgba(52, 211, 153, 0.35);
 }
 
 .turn-timeout-modal.turn-timeout-modal--loss {
   border-color: rgba(248, 113, 113, 0.55);
-  box-shadow:
-    0 24px 55px rgba(1, 8, 18, 0.55),
-    0 0 0 1px rgba(248, 113, 113, 0.3);
 }
 
 .turn-timeout-modal__header {
@@ -2796,14 +2971,14 @@ textarea {
 }
 
 .turn-timeout-modal.turn-timeout-modal--win .turn-timeout-modal__header {
-  background: linear-gradient(135deg, rgba(20, 83, 45, 0.45), rgba(8, 18, 30, 0));
+  background: rgba(20, 83, 45, 0.35);
   border-radius: 0.75rem;
   margin: -0.15rem -0.15rem 0;
   padding: 0.6rem;
 }
 
 .turn-timeout-modal.turn-timeout-modal--loss .turn-timeout-modal__header {
-  background: linear-gradient(135deg, rgba(127, 29, 29, 0.42), rgba(8, 18, 30, 0));
+  background: rgba(127, 29, 29, 0.35);
   border-radius: 0.75rem;
   margin: -0.15rem -0.15rem 0;
   padding: 0.6rem;
@@ -2903,6 +3078,31 @@ textarea {
 .spectator-chain-view__header > div {
   display: grid;
   gap: 0.2rem;
+}
+
+.spectator-powerup-feed {
+  background: rgba(11, 20, 31, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1rem;
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+}
+
+.spectator-powerup-feed h3,
+.spectator-powerup-feed p {
+  margin: 0;
+}
+
+.spectator-powerup-feed__header > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.spectator-chain-view .chain-entry-list-scroll {
+  max-height: min(60vh, 32rem);
+  overflow-y: auto;
+  padding-right: 0.15rem;
 }
 
 .spectator-chain-view__list {
@@ -3013,6 +3213,12 @@ textarea {
     padding: 0.8rem;
   }
 
+  .spectator-match-shell__overview,
+  .spectator-match-shell__notice,
+  .spectator-mode-banner {
+    padding: 0.85rem;
+  }
+
   .turn-submission-top-row,
   .turn-submission-workspace {
     grid-template-columns: 1fr;
@@ -3054,6 +3260,10 @@ textarea {
   }
 
   .turn-submission-chain-list .chain-entry-list-items {
+    max-height: none;
+  }
+
+  .turn-submission-chain-list .chain-entry-list-scroll {
     max-height: 20rem;
   }
 
@@ -3080,6 +3290,10 @@ textarea {
 
   .spectator-chain-entry__evidence dd {
     text-align: left;
+  }
+
+  .spectator-match-shell__stats {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -3360,6 +3574,10 @@ textarea {
   }
 
   .match-gameplay-layout > .turn-submission-panel .turn-submission-chain-list .chain-entry-list-items {
+    max-height: none;
+  }
+
+  .match-gameplay-layout > .turn-submission-panel .turn-submission-chain-list .chain-entry-list-scroll {
     max-height: 19.5rem;
   }
 

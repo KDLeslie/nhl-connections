@@ -524,7 +524,14 @@ test('connection validation reports plural exhausted team-year links and ignores
     nhlEvidenceLookupService: {
       lookupEvidence() {
         return {
-          qualifyingCandidates: []
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ]
         };
       }
     },
@@ -595,6 +602,7 @@ test('connection validation reports plural exhausted team-year links and ignores
 
 test('connection validation ignores missing metadata usage records and blank blocked-season candidates', () => {
   const finalized = [];
+  const turnStatePayloads = [];
   const service = createConnectionValidationService({
     clock: {
       now() {
@@ -653,6 +661,28 @@ test('connection validation ignores missing metadata usage records and blank blo
           response: input.response
         };
       },
+      updateAcceptedMatchState() {
+        return {
+          nextParticipantId: 'participant-2',
+          paused: false,
+          skippedParticipantIds: []
+        };
+      },
+      getMatch(matchId) {
+        return {
+          activeTurnParticipantId: 'participant-1',
+          currentPlayerId: 'player-current',
+          matchId,
+          participants: [
+            {
+              participantId: 'participant-1',
+              role: 'registered_user'
+            }
+          ],
+          turnId: 'turn-1',
+          turnTimerSeconds: 30
+        };
+      },
       getSubmission() {
         return null;
       },
@@ -698,6 +728,14 @@ test('connection validation ignores missing metadata usage records and blank blo
         };
       }
     },
+    turnChannel: {
+      publishTurnAdvance() {},
+      publishTurnPause() {},
+      publishTurnState({ payload }) {
+        turnStatePayloads.push(payload);
+      },
+      publishValidationResult() {}
+    },
     validationEvidenceService: {
       findBySubmissionId() {
         return null;
@@ -728,9 +766,10 @@ test('connection validation ignores missing metadata usage records and blank blo
     turnId: 'turn-1'
   });
 
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 202);
   assert.equal(response.body.validationStatus, 'accepted');
   assert.equal(finalized.length, 1);
+  assert.equal(turnStatePayloads[0].activePlayerName, 'Unknown player');
 });
 
 test('match runtime service keeps the active participant when turn advancement pauses the match', () => {
@@ -826,4 +865,288 @@ test('powerup feedback reconnect summary accepts snapshot input even when stateV
 
   assert.equal(summary.stateSnapshot.turn, 7);
   assert.equal(summary.participantId, 'participant-1');
+});
+
+test('connection validation publishTurnState resolves active player labels from playerLabel when displayName is blank', () => {
+  const turnStatePayloads = [];
+  const service = createConnectionValidationService({
+    clock: {
+      now() {
+        return new Date('2026-04-01T12:00:00.000Z');
+      }
+    },
+    connectionMetadataService: {
+      recordAcceptedConnectionMetadata() {
+        return null;
+      }
+    },
+    connectionValidationPublisher: {
+      publishValidationResult() {}
+    },
+    matchRuntimeService: {
+      assertSubmissionContext() {
+        return {
+          blockedPlayerPolicies: [],
+          chainPlayerIds: ['player-current'],
+          currentPlayerId: 'player-current',
+          submissions: {},
+          turnId: 'turn-1'
+        };
+      },
+      finalizeSubmission(input) {
+        return {
+          response: input.response
+        };
+      },
+      getMatch(matchId) {
+        return {
+          activeTurnParticipantId: 'participant-active',
+          currentPlayerId: 'player-current',
+          matchId,
+          participants: [
+            {
+              displayName: 'Other Name',
+              participantId: 'participant-other',
+              playerLabel: 'Other Label',
+              role: 'registered_user'
+            },
+            {
+              displayName: '   ',
+              participantId: 'participant-active',
+              playerLabel: 'Resolved Label',
+              role: 'registered_user'
+            }
+          ],
+          turnId: 'turn-1',
+          turnTimerSeconds: 30
+        };
+      },
+      getSubmission() {
+        return null;
+      },
+      registerSubmission() {},
+      updateAcceptedMatchState() {
+        return {
+          nextParticipantId: 'participant-other',
+          paused: false,
+          skippedParticipantIds: []
+        };
+      }
+    },
+    nhlEvidenceLookupService: {
+      lookupEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '31'
+            }
+          ]
+        };
+      }
+    },
+    playerIdentityResolutionService: {
+      getCanonicalPlayerDisplayName() {
+        return 'Current Player';
+      },
+      resolveSelectedCanonicalPlayer() {
+        return {
+          canonicalPlayerId: 'player-next',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '31'
+            }
+          ],
+          unsupportedLeagueCandidates: []
+        };
+      }
+    },
+    turnChannel: {
+      publishTurnAdvance() {},
+      publishTurnPause() {},
+      publishTurnState({ payload }) {
+        turnStatePayloads.push(payload);
+      },
+      publishValidationResult() {}
+    },
+    validationEvidenceService: {
+      findBySubmissionId() {
+        return null;
+      },
+      recordAcceptedEvidence() {
+        return {
+          evidenceSource: 'nhl_api',
+          gameType: 'regular_season',
+          seasonLabel: '2025-2026',
+          teamDisplayName: 'Some Team',
+          teamId: '31'
+        };
+      }
+    },
+    validationLatencyMetricsService: {
+      recordOutcome() {
+        return null;
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-active-player-label-fallback',
+    participantId: 'participant-active',
+    submissionId: 'submission-active-player-label-fallback',
+    submittedCanonicalPlayerId: 'player-next',
+    submittedPlayerText: 'Player Next',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 202);
+  assert.equal(turnStatePayloads.length, 1);
+  assert.equal(turnStatePayloads[0].activePlayerName, 'Resolved Label');
+});
+
+test('connection validation publishTurnState defaults active player name when match participants are missing', () => {
+  const turnStatePayloads = [];
+  const service = createConnectionValidationService({
+    clock: {
+      now() {
+        return new Date('2026-04-01T12:00:00.000Z');
+      }
+    },
+    connectionMetadataService: {
+      recordAcceptedConnectionMetadata() {
+        return null;
+      }
+    },
+    connectionValidationPublisher: {
+      publishValidationResult() {}
+    },
+    matchRuntimeService: {
+      assertSubmissionContext() {
+        return {
+          blockedPlayerPolicies: [],
+          chainPlayerIds: ['player-current'],
+          currentPlayerId: 'player-current',
+          submissions: {},
+          turnId: 'turn-1'
+        };
+      },
+      finalizeSubmission(input) {
+        return {
+          response: input.response
+        };
+      },
+      getMatch(matchId) {
+        return {
+          activeTurnParticipantId: 'participant-missing',
+          currentPlayerId: 'player-current',
+          matchId,
+          turnId: 'turn-1',
+          turnTimerSeconds: 30
+        };
+      },
+      getSubmission() {
+        return null;
+      },
+      registerSubmission() {},
+      updateAcceptedMatchState() {
+        return {
+          nextParticipantId: 'participant-next',
+          paused: false,
+          skippedParticipantIds: []
+        };
+      }
+    },
+    nhlEvidenceLookupService: {
+      lookupEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '31'
+            }
+          ]
+        };
+      }
+    },
+    playerIdentityResolutionService: {
+      getCanonicalPlayerDisplayName() {
+        return 'Current Player';
+      },
+      resolveSelectedCanonicalPlayer() {
+        return {
+          canonicalPlayerId: 'player-next',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '31'
+            }
+          ],
+          unsupportedLeagueCandidates: []
+        };
+      }
+    },
+    turnChannel: {
+      publishTurnAdvance() {},
+      publishTurnPause() {},
+      publishTurnState({ payload }) {
+        turnStatePayloads.push(payload);
+      },
+      publishValidationResult() {}
+    },
+    validationEvidenceService: {
+      findBySubmissionId() {
+        return null;
+      },
+      recordAcceptedEvidence() {
+        return {
+          evidenceSource: 'nhl_api',
+          gameType: 'regular_season',
+          seasonLabel: '2025-2026',
+          teamDisplayName: 'Some Team',
+          teamId: '31'
+        };
+      }
+    },
+    validationLatencyMetricsService: {
+      recordOutcome() {
+        return null;
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-missing-participants-fallback',
+    participantId: 'participant-current',
+    submissionId: 'submission-missing-participants-fallback',
+    submittedCanonicalPlayerId: 'player-next',
+    submittedPlayerText: 'Player Next',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 202);
+  assert.equal(turnStatePayloads.length, 1);
+  assert.equal(turnStatePayloads[0].activePlayerName, 'Unknown player');
 });

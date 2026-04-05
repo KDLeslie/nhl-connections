@@ -875,8 +875,8 @@ describe('FriendsPanel', () => {
     expect(await screen.findByTestId('active-spectator-view')).toHaveTextContent(
       "Watching friend_alpha's live private match."
     );
-    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent('Match ID: LOBBY123');
-    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent('Turn token: turn-3');
+    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent(/Match ID\s*LOBBY123/i);
+    expect(screen.getByTestId('active-spectator-view')).toHaveTextContent(/Turn token\s*turn-3/i);
     expect(screen.getByTestId('spectator-mode-banner')).toHaveTextContent(
       'Gameplay inputs are disabled while spectating.'
     );

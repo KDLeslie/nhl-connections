@@ -30,6 +30,7 @@ import type { GuestMode } from './services/guest/guestSessionApiClient';
 import { retryGuestSessionStart, startGuestSession } from './services/guest/guestSessionApiClient';
 import { joinMatch, type MatchJoinResult } from './services/matchJoin';
 import type { MatchSessionContext } from './services/connectionValidationApi';
+import type { PrivateLobbySummary } from './types/lobby';
 import type { PublicLobbyAssignment } from './types/publicLobby';
 import './app.css';
 
@@ -40,6 +41,7 @@ type AppRouteKind =
   | 'home'
   | 'leaderboard'
   | 'login'
+  | 'match'
   | 'practice'
   | 'profile'
   | 'private_invite'
@@ -50,12 +52,18 @@ type AppRouteKind =
 
 interface AppRouteState {
   autoCreatePrivateLobby: boolean;
+  currentPlayerId?: string | null;
   guestMode: GuestMode;
   inviteCode: string | null;
   kind: AppRouteKind;
+  matchId?: string | null;
+  matchMode?: 'private' | 'public' | null;
+  matchStatus?: 'active' | 'forming' | 'paused' | null;
+  participantId?: string | null;
   message: string | null;
   practiceAttemptId?: string | null;
   redirectTo: string | null;
+  turnId?: string | null;
 }
 
 const guestModeSet: ReadonlySet<GuestMode> = new Set(['casual', 'practice', 'private_lobby', 'ranked']);
@@ -172,10 +180,90 @@ function buildPracticeRoutePath(practiceAttemptId?: string | null) {
   return `/practice/single-player?${params.toString()}`;
 }
 
+function buildMatchRoutePath({
+  currentPlayerId,
+  matchId,
+  matchMode,
+  matchStatus,
+  participantId,
+  turnId
+}: {
+  currentPlayerId?: string | null;
+  matchId: string;
+  matchMode: 'private' | 'public';
+  matchStatus?: 'active' | 'forming' | 'paused' | null;
+  participantId: string;
+  turnId?: string | null;
+}) {
+  const params = new URLSearchParams({
+    participantId
+  });
+
+  if (currentPlayerId) {
+    params.set('currentPlayerId', currentPlayerId);
+  }
+
+  if (matchStatus) {
+    params.set('status', matchStatus);
+  }
+
+  if (turnId) {
+    params.set('turnId', turnId);
+  }
+
+  return `/matches/${matchMode}/${encodeURIComponent(matchId)}?${params.toString()}`;
+}
+
+function readMatchStatus(rawMatchStatus: string | null): 'active' | 'forming' | 'paused' {
+  if (rawMatchStatus === 'forming' || rawMatchStatus === 'paused') {
+    return rawMatchStatus;
+  }
+
+  return 'active';
+}
+
+function readMatchRouteState(pathname: string, search: string): AppRouteState | null {
+  const matchRoute = pathname.match(/^\/matches\/(private|public)\/([^/]+)$/i);
+  if (!matchRoute) {
+    return null;
+  }
+
+  const [, rawMatchMode, rawMatchId] = matchRoute;
+  const params = new URLSearchParams(search);
+  const matchMode = rawMatchMode.toLowerCase() === 'private' ? 'private' : 'public';
+
+  let matchId = rawMatchId;
+  try {
+    matchId = decodeURIComponent(rawMatchId);
+  } catch {
+    matchId = rawMatchId;
+  }
+
+  return {
+    autoCreatePrivateLobby: false,
+    currentPlayerId: params.get('currentPlayerId'),
+    guestMode: 'ranked',
+    inviteCode: null,
+    kind: 'match',
+    matchId,
+    matchMode,
+    matchStatus: readMatchStatus(params.get('status')),
+    message: params.get('message'),
+    participantId: params.get('participantId'),
+    redirectTo: null,
+    turnId: params.get('turnId')
+  };
+}
+
 function readRouteState(): AppRouteState {
   const { pathname, search } = readCurrentLocation();
   const params = new URLSearchParams(search);
   const normalizedPathname = pathname.replace(/\/+$/, '') || '/';
+
+  const matchRouteState = readMatchRouteState(normalizedPathname, search);
+  if (matchRouteState) {
+    return matchRouteState;
+  }
 
   if (/^\/login$/i.test(normalizedPathname)) {
     return {
@@ -330,11 +418,7 @@ export function App() {
   const [isJoiningPrivateMatch, setIsJoiningPrivateMatch] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [lastPrivateInviteCode, setLastPrivateInviteCode] = useState<string | null>(null);
-  const [activePublicMatch, setActivePublicMatch] = useState<{
-    matchId: string;
-    participantId: string;
-    turnId: string;
-  } | null>(null);
+  const [resumedPrivateLobby, setResumedPrivateLobby] = useState<PrivateLobbySummary | null>(null);
   const [privateMatchJoinResult, setPrivateMatchJoinResult] = useState<MatchJoinResult | null>(null);
 
   const isRegisteredSession = profileSessionContext?.playerType === 'registered_user';
@@ -362,25 +446,6 @@ export function App() {
       playerType: 'guest_user'
     };
   }, []);
-
-  const activePrivateMatch =
-    privateMatchJoinResult && privateMatchJoinResult.status === 'accepted'
-      ? privateMatchJoinResult
-      : null;
-  const activeMatchSessionContext = useMemo(
-    () =>
-      activePrivateMatch
-        ? toMatchSessionContext(profileSessionContext, activePrivateMatch.playerSlotId)
-        : null,
-    [activePrivateMatch, profileSessionContext, toMatchSessionContext]
-  );
-  const activePublicMatchSessionContext = useMemo(
-    () =>
-      activePublicMatch
-        ? toMatchSessionContext(profileSessionContext, activePublicMatch.participantId)
-        : null,
-    [activePublicMatch, profileSessionContext, toMatchSessionContext]
-  );
   const privateMatchJoinMessage = privateMatchJoinResult
     ? privateMatchJoinResult.status === 'accepted'
       ? privateMatchJoinResult.matchStatus === 'active'
@@ -398,13 +463,6 @@ export function App() {
     }),
     [routeState.kind]
   );
-  const isPrivateLobbyContext =
-    routeState.kind === 'private_lobby' || routeState.kind === 'private_invite';
-  const shouldUseMatchPrimaryStage =
-    Boolean(activePrivateMatch && activeMatchSessionContext) && isPrivateLobbyContext;
-  const shouldUsePublicMatchPrimaryStage =
-    Boolean(activePublicMatch && activePublicMatchSessionContext) &&
-    routeState.kind === 'public_lobby';
 
   function navigateTo(nextPath: string, options?: { replace?: boolean }) {
     if (typeof window === 'undefined') {
@@ -431,6 +489,33 @@ export function App() {
 
   function navigateToInvite(inviteCodeToOpen: string) {
     navigateTo(`/lobbies/join/${encodeURIComponent(inviteCodeToOpen)}`);
+  }
+
+  function navigateToMatchRoute({
+    currentPlayerId,
+    matchId,
+    matchMode,
+    matchStatus,
+    participantId,
+    turnId
+  }: {
+    currentPlayerId?: string | null;
+    matchId: string;
+    matchMode: 'private' | 'public';
+    matchStatus?: 'active' | 'forming' | 'paused' | null;
+    participantId: string;
+    turnId?: string | null;
+  }) {
+    navigateTo(
+      buildMatchRoutePath({
+        currentPlayerId,
+        matchId,
+        matchMode,
+        matchStatus,
+        participantId,
+        turnId
+      })
+    );
   }
 
   function openLoginRoute({ message, redirectTo }: { message?: string; redirectTo?: string } = {}) {
@@ -475,7 +560,7 @@ export function App() {
     );
     setRegisteredGreetingName(null);
     setLastPrivateInviteCode(null);
-    setActivePublicMatch(null);
+    setResumedPrivateLobby(null);
     setPrivateMatchJoinResult(null);
   }
 
@@ -484,7 +569,7 @@ export function App() {
       currentSessionContext?.playerType === 'guest_user' ? null : currentSessionContext
     );
     setLastPrivateInviteCode(null);
-    setActivePublicMatch(null);
+    setResumedPrivateLobby(null);
     setPrivateMatchJoinResult(null);
   }
 
@@ -529,6 +614,14 @@ export function App() {
       setPrivateMatchJoinResult(result);
       if (result.status === 'accepted') {
         setLastPrivateInviteCode(inviteCodeToJoin);
+        navigateToMatchRoute({
+          currentPlayerId: result.currentPlayerId ?? null,
+          matchId: result.matchId,
+          matchMode: 'private',
+          matchStatus: result.matchStatus,
+          participantId: result.playerSlotId,
+          turnId: result.turnId ?? 'turn-1'
+        });
       }
     } finally {
       setIsJoiningPrivateMatch(false);
@@ -536,7 +629,13 @@ export function App() {
   }
 
   async function handleLeavePrivateMatchAfterTimeout() {
-    if (!profileSessionContext || !activePrivateMatch) {
+    if (
+      !profileSessionContext ||
+      routeState.kind !== 'match' ||
+      routeState.matchMode !== 'private' ||
+      !routeState.matchId ||
+      !routeState.participantId
+    ) {
       setPrivateMatchJoinResult(null);
       setLastPrivateInviteCode(null);
       navigateHome();
@@ -544,8 +643,8 @@ export function App() {
     }
 
     const leaveResult = await leavePrivateLobby({
-      lobbyId: activePrivateMatch.matchId,
-      participantId: activePrivateMatch.playerSlotId,
+      lobbyId: routeState.matchId,
+      participantId: routeState.participantId,
       sessionContext: profileSessionContext
     });
 
@@ -561,13 +660,18 @@ export function App() {
   }
 
   async function handleRequestPrivateMatchRematch() {
-    if (!profileSessionContext || !activePrivateMatch) {
+    if (!profileSessionContext || routeState.kind !== 'match' || routeState.matchMode !== 'private') {
+      setDashboardNotice('Unable to request rematch because the private match context is unavailable.');
+      return;
+    }
+
+    if (!routeState.matchId) {
       setDashboardNotice('Unable to request rematch because the private match context is unavailable.');
       return;
     }
 
     const rematchResult = await requestPrivateLobbyRematch({
-      lobbyId: activePrivateMatch.matchId,
+      lobbyId: routeState.matchId,
       sessionContext: profileSessionContext
     });
 
@@ -579,7 +683,8 @@ export function App() {
     setPrivateMatchJoinResult(null);
     const inviteCodeToOpen = routeState.inviteCode ?? lastPrivateInviteCode;
 
-    if (routeState.kind === 'private_lobby' && profileSessionContext.playerType === 'registered_user') {
+    if (profileSessionContext.playerType === 'registered_user') {
+      setResumedPrivateLobby(rematchResult.lobby);
       setDashboardNotice(
         rematchResult.ownerTransferred
           ? 'Rematch accepted. You are now the lobby owner. Set lobby options and create the next lobby.'
@@ -605,8 +710,9 @@ export function App() {
 
   function handleJoinPublicMatch(assignment: PublicLobbyAssignment) {
     setDashboardNotice(`Joined public match ${assignment.lobbyId}.`);
-    setActivePublicMatch({
+    navigateToMatchRoute({
       matchId: assignment.lobbyId,
+      matchMode: 'public',
       participantId: assignment.participantId,
       turnId: 'turn-1'
     });
@@ -620,8 +726,9 @@ export function App() {
     participantId: string;
   }) {
     setDashboardNotice(`Ranked match ${matchId} is ready.`);
-    setActivePublicMatch({
+    navigateToMatchRoute({
       matchId,
+      matchMode: 'public',
       participantId,
       turnId: 'turn-1'
     });
@@ -786,6 +893,7 @@ export function App() {
 
   function handleCreatePrivateLobby() {
     setDashboardNotice(null);
+    setResumedPrivateLobby(null);
     if (isRegisteredSession) {
       navigateTo('/lobbies/private');
       return;
@@ -904,6 +1012,71 @@ export function App() {
 
   function renderRouteContent() {
     switch (routeState.kind) {
+      case 'match': {
+        const matchSessionContext =
+          routeState.participantId && profileSessionContext
+            ? toMatchSessionContext(profileSessionContext, routeState.participantId)
+            : null;
+        const isPrivateMatch = routeState.matchMode === 'private';
+        const pageTitle = isPrivateMatch ? 'Active Private Match' : 'Active Public Match';
+        const matchStatus = routeState.matchStatus ?? 'active';
+        const matchId = routeState.matchId ?? 'Unavailable';
+        const turnId = routeState.turnId ?? 'turn-1';
+
+        return (
+          <section className="panel-card page-shell" data-testid="match-page-shell">
+            {renderPageToolbar()}
+            <section className="private-lobby-card" aria-label={pageTitle}>
+              <p className="eyebrow">Gameplay</p>
+              <h1>{pageTitle}</h1>
+              <p>
+                Match ID: <strong>{matchId}</strong>
+              </p>
+              <p>Status: {matchStatus}</p>
+              <p>Participant: You</p>
+              <p>Turn token: {turnId}</p>
+              {matchStatus === 'forming' ? (
+                <PrematchPowerupLoadoutPage
+                  matchId={routeState.matchId ?? ''}
+                  sessionContext={matchSessionContext}
+                />
+              ) : (
+                <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
+                  <TurnSubmissionPanel
+                    enableTimeoutEndgameFeedback
+                    initialCurrentPlayerId={routeState.currentPlayerId ?? undefined}
+                    initialTurnId={turnId}
+                    lobbyIdForRematchAndChat={routeState.matchId ?? undefined}
+                    matchId={routeState.matchId ?? ''}
+                    onLeaveAfterMatchEnd={() => {
+                      if (isPrivateMatch) {
+                        void handleLeavePrivateMatchAfterTimeout();
+                        return;
+                      }
+
+                      navigateHome();
+                    }}
+                    onRequestRematch={
+                      isPrivateMatch
+                        ? () => {
+                            void handleRequestPrivateMatchRematch();
+                          }
+                        : undefined
+                    }
+                    profileSessionContext={profileSessionContext}
+                    sessionContext={matchSessionContext ?? undefined}
+                  />
+                  <MatchPage
+                    displayMode="participant_panel_only"
+                    matchId={routeState.matchId ?? ''}
+                    participantSessionContext={matchSessionContext}
+                  />
+                </div>
+              )}
+            </section>
+          </section>
+        );
+      }
       case 'login': {
         const redirectTarget = sanitizeRedirectTarget(routeState.redirectTo);
 
@@ -982,10 +1155,11 @@ export function App() {
           <section className="panel-card page-shell" data-testid="private-lobby-page-shell">
             {renderPageToolbar()}
             <LobbyPage
+              initialLobby={resumedPrivateLobby}
               joinMatchMessage={privateMatchJoinMessage}
               loadInviteFriends={getLobbyInviteFriends}
               onJoinMatch={handleJoinPrivateMatch}
-              supportOnlyMode={shouldUseMatchPrimaryStage}
+              supportOnlyMode={false}
               sendInvites={createLobbyInvites}
               sessionContext={profileSessionContext}
             />
@@ -1044,6 +1218,10 @@ export function App() {
           <section className="panel-card page-shell" data-testid="ranked-queue-page-shell">
             {renderPageToolbar()}
             <RankedQueuePage
+              onLeaveQueue={() => {
+                setDashboardNotice('Left ranked queue.');
+                navigateHome();
+              }}
               onMatchReady={handleRankedMatchReady}
               sessionContext={profileSessionContext}
             />
@@ -1162,191 +1340,7 @@ export function App() {
 
       {currentNoticeMessage ? <p className="app-notice">{currentNoticeMessage}</p> : null}
 
-      {shouldUseMatchPrimaryStage ? (
-        <section
-          className="panel-card match-shell match-shell--performance match-shell--primary"
-          data-testid="active-private-match-shell"
-        >
-          <section className="private-lobby-card" aria-label="Active private match">
-            <p className="eyebrow">Gameplay</p>
-            <h2>Active Private Match</h2>
-            <p>
-              Match ID: <strong>{activePrivateMatch!.matchId}</strong>
-            </p>
-            <p>Status: {activePrivateMatch!.matchStatus}</p>
-            <p>Participant: You</p>
-            <p>Turn token: {activePrivateMatch!.turnId ?? 'turn-1'}</p>
-            {activePrivateMatch!.matchStatus === 'active' ? (
-              <>
-                <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
-                  <TurnSubmissionPanel
-                    enableTimeoutEndgameFeedback
-                    initialCurrentPlayerId={activePrivateMatch!.currentPlayerId ?? undefined}
-                    initialTurnId={activePrivateMatch!.turnId ?? 'turn-1'}
-                    lobbyIdForRematchAndChat={activePrivateMatch!.matchId}
-                    matchId={activePrivateMatch!.matchId}
-                    onLeaveAfterMatchEnd={() => {
-                      void handleLeavePrivateMatchAfterTimeout();
-                    }}
-                    onRequestRematch={() => {
-                      void handleRequestPrivateMatchRematch();
-                    }}
-                    profileSessionContext={profileSessionContext}
-                    sessionContext={activeMatchSessionContext!}
-                  />
-                  <MatchPage
-                    displayMode="participant_panel_only"
-                    matchId={activePrivateMatch!.matchId}
-                    participantSessionContext={activeMatchSessionContext!}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <p role="status">
-                  This match is currently {activePrivateMatch!.matchStatus}. Turn submissions will
-                  unlock once the match becomes active.
-                </p>
-                <PrematchPowerupLoadoutPage
-                  matchId={activePrivateMatch!.matchId}
-                  sessionContext={activeMatchSessionContext!}
-                />
-              </>
-            )}
-          </section>
-        </section>
-      ) : null}
-
-      {shouldUsePublicMatchPrimaryStage ? (
-        <section
-          className="panel-card match-shell match-shell--performance match-shell--primary"
-          data-testid="active-public-match-shell"
-        >
-          <section className="private-lobby-card" aria-label="Active public match">
-            <p className="eyebrow">Gameplay</p>
-            <h2>Active Public Match</h2>
-            <p>
-              Match ID: <strong>{activePublicMatch!.matchId}</strong>
-            </p>
-            <p>Status: active</p>
-            <p>Participant: You</p>
-            <p>Turn token: {activePublicMatch!.turnId}</p>
-            <>
-              <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
-                <TurnSubmissionPanel
-                  enableTimeoutEndgameFeedback
-                  initialTurnId={activePublicMatch!.turnId}
-                  matchId={activePublicMatch!.matchId}
-                  onLeaveAfterMatchEnd={() => {
-                    setActivePublicMatch(null);
-                    navigateHome();
-                  }}
-                  profileSessionContext={profileSessionContext}
-                  sessionContext={activePublicMatchSessionContext!}
-                />
-                <MatchPage
-                  displayMode="participant_panel_only"
-                  matchId={activePublicMatch!.matchId}
-                  participantSessionContext={activePublicMatchSessionContext!}
-                />
-              </div>
-            </>
-          </section>
-        </section>
-      ) : null}
-
       {renderRouteContent()}
-
-      {activePrivateMatch && activeMatchSessionContext && !shouldUseMatchPrimaryStage ? (
-        <section
-          className="panel-card match-shell match-shell--performance"
-          data-testid="active-private-match-shell"
-        >
-          <section className="private-lobby-card" aria-label="Active private match">
-            <h2>Active Private Match</h2>
-            <p>
-              Match ID: <strong>{activePrivateMatch.matchId}</strong>
-            </p>
-            <p>Status: {activePrivateMatch.matchStatus}</p>
-            <p>Participant: You</p>
-            <p>Turn token: {activePrivateMatch.turnId ?? 'turn-1'}</p>
-            {activePrivateMatch.matchStatus === 'active' ? (
-              <>
-                <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
-                  <TurnSubmissionPanel
-                    enableTimeoutEndgameFeedback
-                    initialCurrentPlayerId={activePrivateMatch.currentPlayerId ?? undefined}
-                    initialTurnId={activePrivateMatch.turnId ?? 'turn-1'}
-                    lobbyIdForRematchAndChat={activePrivateMatch.matchId}
-                    matchId={activePrivateMatch.matchId}
-                    onLeaveAfterMatchEnd={() => {
-                      void handleLeavePrivateMatchAfterTimeout();
-                    }}
-                    onRequestRematch={() => {
-                      void handleRequestPrivateMatchRematch();
-                    }}
-                    profileSessionContext={profileSessionContext}
-                    sessionContext={activeMatchSessionContext}
-                  />
-                  <MatchPage
-                    displayMode="participant_panel_only"
-                    matchId={activePrivateMatch.matchId}
-                    participantSessionContext={activeMatchSessionContext}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <p role="status">
-                  This match is currently {activePrivateMatch.matchStatus}. Turn submissions will
-                  unlock once the match becomes active.
-                </p>
-                <PrematchPowerupLoadoutPage
-                  matchId={activePrivateMatch.matchId}
-                  sessionContext={activeMatchSessionContext}
-                />
-              </>
-            )}
-          </section>
-        </section>
-      ) : null}
-
-      {activePublicMatch && activePublicMatchSessionContext && !shouldUsePublicMatchPrimaryStage ? (
-        <section
-          className="panel-card match-shell match-shell--performance"
-          data-testid="active-public-match-shell"
-        >
-          <section className="private-lobby-card" aria-label="Active public match">
-            <h2>Active Public Match</h2>
-            <p>
-              Match ID: <strong>{activePublicMatch.matchId}</strong>
-            </p>
-            <p>Status: active</p>
-            <p>Participant: You</p>
-            <p>Turn token: {activePublicMatch.turnId}</p>
-            <>
-              <div className="match-gameplay-layout" data-testid="match-gameplay-layout">
-                <TurnSubmissionPanel
-                  enableTimeoutEndgameFeedback
-                  initialTurnId={activePublicMatch.turnId}
-                  matchId={activePublicMatch.matchId}
-                  onLeaveAfterMatchEnd={() => {
-                    setActivePublicMatch(null);
-                    navigateHome();
-                  }}
-                  profileSessionContext={profileSessionContext}
-                  sessionContext={activePublicMatchSessionContext}
-                />
-                <MatchPage
-                  displayMode="participant_panel_only"
-                  matchId={activePublicMatch.matchId}
-                  participantSessionContext={activePublicMatchSessionContext}
-                />
-              </div>
-            </>
-          </section>
-        </section>
-      ) : null}
 
     </main>
   );

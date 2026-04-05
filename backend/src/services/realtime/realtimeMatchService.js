@@ -256,10 +256,10 @@ export function createRealtimeMatchService({
           (participant.accountId
             ? resolveRegisteredPlayerDisplayName({
                 accountId: participant.accountId,
-                fallback: 'Registered player',
+                  fallback: participant.participantId,
                 playerAccountModel
               })
-            : 'Guest player'),
+              : participant.participantId),
         guestSessionId: participant.guestSessionId ?? null,
         participantId: participant.participantId,
         role: participant.role
