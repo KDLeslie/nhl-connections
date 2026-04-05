@@ -52,6 +52,7 @@ import { createGetDependencyEvaluation } from './submissions/getDependencyEvalua
 import { createPostSubmission } from './submissions/postSubmission.js';
 import { createDisconnectDiagnosticsController } from './disconnectDiagnosticsController.js';
 import { createReconnectController } from './reconnectController.js';
+import { createCurrentMatchController } from './currentMatchController.js';
 import { createGetSinglePlayerPracticeFullPathHandler } from './practice/getSinglePlayerPracticeFullPath.js';
 import { createStartSinglePlayerPracticeHandler } from './practice/startSinglePlayerPractice.js';
 import { createGetSinglePlayerPracticeStateHandler } from './practice/getSinglePlayerPracticeState.js';
@@ -1090,6 +1091,9 @@ export function createApp(options = {}) {
   });
   const reconnectController = createReconnectController({
     reconnectService
+  });
+  const currentMatchController = createCurrentMatchController({
+    matchRuntimeService
   });
   const disconnectDiagnosticsController = createDisconnectDiagnosticsController({
     disconnectDiagnosticsRecorder
@@ -2145,6 +2149,7 @@ export function createApp(options = {}) {
     connectionExplanationSupportingRecordsApi,
     connectionMetadataContextsApi,
     connectionMetadataHistoryApi,
+    currentMatchController,
     disconnectDiagnosticsController,
     evidenceReferenceController,
     getSuspiciousAuditFeedController,

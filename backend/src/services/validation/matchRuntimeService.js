@@ -215,6 +215,44 @@ export function createMatchRuntimeService({
         status: 403
       });
     },
+    findLatestMatchForActor(actor) {
+      const matchesForActor = [...matches.values()]
+        .map((match) => {
+          const participant = match.participants.find((candidate) => {
+            if (actor.role === 'registered_user') {
+              return candidate.accountId === actor.accountId;
+            }
+
+            if (actor.role === 'guest_user') {
+              return candidate.guestSessionId === actor.guestSessionId;
+            }
+
+            return false;
+          });
+
+          return participant ? { match, participant } : null;
+        })
+        .filter((entry) => entry !== null);
+
+      if (matchesForActor.length === 0) {
+        return null;
+      }
+
+      matchesForActor.sort((left, right) => {
+        const leftPriority = left.match.status === 'active' ? 1 : 0;
+        const rightPriority = right.match.status === 'active' ? 1 : 0;
+        if (leftPriority !== rightPriority) {
+          return rightPriority - leftPriority;
+        }
+
+        return Date.parse(right.match.createdAt) - Date.parse(left.match.createdAt);
+      });
+
+      return {
+        match: cloneMatch(matchesForActor[0].match),
+        participant: structuredClone(matchesForActor[0].participant)
+      };
+    },
     createMatch(matchInput) {
       assertNonEmptyString(matchInput.matchId, 'matchId');
       assertNonEmptyString(matchInput.currentPlayerId, 'currentPlayerId');

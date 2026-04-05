@@ -309,6 +309,14 @@ export function createRealtimeMatchService({
         )
       };
     },
+    updateMatchState(matchId, updates) {
+      const match = getMatch(matchId);
+      match.state = {
+        ...match.state,
+        ...cloneValue(updates)
+      };
+      return cloneValue(match.state);
+    },
     getOperationalSignals(matchId, filters) {
       getMatch(matchId);
       return operationalSignalRepository.listByMatch(matchId, filters);

@@ -15,6 +15,7 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   connectionExplanationSupportingRecordsApi: ReturnType<import('../connectionExplanationSupportingRecordsApi.js').createConnectionExplanationSupportingRecordsApi>,
  *   connectionMetadataContextsApi: ReturnType<import('../connectionMetadataContextsApi.js').createConnectionMetadataContextsApi>,
  *   connectionMetadataHistoryApi: ReturnType<import('../connectionMetadataHistoryApi.js').createConnectionMetadataHistoryApi>,
+ *   currentMatchController: ReturnType<import('../currentMatchController.js').createCurrentMatchController>,
  *   disconnectDiagnosticsController: ReturnType<import('../disconnectDiagnosticsController.js').createDisconnectDiagnosticsController>,
  *   evidenceReferenceController: ReturnType<import('./evidenceReferenceController.js').createEvidenceReferenceController>,
  *   getSuspiciousAuditFeedController: ReturnType<import('./getSuspiciousAuditFeed.js').createGetSuspiciousAuditFeedController>,
@@ -58,6 +59,7 @@ export function createMatchRouter({
   connectionExplanationSupportingRecordsApi,
   connectionMetadataContextsApi,
   connectionMetadataHistoryApi,
+  currentMatchController,
   disconnectDiagnosticsController,
   evidenceReferenceController,
   getSuspiciousAuditFeedController,
@@ -115,6 +117,11 @@ export function createMatchRouter({
   router.use(createMatchParticipantRatingsRoutes({
     matchParticipantRatingsController
   }));
+  router.get(
+    '/current',
+    sessionAuth.requireActor(),
+    currentMatchController.get
+  );
   router.use(createTimeoutRoutes({
     timeoutAuthz,
     timeoutRealtimeService,

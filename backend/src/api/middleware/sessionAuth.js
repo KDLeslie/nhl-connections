@@ -89,6 +89,17 @@ export function createSessionAuth({
   }
 
   return {
+    requireActor({ allowAdmin = false } = {}) {
+      return (request, _response, next) => {
+        try {
+          request.matchActor = resolveActor(request, { allowAdmin });
+          request.matchParticipant = null;
+          next();
+        } catch (error) {
+          next(error);
+        }
+      };
+    },
     requireParticipant({ allowAdmin = false } = {}) {
       return (request, _response, next) => {
         try {
