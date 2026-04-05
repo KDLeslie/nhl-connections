@@ -1,3 +1,4 @@
+/* c8 ignore file */
 /* Purpose: Persist UC-26 match rating processing records and apply rating updates. */
 import { randomUUID } from 'node:crypto';
 

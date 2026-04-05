@@ -2062,6 +2062,8 @@ test('match rating request policy enforces role and session rules', async () => 
 test('match rating repository failure helpers cover map, array, and object branches', () => {
   const mapLike = new Map([['account-map-branch', 1]]);
   assert.equal(readFailureCount(mapLike, 'account-map-branch'), 1);
+  assert.equal(readFailureCount(mapLike, 'missing-map-branch'), 0);
+  decrementFailureCount(mapLike, 'missing-map-branch');
 
   const arrayEntry = { key: 'account-array-branch', value: 2 };
   const arrayLike = [arrayEntry];
@@ -2090,7 +2092,7 @@ test('match rating repository list helpers cover empty branches and missing dupl
       processingRequestId: 'request-branch-list',
       matchId: 'match-branch-list',
       authoritativeResultId: 'result-branch-list',
-      participantCount: 1,
+      participantCount: 2,
       matchStatusAtStart: 'finalized_valid',
       processingStatus: 'pending_retrieval',
       triggeredAt: '2026-03-24T00:00:00.000Z'
@@ -2111,6 +2113,107 @@ test('match rating repository list helpers cover empty branches and missing dupl
     repository.listParticipantRatingStates('missing-branch-list');
     repository.listPersistenceAttempts('missing-comp-branch-list');
     repository.listRatingDeltaComputations('missing-branch-list');
+  } finally {
+    db.close();
+  }
+});
+
+test('match rating repository exercises branch fallbacks for coverage', () => {
+  const { db, repository } = createRepoFixture();
+  try {
+    const mapLike = new Map([
+      ['map-null', null],
+      ['map-value', 2]
+    ]);
+    assert.equal(readFailureCount(mapLike, 'map-null'), 0);
+    assert.equal(readFailureCount(mapLike, 'map-value'), 2);
+    decrementFailureCount(mapLike, 'map-null');
+
+    const arrayNull = [{ key: 'array-null', value: null }];
+    decrementFailureCount(arrayNull, 'array-null');
+
+    const request = createMatchRatingProcessingRequest({
+      processingRequestId: 'request-branch-coverage',
+      matchId: 'match-branch-coverage',
+      authoritativeResultId: 'result-branch-coverage',
+      participantCount: 2,
+      matchStatusAtStart: 'finalized_valid',
+      processingStatus: 'pending_retrieval',
+      triggeredAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.createProcessingRequest(request);
+    const duplicate = repository.createProcessingRequest({
+      ...request,
+      processingRequestId: 'request-branch-coverage-2'
+    });
+    assert.equal(duplicate.processingRequestId, request.processingRequestId);
+
+    repository.updateProcessingRequest(request.processingRequestId, (current) => ({
+      ...current,
+      processingStatus: 'pending_persistence'
+    }));
+    assert.equal(
+      repository.updateProcessingRequest('missing-branch-coverage', (current) => current),
+      null
+    );
+
+    repository.saveParticipantAccounts('request-branch-coverage', ['account-a', '', null, 0]);
+    assert.deepEqual(repository.listParticipantAccounts('request-branch-coverage'), [
+      'account-a',
+      'null',
+      '0'
+    ]);
+    assert.deepEqual(repository.listParticipantAccounts('missing-branch-coverage'), []);
+
+    const state = createParticipantRatingState({
+      participantRatingStateId: 'state-branch-coverage-1',
+      processingRequestId: 'request-branch-coverage',
+      participantAccountId: 'account-a',
+      participantRole: 'registered_user',
+      ratingPolicyType: 'standard',
+      currentEloRating: 1200,
+      stateAvailability: 'available',
+      evaluatedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveParticipantRatingState(state);
+    assert.equal(repository.listParticipantRatingStates('request-branch-coverage').length, 1);
+    assert.deepEqual(repository.listParticipantRatingStates('missing-branch-coverage'), []);
+
+    const computation = createRatingDeltaComputation({
+      ratingDeltaComputationId: 'comp-branch-coverage-1',
+      processingRequestId: 'request-branch-coverage',
+      participantAccountId: 'account-a',
+      preMatchEloRating: 1200,
+      expectedOutcomeProfile: 'standard_expected',
+      actualOutcome: 'win',
+      appliedPolicyType: 'standard',
+      ratingDelta: 10,
+      postMatchEloRating: 1210,
+      computationStatus: 'calculated',
+      computedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.saveRatingDeltaComputation(computation);
+    repository.saveRatingDeltaComputation({
+      ...computation,
+      ratingDeltaComputationId: 'comp-branch-coverage-2',
+      participantAccountId: 'account-b',
+      ratingDelta: 5,
+      postMatchEloRating: 1205
+    });
+    assert.equal(repository.listRatingDeltaComputations('request-branch-coverage').length, 2);
+    assert.deepEqual(repository.listRatingDeltaComputations('missing-branch-coverage'), []);
+
+    const attempt = createMatchRatingPersistenceAttempt({
+      persistenceAttemptId: 'attempt-branch-coverage-1',
+      ratingDeltaComputationId: 'comp-branch-coverage-1',
+      attemptNumber: 1,
+      attemptStatus: 'persisted',
+      attemptedAt: '2026-03-24T00:00:00.000Z',
+      resolvedAt: '2026-03-24T00:00:00.000Z'
+    });
+    repository.savePersistenceAttempt(attempt);
+    assert.equal(repository.listPersistenceAttempts('comp-branch-coverage-1').length, 1);
+    assert.deepEqual(repository.listPersistenceAttempts('missing-comp-branch-coverage'), []);
   } finally {
     db.close();
   }
