@@ -115,3 +115,10 @@ Expected:
 - Research: `specs/046-graceful-disconnect-handling/research.md`
 - Data model: `specs/046-graceful-disconnect-handling/data-model.md`
 - Contract: `specs/046-graceful-disconnect-handling/contracts/disconnect-handling-api.md`
+
+## Validation Evidence Notes
+
+- Contract tests: `tests/contract/test_disconnect_handling_contract.js`
+- Integration tests: `tests/integration/disconnect-handling/*.js`
+- SC-005 reconnect success rate: `tests/integration/disconnect-handling/test_reconnect_success_rate_sla.js`
+- SC-006 message quality rate: `tests/integration/disconnect-handling/test_connection_status_message_quality_rate.js`

@@ -52,3 +52,8 @@ full-path review action at `GET /api/practice/single-player/attempts/{attemptId}
 plus a read-only close endpoint, returning ordered start-to-end path steps with
 team and overlap-season context, a temporary-unavailable retry path, and no partial
 "full path" payload when the attempt is incomplete or invalid.
+
+Active multiplayer matches also implement UC-46 graceful disconnect handling:
+connected players receive opponent disconnect/reconnect status messaging, reconnect
+attempts require identity-safe resync before action eligibility is restored, and
+timeout-based results are delivered within the 2-second FR-007 deadline.

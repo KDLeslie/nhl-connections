@@ -2382,6 +2382,22 @@ Gap closure check:
 - Quickstart now includes explicit FR-007 verification flow for <=2000 ms timeout-result delivery latency.
 
 Conclusion: previously reported UC-46 congruence gaps are fixed; `plan.md`, `data-model.md`, and `contracts/disconnect-handling-api.md` are now congruent with FR-007 timing semantics in `spec.md`.
+
+### UC-46 implementation validation
+
+Status: **implementation complete; repository-wide final test gate pending manual user run**
+
+Evidence checklist:
+- Frontend component tests added for `frontend/src/components/gameplay/ConnectionStatusBanner.test.tsx` and `frontend/src/components/gameplay/ReconnectStatusNotice.test.tsx`.
+- Storybook stories added for `frontend/src/components/gameplay/ConnectionStatusBanner.stories.tsx` and `frontend/src/components/gameplay/ReconnectStatusNotice.stories.tsx`.
+- Auth/RBAC checks enforced via `matchSessionGuard.requireParticipant()` on `POST /api/matches/{matchId}/reconnect` and `matchSessionGuard.requireReviewAccess()` on `GET /api/matches/{matchId}/disconnect-diagnostics`.
+- Server-authoritative rules implemented for disconnect detection, turn-timer continuity, reconnect resync gating, and timeout resolution/delivery with FR-007 timing metadata.
+- Contract automation: `tests/contract/test_disconnect_handling_contract.js`.
+- Integration automation: `tests/integration/disconnect-handling/*.js` covering AT-46-01 through AT-46-06, SC-005, SC-006, and FR-007.
+- Traceability links updated in `specs/046-graceful-disconnect-handling/quickstart.md` and UC-46 references already present in `specs/046-graceful-disconnect-handling/spec.md`.
+
+Manual follow-up retained per user request:
+- Run `npm test -- tests/contract/test_disconnect_handling_contract.js` and `npm test -- tests/integration/disconnect-handling` locally to capture final command evidence.
 LTS backend + React frontend; SQLite for identity/social data; Neo4j unchanged for gameplay graph — matches constitutional intent and repo-wide conventions.
 
 - Project structure and source split (separate `frontend/` and `backend/` directories) are explicitly called out and preserve the React/Node boundaries required by the constitution.

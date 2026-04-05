@@ -76,6 +76,7 @@ export function createTestApp(options = {}) {
   const joinMatchContext = app.locals.joinMatchContext;
   const lobbyContext = app.locals.lobbyContext;
   const realtimeMatchContext = app.locals.realtimeMatchContext;
+  const disconnectHandlingContext = app.locals.disconnectHandlingContext;
   const friendsContext = app.locals.friendsContext;
   const directMessagesContext = app.locals.directMessagesContext;
   const profileContext = app.locals.profileContext;
@@ -111,6 +112,7 @@ export function createTestApp(options = {}) {
       friends: friendsContext,
       directMessages: directMessagesContext,
       lobby: lobbyContext,
+      disconnectHandling: disconnectHandlingContext,
       realtimeMatch: realtimeMatchContext,
       spectate: spectateContext,
       rankedMatchmaking: rankedMatchmakingContext,

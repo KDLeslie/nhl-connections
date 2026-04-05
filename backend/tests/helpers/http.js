@@ -384,6 +384,38 @@ export async function postRealtimeMatchResync(baseUrl, matchId, payload = {}, he
 }
 
 /**
+ * Request a UC-46 reconnect attempt.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchReconnect(baseUrl, matchId, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/reconnect`
+  });
+}
+
+/**
+ * Request UC-46 disconnect diagnostics summary.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getDisconnectDiagnostics(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/disconnect-diagnostics`
+  });
+}
+
+/**
  * Read UC-40 operational signals.
  * @param {import('express').Express} baseUrl
  * @param {string} matchId

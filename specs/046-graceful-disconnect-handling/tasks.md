@@ -17,9 +17,9 @@
 
 **Purpose**: Prepare repository structure and validation scaffolding for UC-46 work.
 
-- [ ] T001 Create UC-46 task traceability section in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
-- [ ] T002 [P] Create disconnect-handling feature test modules in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/
-- [ ] T003 [P] Create contract test module for UC-46 in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
+- [X] T001 Create UC-46 task traceability section in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
+- [X] T002 [P] Create disconnect-handling feature test modules in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/
+- [X] T003 [P] Create contract test module for UC-46 in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
 
 ---
 
@@ -29,13 +29,13 @@
 
 **⚠️ CRITICAL**: No user story implementation starts before this phase completes.
 
-- [ ] T004 Implement shared connection-state enums and lifecycle guards in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/connection/connectionStatePolicy.js
-- [ ] T005 [P] Implement timeout-result dissemination timing policy constants (`2000ms`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/match/timeoutResultPolicy.js
-- [ ] T006 [P] Implement participant identity validation helper for reconnect claims in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/reconnectIdentityGuard.js
-- [ ] T007 Implement realtime event publisher abstraction for connection and timeout outcome channels in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/matchEventPublisher.js
-- [ ] T008 [P] Implement frontend match connection-status state store scaffold in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/matchConnectionState.ts
-- [ ] T009 Implement shared backend logging/diagnostic helper for disconnect lifecycle metrics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/telemetry/disconnectDiagnosticsRecorder.js
-- [ ] T010 [P] Add explicit data-ownership boundary verification checklist (SQLite/Neo4j unchanged) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
+- [X] T004 Implement shared connection-state enums and lifecycle guards in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/connection/connectionStatePolicy.js
+- [X] T005 [P] Implement timeout-result dissemination timing policy constants (`2000ms`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/match/timeoutResultPolicy.js
+- [X] T006 [P] Implement participant identity validation helper for reconnect claims in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/auth/reconnectIdentityGuard.js
+- [X] T007 Implement realtime event publisher abstraction for connection and timeout outcome channels in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/matchEventPublisher.js
+- [X] T008 [P] Implement frontend match connection-status state store scaffold in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/matchConnectionState.ts
+- [X] T009 Implement shared backend logging/diagnostic helper for disconnect lifecycle metrics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/telemetry/disconnectDiagnosticsRecorder.js
+- [X] T010 [P] Add explicit data-ownership boundary verification checklist (SQLite/Neo4j unchanged) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
 
 **Checkpoint**: Foundation complete. User story phases can proceed.
 
@@ -49,20 +49,20 @@
 
 ### Tests for User Story 1 (REQUIRED) ⚠️
 
-- [ ] T011 [P] [US1] Add contract test for `opponent_disconnected`/`opponent_reconnected` event payload fields in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
-- [ ] T012 [P] [US1] Add contract test for turn-timer authoritative behavior during disconnect in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
-- [ ] T013 [P] [US1] Add integration test for AT-46-01 disconnect detection and match stability in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_disconnect_stability.js
-- [ ] T014 [P] [US1] Add integration test for AT-46-02 timer continuity and lost-turn behavior during disconnect in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_disconnect_timer_continuity.js
+- [X] T011 [P] [US1] Add contract test for `opponent_disconnected`/`opponent_reconnected` event payload fields in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
+- [X] T012 [P] [US1] Add contract test for turn-timer authoritative behavior during disconnect in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
+- [X] T013 [P] [US1] Add integration test for AT-46-01 disconnect detection and match stability in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_disconnect_stability.js
+- [X] T014 [P] [US1] Add integration test for AT-46-02 timer continuity and lost-turn behavior during disconnect in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_disconnect_timer_continuity.js
 
 ### Implementation for User Story 1
 
-- [ ] T015 [US1] Implement disconnect detection and participant state transition handling in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/connection/disconnectDetectionService.js
-- [ ] T016 [US1] Implement authoritative turn/timer continuation policy for disconnected turn owner in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/match/turnTimerAuthorityService.js
-- [ ] T017 [US1] Implement realtime connection-status event emission (`opponent_disconnected`, `opponent_reconnected`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/connectionStatusGateway.js
-- [ ] T018 [US1] Implement frontend connection-status banner rendering with opponent identity + state labels in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ConnectionStatusBanner.tsx
-- [ ] T019 [P] [US1] Add component test coverage for connection-status banner in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ConnectionStatusBanner.test.tsx
-- [ ] T020 [P] [US1] Add Storybook story for connection-status banner states in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ConnectionStatusBanner.stories.tsx
-- [ ] T021 [P] [US1] Add SC-006 quality-rate integration test (`>=95%` message identity/state correctness) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_connection_status_message_quality_rate.js
+- [X] T015 [US1] Implement disconnect detection and participant state transition handling in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/connection/disconnectDetectionService.js
+- [X] T016 [US1] Implement authoritative turn/timer continuation policy for disconnected turn owner in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/match/turnTimerAuthorityService.js
+- [X] T017 [US1] Implement realtime connection-status event emission (`opponent_disconnected`, `opponent_reconnected`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/connectionStatusGateway.js
+- [X] T018 [US1] Implement frontend connection-status banner rendering with opponent identity + state labels in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ConnectionStatusBanner.tsx
+- [X] T019 [P] [US1] Add component test coverage for connection-status banner in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ConnectionStatusBanner.test.tsx
+- [X] T020 [P] [US1] Add Storybook story for connection-status banner states in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ConnectionStatusBanner.stories.tsx
+- [X] T021 [P] [US1] Add SC-006 quality-rate integration test (`>=95%` message identity/state correctness) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_connection_status_message_quality_rate.js
 
 **Checkpoint**: US1 is independently functional and testable.
 
@@ -76,21 +76,21 @@
 
 ### Tests for User Story 2 (REQUIRED) ⚠️
 
-- [ ] T022 [P] [US2] Add contract test for `POST /api/matches/{matchId}/reconnect` success and blocked-until-resync semantics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
-- [ ] T023 [P] [US2] Add contract test for reconnect identity mismatch rejection (`403`, `rejected_identity_mismatch`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
-- [ ] T024 [P] [US2] Add integration test for AT-46-03 reconnect restore before timer expiry in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_reconnect_restore.js
-- [ ] T025 [P] [US2] Add integration test for AT-46-04 authoritative resync correctness after state changes while disconnected in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_reconnect_resync.js
+- [X] T022 [P] [US2] Add contract test for `POST /api/matches/{matchId}/reconnect` success and blocked-until-resync semantics in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
+- [X] T023 [P] [US2] Add contract test for reconnect identity mismatch rejection (`403`, `rejected_identity_mismatch`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
+- [X] T024 [P] [US2] Add integration test for AT-46-03 reconnect restore before timer expiry in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_reconnect_restore.js
+- [X] T025 [P] [US2] Add integration test for AT-46-04 authoritative resync correctness after state changes while disconnected in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_reconnect_resync.js
 
 ### Implementation for User Story 2
 
-- [ ] T026 [US2] Implement reconnect API handler and match-active eligibility checks in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/reconnectController.js
-- [ ] T027 [US2] Implement reconnect orchestration service with identity guard integration in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/connection/reconnectService.js
-- [ ] T028 [US2] Implement authoritative resync snapshot publisher and action-unblock sequencing in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/resyncSnapshotGateway.js
-- [ ] T029 [US2] Implement frontend reconnect flow state handling (resyncing -> in sync) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/reconnectLifecycleState.ts
-- [ ] T030 [US2] Implement explicit identity-mismatch rejection message UX in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ReconnectStatusNotice.tsx
-- [ ] T031 [P] [US2] Add component test coverage for reconnect-status notice in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ReconnectStatusNotice.test.tsx
-- [ ] T032 [P] [US2] Add Storybook story for reconnect-status notice variants in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ReconnectStatusNotice.stories.tsx
-- [ ] T033 [P] [US2] Add SC-005 success-rate integration test (`>=95%` within-window reconnect restores) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_reconnect_success_rate_sla.js
+- [X] T026 [US2] Implement reconnect API handler and match-active eligibility checks in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/reconnectController.js
+- [X] T027 [US2] Implement reconnect orchestration service with identity guard integration in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/connection/reconnectService.js
+- [X] T028 [US2] Implement authoritative resync snapshot publisher and action-unblock sequencing in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/resyncSnapshotGateway.js
+- [X] T029 [US2] Implement frontend reconnect flow state handling (resyncing -> in sync) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/state/reconnectLifecycleState.ts
+- [X] T030 [US2] Implement explicit identity-mismatch rejection message UX in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ReconnectStatusNotice.tsx
+- [X] T031 [P] [US2] Add component test coverage for reconnect-status notice in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ReconnectStatusNotice.test.tsx
+- [X] T032 [P] [US2] Add Storybook story for reconnect-status notice variants in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/frontend/src/components/gameplay/ReconnectStatusNotice.stories.tsx
+- [X] T033 [P] [US2] Add SC-005 success-rate integration test (`>=95%` within-window reconnect restores) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_reconnect_success_rate_sla.js
 
 **Checkpoint**: US2 is independently functional and testable.
 
@@ -104,19 +104,19 @@
 
 ### Tests for User Story 3 (REQUIRED) ⚠️
 
-- [ ] T034 [P] [US3] Add contract test for `timeout_outcome_applied` payload timing fields (`resolutionFinalizedAt`, `deliveryDeadlineMs`, `deliveryLatencyMs`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
-- [ ] T035 [P] [US3] Add contract test for FR-007 behavioral guarantee (`<=2000ms` final-result delivery) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
-- [ ] T036 [P] [US3] Add integration test for AT-46-05 timeout loss when reconnect does not occur in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_timeout_loss.js
-- [ ] T037 [P] [US3] Add integration test for AT-46-06 unresponsive fallback timeout resolution in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_unresponsive_fallback.js
-- [ ] T038 [P] [US3] Add integration test for both-disconnected first-timer-expired loser precedence in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_both_disconnected_precedence.js
-- [ ] T039 [P] [US3] Add integration test for FR-007 final-result dissemination latency <= 2000ms in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_timeout_result_delivery_sla.js
+- [X] T034 [P] [US3] Add contract test for `timeout_outcome_applied` payload timing fields (`resolutionFinalizedAt`, `deliveryDeadlineMs`, `deliveryLatencyMs`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
+- [X] T035 [P] [US3] Add contract test for FR-007 behavioral guarantee (`<=2000ms` final-result delivery) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/contract/test_disconnect_handling_contract.js
+- [X] T036 [P] [US3] Add integration test for AT-46-05 timeout loss when reconnect does not occur in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_timeout_loss.js
+- [X] T037 [P] [US3] Add integration test for AT-46-06 unresponsive fallback timeout resolution in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_unresponsive_fallback.js
+- [X] T038 [P] [US3] Add integration test for both-disconnected first-timer-expired loser precedence in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_both_disconnected_precedence.js
+- [X] T039 [P] [US3] Add integration test for FR-007 final-result dissemination latency <= 2000ms in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/tests/integration/disconnect-handling/test_timeout_result_delivery_sla.js
 
 ### Implementation for User Story 3
 
-- [ ] T040 [US3] Implement timeout-outcome resolver service covering disconnect/unresponsive/both-disconnected precedence in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/match/timeoutOutcomeResolver.js
-- [ ] T041 [US3] Implement timeout-result dissemination service with per-recipient latency recording and `<=2000ms` enforcement in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/match/timeoutResultDeliveryService.js
-- [ ] T042 [US3] Implement timeout outcome realtime event gateway with delivery timing fields in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/timeoutOutcomeGateway.js
-- [ ] T043 [US3] Implement disconnect diagnostics API summary metrics for fallback and delivery-latency observability in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/disconnectDiagnosticsController.js
+- [X] T040 [US3] Implement timeout-outcome resolver service covering disconnect/unresponsive/both-disconnected precedence in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/match/timeoutOutcomeResolver.js
+- [X] T041 [US3] Implement timeout-result dissemination service with per-recipient latency recording and `<=2000ms` enforcement in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/services/match/timeoutResultDeliveryService.js
+- [X] T042 [US3] Implement timeout outcome realtime event gateway with delivery timing fields in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/realtime/timeoutOutcomeGateway.js
+- [X] T043 [US3] Implement disconnect diagnostics API summary metrics for fallback and delivery-latency observability in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/backend/src/api/disconnectDiagnosticsController.js
 
 **Checkpoint**: US3 is independently functional and testable.
 
@@ -126,14 +126,14 @@
 
 **Purpose**: Final consistency, documentation, and end-to-end quality checks across all stories.
 
-- [ ] T044 [P] Update disconnect-handling quickstart validation evidence notes in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/046-graceful-disconnect-handling/quickstart.md
-- [ ] T045 [P] Update finalized implementation traceability matrix (`task -> FR/SC/AT`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
+- [X] T044 [P] Update disconnect-handling quickstart validation evidence notes in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/specs/046-graceful-disconnect-handling/quickstart.md
+- [X] T045 [P] Update finalized implementation traceability matrix (`task -> FR/SC/AT`) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
 - [ ] T046 Run `npm test -- tests/contract/test_disconnect_handling_contract.js` and record `command`, `pass_fail`, `duration_ms`, `failed_cases` in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
 - [ ] T047 Run `npm test -- tests/integration/disconnect-handling` and record `command`, `pass_fail`, `duration_ms`, `failed_cases` in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
 - [ ] T048 [P] Run SC-005 metric evaluation (`reconnect_success_rate >= 95%`) and record sample size + threshold result in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
 - [ ] T049 [P] Run SC-006 metric evaluation (`status_message_quality_rate >= 95%`) and record sample size + threshold result in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/tasks.md
-- [ ] T050 [P] Update player-facing disconnect/reconnect messaging documentation in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/README.md
-- [ ] T051 Validate constitution evidence checklist (frontend component tests + Storybook, Auth/RBAC checks, server-authoritative rules, integration/contract tests, traceability links) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/plans.md
+- [X] T050 [P] Update player-facing disconnect/reconnect messaging documentation in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/README.md
+- [X] T051 Validate constitution evidence checklist (frontend component tests + Storybook, Auth/RBAC checks, server-authoritative rules, integration/contract tests, traceability links) in /home/jason/Winter2026/ECE493/project/ece493_2026w_group09/validations/plans.md
 
 ---
 
@@ -141,8 +141,8 @@
 
 **Purpose**: Close constitution and analysis gaps before implementation handoff.
 
-- [ ] T052 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
-- [ ] T053 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
+- [X] T052 [P] Add CI workflow coverage for this feature's required build, lint, contract, and integration checks on `push` and `pull_request` in `.github/workflows/ci.yml`
+- [X] T053 [P] Add source-file purpose comments and function-level documentation for changed feature files in `backend/src/` and `frontend/src/`
 
 ## Dependencies & Execution Order
 

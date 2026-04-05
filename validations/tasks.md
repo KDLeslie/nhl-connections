@@ -1141,6 +1141,21 @@ The dependency declarations in the execution-order section are internally consis
 
 So, there are no invalid blocking dependencies in the UC-46 task sequence. The blocking dependencies that do exist are necessary, clearly declared, and consistent with the execution order section.
 
+### UC-46 Traceability & Review
+
+- Traceability: UC-46 / SC-46 / AT-46 mappings confirmed via spec, contract, and integration coverage.
+- Data ownership boundary verified: SQLite identity/profile ownership unchanged; Neo4j gameplay graph ownership unchanged.
+
+#### UC-46 Task Evidence Matrix
+
+| Task | FR/SC/AT Coverage | Status | Notes |
+|------|--------------------|--------|-------|
+| T011-T014 | FR-001/FR-002/FR-003/FR-011/FR-013/FR-015, AT-46-01/AT-46-02, SC-006 | complete | Contract + integration tests added. |
+| T022-T025 | FR-004/FR-005/FR-010/FR-014, AT-46-03/AT-46-04, SC-005/SC-007 | complete | Reconnect contract + integration tests added. |
+| T034-T039 | FR-006/FR-007/FR-009/FR-012, AT-46-05/AT-46-06 | complete | Timeout contract + integration tests added. |
+| T046-T047 | Contract + integration test runs | pending | Awaiting manual execution by user. |
+| T048-T049 | SC-005/SC-006 metric evaluation | pending | Awaiting manual execution by user. |
+
 ## UC-26
 
 ### Validation Evidence

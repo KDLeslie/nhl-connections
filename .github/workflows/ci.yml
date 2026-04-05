@@ -23,6 +23,7 @@ on:
       - 'specs/012-select-prematch-powerups/**'
       - 'specs/039-explain-valid-connection/**'
       - 'specs/042-synchronize-turn-timers/**'
+      - 'specs/046-graceful-disconnect-handling/**'
       - 'specs/037-player-relationship-graph/**'
       - 'specs/005-join-realtime-match/**'
       - 'specs/006-name-valid-teammate/**'
@@ -34,12 +35,14 @@ on:
       - 'tests/contract/uc31_*.test.js'
       - 'tests/contract/uc33-full-connection-path.contract.test.js'
       - 'tests/contract/uc45-*.test.js'
+      - 'tests/contract/test_disconnect_handling_contract.js'
       - 'tests/integration/uc30/**'
       - 'tests/contract/match-rating-outcomes/**'
       - 'tests/integration/match-rating-outcomes/**'
       - 'tests/integration/uc31_*.test.js'
       - 'tests/integration/uc33-full-connection-path.integration.test.js'
       - 'tests/integration/uc45-*.test.js'
+      - 'tests/integration/disconnect-handling/**'
       - 'backend/tests/acceptance/prevent-duplicate-submissions.at-45.acceptance.test.js'
       - '.github/workflows/ci.yml'
   push:
@@ -344,6 +347,21 @@ jobs:
           src/components/turn-timer-sync-panel/turn-timer-sync-panel.test.tsx
           src/components/connection-status-banner/connection-status-banner.test.tsx
           src/components/desync-warning-panel/desync-warning-panel.test.tsx
+
+      - name: Run UC-46 disconnect-handling backend suites
+        run: >
+          node --test
+          backend/tests/unit/uc46-disconnect-handling.test.js
+          tests/contract/test_disconnect_handling_contract.js
+          tests/integration/disconnect-handling/*.js
+
+      - name: Run UC-46 disconnect-handling frontend suites
+        run: >
+          npm run test -w frontend --
+          src/components/gameplay/ConnectionStatusBanner.test.tsx
+          src/components/gameplay/ReconnectStatusNotice.test.tsx
+          src/state/matchConnectionState.test.ts
+          src/state/reconnectLifecycleState.test.ts
 
       - name: Run UC-37 graph backend suites
         run: >

@@ -50,6 +50,8 @@ import { createTurnGuessesController } from './controllers/turnGuessesController
 import { createCancelSubmission } from './submissions/cancelSubmission.js';
 import { createGetDependencyEvaluation } from './submissions/getDependencyEvaluation.js';
 import { createPostSubmission } from './submissions/postSubmission.js';
+import { createDisconnectDiagnosticsController } from './disconnectDiagnosticsController.js';
+import { createReconnectController } from './reconnectController.js';
 import { createGetSinglePlayerPracticeFullPathHandler } from './practice/getSinglePlayerPracticeFullPath.js';
 import { createStartSinglePlayerPracticeHandler } from './practice/startSinglePlayerPractice.js';
 import { createGetSinglePlayerPracticeStateHandler } from './practice/getSinglePlayerPracticeState.js';
@@ -292,6 +294,19 @@ import { createReliabilitySummaryService } from '../services/realtime/reliabilit
 import { createActionValidityEvaluator } from '../services/realtime/actionValidityEvaluator.js';
 import { createConflictResolutionService } from '../services/realtime/conflictResolutionService.js';
 import { createDisconnectionTimerPolicyService } from '../services/realtime/disconnectionTimerPolicyService.js';
+import { createConnectionStatePolicy } from '../services/connection/connectionStatePolicy.js';
+import { createDisconnectDetectionService } from '../services/connection/disconnectDetectionService.js';
+import { createReconnectService } from '../services/connection/reconnectService.js';
+import { createReconnectIdentityGuard } from '../services/auth/reconnectIdentityGuard.js';
+import { createTurnTimerAuthorityService } from '../services/match/turnTimerAuthorityService.js';
+import { createTimeoutOutcomeResolver } from '../services/match/timeoutOutcomeResolver.js';
+import { createTimeoutResultDeliveryService } from '../services/match/timeoutResultDeliveryService.js';
+import { createTimeoutResultPolicy } from '../services/match/timeoutResultPolicy.js';
+import { createDisconnectDiagnosticsRecorder } from '../services/telemetry/disconnectDiagnosticsRecorder.js';
+import { createMatchEventPublisher } from '../realtime/matchEventPublisher.js';
+import { createConnectionStatusGateway } from '../realtime/connectionStatusGateway.js';
+import { createResyncSnapshotGateway } from '../realtime/resyncSnapshotGateway.js';
+import { createTimeoutOutcomeGateway } from '../realtime/timeoutOutcomeGateway.js';
 import { createPlayerSearchService } from '../services/validation/playerSearchService.js';
 import { createChatHistoryService } from '../lobby/chat/chatHistoryService.js';
 import { createChatIdempotencyStore } from '../lobby/chat/chatIdempotencyStore.js';
@@ -1031,6 +1046,53 @@ export function createApp(options = {}) {
         };
       }
     }
+  });
+  const matchEventPublisher = createMatchEventPublisher();
+  const connectionStatePolicy = createConnectionStatePolicy({
+    clock
+  });
+  const disconnectDiagnosticsRecorder = createDisconnectDiagnosticsRecorder();
+  const connectionStatusGateway = createConnectionStatusGateway({
+    clock,
+    matchEventPublisher
+  });
+  const resyncSnapshotGateway = createResyncSnapshotGateway({
+    clock,
+    matchEventPublisher
+  });
+  const timeoutOutcomeGateway = createTimeoutOutcomeGateway({
+    matchEventPublisher
+  });
+  const timeoutResultPolicy = createTimeoutResultPolicy();
+  const turnTimerAuthorityService = createTurnTimerAuthorityService();
+  const disconnectDetectionService = createDisconnectDetectionService({
+    connectionStatePolicy,
+    connectionStatusGateway,
+    disconnectDiagnosticsRecorder
+  });
+  const reconnectIdentityGuard = createReconnectIdentityGuard();
+  const reconnectService = createReconnectService({
+    clock,
+    connectionStatePolicy,
+    connectionStatusGateway,
+    disconnectDiagnosticsRecorder,
+    realtimeMatchService,
+    reconnectIdentityGuard,
+    resyncSnapshotGateway
+  });
+  const timeoutOutcomeResolver = createTimeoutOutcomeResolver({
+    clock,
+    connectionStatePolicy
+  });
+  const timeoutResultDeliveryService = createTimeoutResultDeliveryService({
+    clock,
+    timeoutOutcomeGateway
+  });
+  const reconnectController = createReconnectController({
+    reconnectService
+  });
+  const disconnectDiagnosticsController = createDisconnectDiagnosticsController({
+    disconnectDiagnosticsRecorder
   });
   const subscribeMatchUpdates = createSubscribeMatchUpdates({
     realtimeMatchService
@@ -2083,6 +2145,7 @@ export function createApp(options = {}) {
     connectionExplanationSupportingRecordsApi,
     connectionMetadataContextsApi,
     connectionMetadataHistoryApi,
+    disconnectDiagnosticsController,
     evidenceReferenceController,
     getSuspiciousAuditFeedController,
     getSuspiciousAuditSummaryController,
@@ -2098,6 +2161,7 @@ export function createApp(options = {}) {
     matchSubmissionAuthGuard,
     matchTurnStateController,
     operationalSignalsController,
+    reconnectController,
     spectatorAccessGuard,
     spectatorChainEvidenceController,
     spectatorChainHttpController,
@@ -2344,6 +2408,26 @@ export function createApp(options = {}) {
       realtimeMatchService,
       rejoinResyncService,
       reliabilitySummaryService
+    }
+  };
+  app.locals.disconnectHandlingContext = {
+    clock,
+    realtime: {
+      connectionStatusGateway,
+      matchEventPublisher,
+      resyncSnapshotGateway,
+      timeoutOutcomeGateway
+    },
+    services: {
+      connectionStatePolicy,
+      disconnectDetectionService,
+      disconnectDiagnosticsRecorder,
+      reconnectIdentityGuard,
+      reconnectService,
+      timeoutOutcomeResolver,
+      timeoutResultDeliveryService,
+      timeoutResultPolicy,
+      turnTimerAuthorityService
     }
   };
   app.locals.lobbyContext = {

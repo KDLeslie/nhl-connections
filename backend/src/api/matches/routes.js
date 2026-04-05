@@ -15,6 +15,7 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   connectionExplanationSupportingRecordsApi: ReturnType<import('../connectionExplanationSupportingRecordsApi.js').createConnectionExplanationSupportingRecordsApi>,
  *   connectionMetadataContextsApi: ReturnType<import('../connectionMetadataContextsApi.js').createConnectionMetadataContextsApi>,
  *   connectionMetadataHistoryApi: ReturnType<import('../connectionMetadataHistoryApi.js').createConnectionMetadataHistoryApi>,
+ *   disconnectDiagnosticsController: ReturnType<import('../disconnectDiagnosticsController.js').createDisconnectDiagnosticsController>,
  *   evidenceReferenceController: ReturnType<import('./evidenceReferenceController.js').createEvidenceReferenceController>,
  *   getSuspiciousAuditFeedController: ReturnType<import('./getSuspiciousAuditFeed.js').createGetSuspiciousAuditFeedController>,
  *   getSuspiciousAuditSummaryController: ReturnType<import('./getSuspiciousAuditSummary.js').createGetSuspiciousAuditSummaryController>,
@@ -30,6 +31,7 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   matchSubmissionAuthGuard: ReturnType<import('../middleware/matchSubmissionAuthGuard.js').createMatchSubmissionAuthGuard>,
  *   matchTurnStateController: ReturnType<import('../controllers/matchTurnStateController.js').createMatchTurnStateController>,
  *   operationalSignalsController: ReturnType<import('../operationalSignalsController.js').createOperationalSignalsController>,
+ *   reconnectController: ReturnType<import('../reconnectController.js').createReconnectController>,
  *   spectatorAccessGuard: ReturnType<import('../../auth/spectatorAccess.js').createSpectatorAccessGuard>,
   *   spectatorChainEvidenceController: ReturnType<import('../spectatorChainEvidence.js').createSpectatorChainEvidenceController>,
   *   spectatorChainHttpController: ReturnType<import('../spectatorChainHttp.js').createSpectatorChainHttpController>,
@@ -56,6 +58,7 @@ export function createMatchRouter({
   connectionExplanationSupportingRecordsApi,
   connectionMetadataContextsApi,
   connectionMetadataHistoryApi,
+  disconnectDiagnosticsController,
   evidenceReferenceController,
   getSuspiciousAuditFeedController,
   getSuspiciousAuditSummaryController,
@@ -71,6 +74,7 @@ export function createMatchRouter({
   matchSubmissionAuthGuard,
   matchTurnStateController,
   operationalSignalsController,
+  reconnectController,
   spectatorAccessGuard,
   spectatorChainEvidenceController,
   spectatorChainHttpController,
@@ -178,6 +182,11 @@ export function createMatchRouter({
     joinMatchSessionController.resync
   );
   router.post(
+    '/:matchId/reconnect',
+    matchSessionGuard.requireParticipant(),
+    reconnectController.post
+  );
+  router.post(
     '/:matchId/actions',
     matchSessionGuard.requireReviewAccess(),
     authoritativeAuthz.requireActionRole(),
@@ -205,6 +214,11 @@ export function createMatchRouter({
     '/:matchId/reliability-summary',
     matchSessionGuard.requireReviewAccess(),
     getReliabilitySummaryController.get
+  );
+  router.get(
+    '/:matchId/disconnect-diagnostics',
+    matchSessionGuard.requireReviewAccess(),
+    disconnectDiagnosticsController.get
   );
 
   return router;
