@@ -9,19 +9,20 @@ test('AT-46-04 reconnect delivers resync snapshot with latest state', async () =
   try {
     const { disconnectDetectionService } = harness.context.disconnectHandling.services;
     const { matchEventPublisher } = harness.context.disconnectHandling.realtime;
-    const match = harness.context.realtimeMatch.services.realtimeMatchService.getMatch(
-      harness.matchId
-    );
+    const { realtimeMatchService } = harness.context.realtimeMatch.services;
+    const match = realtimeMatchService.getMatch(harness.matchId);
 
     disconnectDetectionService.markDisconnected({
       match,
       participantId: harness.participantBId
     });
 
-    match.state.timerRemainingMs = 12_345;
-    match.state.stateVersion = 4;
-    match.state.turnOwnerParticipantId = harness.participantAId;
-    match.state.progressSummary = 'State advanced by opponent.';
+    realtimeMatchService.updateMatchState(harness.matchId, {
+      progressSummary: 'State advanced by opponent.',
+      stateVersion: 4,
+      timerRemainingMs: 12_345,
+      turnOwnerParticipantId: harness.participantAId
+    });
 
     await postMatchReconnect(
       harness.app,

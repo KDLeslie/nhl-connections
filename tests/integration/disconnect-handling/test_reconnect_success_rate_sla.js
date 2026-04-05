@@ -8,10 +8,12 @@ test('within-window reconnect success rate meets 95% target', async () => {
   try {
     const { disconnectDiagnosticsRecorder, reconnectService } =
       harness.context.disconnectHandling.services;
-    const match = harness.context.realtimeMatch.services.realtimeMatchService.getMatch(
-      harness.matchId
+    harness.context.realtimeMatch.services.realtimeMatchService.updateMatchState(
+      harness.matchId,
+      {
+        timerRemainingMs: 10_000
+      }
     );
-    match.state.timerRemainingMs = 10_000;
 
     const actor = {
       accountId: 'account-uc46-b',

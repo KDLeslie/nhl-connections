@@ -1,7 +1,7 @@
 /* v8 ignore file */
 /* c8 ignore file */
 /* Purpose: Route the frontend shell into dedicated pages with dashboard-first lobby actions and auth-aware navigation. */
-import React, { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RegisterPage } from './components/RegisterPage/RegisterPage';
 import { FriendsPanel } from './components/friends/FriendsPanel';
 import { FriendsDirectMessagesPage } from './pages/FriendsDirectMessagesPage';
@@ -17,6 +17,7 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { GuestEntryPage } from './pages/guest/GuestEntryPage';
 import { SinglePlayerPracticePage } from './pages/practice/SinglePlayerPracticePage';
 import { TurnSubmissionPanel } from './components/TurnSubmissionPanel/TurnSubmissionPanel';
+import { ResumedMatchTerminalPanel } from './components/gameplay/ResumedMatchTerminalPanel';
 import {
   acceptLobbyInvite,
   createLobbyInvites,
@@ -25,6 +26,11 @@ import {
 } from './services/lobbyInviteApi';
 import { leavePrivateLobby, requestPrivateLobbyRematch } from './services/privateLobbyService';
 import { logoutPlayer } from './services/authClient';
+import {
+  getCurrentMatch,
+  reconnectToCurrentMatch,
+  type CurrentMatchSummary
+} from './services/currentMatchApi';
 import type { ProfileSessionContext } from './services/profileApiClient';
 import type { GuestMode } from './services/guest/guestSessionApiClient';
 import { retryGuestSessionStart, startGuestSession } from './services/guest/guestSessionApiClient';
@@ -58,6 +64,8 @@ interface AppRouteState {
   redirectTo: string | null;
 }
 
+type ResumedMatchState = CurrentMatchSummary;
+
 const guestModeSet: ReadonlySet<GuestMode> = new Set(['casual', 'practice', 'private_lobby', 'ranked']);
 
 function readCurrentLocation() {
@@ -77,6 +85,18 @@ function readCurrentLocation() {
 function readCurrentPathWithSearch() {
   const { pathname, search } = readCurrentLocation();
   return `${pathname}${search}`;
+}
+
+function createProfileSessionSignature(sessionContext: ProfileSessionContext | null) {
+  if (!sessionContext) {
+    return 'none';
+  }
+
+  if (sessionContext.playerType === 'registered_user') {
+    return `registered:${sessionContext.sessionId}`;
+  }
+
+  return `guest:${sessionContext.guestSessionId}`;
 }
 
 function readInviteCode(pathname: string) {
@@ -330,12 +350,14 @@ export function App() {
   const [isJoiningPrivateMatch, setIsJoiningPrivateMatch] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [lastPrivateInviteCode, setLastPrivateInviteCode] = useState<string | null>(null);
+  const [resumedMatch, setResumedMatch] = useState<ResumedMatchState | null>(null);
   const [activePublicMatch, setActivePublicMatch] = useState<{
     matchId: string;
     participantId: string;
     turnId: string;
   } | null>(null);
   const [privateMatchJoinResult, setPrivateMatchJoinResult] = useState<MatchJoinResult | null>(null);
+  const lastResumeSessionSignatureRef = useRef('none');
 
   const isRegisteredSession = profileSessionContext?.playerType === 'registered_user';
   const currentNoticeMessage = routeState.message ?? dashboardNotice;
@@ -362,6 +384,13 @@ export function App() {
       playerType: 'guest_user'
     };
   }, []);
+  const resumedMatchSessionContext = useMemo(
+    () =>
+      resumedMatch
+        ? toMatchSessionContext(profileSessionContext, resumedMatch.participantId)
+        : null,
+    [profileSessionContext, resumedMatch, toMatchSessionContext]
+  );
 
   const activePrivateMatch =
     privateMatchJoinResult && privateMatchJoinResult.status === 'accepted'
@@ -405,6 +434,10 @@ export function App() {
   const shouldUsePublicMatchPrimaryStage =
     Boolean(activePublicMatch && activePublicMatchSessionContext) &&
     routeState.kind === 'public_lobby';
+  const hasResumedPrivateMatch =
+    Boolean(resumedMatch && resumedMatchSessionContext && resumedMatch.matchMode === 'private_lobby');
+  const hasResumedTerminalMatch =
+    Boolean(resumedMatch && resumedMatchSessionContext && resumedMatch.matchStatus === 'completed');
 
   function navigateTo(nextPath: string, options?: { replace?: boolean }) {
     if (typeof window === 'undefined') {
@@ -475,6 +508,7 @@ export function App() {
     );
     setRegisteredGreetingName(null);
     setLastPrivateInviteCode(null);
+    setResumedMatch(null);
     setActivePublicMatch(null);
     setPrivateMatchJoinResult(null);
   }
@@ -484,6 +518,7 @@ export function App() {
       currentSessionContext?.playerType === 'guest_user' ? null : currentSessionContext
     );
     setLastPrivateInviteCode(null);
+    setResumedMatch(null);
     setActivePublicMatch(null);
     setPrivateMatchJoinResult(null);
   }
@@ -528,6 +563,7 @@ export function App() {
 
       setPrivateMatchJoinResult(result);
       if (result.status === 'accepted') {
+        setResumedMatch(null);
         setLastPrivateInviteCode(inviteCodeToJoin);
       }
     } finally {
@@ -577,6 +613,7 @@ export function App() {
     }
 
     setPrivateMatchJoinResult(null);
+    setResumedMatch(null);
     const inviteCodeToOpen = routeState.inviteCode ?? lastPrivateInviteCode;
 
     if (routeState.kind === 'private_lobby' && profileSessionContext.playerType === 'registered_user') {
@@ -603,8 +640,55 @@ export function App() {
     navigateHome();
   }
 
+  async function handleLeaveResumedMatch() {
+    if (!profileSessionContext || !resumedMatch) {
+      setResumedMatch(null);
+      navigateHome();
+      return;
+    }
+
+    if (resumedMatch.matchMode === 'private_lobby') {
+      const leaveResult = await leavePrivateLobby({
+        lobbyId: resumedMatch.matchId,
+        participantId: resumedMatch.participantId,
+        sessionContext: profileSessionContext
+      });
+
+      if (leaveResult.kind === 'error') {
+        setDashboardNotice(leaveResult.message);
+        return;
+      }
+    }
+
+    setResumedMatch(null);
+    setDashboardNotice('Left the resumed match.');
+    navigateHome();
+  }
+
+  async function handleRequestResumedPrivateMatchRematch() {
+    if (!profileSessionContext || !resumedMatch || resumedMatch.matchMode !== 'private_lobby') {
+      setDashboardNotice('Unable to request rematch because the resumed private match is unavailable.');
+      return;
+    }
+
+    const rematchResult = await requestPrivateLobbyRematch({
+      lobbyId: resumedMatch.matchId,
+      sessionContext: profileSessionContext
+    });
+
+    if (rematchResult.kind === 'error') {
+      setDashboardNotice(rematchResult.message);
+      return;
+    }
+
+    setResumedMatch(null);
+    setDashboardNotice('Rematch accepted. Returning you to the private lobby.');
+    navigateTo('/lobbies/private');
+  }
+
   function handleJoinPublicMatch(assignment: PublicLobbyAssignment) {
     setDashboardNotice(`Joined public match ${assignment.lobbyId}.`);
+    setResumedMatch(null);
     setActivePublicMatch({
       matchId: assignment.lobbyId,
       participantId: assignment.participantId,
@@ -620,6 +704,7 @@ export function App() {
     participantId: string;
   }) {
     setDashboardNotice(`Ranked match ${matchId} is ready.`);
+    setResumedMatch(null);
     setActivePublicMatch({
       matchId,
       participantId,
@@ -642,6 +727,81 @@ export function App() {
       window.removeEventListener('popstate', handleRouteChange);
     };
   }, []);
+
+  useEffect(() => {
+    const sessionSignature = createProfileSessionSignature(profileSessionContext);
+    if (sessionSignature === 'none') {
+      lastResumeSessionSignatureRef.current = 'none';
+      setResumedMatch(null);
+      return;
+    }
+
+    if (lastResumeSessionSignatureRef.current === sessionSignature) {
+      return;
+    }
+
+    lastResumeSessionSignatureRef.current = sessionSignature;
+    let cancelled = false;
+
+    async function resumeCurrentMatch() {
+      try {
+        const currentMatch = await getCurrentMatch(profileSessionContext);
+        if (cancelled || !currentMatch) {
+          return;
+        }
+
+        let nextMatch = currentMatch;
+        if (currentMatch.matchStatus !== 'completed') {
+          const reconnectResult = await reconnectToCurrentMatch({
+            matchId: currentMatch.matchId,
+            participantId: currentMatch.participantId,
+            sessionContext: profileSessionContext!
+          });
+
+          if (cancelled) {
+            return;
+          }
+
+          if (reconnectResult.kind === 'rejected') {
+            if (
+              reconnectResult.reconnectStatus === 'rejected_match_not_active' ||
+              reconnectResult.reconnectStatus === 'rejected_timer_expired'
+            ) {
+              nextMatch = {
+                ...currentMatch,
+                matchStatus: 'completed'
+              };
+            } else {
+              setDashboardNotice(reconnectResult.message);
+              return;
+            }
+          }
+        }
+
+        setPrivateMatchJoinResult(null);
+        setActivePublicMatch(null);
+        setResumedMatch(nextMatch);
+        setDashboardNotice(
+          nextMatch.matchStatus === 'completed'
+            ? `Restored completed match ${nextMatch.matchId}.`
+            : `Rejoined match ${nextMatch.matchId}.`
+        );
+        navigateTo(nextMatch.matchMode === 'private_lobby' ? '/lobbies/private' : '/lobbies/public', {
+          replace: true
+        });
+      } catch {
+        if (!cancelled) {
+          setDashboardNotice('Unable to restore your last match session.');
+        }
+      }
+    }
+
+    void resumeCurrentMatch();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profileSessionContext]);
 
   useEffect(() => {
     if (routeState.kind !== 'private_invite' || profileSessionContext) {
@@ -1247,6 +1407,88 @@ export function App() {
                 participantSessionContext={activePublicMatchSessionContext!}
               />
             </>
+          </section>
+        </section>
+      ) : null}
+
+      {hasResumedTerminalMatch ? (
+        <ResumedMatchTerminalPanel
+          matchId={resumedMatch!.matchId}
+          matchMode={resumedMatch!.matchMode}
+          onLeave={() => {
+            void handleLeaveResumedMatch();
+          }}
+          onRequestRematch={
+            resumedMatch!.matchMode === 'private_lobby'
+              ? () => {
+                  void handleRequestResumedPrivateMatchRematch();
+                }
+              : undefined
+          }
+          participantId={resumedMatch!.participantId}
+          profileSessionContext={profileSessionContext}
+          sessionContext={resumedMatchSessionContext!}
+        />
+      ) : null}
+
+      {resumedMatch && resumedMatchSessionContext && resumedMatch.matchStatus !== 'completed' ? (
+        <section
+          className="panel-card match-shell match-shell--performance"
+          data-testid={hasResumedPrivateMatch ? 'resumed-private-match-shell' : 'resumed-public-match-shell'}
+        >
+          <section
+            className="private-lobby-card"
+            aria-label={hasResumedPrivateMatch ? 'Resumed private match' : 'Resumed public match'}
+          >
+            <p className="eyebrow">Gameplay</p>
+            <h2>{hasResumedPrivateMatch ? 'Resumed Private Match' : 'Resumed Match'}</h2>
+            <p>
+              Match ID: <strong>{resumedMatch.matchId}</strong>
+            </p>
+            <p>Status: {resumedMatch.matchStatus}</p>
+            <p>Participant slot: {resumedMatch.participantId}</p>
+            <p>Turn token: {resumedMatch.turnId ?? 'turn-1'}</p>
+            {resumedMatch.matchStatus === 'active' ? (
+              <>
+                <TurnSubmissionPanel
+                  enableTimeoutEndgameFeedback
+                  initialCurrentPlayerId={resumedMatch.currentPlayerId ?? undefined}
+                  initialTurnId={resumedMatch.turnId ?? 'turn-1'}
+                  lobbyIdForRematchAndChat={
+                    resumedMatch.matchMode === 'private_lobby' ? resumedMatch.matchId : null
+                  }
+                  matchId={resumedMatch.matchId}
+                  onLeaveAfterMatchEnd={() => {
+                    void handleLeaveResumedMatch();
+                  }}
+                  onRequestRematch={
+                    resumedMatch.matchMode === 'private_lobby'
+                      ? () => handleRequestResumedPrivateMatchRematch()
+                      : undefined
+                  }
+                  profileSessionContext={profileSessionContext}
+                  sessionContext={resumedMatchSessionContext}
+                />
+                <MatchPage
+                  displayMode="participant_panel_only"
+                  matchId={resumedMatch.matchId}
+                  participantSessionContext={resumedMatchSessionContext}
+                />
+              </>
+            ) : (
+              <>
+                <p role="status">
+                  This match is currently {resumedMatch.matchStatus}. Live submissions remain
+                  unavailable until the match resumes.
+                </p>
+                {hasResumedPrivateMatch ? (
+                  <PrematchPowerupLoadoutPage
+                    matchId={resumedMatch.matchId}
+                    sessionContext={resumedMatchSessionContext}
+                  />
+                ) : null}
+              </>
+            )}
           </section>
         </section>
       ) : null}

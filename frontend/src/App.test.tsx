@@ -4,19 +4,30 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const {
+  getCurrentMatchMock,
   joinMatchMock,
   leavePrivateLobbyMock,
   logoutPlayerMock,
+  reconnectToCurrentMatchMock,
   requestPrivateLobbyRematchMock,
   retryGuestSessionStartMock,
   startGuestSessionMock
 } =
   vi.hoisted(() => ({
+    getCurrentMatchMock: vi.fn().mockResolvedValue(null),
     joinMatchMock: vi.fn(),
     leavePrivateLobbyMock: vi.fn().mockResolvedValue({
       kind: 'success'
     }),
     logoutPlayerMock: vi.fn().mockResolvedValue(undefined),
+    reconnectToCurrentMatchMock: vi.fn().mockResolvedValue({
+      actionEligibility: 'blocked_until_resync',
+      kind: 'restored',
+      matchId: 'resume-match-1',
+      participantId: 'resume-participant-1',
+      reconnectStatus: 'restored',
+      resyncRequired: true
+    }),
     requestPrivateLobbyRematchMock: vi.fn().mockResolvedValue({
       kind: 'success',
       lobby: {
@@ -48,6 +59,11 @@ vi.mock('./services/matchJoin', () => ({
   joinMatch: (...args: unknown[]) => joinMatchMock(...args)
 }));
 
+vi.mock('./services/currentMatchApi', () => ({
+  getCurrentMatch: (...args: unknown[]) => getCurrentMatchMock(...args),
+  reconnectToCurrentMatch: (...args: unknown[]) => reconnectToCurrentMatchMock(...args)
+}));
+
 vi.mock('./services/privateLobbyService', () => ({
   leavePrivateLobby: (...args: unknown[]) => leavePrivateLobbyMock(...args),
   requestPrivateLobbyRematch: (...args: unknown[]) => requestPrivateLobbyRematchMock(...args)
@@ -69,6 +85,26 @@ vi.mock('./components/TurnSubmissionPanel/TurnSubmissionPanel', () => ({
         >
           Request Rematch
         </button>
+      </section>
+    );
+  }
+}));
+
+vi.mock('./components/gameplay/ResumedMatchTerminalPanel', () => ({
+  ResumedMatchTerminalPanel({
+    matchId,
+    matchMode,
+    participantId
+  }: {
+    matchId: string;
+    matchMode: string;
+    participantId: string;
+  }) {
+    return (
+      <section data-testid="resumed-terminal-match-shell">
+        <p data-testid="resumed-terminal-match-id">{matchId}</p>
+        <p data-testid="resumed-terminal-match-mode">{matchMode}</p>
+        <p data-testid="resumed-terminal-participant-id">{participantId}</p>
       </section>
     );
   }
@@ -525,12 +561,23 @@ import { App } from './App';
 
 describe('App', () => {
   afterEach(() => {
+    getCurrentMatchMock.mockReset();
+    getCurrentMatchMock.mockResolvedValue(null);
     joinMatchMock.mockReset();
     leavePrivateLobbyMock.mockReset();
     leavePrivateLobbyMock.mockResolvedValue({
       kind: 'success'
     });
     logoutPlayerMock.mockClear();
+    reconnectToCurrentMatchMock.mockReset();
+    reconnectToCurrentMatchMock.mockResolvedValue({
+      actionEligibility: 'blocked_until_resync',
+      kind: 'restored',
+      matchId: 'resume-match-1',
+      participantId: 'resume-participant-1',
+      reconnectStatus: 'restored',
+      resyncRequired: true
+    });
     requestPrivateLobbyRematchMock.mockReset();
     requestPrivateLobbyRematchMock.mockResolvedValue({
       kind: 'success',
@@ -601,6 +648,62 @@ describe('App', () => {
       expect(screen.getAllByRole('button', { name: /^login$/i }).length).toBeGreaterThan(0);
       expect(screen.getAllByRole('button', { name: /^register$/i }).length).toBeGreaterThan(0);
     });
+  });
+
+  it('automatically reconnects and restores an active match after login', async () => {
+    getCurrentMatchMock.mockResolvedValue({
+      currentPlayerId: 'participant-public-2',
+      matchId: 'resume-active-1',
+      matchMode: 'ranked',
+      matchStatus: 'active',
+      participantId: 'participant-public-1',
+      turnId: 'turn-8'
+    });
+
+    render(<App />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^login$/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+
+    await waitFor(() => {
+      expect(reconnectToCurrentMatchMock).toHaveBeenCalledWith({
+        matchId: 'resume-active-1',
+        participantId: 'participant-public-1',
+        sessionContext: {
+          accountId: 'account-1',
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      });
+    });
+
+    expect(screen.getByTestId('resumed-public-match-shell')).toBeInTheDocument();
+    expect(screen.getByText(/rejoined match resume-active-1/i)).toBeInTheDocument();
+    expect(screen.getByTestId('match-page-match-id')).toHaveTextContent('resume-active-1');
+  });
+
+  it('restores a completed match shell after login when the latest match already ended', async () => {
+    getCurrentMatchMock.mockResolvedValue({
+      currentPlayerId: 'participant-private-2',
+      matchId: 'resume-complete-1',
+      matchMode: 'private_lobby',
+      matchStatus: 'completed',
+      participantId: 'participant-private-1',
+      turnId: 'turn-9'
+    });
+
+    render(<App />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^login$/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('resumed-terminal-match-shell')).toBeInTheDocument();
+    });
+
+    expect(reconnectToCurrentMatchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('resumed-terminal-match-id')).toHaveTextContent('resume-complete-1');
+    expect(screen.getByTestId('resumed-terminal-match-mode')).toHaveTextContent('private_lobby');
   });
 
   it('routes private code joins to the invite page', async () => {
