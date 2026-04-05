@@ -2117,7 +2117,7 @@ test('match rating repository list helpers cover empty branches and missing dupl
 });
 
 test('match rating repository covers remaining branch outcomes', () => {
-  const { db, repository, createProfile } = createRepoFixture();
+  const { db, repository } = createRepoFixture();
   try {
     const request = createMatchRatingProcessingRequest({
       processingRequestId: 'request-branch-final',
