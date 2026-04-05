@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ReconnectStatusNotice } from './ReconnectStatusNotice';
+import type { ReconnectPhase } from '../../state/reconnectLifecycleState';
 
 describe('ReconnectStatusNotice', () => {
   it('renders nothing when reconnect lifecycle is idle or in sync', () => {
@@ -30,7 +31,7 @@ describe('ReconnectStatusNotice', () => {
     );
     expect(screen.getByTestId('reconnect-status-notice')).toHaveTextContent(/identity mismatch/i);
 
-    rerender(<ReconnectStatusNotice phase={'unknown' as any} message={null} />);
+    rerender(<ReconnectStatusNotice phase={'unknown' as ReconnectPhase} message={null} />);
     expect(screen.queryByTestId('reconnect-status-notice')).not.toBeInTheDocument();
   });
 });

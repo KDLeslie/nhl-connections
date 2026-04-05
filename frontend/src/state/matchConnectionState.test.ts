@@ -1,6 +1,7 @@
 /* Purpose: Verify UC-46 match connection state store updates on events. */
 import { describe, expect, it } from 'vitest';
 import {
+  type ConnectionStatusEventPayload,
   createInitialMatchConnectionState,
   createMatchConnectionStateStore
 } from './matchConnectionState';
@@ -41,7 +42,7 @@ describe('matchConnectionState', () => {
       occurredAt: '2026-04-01T12:06:00.000Z',
       statusText: 'ignored',
       subjectParticipantId: 'opponent-1'
-    } as any);
+    } as ConnectionStatusEventPayload);
     expect(ignored.statusType).toBe('opponent_reconnected');
 
     store.reset();
