@@ -64,6 +64,12 @@ test('connectionStatePolicy transitions maintain eligibility branches', () => {
   });
   assert.equal(connectedAfterLoss.actionEligibility, 'timeout_lost');
 
+  const unresponsiveAfterLoss = policy.markUnresponsive({
+    matchId: 'match-1',
+    participantId: 'p1'
+  });
+  assert.equal(unresponsiveAfterLoss.actionEligibility, 'timeout_lost');
+
   const unresponsive = policy.markUnresponsive({
     matchId: 'match-1',
     participantId: 'p2'
@@ -112,6 +118,13 @@ test('reconnectIdentityGuard enforces registered and guest identity matches', ()
     guard.validate({
       actor: null,
       participant: null
+    }).allowed,
+    false
+  );
+  assert.equal(
+    guard.validate({
+      actor: { accountId: 'acct-1', role: 'registered_user' },
+      participant: { participantId: 'p3', role: 'spectator' }
     }).allowed,
     false
   );
@@ -169,6 +182,11 @@ test('connectionStatusGateway subscribe receives opponent events', () => {
     subjectParticipantId: 'p1'
   });
   assert.equal(events, 1);
+  gateway.publishOpponentReconnected({
+    matchId: 'match-1',
+    subjectParticipantId: 'p1'
+  });
+  assert.equal(gateway.listPublishedEvents('match-1').length, 2);
   unsubscribe();
 });
 
@@ -239,6 +257,28 @@ test('turnTimerAuthorityService advances timers and rotates turns on expiry', ()
   };
   const unknownOwner = service.applyTimerTick({ match: unknownOwnerMatch, elapsedMs: 5 });
   assert.equal(unknownOwner.turnOwnerParticipantId, 'p1');
+
+  const missingFirstIdMatch = {
+    matchId: 'match-5',
+    participants: [{}],
+    state: {
+      timerRemainingMs: 5,
+      turnOwnerParticipantId: 'missing'
+    }
+  };
+  const missingFirstId = service.applyTimerTick({ match: missingFirstIdMatch, elapsedMs: 5 });
+  assert.equal(missingFirstId.turnOwnerParticipantId, null);
+
+  const missingNextIdMatch = {
+    matchId: 'match-6',
+    participants: [{ participantId: 'p1' }, {}],
+    state: {
+      timerRemainingMs: 5,
+      turnOwnerParticipantId: 'p1'
+    }
+  };
+  const missingNextId = service.applyTimerTick({ match: missingNextIdMatch, elapsedMs: 5 });
+  assert.equal(missingNextId.turnOwnerParticipantId, 'p1');
 });
 
 test('timeoutOutcomeResolver covers disconnected, unresponsive, and both-disconnected paths', () => {
@@ -295,6 +335,18 @@ test('timeoutOutcomeResolver covers disconnected, unresponsive, and both-disconn
   assert.equal(bothOutcome.outcomeReason, 'both_disconnected_first_timer_expired');
   assert.equal(bothOutcome.losingParticipantId, 'p2');
 
+  const bothFallbackMatch = {
+    matchId: 'match-3b',
+    participants: [
+      { participantId: 'p1' },
+      { participantId: 'p2' }
+    ]
+  };
+  policy.markDisconnected({ matchId: 'match-3b', participantId: 'p1' });
+  policy.markDisconnected({ matchId: 'match-3b', participantId: 'p2' });
+  const bothFallbackOutcome = resolver.resolve({ match: bothFallbackMatch });
+  assert.equal(bothFallbackOutcome.losingParticipantId, 'p1');
+
   const emptyMatch = {
     matchId: 'match-4',
     participants: [],
@@ -302,6 +354,56 @@ test('timeoutOutcomeResolver covers disconnected, unresponsive, and both-disconn
   };
   const emptyOutcome = resolver.resolve({ match: emptyMatch });
   assert.equal(emptyOutcome.losingParticipantId, null);
+  assert.equal(emptyMatch.status, 'completed');
+  assert.equal(emptyMatch.state.phase, 'completed');
+});
+
+test('timeoutOutcomeResolver covers unresponsive participants, string trigger timestamps, and legacy turn ids', () => {
+  const clock = createClock();
+  const policy = createConnectionStatePolicy({ clock });
+  const resolver = createTimeoutOutcomeResolver({
+    clock,
+    connectionStatePolicy: policy
+  });
+
+  const match = {
+    matchId: 'match-unresponsive-single',
+    participants: [
+      { participantId: 'p1' },
+      { participantId: 'p2' }
+    ],
+    state: {
+      turnId: 'turn-legacy',
+      turnOwnerParticipantId: 'p1'
+    }
+  };
+
+  policy.markUnresponsive({ matchId: 'match-unresponsive-single', participantId: 'p2' });
+  const outcome = resolver.resolve({
+    match,
+    triggeredAt: 'manual-trigger'
+  });
+
+  assert.equal(outcome.outcomeReason, 'unresponsive_timeout');
+  assert.equal(outcome.losingParticipantId, 'p2');
+  assert.equal(outcome.triggeredAt, 'manual-trigger');
+  assert.equal(outcome.triggerTurnId, 'turn-legacy');
+});
+
+test('timeoutOutcomeResolver handles missing participant and state collections', () => {
+  const resolver = createTimeoutOutcomeResolver({
+    connectionStatePolicy: createConnectionStatePolicy()
+  });
+
+  const outcome = resolver.resolve({
+    match: {
+      matchId: 'match-no-state-or-participants'
+    }
+  });
+
+  assert.equal(outcome.losingParticipantId, null);
+  assert.equal(outcome.winningParticipantId, undefined);
+  assert.equal(outcome.triggerTurnId, 'turn-unknown');
 });
 
 test('timeoutResultDeliveryService publishes per-recipient delivery metadata', () => {
@@ -336,6 +438,95 @@ test('timeoutResultDeliveryService publishes per-recipient delivery metadata', (
   const events = gateway.listPublishedEvents('match-1');
   assert.equal(events.length, 2);
   assert.equal(events[0].payload.deliveryDeadlineMs, 2000);
+});
+
+test('timeout result delivery and gateway handle empty recipients and null winners', () => {
+  const publisher = createMatchEventPublisher();
+  const gateway = createTimeoutOutcomeGateway({
+    matchEventPublisher: publisher
+  });
+  const service = createTimeoutResultDeliveryService({
+    timeoutOutcomeGateway: gateway
+  });
+
+  gateway.publishTimeoutOutcome({
+    deliveryDeadlineMs: 2000,
+    deliveryLatencyMs: 0,
+    matchId: 'match-null-winner',
+    outcome: {
+      losingParticipantId: null,
+      matchId: 'match-null-winner',
+      outcomeReason: 'disconnect_timeout',
+      resolutionFinalizedAt: new Date().toISOString(),
+      triggerTurnId: 'turn-1',
+      triggeredAt: new Date().toISOString(),
+      winningParticipantId: undefined
+    }
+  });
+  assert.equal(
+    gateway.listPublishedEvents('match-null-winner')[0].payload.winningParticipantId,
+    null
+  );
+
+  assert.deepEqual(
+    service.deliverOutcome({
+      match: {
+        matchId: 'match-no-recipients'
+      },
+      outcome: {
+        resolutionFinalizedAt: new Date().toISOString()
+      }
+    }),
+    []
+  );
+});
+
+test('uc46 default clock branches cover gateways and services without injected clocks', () => {
+  const publisher = createMatchEventPublisher();
+  const policy = createConnectionStatePolicy();
+  const outcomeResolver = createTimeoutOutcomeResolver({
+    connectionStatePolicy: policy
+  });
+  const outcomeGateway = createTimeoutOutcomeGateway({
+    matchEventPublisher: publisher
+  });
+  const deliveryService = createTimeoutResultDeliveryService({
+    timeoutOutcomeGateway: outcomeGateway
+  });
+  const resyncGateway = createResyncSnapshotGateway({
+    matchEventPublisher: publisher
+  });
+  const statusGateway = createConnectionStatusGateway({
+    matchEventPublisher: publisher
+  });
+
+  const match = {
+    matchId: 'match-default-clock',
+    participants: [{ participantId: 'p1' }, { participantId: 'p2' }],
+    state: {
+      currentTurnId: 'turn-5',
+      turnOwnerParticipantId: 'p1'
+    }
+  };
+  policy.markDisconnected({ matchId: 'match-default-clock', participantId: 'p2' });
+  const outcome = outcomeResolver.resolve({ match });
+  assert.equal(outcome.triggerTurnId, 'turn-5');
+
+  const records = deliveryService.deliverOutcome({ match, outcome });
+  assert.equal(records.length, 2);
+
+  const snapshot = resyncGateway.publishSnapshot({
+    match: { matchId: 'match-default-clock', state: null },
+    participantId: 'p1'
+  });
+  assert.equal(snapshot.publishedAt.endsWith('Z'), true);
+
+  statusGateway.publishOpponentDisconnected({
+    matchId: 'match-default-clock',
+    subjectParticipantId: 'p2'
+  });
+  const latestStatusEvent = statusGateway.listPublishedEvents('match-default-clock').at(-1);
+  assert.match(latestStatusEvent.payload.statusText, /disconnected/i);
 });
 
 test('resyncSnapshotGateway defaults missing state fields', () => {
@@ -414,6 +605,17 @@ test('reconnectService returns timer-expired and match-not-active responses', ()
   });
   assert.equal(timerExpired.status, 409);
 
+  matchStore.set('match-no-state', {
+    matchId: 'match-no-state',
+    participants: [{ accountId: 'acct-1', participantId: 'p1', role: 'registered_user' }]
+  });
+  const noState = service.reconnect({
+    actor: { accountId: 'acct-1', role: 'registered_user' },
+    matchId: 'match-no-state',
+    participantId: 'p1'
+  });
+  assert.equal(noState.status, 409);
+
   matchStore.set('match-complete', {
     matchId: 'match-complete',
     participants: [{ accountId: 'acct-1', participantId: 'p1', role: 'registered_user' }],
@@ -443,4 +645,81 @@ test('reconnectService returns timer-expired and match-not-active responses', ()
       participantId: 'unknown'
     });
   });
+});
+
+test('reconnectService default clock branch restores eligible participants and returns restoredAt', () => {
+  const publisher = createMatchEventPublisher();
+  const policy = createConnectionStatePolicy();
+  const recorder = createDisconnectDiagnosticsRecorder();
+  const guard = createReconnectIdentityGuard();
+  const resyncGateway = createResyncSnapshotGateway({
+    matchEventPublisher: publisher
+  });
+  const statusGateway = createConnectionStatusGateway({
+    matchEventPublisher: publisher
+  });
+  const match = {
+    matchId: 'match-restored',
+    participants: [{ accountId: 'acct-1', participantId: 'p1', role: 'registered_user' }],
+    state: { timerRemainingMs: 10 }
+  };
+
+  const service = createReconnectService({
+    connectionStatePolicy: policy,
+    connectionStatusGateway: statusGateway,
+    disconnectDiagnosticsRecorder: recorder,
+    realtimeMatchService: {
+      getMatch() {
+        return match;
+      }
+    },
+    reconnectIdentityGuard: guard,
+    resyncSnapshotGateway: resyncGateway
+  });
+
+  const restored = service.reconnect({
+    actor: { accountId: 'acct-1', role: 'registered_user' },
+    matchId: 'match-restored',
+    participantId: 'p1'
+  });
+
+  assert.equal(restored.status, 200);
+  assert.equal(typeof restored.restoredAt, 'string');
+  assert.equal(statusGateway.listPublishedEvents('match-restored').length, 1);
+});
+
+test('reconnectService returns the default identity-mismatch reason when the guard omits one', () => {
+  const service = createReconnectService({
+    connectionStatePolicy: createConnectionStatePolicy(),
+    connectionStatusGateway: createConnectionStatusGateway({
+      matchEventPublisher: createMatchEventPublisher()
+    }),
+    disconnectDiagnosticsRecorder: createDisconnectDiagnosticsRecorder(),
+    realtimeMatchService: {
+      getMatch() {
+        return {
+          matchId: 'match-identity-default',
+          participants: [{ participantId: 'p1', role: 'registered_user' }],
+          state: { timerRemainingMs: 10 }
+        };
+      }
+    },
+    reconnectIdentityGuard: {
+      validate() {
+        return { allowed: false };
+      }
+    },
+    resyncSnapshotGateway: createResyncSnapshotGateway({
+      matchEventPublisher: createMatchEventPublisher()
+    })
+  });
+
+  const result = service.reconnect({
+    actor: { accountId: 'acct-1', role: 'registered_user' },
+    matchId: 'match-identity-default',
+    participantId: 'p1'
+  });
+
+  assert.equal(result.status, 403);
+  assert.equal(result.body.reconnectStatus, 'rejected_identity_mismatch');
 });

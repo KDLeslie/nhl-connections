@@ -44,6 +44,13 @@ test('conflict precedence compares timestamps then submission ids', () => {
     ) < 0,
     true
   );
+
+  const rightWinner = policy.selectWinner(
+    { serverAcceptedAt: '2026-03-27T18:00:01.000Z', submissionId: 'z' },
+    { serverAcceptedAt: '2026-03-27T18:00:00.000Z', submissionId: 'a' }
+  );
+  assert.equal(rightWinner.winner.submissionId, 'a');
+  assert.equal(rightWinner.tieBreakApplied, false);
 });
 
 test('conflict resolution store records and lists conflicts', () => {
@@ -62,6 +69,8 @@ test('conflict resolution store records and lists conflicts', () => {
 
   assert.equal(store.getByConflictId(record.conflictId)?.winningSubmissionId, 'a');
   assert.equal(store.listByMatch('match-1').length, 1);
+  assert.equal(store.getByConflictId('missing'), null);
+  assert.deepEqual(store.listByMatch('missing'), []);
 });
 
 test('used player reservation store tracks pending, confirmed, and duplicate reservations', () => {
@@ -119,10 +128,11 @@ test('used player reservation store handles invalid and unavailable scenarios', 
     clock,
     conflictPrecedencePolicy: createConflictPrecedencePolicy(),
     conflictResolutionStore: createConflictResolutionStore(),
-    testControls: { usedPlayerRecordUnavailableRemaining: 1 }
+    testControls: { usedPlayerRecordUnavailableRemaining: 2 }
   });
 
   assert.equal(store.isAvailable(), false);
+  assert.equal(store.consumeUnavailability(), true);
   const unavailable = store.beginReservation({
     canonicalPlayerId: 'player-2',
     matchId: 'match-2',
@@ -140,6 +150,77 @@ test('used player reservation store handles invalid and unavailable scenarios', 
     submissionId: 'submission-3'
   });
   assert.equal(invalid.status, 'invalid');
+  assert.equal(store.getReservation({ matchId: 'match-2', canonicalPlayerId: '   ' }), null);
+  assert.equal(store.confirmReservation({ submissionId: 'missing' }), null);
+});
+
+test('used player reservation store returns null when confirmation sees a mismatched reservation', () => {
+  const clock = createClock();
+  const store = createUsedPlayerReservationStore({
+    clock,
+    conflictPrecedencePolicy: createConflictPrecedencePolicy(),
+    conflictResolutionStore: createConflictResolutionStore()
+  });
+
+  store.beginReservation({
+    canonicalPlayerId: 'player-confirm-mismatch',
+    matchId: 'match-confirm-mismatch',
+    participantId: 'participant-1',
+    serverAcceptedAt: '2026-03-27T18:00:00.000Z',
+    submissionId: 'submission-confirm-mismatch'
+  });
+
+  const originalGet = Map.prototype.get;
+  Map.prototype.get = function patchedGet(key) {
+    if (key === 'submission-confirm-mismatch') {
+      return {
+        canonicalPlayerId: 'player-confirm-mismatch',
+        matchId: 'match-confirm-mismatch'
+      };
+    }
+
+    if (key === 'player-confirm-mismatch') {
+      return {
+        reservedBySubmissionId: 'different-submission'
+      };
+    }
+
+    return originalGet.call(this, key);
+  };
+
+  try {
+    assert.equal(
+      store.confirmReservation({ submissionId: 'submission-confirm-mismatch' }),
+      null
+    );
+  } finally {
+    Map.prototype.get = originalGet;
+  }
+});
+
+test('used player reservation store preserves confirmed reservations when released later', () => {
+  const clock = createClock();
+  const store = createUsedPlayerReservationStore({
+    clock,
+    conflictPrecedencePolicy: createConflictPrecedencePolicy(),
+    conflictResolutionStore: createConflictResolutionStore()
+  });
+
+  store.beginReservation({
+    canonicalPlayerId: 'player-9',
+    matchId: 'match-9',
+    participantId: 'participant-9',
+    serverAcceptedAt: '2026-03-27T18:00:00.000Z',
+    submissionId: 'submission-9'
+  });
+  store.confirmReservation({ submissionId: 'submission-9' });
+
+  assert.equal(store.releaseReservation({ submissionId: 'submission-9' }), false);
+  assert.equal(
+    store.getReservation({ matchId: 'match-9', canonicalPlayerId: 'player-9' })?.status,
+    'confirmed'
+  );
+  assert.deepEqual(store.listReservations('match-empty'), []);
 });
 
 test('dependency policy evaluator reports fallback decisions', () => {
@@ -190,6 +271,32 @@ test('dependency policy evaluator reports available dependencies', () => {
   assert.equal(evaluation.usedPlayerRecordDependencyStatus, 'available');
 });
 
+test('dependency policy evaluator handles only-used-player unavailability and missing records', () => {
+  let consumed = 0;
+  const dependencyPolicy = createDependencyPolicyService({
+    clock: createClock(),
+    canonicalPlayerResolver: {
+      isAvailable: () => true
+    },
+    usedPlayerReservationStore: {
+      consumeUnavailability() {
+        consumed += 1;
+      },
+      isAvailable: () => false
+    }
+  });
+
+  const evaluation = dependencyPolicy.evaluate({
+    submissionId: 'submission-3'
+  });
+
+  assert.equal(evaluation.fallbackApplied, true);
+  assert.equal(evaluation.canonicalIdentityDependencyStatus, 'available');
+  assert.equal(evaluation.usedPlayerRecordDependencyStatus, 'unavailable');
+  assert.equal(consumed, 1);
+  assert.equal(dependencyPolicy.getEvaluation({ submissionId: 'missing' }), null);
+});
+
 test('canonical player resolver returns null display name without lookup helper', () => {
   const resolver = createCanonicalPlayerResolver({
     playerIdentityResolutionService: {},
@@ -212,6 +319,14 @@ test('submission latency metrics summarize percentiles', () => {
   const summary = metrics.summarizeDuplicateLatency({ percentile: 95 });
   assert.equal(summary.count, 1);
   assert.equal(summary.percentileValue, 50);
+  assert.deepEqual(metrics.listDuplicateLatencies(), [
+    {
+      elapsedMs: 50,
+      receivedAt: '2026-03-27T18:00:00.000Z',
+      resolvedAt: '2026-03-27T18:00:00.050Z',
+      submissionId: 'submission-1'
+    }
+  ]);
 });
 
 test('unavailable guidance service builds structured guidance', () => {
@@ -238,6 +353,41 @@ test('match progress snapshot service compares snapshots', () => {
 
   assert.equal(snapshotService.isUnchanged(before, after), true);
   assert.equal(snapshotService.isUnchanged(before, null), false);
+  assert.equal(
+    snapshotService.isUnchanged(
+      before,
+      snapshotService.capture({
+        chainPlayerIds: ['a', 'b'],
+        currentPlayerId: 'a',
+        matchId: 'match-1',
+        scoreStateHash: 'score',
+        turnId: 'turn-1'
+      }, '2026-03-27T18:00:02.000Z')
+    ),
+    false
+  );
+  assert.deepEqual(snapshotService.clone(before), before);
+});
+
+test('match progress snapshot service applies default fields and clones null snapshots', () => {
+  const snapshotService = createMatchProgressSnapshotService();
+  const snapshot = snapshotService.capture(
+    {
+      chainPlayerIds: null,
+      matchId: 'match-defaults'
+    },
+    '2026-03-27T18:00:03.000Z'
+  );
+
+  assert.deepEqual(snapshot, {
+    capturedAt: '2026-03-27T18:00:03.000Z',
+    chainStateHash: '',
+    currentPlayerContext: null,
+    matchId: 'match-defaults',
+    scoreStateHash: null,
+    turnId: null
+  });
+  assert.equal(snapshotService.clone(null), null);
 });
 
 test('canonical player resolver resolves selected ids and honors unavailability', () => {
@@ -563,6 +713,258 @@ test('submission validation service handles reservation-store unavailability', (
     turnId: 'turn-1'
   });
   assert.equal(response.status, 503);
+});
+
+test('submission validation service replays accepted responses and preserves accepted timestamps', () => {
+  const clock = createClock();
+  const matchRuntimeService = createMatchRuntimeService({ clock });
+  matchRuntimeService.createMatch({
+    matchId: 'match-replay',
+    currentPlayerId: '8478402',
+    participants: [{ participantId: 'participant-1', role: 'registered_user' }],
+    turnId: 'turn-1'
+  });
+
+  matchRuntimeService.registerSubmission({
+    matchId: 'match-replay',
+    participantId: 'participant-1',
+    receivedAt: '2026-03-27T18:00:00.000Z',
+    submissionId: 'accepted-replay',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+  matchRuntimeService.finalizeSubmission({
+    eventPayload: null,
+    matchId: 'match-replay',
+    outcome: 'accepted',
+    response: {
+      status: 202,
+      body: {
+        validationStatus: 'accepted'
+      }
+    },
+    submissionId: 'accepted-replay'
+  });
+
+  const service = createSubmissionValidationService({
+    clock,
+    canonicalPlayerResolver: { resolve: () => ({ resolutionStatus: 'resolved' }) },
+    connectionValidationService: { submitConnection: () => ({ body: {}, status: 202 }) },
+    dependencyPolicyService: { evaluate: () => ({ fallbackApplied: false }) },
+    matchRuntimeService,
+    submissionFeedbackPublisher: createSubmissionFeedbackPublisher(),
+    submissionLatencyMetricsService: createSubmissionLatencyMetricsService(),
+    unavailableGuidanceService: createUnavailableGuidanceService(),
+    usedPlayerReservationStore: createUsedPlayerReservationStore({
+      clock,
+      conflictPrecedencePolicy: createConflictPrecedencePolicy(),
+      conflictResolutionStore: createConflictResolutionStore()
+    })
+  });
+
+  const replayed = service.submitSubmission({
+    matchId: 'match-replay',
+    participantId: 'participant-1',
+    submissionId: 'accepted-replay',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(replayed.status, 202);
+  assert.equal(replayed.body.serverAcceptedAt, '2026-03-27T18:00:00.000Z');
+});
+
+test('submission validation service replays stored responses unchanged and releases reservations on thrown validation errors', () => {
+  const clock = createClock();
+  const matchRuntimeService = createMatchRuntimeService({ clock });
+  matchRuntimeService.createMatch({
+    chainPlayerIds: ['8478402'],
+    currentPlayerId: '8478402',
+    matchId: 'match-error-paths',
+    participants: [{ participantId: 'participant-1', role: 'registered_user' }],
+    turnId: 'turn-1'
+  });
+
+  matchRuntimeService.registerSubmission({
+    matchId: 'match-error-paths',
+    participantId: 'participant-1',
+    receivedAt: '2026-03-27T18:00:00.000Z',
+    submissionId: 'rejected-replay',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+  matchRuntimeService.finalizeSubmission({
+    eventPayload: null,
+    matchId: 'match-error-paths',
+    outcome: 'rejected',
+    response: {
+      status: 409,
+      body: {
+        serverAcceptedAt: '2026-03-27T18:00:01.000Z',
+        validationStatus: 'rejected'
+      }
+    },
+    submissionId: 'rejected-replay'
+  });
+
+  const usedPlayerReservationStore = createUsedPlayerReservationStore({
+    clock,
+    conflictPrecedencePolicy: createConflictPrecedencePolicy(),
+    conflictResolutionStore: createConflictResolutionStore()
+  });
+  const service = createSubmissionValidationService({
+    clock,
+    canonicalPlayerResolver: {
+      getDisplayName: () => 'Leon Draisaitl',
+      resolve: () => ({ canonicalPlayerId: '8477934', resolutionStatus: 'resolved' })
+    },
+    connectionValidationService: {
+      submitConnection() {
+        throw new Error('validation exploded');
+      }
+    },
+    dependencyPolicyService: {
+      evaluate: () => ({ fallbackApplied: false })
+    },
+    matchRuntimeService,
+    submissionFeedbackPublisher: createSubmissionFeedbackPublisher(),
+    submissionLatencyMetricsService: createSubmissionLatencyMetricsService(),
+    unavailableGuidanceService: createUnavailableGuidanceService(),
+    usedPlayerReservationStore
+  });
+
+  const replayed = service.submitSubmission({
+    matchId: 'match-error-paths',
+    participantId: 'participant-1',
+    submissionId: 'rejected-replay',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: 'turn-1'
+  });
+  assert.equal(replayed.body.serverAcceptedAt, '2026-03-27T18:00:01.000Z');
+
+  assert.throws(
+    () =>
+      service.submitSubmission({
+        matchId: 'match-error-paths',
+        participantId: 'participant-1',
+        submissionId: 'throws-and-releases',
+        submittedPlayerText: 'Leon Draisaitl',
+        turnId: 'turn-1'
+      }),
+    /validation exploded/
+  );
+  assert.equal(
+    usedPlayerReservationStore.getReservation({
+      matchId: 'match-error-paths',
+      canonicalPlayerId: '8477934'
+    }),
+    null
+  );
+});
+
+test('submission validation service uses fallback match values for resolver, seed, and duplicate messaging', () => {
+  const clock = createClock();
+  const captured = [];
+  const feedback = [];
+  const service = createSubmissionValidationService({
+    clock,
+    canonicalPlayerResolver: {
+      getDisplayName: () => null,
+      resolve(input) {
+        captured.push({ kind: 'resolve', input });
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    connectionValidationService: {
+      submitConnection() {
+        return {
+          body: {
+            stateChanged: true,
+            submissionId: 'submission-fallbacks',
+            turnAdvanced: true,
+            validationStatus: 'accepted'
+          },
+          status: 202
+        };
+      }
+    },
+    dependencyPolicyService: {
+      evaluate: () => ({ fallbackApplied: false })
+    },
+    matchRuntimeService: {
+      finalizeSubmission() {},
+      getMatch() {
+        return {};
+      },
+      getSubmission() {
+        return null;
+      },
+      registerSubmission() {}
+    },
+    submissionFeedbackPublisher: {
+      publish(payload) {
+        feedback.push(payload);
+      }
+    },
+    submissionLatencyMetricsService: createSubmissionLatencyMetricsService(),
+    turnChannel: {
+      publishValidationResult(payload) {
+        captured.push({ kind: 'event', payload });
+      }
+    },
+    unavailableGuidanceService: createUnavailableGuidanceService(),
+    usedPlayerReservationStore: {
+      beginReservation() {
+        return {
+          conflict: {
+            tieBreakApplied: false,
+            wonBySubmissionId: 'existing-submission'
+          },
+          reservation: null,
+          status: 'duplicate'
+        };
+      },
+      seedFromChain(payload) {
+        captured.push({ kind: 'seed', payload });
+      }
+    }
+  });
+
+  const duplicate = service.submitSubmission({
+    matchId: 'match-fallbacks',
+    participantId: 'participant-1',
+    submissionId: 'submission-fallbacks',
+    submittedPlayerText: 'Fallback Player',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(duplicate.status, 409);
+  assert.equal(
+    duplicate.body.errors[0].message,
+    'Duplicate submission: Fallback Player has already been used in this match. Choose a different player.'
+  );
+  assert.equal(duplicate.body.errors[0].priorChainEntryId, undefined);
+  assert.equal(duplicate.body.errors[0].priorOrderIndex, undefined);
+  assert.deepEqual(captured[0], {
+    input: {
+      currentPlayerId: '',
+      occurredAt: '2026-03-27T18:00:00.000Z',
+      submittedCanonicalPlayerId: undefined,
+      submittedPlayerText: 'Fallback Player'
+    },
+    kind: 'resolve'
+  });
+  assert.deepEqual(captured[1], {
+    kind: 'seed',
+    payload: {
+      chainPlayerIds: [],
+      matchId: 'match-fallbacks'
+    }
+  });
+  assert.equal(feedback.length, 1);
 });
 
 test('submission validation cancel errors cover forbidden and non-cancelable branches', () => {

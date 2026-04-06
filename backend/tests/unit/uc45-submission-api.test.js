@@ -355,6 +355,188 @@ test('session auth rejects missing sessions and participant ids', async () => {
   );
 });
 
+test('session auth default branches cover registered fallback, guest fallback, and participant denial', async () => {
+  const runtime = createMatchRuntimeService({ clock: createClock() });
+  runtime.createMatch({
+    matchId: 'match-auth-branches',
+    currentPlayerId: '8478402',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      },
+      {
+        guestSessionId: 'guest-1',
+        participantId: 'participant-guest',
+        role: 'guest_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const guard = createSessionAuth({
+    authenticatedSessionModel: {
+      findById: (sessionId) =>
+        sessionId === 'session-1'
+          ? {
+              accountId: 'account-1',
+              role: 'registered_user',
+              sessionId,
+              status: 'active'
+            }
+          : null
+    },
+    guestSessionModel: {
+      findById: (guestSessionId) =>
+        guestSessionId === 'guest-1'
+          ? {
+              guestSessionId,
+              role: 'guest_user',
+              status: 'active'
+            }
+          : null
+    },
+    matchRuntimeService: runtime
+  });
+
+  const registeredActorRequest = createMockRequest({
+    headers: {
+      'x-session-id': 'session-1'
+    },
+    url: '/api/matches/match-auth-branches/submissions'
+  });
+  registeredActorRequest.params = { matchId: 'match-auth-branches' };
+  await runMiddleware(guard.requireActor(), registeredActorRequest);
+  assert.equal(registeredActorRequest.matchActor.accountId, 'account-1');
+  assert.equal(registeredActorRequest.matchParticipant, null);
+
+  const guestActorRequest = createMockRequest({
+    headers: {
+      'x-guest-session-id': 'guest-1',
+      'x-player-role': 'guest_user'
+    },
+    url: '/api/matches/match-auth-branches/submissions'
+  });
+  guestActorRequest.params = { matchId: 'match-auth-branches' };
+  await runMiddleware(guard.requireActor(), guestActorRequest);
+  assert.equal(guestActorRequest.matchActor.guestSessionId, 'guest-1');
+
+  const mismatchedGuestRequest = createMockRequest({
+    headers: {
+      'x-guest-session-id': 'guest-1'
+    },
+    url: '/api/matches/match-auth-branches/submissions'
+  });
+  mismatchedGuestRequest.params = { matchId: 'match-auth-branches' };
+  await assert.rejects(
+    runMiddleware(guard.requireActor(), mismatchedGuestRequest),
+    (error) => error?.errorCode === 'match_session_invalid'
+  );
+
+  const forbiddenParticipantRequest = createMockRequest({
+    headers: {
+      'x-player-role': 'guest_user'
+    },
+    url: '/api/matches/match-auth-branches/submissions'
+  });
+  forbiddenParticipantRequest.params = { matchId: 'match-auth-branches' };
+  await assert.rejects(
+    runMiddleware(guard.requireParticipant(), forbiddenParticipantRequest),
+    (error) => error?.errorCode === 'match_submission_forbidden'
+  );
+});
+
+test('session auth rejects inactive or non-player registered sessions', async () => {
+  const runtime = createMatchRuntimeService({ clock: createClock() });
+  runtime.createMatch({
+    matchId: 'match-invalid-registered-session',
+    currentPlayerId: '8478402',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const guard = createSessionAuth({
+    authenticatedSessionModel: {
+      findById: (sessionId) =>
+        sessionId === 'session-ended'
+          ? {
+              accountId: 'account-1',
+              role: 'registered_user',
+              sessionId,
+              status: 'revoked'
+            }
+          : {
+              accountId: 'account-1',
+              role: 'admin',
+              sessionId,
+              status: 'active'
+            }
+    },
+    guestSessionModel: {
+      findById: () => null
+    },
+    matchRuntimeService: runtime
+  });
+
+  const endedRequest = createMockRequest({
+    headers: {
+      'x-session-id': 'session-ended'
+    },
+    url: '/api/matches/match-invalid-registered-session/submissions'
+  });
+  endedRequest.params = { matchId: 'match-invalid-registered-session' };
+
+  await assert.rejects(
+    runMiddleware(guard.requireActor(), endedRequest),
+    (error) => error?.errorCode === 'match_session_invalid'
+  );
+
+  const wrongRoleRequest = createMockRequest({
+    headers: {
+      'x-session-id': 'session-admin'
+    },
+    url: '/api/matches/match-invalid-registered-session/submissions'
+  });
+  wrongRoleRequest.params = { matchId: 'match-invalid-registered-session' };
+
+  await assert.rejects(
+    runMiddleware(guard.requireActor(), wrongRoleRequest),
+    (error) => error?.errorCode === 'match_session_invalid'
+  );
+});
+
+test('session auth rejects guest-role requests that omit the guest session id', async () => {
+  const guard = createSessionAuth({
+    authenticatedSessionModel: {
+      findById: () => null
+    },
+    guestSessionModel: {
+      findById: () => null
+    },
+    matchRuntimeService: createMatchRuntimeService({ clock: createClock() })
+  });
+
+  const request = createMockRequest({
+    headers: {
+      'x-player-role': 'guest_user'
+    },
+    url: '/api/matches/match-guest-role-only/submissions'
+  });
+  request.params = { matchId: 'match-guest-role-only' };
+
+  await assert.rejects(
+    runMiddleware(guard.requireActor(), request),
+    (error) => error?.errorCode === 'match_session_invalid'
+  );
+});
+
 test('submission controllers forward invalid request errors', async () => {
   const postController = createPostSubmission({
     submissionValidationService: {

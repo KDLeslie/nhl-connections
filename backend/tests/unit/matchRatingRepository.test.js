@@ -147,6 +147,20 @@ describe('matchRatingRepository storage helpers', () => {
     assert.equal(updated.updated, true);
   });
 
+  it('lists processing requests and creates repository ids', () => {
+    assert.deepEqual(repository.listProcessingRequests(), []);
+
+    const first = { processingRequestId: 'request-12', matchId: 'match-12' };
+    const second = { processingRequestId: 'request-13', matchId: 'match-13' };
+    repository.createProcessingRequest(first);
+    repository.createProcessingRequest(second);
+
+    assert.deepEqual(repository.listProcessingRequests(), [first, second]);
+
+    const createdId = repository.createId();
+    assert.match(createdId, /^rating-/);
+  });
+
   it('listParticipantAccounts handles empty and populated states', () => {
     assert.deepEqual(repository.listParticipantAccounts('none'), []);
     repository.saveParticipantAccounts('id', ['alpha', '', 'alpha', 'beta']);
