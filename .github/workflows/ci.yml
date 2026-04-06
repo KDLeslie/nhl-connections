@@ -33,13 +33,10 @@ on:
       - 'tests/contract/uc31_*.test.js'
       - 'tests/contract/uc33-full-connection-path.contract.test.js'
       - 'tests/integration/uc30/**'
-<<<<<<< HEAD
       - 'tests/contract/match-rating-outcomes/**'
       - 'tests/integration/match-rating-outcomes/**'
-=======
       - 'tests/integration/uc31_*.test.js'
       - 'tests/integration/uc33-full-connection-path.integration.test.js'
->>>>>>> origin/main
       - '.github/workflows/ci.yml'
   push:
     branches:
