@@ -77,6 +77,7 @@ function resolveBlockingPolicy(match, canonicalPlayerId, participantId, submitte
  *   turnChannel?: { publishValidationResult: (options: { matchId: string, payload: Record<string, unknown> }) => void },
  *   turnInputService?: ReturnType<import('./turnInputService.js').createTurnInputService>,
  *   unavailableGuidanceService: ReturnType<import('./unavailableGuidanceService.js').createUnavailableGuidanceService>,
+ *   unavailableResponseFactory?: (options: { submissionId: string }) => { body: Record<string, unknown>, status: number },
  *   usedPlayerReservationStore: ReturnType<import('./usedPlayerReservationStore.js').createUsedPlayerReservationStore>
  * }} options
  */
@@ -94,6 +95,7 @@ export function createSubmissionValidationService({
   },
   turnInputService,
   unavailableGuidanceService,
+  unavailableResponseFactory,
   usedPlayerReservationStore
 }) {
   const uc44ValidationService = playerSubmissionValidationService ?? {
@@ -229,6 +231,8 @@ export function createSubmissionValidationService({
     });
   }
 
+  const buildUnavailable = unavailableResponseFactory ?? buildUnavailableResponse;
+
   return {
     cancelSubmission({ matchId, participantId, submissionId }) {
       const submission = matchRuntimeService.getSubmission(matchId, submissionId);
@@ -309,7 +313,7 @@ export function createSubmissionValidationService({
       });
 
       if (dependencyEvaluation.fallbackApplied) {
-        const response = buildUnavailableResponse({ submissionId });
+        const response = buildUnavailable({ submissionId });
         publishValidationResult({
           matchId,
           payload: buildUnavailableEvent({
@@ -377,7 +381,7 @@ export function createSubmissionValidationService({
       });
 
       if (resolution?.resolutionStatus === 'unavailable') {
-        const response = buildUnavailableResponse({ submissionId });
+        const response = buildUnavailable({ submissionId });
         publishValidationResult({
           matchId,
           payload: buildUnavailableEvent({
@@ -410,7 +414,7 @@ export function createSubmissionValidationService({
         reservationStatus = reservation.status;
 
         if (reservation.status === 'unavailable') {
-          const response = buildUnavailableResponse({ submissionId });
+          const response = buildUnavailable({ submissionId });
           publishValidationResult({
             matchId,
             payload: buildUnavailableEvent({
