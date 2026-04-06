@@ -27,8 +27,8 @@ export function createRunScheduledDatasetRefreshJob({
 }) {
   const MIN_ACCEPTABLE_SQLITE_TO_NEO4J_RATIO = 0.5;
 
-  function assertScheduledSnapshotSafety({ lastPublishedDataset, refreshRun }) {
-    if (!playerRelationshipRepository || refreshRun?.triggerType !== 'scheduled_daily') {
+  function assertSnapshotSafety({ lastPublishedDataset }) {
+    if (!playerRelationshipRepository) {
       return;
     }
 
@@ -45,7 +45,7 @@ export function createRunScheduledDatasetRefreshJob({
 
     if (activeNeo4jRelationshipCount > 0 && (isBootstrapDataset || activeSnapshotRelationshipCount === 0)) {
       const error = new Error(
-        `Scheduled refresh blocked because SQLite active dataset snapshot is empty while Neo4j already contains active relationships (datasetVersionId=${activeDatasetVersionId || 'unknown'}, sqliteActive=${activeSnapshotRelationshipCount}, neo4jActive=${activeNeo4jRelationshipCount}).`
+        `Refresh blocked because SQLite active dataset snapshot is empty while Neo4j already contains active relationships (datasetVersionId=${activeDatasetVersionId || 'unknown'}, sqliteActive=${activeSnapshotRelationshipCount}, neo4jActive=${activeNeo4jRelationshipCount}).`
       );
       error.code = 'candidate_integrity_failed';
       throw error;
@@ -57,7 +57,7 @@ export function createRunScheduledDatasetRefreshJob({
       sqliteToNeo4jRatio < MIN_ACCEPTABLE_SQLITE_TO_NEO4J_RATIO
     ) {
       const error = new Error(
-        `Scheduled refresh blocked because SQLite active dataset appears out of sync with Neo4j (datasetVersionId=${activeDatasetVersionId || 'unknown'}, sqliteActive=${activeSnapshotRelationshipCount}, neo4jActive=${activeNeo4jRelationshipCount}, ratio=${sqliteToNeo4jRatio.toFixed(3)}).`
+        `Refresh blocked because SQLite active dataset appears out of sync with Neo4j (datasetVersionId=${activeDatasetVersionId || 'unknown'}, sqliteActive=${activeSnapshotRelationshipCount}, neo4jActive=${activeNeo4jRelationshipCount}, ratio=${sqliteToNeo4jRatio.toFixed(3)}).`
       );
       error.code = 'candidate_integrity_failed';
       throw error;
@@ -70,9 +70,8 @@ export function createRunScheduledDatasetRefreshJob({
       const lastPublishedDataset = datasetPublicationService.getActiveDataset();
 
       try {
-        assertScheduledSnapshotSafety({
-          lastPublishedDataset,
-          refreshRun
+        assertSnapshotSafety({
+          lastPublishedDataset
         });
 
         refreshRunAuditService.markRunStatus(refreshRunId, 'fetching');
@@ -102,6 +101,7 @@ export function createRunScheduledDatasetRefreshJob({
         const publishedDataset = await datasetPublicationService.publishCandidate({
           candidateVersion: candidateDataset,
           refreshRunId,
+          refreshRunTriggerType: refreshRun.triggerType,
           sourceCutoffAt: refreshRun.sourceCutoffAt
         });
 

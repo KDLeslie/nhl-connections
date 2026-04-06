@@ -726,6 +726,80 @@ test('dataset publication service updates canonical players, preserves better na
   );
 });
 
+test('dataset publication service appends scheduled relationships without replacing existing ones', async () => {
+  const upsertedPlayers = [];
+  const upsertedRelationships = [];
+  const committedSnapshots = [];
+  let waitForIdleCalls = 0;
+
+  const datasetPublicationService = createDatasetPublicationService({
+    clock: {
+      now: () => new Date('2026-03-15T12:00:00.000Z')
+    },
+    datasetVersionRepository: {
+      publishCandidate(input) {
+        return {
+          datasetVersionId: input.datasetVersionId,
+          publishedAt: input.publishedAt,
+          relationshipSnapshot: [
+            {
+              playerAId: '8478402',
+              playerADisplayName: 'Connor McDavid',
+              playerBId: '8477934',
+              playerBDisplayName: 'Leon Draisaitl',
+              relationshipId: '8477934::8478402::22::2025-2026::regular_season',
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ]
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer() {
+        return null;
+      },
+      replaceActiveRelationships() {
+        throw new Error('replace should not be used for scheduled publishes');
+      },
+      commitQueryReadySnapshot({ occurredAt }) {
+        committedSnapshots.push(occurredAt);
+      },
+      upsertCanonicalPlayer(record) {
+        upsertedPlayers.push(record);
+      },
+      upsertTeammateRelationship(record) {
+        upsertedRelationships.push(record);
+      },
+      async waitForIdle() {
+        waitForIdleCalls += 1;
+      }
+    },
+    refreshFailureAlertService: {
+      resolveOpenAlerts() {}
+    }
+  });
+
+  const published = await datasetPublicationService.publishCandidate({
+    candidateVersion: {
+      candidateVersionId: 'candidate-scheduled-append',
+      integrityStatus: 'passed'
+    },
+    refreshRunId: 'refresh-scheduled-append',
+    refreshRunTriggerType: 'scheduled_daily',
+    sourceCutoffAt: '2026-03-15T11:59:00.000Z'
+  });
+
+  assert.equal(published.datasetVersionId, 'dataset-refresh-scheduled-append');
+  assert.equal(upsertedPlayers.length, 2);
+  assert.equal(upsertedRelationships.length, 1);
+  assert.equal(upsertedRelationships[0].sourceSnapshotId, 'dataset-refresh-scheduled-append');
+  assert.equal(committedSnapshots.length, 1);
+  assert.equal(waitForIdleCalls, 1);
+});
+
 test('dataset publication service ignores blank canonical ids in relationship snapshots before downstream failures', async () => {
   const datasetPublicationService = createDatasetPublicationService({
     clock: {

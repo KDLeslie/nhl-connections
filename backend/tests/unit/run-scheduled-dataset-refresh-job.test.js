@@ -200,6 +200,97 @@ test('scheduled refresh job blocks unsafe scheduled snapshot states before fetch
   assert.match(failedRuns[1].classification.failureReason, /candidate_integrity_failed/u);
 });
 
+test('scheduled refresh job blocks unsafe manual recovery snapshot states before fetch begins', async () => {
+  const failedRuns = [];
+  const alerts = [];
+  const job = createRunScheduledDatasetRefreshJob({
+    candidateDatasetService: {
+      createCandidateDataset() {
+        throw new Error('should-not-create-candidate');
+      }
+    },
+    datasetPublicationService: {
+      getActiveDataset() {
+        return {
+          datasetVersionId: 'dataset-active',
+          relationshipSnapshot: [{ relationshipId: 'one' }],
+          sourceCutoffAt: '2026-03-15T11:00:00.000Z'
+        };
+      },
+      markFallbackDatasetActive() {
+        return {
+          datasetVersionId: 'dataset-fallback'
+        };
+      },
+      async publishCandidate() {
+        throw new Error('should-not-publish');
+      }
+    },
+    playerRelationshipRepository: {
+      listRelationships() {
+        return Array.from({ length: 4 }, (_, index) => ({
+          relationshipId: `rel-${index}`
+        }));
+      }
+    },
+    refreshFailureAlertService: {
+      raiseAlert(input) {
+        alerts.push(input);
+      }
+    },
+    refreshRetryPolicy: {
+      async run(operation) {
+        return operation();
+      }
+    },
+    refreshRunAuditService: {
+      completeFailedRun(input) {
+        failedRuns.push(input);
+        return {
+          refreshRunId: input.refreshRunId,
+          runStatus: input.classification.runStatus
+        };
+      },
+      getRun(refreshRunId) {
+        return {
+          refreshRunId,
+          sourceCutoffAt: '2026-03-15T12:00:00.000Z',
+          triggerType: 'manual_recovery'
+        };
+      },
+      markRunStatus() {
+        throw new Error('should-not-mark-status');
+      }
+    },
+    sourceFailureClassifier: {
+      classify(error) {
+        return {
+          alertType: 'dataset_refresh_failed',
+          failureReason: error.code,
+          runStatus: 'failed_integrity',
+          summary: error.message
+        };
+      }
+    },
+    sourceIngestionClient: {
+      async fetchEligibleChanges() {
+        throw new Error('should-not-fetch');
+      }
+    },
+    sourceNormalizationService: {
+      normalizeRecords(records) {
+        return records;
+      }
+    }
+  });
+
+  const result = await job.run('refresh-manual-unsafe');
+  assert.equal(result.runStatus, 'failed_integrity');
+  assert.equal(failedRuns.length, 1);
+  assert.equal(alerts.length, 1);
+  assert.match(failedRuns[0].classification.failureReason, /candidate_integrity_failed/u);
+});
+
 test('scheduled refresh job treats missing dataset ids and non-array snapshots as unsafe when Neo4j already has active relationships', async () => {
   const failedRuns = [];
   const alerts = [];

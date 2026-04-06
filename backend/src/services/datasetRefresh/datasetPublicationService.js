@@ -2,6 +2,7 @@
 /* Purpose: Publish validated UC-38 datasets safely or preserve the last known good fallback when blocked. */
 
 import { createCanonicalPlayerRecord } from '../../models/canonical-player-record.js';
+import { DAILY_REFRESH_TRIGGER_TYPES } from '../../models/datasetRefresh/index.js';
 import { normalizePlayerName } from '../../models/normalized-player-record.js';
 import { createTeammateRelationshipRecord } from '../../models/teammate-relationship-record.js';
 
@@ -147,7 +148,7 @@ export function createDatasetPublicationService({
     markFallbackDatasetActive() {
       return datasetVersionRepository.markCurrentDatasetAsLastKnownGood();
     },
-    async publishCandidate({ candidateVersion, refreshRunId, sourceCutoffAt }) {
+    async publishCandidate({ candidateVersion, refreshRunId, refreshRunTriggerType, sourceCutoffAt }) {
       if (candidateVersion.integrityStatus === 'failed') {
         const error = new Error('The candidate dataset failed integrity checks.');
         error.code = 'candidate_integrity_failed';
@@ -261,16 +262,28 @@ export function createDatasetPublicationService({
           );
         });
 
-        playerRelationshipRepository.replaceActiveRelationships({
-          occurredAt,
-          relationshipRecords: relationshipSnapshot.map((snapshotRecord) =>
-            mapSnapshotRecordToRelationship({
-              datasetVersionId: publishedDataset.datasetVersionId,
-              occurredAt,
-              snapshotRecord
-            })
-          )
-        });
+        const relationshipRecords = relationshipSnapshot.map((snapshotRecord) =>
+          mapSnapshotRecordToRelationship({
+            datasetVersionId: publishedDataset.datasetVersionId,
+            occurredAt,
+            snapshotRecord
+          })
+        );
+
+        if (refreshRunTriggerType === DAILY_REFRESH_TRIGGER_TYPES.SCHEDULED_DAILY) {
+          relationshipRecords.forEach((relationshipRecord) => {
+            playerRelationshipRepository.upsertTeammateRelationship(relationshipRecord);
+          });
+
+          if (typeof playerRelationshipRepository.commitQueryReadySnapshot === 'function') {
+            playerRelationshipRepository.commitQueryReadySnapshot({ occurredAt });
+          }
+        } else {
+          playerRelationshipRepository.replaceActiveRelationships({
+            occurredAt,
+            relationshipRecords
+          });
+        }
         await playerRelationshipRepository.waitForIdle();
       }
 
