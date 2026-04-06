@@ -7,11 +7,15 @@ import {
 } from '../../src/services/connection/connectionStatePolicy.js';
 import { createReconnectService } from '../../src/services/connection/reconnectService.js';
 import { createConflictPrecedencePolicy } from '../../src/services/conflictPrecedencePolicy.js';
+import { createJoinAttemptService } from '../../src/services/joinAttemptService.js';
 import { createMatchProgressSnapshotService } from '../../src/services/matchProgressSnapshotService.js';
+import { createPrivateLobbyStartService } from '../../src/services/privateLobbyStartService.js';
 import { createSubmissionValidationService } from '../../src/services/submissionValidationService.js';
 import { createTimeoutOutcomeResolver } from '../../src/services/match/timeoutOutcomeResolver.js';
 import { createTimeoutResultDeliveryService } from '../../src/services/match/timeoutResultDeliveryService.js';
 import { createMatchRuntimeService } from '../../src/services/validation/matchRuntimeService.js';
+import { PUBLIC_LOBBY_STATUS } from '../../src/models/publicLobby.js';
+import { LOBBY_STATUS } from '../../src/types/lobby.js';
 
 function createClock(nowIso = '2026-03-27T18:00:00.000Z') {
   return {
@@ -886,4 +890,189 @@ test('match runtime service covers creation defaults and submission transitions'
       }),
     (error) => error?.errorCode === 'submission_outcome_conflict'
   );
+});
+
+test('conflict precedence policy evaluates timestamp differences before submission ids', () => {
+  const policy = createConflictPrecedencePolicy();
+
+const outcome = policy.selectWinner(
+  {
+    serverAcceptedAt: '2026-03-27T18:00:01.000Z',
+    submissionId: 'submission-late'
+  },
+  {
+    serverAcceptedAt: '2026-03-27T18:00:00.000Z',
+    submissionId: 'submission-early'
+  }
+);
+
+assert.equal(outcome.winner.submissionId, 'submission-early');
+assert.equal(outcome.tieBreakApplied, false);
+});
+
+test('match progress snapshot compares snapshots across every field', () => {
+  const service = createMatchProgressSnapshotService();
+  const before = {
+    chainStateHash: 'a::b',
+    currentPlayerContext: 'player-A',
+    turnId: 'turn-1',
+    scoreStateHash: 'score-a'
+  };
+  const after = {
+    ...before
+  };
+
+  assert.equal(service.isUnchanged(before, after), true);
+  assert.equal(service.isUnchanged(before, { ...after, scoreStateHash: 'score-b' }), false);
+});
+
+test('join attempt runtime helper skips realtime setup when runtime already exists', () => {
+  let realtimeCreateCalled = false;
+  const lobby = {
+    lobbyId: 'lobby-runtime',
+    visibility: 'public',
+    status: PUBLIC_LOBBY_STATUS.IN_PROGRESS,
+    participants: [
+      { participantId: 'participant-1' },
+      { participantId: 'participant-2' }
+    ],
+    stateVersion: 1
+  };
+  const service = createJoinAttemptService({
+    clock: createClock(),
+    lobbyRepository: {
+      getLobby() {
+        return lobby;
+      },
+      updateLobby() {
+        return lobby;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          matchId: lobby.lobbyId,
+          participants: lobby.participants,
+          status: 'active',
+          turnTimerSeconds: 30
+        };
+      },
+      createMatch() {
+        throw new Error('realtime match should already exist');
+      }
+    },
+    matchmakingService: {
+      findCompatibleLobby() {
+        return null;
+      },
+      findJoinableLobby() {
+        return null;
+      }
+    },
+    publicLobbyEventsPublisher: {
+      publish() {}
+    },
+    realtimeMatchService: {
+      getMatch() {
+        return {
+          matchId: lobby.lobbyId
+        };
+      },
+      createMatch() {
+        realtimeCreateCalled = true;
+      }
+    }
+  });
+
+  service.synchronizePublicLobbyLifecycle({ lobbyId: lobby.lobbyId });
+  assert.equal(realtimeCreateCalled, false);
+});
+
+test('private lobby start reuses existing match runtime without recreating metadata', () => {
+  let realtimeCreateCalled = false;
+  let matchRuntimeCreateCalled = false;
+  const lobby = {
+    lobbyId: 'private-1',
+    visibility: 'private',
+    status: LOBBY_STATUS.ACTIVE,
+    hostParticipantId: 'participant-host',
+    hostAccountId: 'account-host',
+    connectedAt: '2026-03-27T17:00:00.000Z',
+    matchStartedAt: '2026-03-27T17:01:00.000Z',
+    participants: [
+      { participantId: 'participant-host', accountId: 'account-host' },
+      { participantId: 'participant-guest' }
+    ],
+    readyStatus: {},
+    stateVersion: 0,
+    settings: {}
+  };
+
+  const service = createPrivateLobbyStartService({
+    clock: createClock(),
+    errorCatalog: {
+      create(details) {
+        throw new Error(details?.errorCode ?? 'unexpected');
+      }
+    },
+    lobbyConnectionService: {
+      assertLobbyIsRecoverable() {}
+    },
+    lobbyEventsPublisher: {
+      publish() {}
+    },
+    lobbyRepository: {
+      getLobby() {
+        return lobby;
+      },
+      updateLobby(lobbyId, updater) {
+        const updated = updater(lobby);
+        Object.assign(lobby, updated);
+        return lobby;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          matchId: lobby.lobbyId,
+          status: 'active',
+          participants: lobby.participants,
+          activeTurnParticipantId: 'participant-host',
+          turnTimerSeconds: 30
+        };
+      },
+      createMatch() {
+        matchRuntimeCreateCalled = true;
+        return null;
+      }
+    },
+    prematchPowerupLoadoutService: {
+      setSetupWindowState() {},
+      recordMatchStartLoadoutAssignment() {}
+    },
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [];
+      }
+    },
+    realtimeMatchService: {
+      getMatch() {
+        return {
+          matchId: lobby.lobbyId
+        };
+      },
+      createMatch() {
+        realtimeCreateCalled = true;
+      }
+    }
+  });
+
+  const result = service.startMatch({
+    lobbyId: lobby.lobbyId,
+    sessionAccountId: 'account-host'
+  });
+
+  assert.equal(result, lobby);
+  assert.equal(matchRuntimeCreateCalled, false);
+  assert.equal(realtimeCreateCalled, false);
 });
