@@ -1076,3 +1076,187 @@ test('private lobby start reuses existing match runtime without recreating metad
   assert.equal(matchRuntimeCreateCalled, false);
   assert.equal(realtimeCreateCalled, false);
 });
+
+test('conflict precedence policy applies tie-break when timestamps parse equal', () => {
+  const policy = createConflictPrecedencePolicy();
+
+  const outcome = policy.selectWinner(
+    {
+      serverAcceptedAt: '2026-03-27T18:00:00.000Z',
+      submissionId: 'submission-left'
+    },
+    {
+      serverAcceptedAt: '2026-03-27T18:00:00.000Z',
+      submissionId: 'submission-right'
+    }
+  );
+
+  assert.equal(outcome.winner.submissionId, 'submission-left');
+  assert.equal(outcome.tieBreakApplied, true);
+  assert.equal(outcome.comparison, -1);
+});
+
+test('match progress snapshot hashes provided chain player ids', () => {
+  const service = createMatchProgressSnapshotService();
+  const snapshot = service.capture(
+    {
+      chainPlayerIds: ['a', 'b'],
+      currentPlayerId: 'player-a',
+      matchId: 'match-chain',
+      turnId: 'turn-1'
+    },
+    '2026-03-27T18:00:00.000Z'
+  );
+
+  assert.equal(snapshot.chainStateHash, 'a::b');
+});
+
+test('join attempt runtime helper creates runtime when realtime match is missing', () => {
+  let matchCreated = false;
+  let realtimeCreated = false;
+  const lobby = {
+    lobbyId: 'lobby-runtime-new',
+    visibility: 'public',
+    status: PUBLIC_LOBBY_STATUS.IN_PROGRESS,
+    participants: [
+      { participantId: 'participant-1' },
+      { participantId: 'participant-2' }
+    ],
+    stateVersion: 1
+  };
+
+  const service = createJoinAttemptService({
+    clock: createClock(),
+    lobbyRepository: {
+      getLobby() {
+        return lobby;
+      },
+      updateLobby() {
+        return lobby;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return null;
+      },
+      createMatch() {
+        matchCreated = true;
+        return {
+          matchId: lobby.lobbyId,
+          participants: lobby.participants,
+          status: 'active',
+          turnTimerSeconds: undefined
+        };
+      }
+    },
+    matchmakingService: {
+      findCompatibleLobby() {
+        return null;
+      },
+      findJoinableLobby() {
+        return null;
+      }
+    },
+    publicLobbyEventsPublisher: {
+      publish() {}
+    },
+    realtimeMatchService: {
+      getMatch() {
+        throw new Error('realtime missing');
+      },
+      createMatch() {
+        realtimeCreated = true;
+      }
+    }
+  });
+
+  service.synchronizePublicLobbyLifecycle({ lobbyId: lobby.lobbyId });
+  assert.equal(matchCreated, true);
+  assert.equal(realtimeCreated, true);
+});
+
+test('private lobby start creates new runtime and realtime match when none exist', () => {
+  let matchRuntimeCreated = false;
+  let realtimeCreated = false;
+  const lobby = {
+    lobbyId: 'private-new',
+    visibility: 'private',
+    status: LOBBY_STATUS.ACTIVE,
+    hostParticipantId: 'participant-host',
+    hostAccountId: 'account-host',
+    connectedAt: '2026-03-27T17:00:00.000Z',
+    participants: [
+      { participantId: 'participant-host', accountId: 'account-host' },
+      { participantId: 'participant-guest' }
+    ],
+    readyStatus: {},
+    stateVersion: 0,
+    settings: {},
+    matchStartedAt: null
+  };
+
+  const service = createPrivateLobbyStartService({
+    clock: createClock(),
+    errorCatalog: {
+      create(details) {
+        throw new Error(details?.errorCode ?? 'unexpected');
+      }
+    },
+    lobbyConnectionService: {
+      assertLobbyIsRecoverable() {}
+    },
+    lobbyEventsPublisher: {
+      publish() {}
+    },
+    lobbyRepository: {
+      getLobby() {
+        return lobby;
+      },
+      updateLobby(lobbyId, updater) {
+        const updated = updater(lobby);
+        Object.assign(lobby, updated);
+        return lobby;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return null;
+      },
+      createMatch() {
+        matchRuntimeCreated = true;
+        return {
+          matchId: lobby.lobbyId,
+          status: 'active',
+          participants: lobby.participants,
+          turnTimerSeconds: 15
+        };
+      }
+    },
+    prematchPowerupLoadoutService: {
+      ensureSetupSession() {},
+      setSetupWindowState() {},
+      recordMatchStartLoadoutAssignment() {}
+    },
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [];
+      }
+    },
+    realtimeMatchService: {
+      getMatch() {
+        throw new Error('realtime missing');
+      },
+      createMatch() {
+        realtimeCreated = true;
+      }
+    }
+  });
+
+  service.startMatch({
+    lobbyId: lobby.lobbyId,
+    sessionAccountId: 'account-host'
+  });
+
+  assert.equal(matchRuntimeCreated, true);
+  assert.equal(realtimeCreated, true);
+});
