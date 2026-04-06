@@ -108,6 +108,7 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
  *   matchRuntimeService: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
+ *   realtimeMatchService?: ReturnType<import('./realtime/realtimeMatchService.js').createRealtimeMatchService> | null,
  *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null,
  *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
  *   timerService?: { clearTimersForMatch: (options: { matchId: string }) => number },
@@ -122,6 +123,7 @@ export function createPrivateLobbyStartService({
   lobbyEventsPublisher,
   lobbyRepository,
   matchRuntimeService,
+  realtimeMatchService = null,
   prematchPowerupLoadoutService = null,
   playerRelationshipRepository,
   timerService = {
@@ -145,9 +147,53 @@ export function createPrivateLobbyStartService({
     return lobby;
   }
 
+  function ensureRealtimeMatchRuntime({
+    matchId,
+    participants,
+    turnOwnerParticipantId,
+    turnTimerSeconds
+  }) {
+    if (
+      !realtimeMatchService ||
+      typeof realtimeMatchService.getMatch !== 'function' ||
+      typeof realtimeMatchService.createMatch !== 'function'
+    ) {
+      return;
+    }
+
+    let hasMatch = false;
+    try {
+      realtimeMatchService.getMatch(matchId);
+      hasMatch = true;
+    } catch {
+      hasMatch = false;
+    }
+
+    if (hasMatch) {
+      return;
+    }
+
+    realtimeMatchService.createMatch({
+      matchId,
+      participants,
+      turnOwnerParticipantId,
+      timerRemainingMs: Math.max(0, Math.round((turnTimerSeconds ?? 30) * 1000))
+    });
+  }
+
   function ensureMatchRuntime(lobby, { forceReset = false } = {}) {
     const existingMatch = matchRuntimeService.getMatch(lobby.lobbyId);
     if (existingMatch && !forceReset && existingMatch.status !== 'completed') {
+      const realtimeParticipants = existingMatch.participants ?? listActiveParticipants(lobby).map(toMatchParticipant);
+      ensureRealtimeMatchRuntime({
+        matchId: lobby.lobbyId,
+        participants: realtimeParticipants,
+        turnOwnerParticipantId:
+          existingMatch.activeTurnParticipantId ??
+          realtimeParticipants[0]?.participantId ??
+          lobby.hostParticipantId,
+        turnTimerSeconds: existingMatch.turnTimerSeconds ?? 30
+      });
       return existingMatch;
     }
 
@@ -167,7 +213,7 @@ export function createPrivateLobbyStartService({
       turnTimerSeconds: Number(lobby.settings?.turnTimerSeconds) || 30
     };
 
-    return matchRuntimeService.createMatch({
+    const match = matchRuntimeService.createMatch({
       activeTurnParticipantId: lobby.hostParticipantId,
       currentPlayerId: resolveStartingPlayerId({
         playerRelationshipRepository,
@@ -181,6 +227,15 @@ export function createPrivateLobbyStartService({
       turnId: DEFAULT_STARTING_TURN_ID,
       turnSequence: 1
     });
+
+    ensureRealtimeMatchRuntime({
+      matchId: lobby.lobbyId,
+      participants: activeParticipants,
+      turnOwnerParticipantId: lobby.hostParticipantId,
+      turnTimerSeconds: settingsSnapshot.turnTimerSeconds
+    });
+
+    return match;
   }
 
   function finalizePrematchForLobby(lobby) {

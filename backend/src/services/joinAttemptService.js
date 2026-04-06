@@ -178,6 +178,7 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
  *     idempotencyWindowSeconds: number
  *   }>,
  *   publicLobbyEventsPublisher: ReturnType<import('./realtime/publicLobbyEvents.js').createPublicLobbyEventsPublisher>,
+ *   realtimeMatchService?: ReturnType<import('./realtime/realtimeMatchService.js').createRealtimeMatchService> | null,
  *   randomIntImplementation?: (maxExclusive: number) => number,
  *   testControls?: {
  *     publicLobbyRealtimeFailuresRemaining?: number
@@ -193,6 +194,7 @@ export function createJoinAttemptService({
   playerRelationshipRepository = null,
   publicLobbyConfig = PUBLIC_LOBBY_CONFIG,
   publicLobbyEventsPublisher,
+  realtimeMatchService = null,
   randomIntImplementation = randomInt,
   testControls = {}
 }) {
@@ -227,6 +229,40 @@ export function createJoinAttemptService({
       options: [...PUBLIC_LOBBY_OPTIONS],
       result: JOIN_ATTEMPT_OUTCOMES.NO_LOBBY
     };
+  }
+
+  function ensureRealtimeMatchRuntime({
+    matchId,
+    participants,
+    turnOwnerParticipantId,
+    turnTimerSeconds
+  }) {
+    if (
+      !realtimeMatchService ||
+      typeof realtimeMatchService.getMatch !== 'function' ||
+      typeof realtimeMatchService.createMatch !== 'function'
+    ) {
+      return;
+    }
+
+    let hasMatch = false;
+    try {
+      realtimeMatchService.getMatch(matchId);
+      hasMatch = true;
+    } catch {
+      hasMatch = false;
+    }
+
+    if (hasMatch) {
+      return;
+    }
+
+    realtimeMatchService.createMatch({
+      matchId,
+      participants,
+      turnOwnerParticipantId,
+      timerRemainingMs: Math.max(0, Math.round((turnTimerSeconds ?? 30) * 1000))
+    });
   }
 
   function mapRetryingResponse(retryAfterSeconds) {
@@ -437,37 +473,47 @@ export function createJoinAttemptService({
       return;
     }
 
-    if (matchRuntimeService.getMatch(lobby.lobbyId)) {
-      return;
-    }
-
     const participants = listActiveParticipants(lobby).map(toMatchParticipant);
     if (participants.length < 2) {
       return;
     }
 
-    const settingsSnapshot = {
-      ...(structuredClone(lobby.settings ?? {})),
-      maxPlayers: Number(lobby.settings?.maxPlayers) || participants.length,
-      powerupSlotsPerPlayer: readPublicLobbyPowerupSelectionLimit(lobby)
-    };
+    let match = matchRuntimeService.getMatch(lobby.lobbyId);
+    if (!match) {
+      const settingsSnapshot = {
+        ...(structuredClone(lobby.settings ?? {})),
+        maxPlayers: Number(lobby.settings?.maxPlayers) || participants.length,
+        powerupSlotsPerPlayer: readPublicLobbyPowerupSelectionLimit(lobby)
+      };
 
-    matchRuntimeService.createMatch({
-      activeTurnParticipantId: participants[0].participantId,
-      currentPlayerId: resolveStartingPlayerId({
-        playerRelationshipRepository,
-        randomIntImplementation
-      }),
+      match = matchRuntimeService.createMatch({
+        activeTurnParticipantId: participants[0].participantId,
+        currentPlayerId: resolveStartingPlayerId({
+          playerRelationshipRepository,
+          randomIntImplementation
+        }),
+        matchId: lobby.lobbyId,
+        matchMode: lobby.matchMode === 'ranked' ? 'ranked' : 'non_ranked',
+        participants,
+        privacyRestricted: false,
+        settingsSnapshot,
+        turnId: DEFAULT_STARTING_TURN_ID,
+        turnSequence: 1
+      });
+      ensurePrematchSetupForLobbyParticipants(lobby, {
+        lockSetupWindow: true
+      });
+    }
+
+    const realtimeParticipants = match.participants ?? participants;
+    ensureRealtimeMatchRuntime({
       matchId: lobby.lobbyId,
-      matchMode: lobby.matchMode === 'ranked' ? 'ranked' : 'non_ranked',
-      participants,
-      privacyRestricted: false,
-      settingsSnapshot,
-      turnId: DEFAULT_STARTING_TURN_ID,
-      turnSequence: 1
-    });
-    ensurePrematchSetupForLobbyParticipants(lobby, {
-      lockSetupWindow: true
+      participants: realtimeParticipants,
+      turnOwnerParticipantId:
+        match.activeTurnParticipantId ??
+        realtimeParticipants[0]?.participantId ??
+        participants[0].participantId,
+      turnTimerSeconds: match.turnTimerSeconds ?? 30
     });
   }
 

@@ -1371,6 +1371,7 @@ export function createApp(options = {}) {
     prematchPowerupLoadoutService,
     playerRelationshipRepository,
     publicLobbyEventsPublisher,
+    realtimeMatchService,
     testControls: options.testControls
   });
   const rankedMatchmakingMatchService = createRankedMatchmakingMatchService({
@@ -1853,6 +1854,7 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyRepository,
     matchRuntimeService,
+    realtimeMatchService,
     prematchPowerupLoadoutService,
     playerRelationshipRepository,
     timerService,
