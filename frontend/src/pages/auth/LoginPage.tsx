@@ -22,6 +22,7 @@ export interface LoginPageProps {
     playerType: "registered_user";
     sessionId: string;
     rememberMeToken?: string;
+    username: string;
   }) => void;
   onSessionCleared?: () => void;
   verifyMfa?: (payload: {
@@ -88,6 +89,7 @@ export function LoginPage({
       ...(result.rememberMeToken
         ? { rememberMeToken: result.rememberMeToken }
         : {}),
+      username: result.username,
     });
   }
 
