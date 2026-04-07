@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../api/error-handler.js';
 import { resolveRegistrationRole } from '../security/registration-role-guard.js';
+import { hashMfaCode } from '../security/mfa-code-hasher.js';
 
 /**
  * Create the transactional registration write service.
@@ -23,6 +24,32 @@ export function createRegistrationTransactionService({
   testControls = {}
 }) {
   const performTransaction = db.transaction((registration) => {
+    const upsertSecurityStatement = db.prepare(`
+      INSERT INTO player_account_security (
+        account_id,
+        account_status,
+        consecutive_failed_count,
+        lockout_until,
+        mfa_enabled,
+        mfa_code_hash,
+        updated_at
+      ) VALUES (
+        @accountId,
+        @accountStatus,
+        @consecutiveFailedCount,
+        @lockoutUntil,
+        @mfaEnabled,
+        @mfaCodeHash,
+        @updatedAt
+      )
+      ON CONFLICT(account_id) DO UPDATE SET
+        account_status = excluded.account_status,
+        consecutive_failed_count = excluded.consecutive_failed_count,
+        lockout_until = excluded.lockout_until,
+        mfa_enabled = excluded.mfa_enabled,
+        mfa_code_hash = excluded.mfa_code_hash,
+        updated_at = excluded.updated_at
+    `);
     const replaySince = new Date(clock.now().getTime() - 10 * 60 * 1000);
     const replay = registrationIdempotencyModel.findRecentByFingerprint({
       fingerprint: registration.fingerprint,
@@ -78,6 +105,19 @@ export function createRegistrationTransactionService({
       }),
       status: 'active',
       username: registration.input.username
+    });
+
+    upsertSecurityStatement.run({
+      accountId,
+      accountStatus: account.status,
+      consecutiveFailedCount: 0,
+      lockoutUntil: null,
+      mfaCodeHash:
+        registration.input.mfaEnabled && registration.input.mfaCode
+          ? hashMfaCode(registration.input.mfaCode)
+          : null,
+      mfaEnabled: registration.input.mfaEnabled ? 1 : 0,
+      updatedAt: createdAt
     });
 
     if (testControls.failNextCreation) {

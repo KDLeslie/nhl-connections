@@ -58,6 +58,7 @@ export interface PrivateLobbyPageProps {
   loadPowerupLoadout?: typeof getPrivateLobbyPowerupLoadoutRequest;
   loadLobbyState?: typeof getPrivateLobbyStateRequest;
   joinMatchMessage?: string | null;
+  onStatusNotice?: (message: string) => void;
   createIdempotencyKey?: () => string;
   createLobby?: typeof createPrivateLobbyRequest;
   eventClient?: ReturnType<typeof createLobbyEventsClient>;
@@ -213,6 +214,7 @@ export function PrivateLobbyPage({
   loadPowerupLoadout = getPrivateLobbyPowerupLoadoutRequest,
   loadLobbyState = getPrivateLobbyStateRequest,
   joinMatchMessage = null,
+  onStatusNotice,
   createIdempotencyKey = () => `private-lobby-${Date.now()}`,
   createLobby = createPrivateLobbyRequest,
   eventClient,
@@ -850,10 +852,12 @@ export function PrivateLobbyPage({
       startTransition(() => {
         if (result.kind === 'error') {
           setInviteFriendErrorMessage(result.message);
+          onStatusNotice?.(result.message);
           return;
         }
 
         setInviteStatuses(result.invites);
+        onStatusNotice?.('Invite delivery processed. Check each friend status for delivered, queued, or failed.');
         setInviteFriends((currentFriends) =>
           currentFriends.map((friend) => {
             const inviteStatus = result.invites.find((invite) => invite.friendId === friend.playerId);
@@ -893,10 +897,12 @@ export function PrivateLobbyPage({
       startTransition(() => {
         if (result.kind === 'error') {
           setPowerupLoadoutErrorMessage(result.message);
+          onStatusNotice?.(result.message);
           return;
         }
 
         setPowerupLoadout(result.loadout);
+        onStatusNotice?.('Powerup loadout updated for this private lobby.');
       });
     } finally {
       if (isLatestRegisteredSession(requestedSessionId)) {

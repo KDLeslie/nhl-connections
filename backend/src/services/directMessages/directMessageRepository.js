@@ -23,6 +23,17 @@ function hydrateMessage(row) {
     : null;
 }
 
+function hydrateInboxEntry(row) {
+  if (!row) {
+    return null;
+  }
+
+  return {
+    friendUserId: row.friendUserId,
+    message: hydrateMessage(row)
+  };
+}
+
 function hydrateVisibility(row) {
   if (!row) {
     return null;
@@ -207,6 +218,38 @@ export function createDirectMessageRepository({
       AND delivery_state = 'pending_offline_delivery'
     ORDER BY message_sequence ASC
   `);
+  const listIncomingInboxEntriesStatement = db.prepare(`
+    SELECT
+      message.message_id AS messageId,
+      message.thread_id AS threadId,
+      message.sender_id AS senderId,
+      message.recipient_id AS recipientId,
+      message.client_message_id AS clientMessageId,
+      message.content,
+      message.created_at AS createdAt,
+      message.delivery_state AS deliveryState,
+      message.moderation_state AS moderationState,
+      CASE
+        WHEN thread.participant_a_id = @recipientId THEN thread.participant_b_id
+        ELSE thread.participant_a_id
+      END AS friendUserId
+    FROM direct_message_messages AS message
+    INNER JOIN direct_message_threads AS thread
+      ON thread.thread_id = message.thread_id
+    LEFT JOIN direct_message_thread_visibility AS visibility
+      ON visibility.thread_id = message.thread_id
+      AND visibility.player_id = @recipientId
+    WHERE message.recipient_id = @recipientId
+      AND COALESCE(visibility.is_hidden_locally, 0) = 0
+      AND message.message_sequence = (
+        SELECT MAX(latest_message.message_sequence)
+        FROM direct_message_messages AS latest_message
+        WHERE latest_message.thread_id = message.thread_id
+          AND latest_message.recipient_id = @recipientId
+      )
+    ORDER BY message.created_at DESC, message.message_sequence DESC
+    LIMIT @limit
+  `);
   const markPresentedAfterReconnectStatement = db.prepare(`
     UPDATE direct_message_messages
     SET delivery_state = 'presented_after_reconnect'
@@ -331,6 +374,12 @@ export function createDirectMessageRepository({
       maybeFailHistoryLoad();
       return listMessagesStatement.all(threadId).map(hydrateMessage);
     },
+    listIncomingInboxEntries({ limit = 10, recipientId }) {
+      return listIncomingInboxEntriesStatement.all({
+        limit,
+        recipientId
+      }).map(hydrateInboxEntry);
+    },
     listPendingMessages({ recipientId, threadId }) {
       return listPendingMessagesStatement.all({
         recipientId,
@@ -406,4 +455,3 @@ export function createDirectMessageRepository({
     }
   };
 }
-

@@ -12,6 +12,7 @@ import {
 export interface GuestEntryPageProps {
   endSession?: (guestSessionId: string) => Promise<{ kind: 'ended' }>;
   initialMode?: GuestMode;
+  onGameStartFailed?: (message: string) => void;
   onSessionActivated?: (session: { guestSessionId: string; playerType: 'guest_user' }) => void;
   onSessionCleared?: () => void;
   retrySession?: (
@@ -57,6 +58,7 @@ export interface GuestEntryPageProps {
 export function GuestEntryPage({
   endSession = endGuestSession,
   initialMode = 'ranked',
+  onGameStartFailed,
   onSessionActivated,
   onSessionCleared,
   retrySession = retryGuestSessionStart,
@@ -91,6 +93,7 @@ export function GuestEntryPage({
         }
 
         if (result.kind === 'safe_retry') {
+          onGameStartFailed?.(result.message);
           setSafeRetryState(result);
           setFeedbackMessage(result.message);
           return;
@@ -133,11 +136,13 @@ export function GuestEntryPage({
 
         setSafeRetryState(null);
         setFeedbackMessage(result.message);
+        onGameStartFailed?.(result.message);
       });
     } catch {
       startTransition(() => {
         setSafeRetryState(null);
         setFeedbackMessage('The guest retry could not be completed. Start a new guest session.');
+        onGameStartFailed?.('The guest retry could not be completed. Start a new guest session.');
       });
     } finally {
       setIsBusy(false);

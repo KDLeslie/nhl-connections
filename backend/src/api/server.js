@@ -234,6 +234,8 @@ import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
 import { createMatchChannel } from '../realtime/matchChannel.js';
 import { createMatchTurnWebSocketServer } from '../realtime/matchTurnWebSocketServer.js';
 import { createRankedMatchmakingWebSocketServer } from '../realtime/rankedMatchmakingWebSocketServer.js';
+import { createNotificationPublisher } from '../realtime/notificationPublisher.js';
+import { createNotificationWebSocketServer } from '../realtime/notificationWebSocketServer.js';
 import {
   createConnectionExplanationAccessService
 } from '../services/connectionExplanationAccessService.js';
@@ -408,6 +410,7 @@ import { createDatasetBindingService } from '../validation/datasetVersion/datase
 import { createGetActiveValidationDatasetService } from '../validation/datasetVersion/getActiveValidationDatasetService.js';
 import { createMatchValidationBindingRepository } from '../validation/datasetVersion/matchValidationBindingRepository.js';
 import { verifyPassword } from '../security/password-hasher.js';
+import { verifyMfaCode } from '../security/mfa-code-hasher.js';
 import { createTurnEventsPublisher } from '../events/turnEventsPublisher.js';
 import { createTurnStateEventsPublisher } from '../events/turnStateEventsPublisher.js';
 
@@ -636,7 +639,7 @@ export function createApp(options = {}) {
     policy: authPolicy,
     registeredPlayerAccountModel,
     verifySecretImplementation:
-      options.testControls?.verifyMfaSecretImplementation ?? verifyPassword
+      options.testControls?.verifyMfaSecretImplementation ?? verifyMfaCode
   });
   const sessionPresenceService = createSessionPresenceService({
     authenticatedSessionModel,
@@ -1155,8 +1158,12 @@ export function createApp(options = {}) {
   });
   const friendsEventsPublisher = createFriendsEventsPublisher();
   const lobbyChatRealtimePublisher = createLobbyChatRealtimePublisher();
-  const friendRequestNotifier = createFriendRequestNotifier();
+  const notificationPublisher = createNotificationPublisher();
+  const friendRequestNotifier = createFriendRequestNotifier({
+    notificationPublisher
+  });
   const spectateInviteNotifier = createSpectateInviteNotifier({
+    notificationPublisher,
     testControls: options.testControls
   });
   const friendsMetrics = createFriendsMetrics();
@@ -1207,6 +1214,7 @@ export function createApp(options = {}) {
     directMessageRateLimitService,
     directMessageRepository,
     directMessageRetentionService,
+    notificationPublisher,
     policy: directMessagePolicy,
     sendIdempotencyRepository
   });
@@ -2619,6 +2627,11 @@ export function createApp(options = {}) {
       matchmakingAccessControl
     }
   };
+  app.locals.notificationContext = {
+    realtime: {
+      notificationPublisher
+    }
+  };
   app.locals.competitiveLeaderboardContext = {
     clock,
     models: {
@@ -3004,9 +3017,16 @@ export function startServer() {
   const rankedMatchmakingWebSocketServer = createRankedMatchmakingWebSocketServer({
     app
   });
+  const notificationWebSocketServer = createNotificationWebSocketServer({
+    app
+  });
   if (typeof server.on === 'function') {
     server.on('upgrade', (request, socket) => {
       void (async () => {
+        if (await notificationWebSocketServer.handleUpgrade(request, socket)) {
+          return;
+        }
+
         if (await rankedMatchmakingWebSocketServer.handleUpgrade(request, socket)) {
           return;
         }

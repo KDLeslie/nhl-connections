@@ -3,12 +3,16 @@
 /* Purpose: Coordinate the UC-21 friends list plus player and spectator private-lobby invite actions for registered sessions. */
 import React, { startTransition, useEffect, useRef, useState } from 'react';
 import { lobbyInviteConfig } from '../../config/inviteConfig';
-import type { SpectatorMatchState } from '../../types/spectate';
+import type { ReceivedSpectateInvite, SpectatorMatchState } from '../../types/spectate';
 import type { ProfileSessionContext } from '../../services/profileApiClient';
 import {
   acceptLobbyInvite as acceptLobbyInviteRequest,
   getReceivedLobbyInvites as getReceivedLobbyInvitesRequest
 } from '../../services/lobbyInviteApi';
+import {
+  acceptSpectateInvite as acceptSpectateInviteRequest,
+  getReceivedSpectateInvites as getReceivedSpectateInvitesRequest
+} from '../../services/spectateInviteClient';
 import {
   acceptFriendRequest as acceptFriendRequestRequest,
   declineFriendRequest as declineFriendRequestRequest,
@@ -26,6 +30,7 @@ import { AddFriendForm } from './AddFriendForm';
 import { FriendRequests } from './FriendRequests';
 import { FriendsList } from './FriendsList';
 import { PrivateLobbyInvites } from './PrivateLobbyInvites';
+import { SpectateInvites } from './SpectateInvites';
 import { SpectatorMatchShell } from '../spectator/SpectatorMatchShell/SpectatorMatchShell';
 
 const emptySummary: FriendsSummaryPayload = {
@@ -46,6 +51,21 @@ async function acceptLobbyInviteFallback() {
     errorCode: 'UNAVAILABLE',
     kind: 'error' as const,
     message: 'Private lobby invites are unavailable right now.'
+  };
+}
+
+async function loadSpectateInvitesFallback() {
+  return {
+    invites: [],
+    kind: 'success' as const
+  };
+}
+
+async function acceptSpectateInviteFallback() {
+  return {
+    errorCode: 'UNAVAILABLE',
+    kind: 'error' as const,
+    message: 'Spectate invites are unavailable right now.'
   };
 }
 
@@ -76,6 +96,32 @@ function areLobbyInvitesEquivalent(left: ReceivedLobbyInvite[], right: ReceivedL
   return true;
 }
 
+function areSpectateInvitesEquivalent(left: ReceivedSpectateInvite[], right: ReceivedSpectateInvite[]) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    const leftInvite = left[index];
+    const rightInvite = right[index];
+    if (
+      leftInvite.inviteId !== rightInvite.inviteId ||
+      leftInvite.matchId !== rightInvite.matchId ||
+      leftInvite.status !== rightInvite.status ||
+      leftInvite.sentAt !== rightInvite.sentAt ||
+      leftInvite.expiresAt !== rightInvite.expiresAt
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function isRegisteredSession(
   sessionContext: ProfileSessionContext | null | undefined
 ): sessionContext is Extract<ProfileSessionContext, { playerType: 'registered_user' }> {
@@ -84,13 +130,16 @@ function isRegisteredSession(
 
 export interface FriendsPanelProps {
   acceptLobbyInvite?: typeof acceptLobbyInviteRequest;
+  acceptSpectateInvite?: typeof acceptSpectateInviteRequest;
   acceptRequest?: typeof acceptFriendRequestRequest;
   createIdempotencyKey?: (prefix: string) => string;
   declineRequest?: typeof declineFriendRequestRequest;
   loadLobbyInvites?: typeof getReceivedLobbyInvitesRequest;
+  loadSpectateInvites?: typeof getReceivedSpectateInvitesRequest;
   loadSummary?: typeof getFriendsSummaryRequest;
   lobbyInviteRefreshIntervalMilliseconds?: number;
   onLobbyInviteOpened?: (inviteCode: string) => void;
+  onStatusNotice?: (message: string) => void;
   removeFriend?: typeof removeFriendRequest;
   searchUsers?: typeof searchFriendUsersRequest;
   sendRequest?: typeof sendFriendRequestRequest;
@@ -102,13 +151,16 @@ export interface FriendsPanelProps {
  */
 export function FriendsPanel({
   acceptLobbyInvite = acceptLobbyInviteFallback,
+  acceptSpectateInvite = acceptSpectateInviteFallback,
   acceptRequest = acceptFriendRequestRequest,
   createIdempotencyKey = (prefix) => `${prefix}-${Date.now()}`,
   declineRequest = declineFriendRequestRequest,
   loadLobbyInvites = loadLobbyInvitesFallback,
+  loadSpectateInvites = loadSpectateInvitesFallback,
   loadSummary = getFriendsSummaryRequest,
   lobbyInviteRefreshIntervalMilliseconds = lobbyInviteConfig.incomingRefreshIntervalMilliseconds,
   onLobbyInviteOpened,
+  onStatusNotice,
   removeFriend = removeFriendRequest,
   searchUsers = searchFriendUsersRequest,
   sendRequest = sendFriendRequestRequest,
@@ -118,13 +170,17 @@ export function FriendsPanel({
   const [searchResults, setSearchResults] = useState<FriendSearchResult[]>([]);
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
   const [isLoadingLobbyInvites, setIsLoadingLobbyInvites] = useState(false);
+  const [isLoadingSpectateInvites, setIsLoadingSpectateInvites] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [acceptingLobbyInviteId, setAcceptingLobbyInviteId] = useState<string | null>(null);
+  const [acceptingSpectateInviteId, setAcceptingSpectateInviteId] = useState<string | null>(null);
   const [acceptingRequestId, setAcceptingRequestId] = useState<string | null>(null);
   const [decliningRequestId, setDecliningRequestId] = useState<string | null>(null);
   const [lobbyInvites, setLobbyInvites] = useState<ReceivedLobbyInvite[]>([]);
   const [lobbyInviteErrorMessage, setLobbyInviteErrorMessage] = useState<string | null>(null);
+  const [spectateInvites, setSpectateInvites] = useState<ReceivedSpectateInvite[]>([]);
+  const [spectateInviteErrorMessage, setSpectateInviteErrorMessage] = useState<string | null>(null);
   const [activeSpectatorView, setActiveSpectatorView] = useState<{
     inviterDisplayName: string;
     matchId: string;
@@ -183,15 +239,42 @@ export function FriendsPanel({
     });
   }
 
+  async function refreshSpectateInvites(sessionId: string) {
+    const result = await loadSpectateInvites({
+      sessionId
+    });
+
+    startTransition(() => {
+      if (!isLatestRegisteredSession(sessionId)) {
+        return;
+      }
+
+      if (result.kind === 'error') {
+        setSpectateInvites((currentInvites) => (currentInvites.length === 0 ? currentInvites : []));
+        setSpectateInviteErrorMessage(result.message);
+        return;
+      }
+
+      setSpectateInvites((currentInvites) =>
+        areSpectateInvitesEquivalent(currentInvites, result.invites)
+          ? currentInvites
+          : result.invites
+      );
+      setSpectateInviteErrorMessage(null);
+    });
+  }
+
   useEffect(() => {
     if (!isRegisteredSession(sessionContext)) {
       latestRegisteredSessionIdRef.current = null;
       startTransition(() => {
         setAcceptingLobbyInviteId(null);
+        setAcceptingSpectateInviteId(null);
         setAcceptingRequestId(null);
         setActionErrorMessage(null);
         setDecliningRequestId(null);
         setIsLoadingLobbyInvites(false);
+        setIsLoadingSpectateInvites(false);
         setIsLoadingSummary(false);
         setIsSearching(false);
         setIsSubmitting(false);
@@ -201,6 +284,8 @@ export function FriendsPanel({
         setRemovingFriendId(null);
         setSearchErrorMessage(null);
         setSearchResults([]);
+        setSpectateInvites([]);
+        setSpectateInviteErrorMessage(null);
         setStatusMessage(null);
         setSummary(emptySummary);
         setSummaryErrorMessage(null);
@@ -321,6 +406,71 @@ export function FriendsPanel({
     };
   }, [loadLobbyInvites, lobbyInviteRefreshIntervalMilliseconds, sessionContext]);
 
+  useEffect(() => {
+    if (!isRegisteredSession(sessionContext)) {
+      return;
+    }
+
+    let cancelled = false;
+    const requestedSessionId = sessionContext.sessionId;
+
+    setIsLoadingSpectateInvites(true);
+    setSpectateInviteErrorMessage(null);
+
+    async function loadInvites() {
+      try {
+        const result = await loadSpectateInvites({
+          sessionId: requestedSessionId
+        });
+        if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+          return;
+        }
+
+        startTransition(() => {
+          if (result.kind === 'error') {
+            setSpectateInvites((currentInvites) =>
+              currentInvites.length === 0 ? currentInvites : []
+            );
+            setSpectateInviteErrorMessage(result.message);
+            return;
+          }
+
+          setSpectateInvites((currentInvites) =>
+            areSpectateInvitesEquivalent(currentInvites, result.invites)
+              ? currentInvites
+              : result.invites
+          );
+          setSpectateInviteErrorMessage(null);
+        });
+      } catch {
+        if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+          return;
+        }
+
+        startTransition(() => {
+          setSpectateInvites((currentInvites) =>
+            currentInvites.length === 0 ? currentInvites : []
+          );
+          setSpectateInviteErrorMessage('Spectate invites are temporarily unavailable.');
+        });
+      } finally {
+        if (!cancelled && isLatestRegisteredSession(requestedSessionId)) {
+          setIsLoadingSpectateInvites(false);
+        }
+      }
+    }
+
+    void loadInvites();
+    const intervalId = window.setInterval(() => {
+      void loadInvites();
+    }, lobbyInviteRefreshIntervalMilliseconds);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [loadSpectateInvites, lobbyInviteRefreshIntervalMilliseconds, sessionContext]);
+
   const registeredSession = isRegisteredSession(sessionContext) ? sessionContext : null;
 
   if (!registeredSession) {
@@ -348,6 +498,7 @@ export function FriendsPanel({
 
       if (result.kind === 'error') {
         setActionErrorMessage(result.message);
+        onStatusNotice?.(result.message);
         await refreshLobbyInvites(sessionId);
         return;
       }
@@ -360,6 +511,7 @@ export function FriendsPanel({
             spectatorState: result.invite.spectatorState ?? null
           });
           setStatusMessage(`Watching ${invite.inviterDisplayName}'s live match in spectator mode.`);
+          onStatusNotice?.(`Watching ${invite.inviterDisplayName}'s live match in spectator mode.`);
         });
         await refreshLobbyInvites(sessionId);
         return;
@@ -368,10 +520,12 @@ export function FriendsPanel({
       startTransition(() => {
         setActiveSpectatorView(null);
         setStatusMessage(`Opening ${invite.inviterDisplayName}'s private lobby.`);
+        onStatusNotice?.(`Opening ${invite.inviterDisplayName}'s private lobby.`);
       });
       onLobbyInviteOpened?.(result.invite.inviteCode);
     } catch {
       setActionErrorMessage('Private lobby acceptance failed. Please retry.');
+      onStatusNotice?.('Private lobby acceptance failed. Please retry.');
     } finally {
       setAcceptingLobbyInviteId(null);
     }
@@ -406,6 +560,43 @@ export function FriendsPanel({
     }
   }
 
+  async function handleAcceptSpectateInvite(invite: ReceivedSpectateInvite) {
+    setActionErrorMessage(null);
+    setStatusMessage(null);
+    setAcceptingSpectateInviteId(invite.inviteId);
+
+    try {
+      const result = await acceptSpectateInvite({
+        inviteId: invite.inviteId,
+        matchId: invite.matchId,
+        sessionId
+      });
+
+      if (result.kind === 'error') {
+        setActionErrorMessage(result.message);
+        onStatusNotice?.(result.message);
+        await refreshSpectateInvites(sessionId);
+        return;
+      }
+
+      startTransition(() => {
+        setActiveSpectatorView({
+          inviterDisplayName: invite.senderDisplayName,
+          matchId: invite.matchId,
+          spectatorState: result.invite.synchronizedState ?? null
+        });
+        setStatusMessage(`Watching ${invite.senderDisplayName}'s live match in spectator mode.`);
+        onStatusNotice?.(`Watching ${invite.senderDisplayName}'s live match in spectator mode.`);
+      });
+      await refreshSpectateInvites(sessionId);
+    } catch {
+      setActionErrorMessage('Spectate invite acceptance failed. Please retry.');
+      onStatusNotice?.('Spectate invite acceptance failed. Please retry.');
+    } finally {
+      setAcceptingSpectateInviteId(null);
+    }
+  }
+
   async function handleSendRequest(username: string) {
     setActionErrorMessage(null);
     setStatusMessage(null);
@@ -420,6 +611,7 @@ export function FriendsPanel({
 
       if (result.kind === 'error') {
         setActionErrorMessage(result.message);
+        onStatusNotice?.(result.message);
         return;
       }
 
@@ -428,10 +620,12 @@ export function FriendsPanel({
           currentResults.filter((resultEntry) => resultEntry.username !== username)
         );
         setStatusMessage(`Sent a friend request to ${username}.`);
+        onStatusNotice?.(`Sent a friend request to ${username}.`);
       });
       await refreshSummary(sessionId);
     } catch {
       setActionErrorMessage('Friend request delivery failed. Please retry.');
+      onStatusNotice?.('Friend request delivery failed. Please retry.');
     } finally {
       setIsSubmitting(false);
     }
@@ -451,13 +645,16 @@ export function FriendsPanel({
 
       if (result.kind === 'error') {
         setActionErrorMessage(result.message);
+        onStatusNotice?.(result.message);
         return;
       }
 
       setStatusMessage('Friend request accepted.');
+      onStatusNotice?.('Friend request accepted.');
       await refreshSummary(sessionId);
     } catch {
       setActionErrorMessage('Friend request acceptance failed. Please retry.');
+      onStatusNotice?.('Friend request acceptance failed. Please retry.');
     } finally {
       setAcceptingRequestId(null);
     }
@@ -477,13 +674,16 @@ export function FriendsPanel({
 
       if (result.kind === 'error') {
         setActionErrorMessage(result.message);
+        onStatusNotice?.(result.message);
         return;
       }
 
       setStatusMessage('Friend request declined.');
+      onStatusNotice?.('Friend request declined.');
       await refreshSummary(sessionId);
     } catch {
       setActionErrorMessage('Friend request decline failed. Please retry.');
+      onStatusNotice?.('Friend request decline failed. Please retry.');
     } finally {
       setDecliningRequestId(null);
     }
@@ -502,13 +702,16 @@ export function FriendsPanel({
 
       if (result.kind === 'error') {
         setActionErrorMessage(result.message);
+        onStatusNotice?.(result.message);
         return;
       }
 
       setStatusMessage('Friend removed.');
+      onStatusNotice?.('Friend removed.');
       await refreshSummary(sessionId);
     } catch {
       setActionErrorMessage('Friend removal failed. Please retry.');
+      onStatusNotice?.('Friend removal failed. Please retry.');
     } finally {
       setRemovingFriendId(null);
     }
@@ -558,6 +761,13 @@ export function FriendsPanel({
           invites={lobbyInvites}
           isLoading={isLoadingLobbyInvites}
           onAccept={handleAcceptLobbyInvite}
+        />
+        <SpectateInvites
+          acceptingInviteId={acceptingSpectateInviteId}
+          errorMessage={spectateInviteErrorMessage}
+          invites={spectateInvites}
+          isLoading={isLoadingSpectateInvites}
+          onAccept={handleAcceptSpectateInvite}
         />
         {activeSpectatorView ? (
           <SpectatorMatchShell

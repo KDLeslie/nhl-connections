@@ -13,12 +13,16 @@ export function normalizeRegistrationInput(payload = {}) {
   const username = typeof payload.username === 'string' ? payload.username.trim() : '';
   const email = typeof payload.email === 'string' ? payload.email.trim() : '';
   const password = typeof payload.password === 'string' ? payload.password : '';
+  const mfaEnabled = payload.mfaEnabled === true;
+  const mfaCode = typeof payload.mfaCode === 'string' ? payload.mfaCode.trim() : '';
 
   return {
     username,
     email,
     emailCanonical: email.toLowerCase(),
-    password
+    password,
+    mfaCode,
+    mfaEnabled
   };
 }
 
@@ -78,6 +82,22 @@ export function validateRegistrationInput(payload = {}) {
       message: 'Password must be at least 8 characters and include letters and numbers.',
       reason: 'password_policy_violation'
     });
+  }
+
+  if (input.mfaEnabled) {
+    if (!input.mfaCode) {
+      fieldErrors.push({
+        field: 'mfaCode',
+        message: 'A one-time MFA code is required when MFA is enabled.',
+        reason: 'missing_required_field'
+      });
+    } else if (!/^\d{6}$/u.test(input.mfaCode)) {
+      fieldErrors.push({
+        field: 'mfaCode',
+        message: 'MFA code must be exactly 6 digits.',
+        reason: 'invalid_format'
+      });
+    }
   }
 
   return {

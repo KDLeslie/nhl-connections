@@ -6,8 +6,10 @@ function cloneValue(value) {
 
 /**
  * Create the in-process friend-request notification adapter.
+ * @param {{ notificationPublisher?: any }} [options]
  */
-export function createFriendRequestNotifier() {
+export function createFriendRequestNotifier(options = {}) {
+  const { notificationPublisher } = options;
   const notificationsByUserId = new Map();
 
   function appendNotification(userId, notification) {
@@ -37,6 +39,16 @@ export function createFriendRequestNotifier() {
         requestId,
         type: 'friend_request.declined'
       });
+      
+      notificationPublisher?.publish({
+        userId: requesterUserId,
+        eventType: 'notification.friend_request.declined',
+        payload: {
+          recipientUserId,
+          recipientUsername,
+          requestId
+        }
+      });
     },
     notifyRequestReceived({
       expiresAt,
@@ -52,7 +64,19 @@ export function createFriendRequestNotifier() {
         requesterUsername,
         type: 'friend_request.received'
       });
+      
+      notificationPublisher?.publish({
+        userId: recipientUserId,
+        eventType: 'notification.friend_request.received',
+        payload: {
+          requestId,
+          requesterUserId,
+          requesterUsername,
+          expiresAt
+        }
+      });
     }
   };
 }
+
 

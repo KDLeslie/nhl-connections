@@ -88,7 +88,10 @@ export function ConnectionMetadata({
       {alternateContextsState?.contexts && alternateContextsState.contexts.length > 0 ? (
         <ul data-testid="connection-metadata-alternates-list">
           {alternateContextsState.contexts.map((context, index) => (
-            <li key={`${context.teamId}-${context.seasonLabel}-${context.gameType}-${index}`}>
+            <li
+              className="connection-supporting-record connection-supporting-record--secondary"
+              key={`${context.teamId}-${context.seasonLabel}-${context.gameType}-${index}`}
+            >
               {renderValue(context.teamDisplayName, context.teamId)} | {context.seasonLabel} |{' '}
               {context.gameType.replace('_', ' ')}
             </li>

@@ -8,8 +8,10 @@ import { createMatchRatingVisibilityPolicyEvaluation } from '../../models/matchP
 export function createMatchParticipantRatingsVisibilityPolicyService({ clock }) {
   return {
     evaluate({ matchMode, privacyRestricted, requestId }) {
+      const shouldHideRatings = matchMode === 'non_ranked' || Boolean(privacyRestricted);
+
       return createMatchRatingVisibilityPolicyEvaluation({
-        allowedDisplay: 'exact_rating',
+        allowedDisplay: shouldHideRatings ? 'rating_hidden' : 'exact_rating',
         evaluatedAt: clock.now().toISOString(),
         matchMode,
         privacyRestricted: Boolean(privacyRestricted),

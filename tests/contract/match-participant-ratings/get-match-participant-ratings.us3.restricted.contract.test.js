@@ -1,10 +1,10 @@
-/* Purpose: Verify UC-027 non-ranked and privacy-restricted matches still expose exact ratings when available. */
+/* Purpose: Verify UC-027 non-ranked and privacy-restricted matches hide exact ratings while preserving participant visibility. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getMatchParticipantRatings } from '../../../backend/tests/helpers/http.js';
 import { createUc27Harness } from '../../helpers/uc27-test-harness.js';
 
-test('GET /api/matches/:matchId/participants/ratings returns exact-rating items for non-ranked or privacy-restricted matches when ratings exist', async () => {
+test('GET /api/matches/:matchId/participants/ratings hides exact-rating items for non-ranked or privacy-restricted matches', async () => {
   const nonRankedHarness = await createUc27Harness({
     matchMode: 'non_ranked'
   });
@@ -44,17 +44,32 @@ test('GET /api/matches/:matchId/participants/ratings returns exact-rating items 
       privateLobbyHarness.registeredViewerHeaders
     );
 
-    for (const response of [nonRankedResponse, privateLobbyResponse, privacyResponse]) {
+    const expectations = [
+      {
+        expectedVisibilityPolicy: 'non_ranked_rating_hidden',
+        response: nonRankedResponse
+      },
+      {
+        expectedVisibilityPolicy: 'non_ranked_rating_hidden',
+        response: privateLobbyResponse
+      },
+      {
+        expectedVisibilityPolicy: 'privacy_restricted_rating_hidden',
+        response: privacyResponse
+      }
+    ];
+
+    for (const { expectedVisibilityPolicy, response } of expectations) {
       assert.equal(response.status, 200);
       assert.equal(response.body.panelState, 'loaded');
-      assert.equal(response.body.visibilityPolicy, 'exact_rating_display');
+      assert.equal(response.body.visibilityPolicy, expectedVisibilityPolicy);
       assert.equal(
         response.body.participants.every((participant) => {
-          if (participant.ratingState !== 'exact_rating') {
+          if (participant.ratingState !== 'rating_hidden') {
             return false;
           }
 
-          return typeof participant.exactEloRating === 'number';
+          return participant.exactEloRating === null;
         }),
         true
       );

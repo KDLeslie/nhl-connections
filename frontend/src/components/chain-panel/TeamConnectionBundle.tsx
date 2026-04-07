@@ -24,6 +24,7 @@ export function TeamConnectionBundle({
     <div className="team-connections-bundle-container" data-testid="chain-entry-connection-bundle">
       {teamConnections.map((connection, index) => (
         <TeamConnections
+          isPrimaryRecord={index === 0}
           key={`${connection.teamName}-${connection.teamLogoURL ?? 'no-logo'}-${index}`}
           numStrikes={connection.numStrikes}
           teamLogoURL={connection.teamLogoURL}

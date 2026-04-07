@@ -7,6 +7,7 @@ import { TransientMatchAlert } from '../components/matchAlerts/TransientMatchAle
 import { MatchPowerupTray } from '../components/matchPowerups/MatchPowerupTray/MatchPowerupTray';
 import { ListTeamsPowerupPopup } from '../components/matchPowerups/ListTeamsPowerupPopup/ListTeamsPowerupPopup';
 import { OpponentPowerupFallbackNotice } from '../components/matchPowerups/OpponentPowerupFallbackNotice/OpponentPowerupFallbackNotice';
+import { OpponentPowerupNotice } from '../components/matchPowerups/OpponentPowerupNotice/OpponentPowerupNotice';
 import { OpponentPowerupSummary } from '../components/matchPowerups/OpponentPowerupSummary/OpponentPowerupSummary';
 import { PowerupActivationBanner } from '../components/matchPowerups/PowerupActivationBanner/PowerupActivationBanner';
 import { PowerupFallbackNotice } from '../components/matchPowerups/PowerupFallbackNotice/PowerupFallbackNotice';
@@ -66,6 +67,20 @@ export interface MatchPageProps {
   participantSessionContext?: MatchSessionContext | null;
   sessionContext?: ProfileSessionContext | null;
   store?: ReturnType<typeof createCompetitiveRatingStore>;
+}
+
+function toVisibilityPolicyMessage(
+  visibilityPolicy: MatchParticipantRatingsState['visibilityPolicy']
+): string | null {
+  if (visibilityPolicy === 'non_ranked_rating_hidden') {
+    return 'This is a non-ranked match, so exact ELO values are hidden for all participants.';
+  }
+
+  if (visibilityPolicy === 'privacy_restricted_rating_hidden') {
+    return 'Rating visibility is restricted for this match, so exact ELO values are hidden.';
+  }
+
+  return null;
 }
 
 function createUnavailableParticipantRating(
@@ -724,6 +739,10 @@ export function MatchPage({
               />
               <PowerupFallbackNotice notice={matchPowerupFeedbackState.fallbackNotice} />
               {!listTeamsPopupTarget ? listTeamsPopup : null}
+              <OpponentPowerupNotice
+                notice={opponentPowerupUsageState.latestNotice}
+                orderedNotices={opponentPowerupUsageState.orderedNotices}
+              />
               <OpponentPowerupSummary
                 reviewRecords={opponentPowerupUsageState.reviewRecords}
                 summaries={opponentPowerupUsageState.reconnectSummaries}
@@ -771,6 +790,11 @@ export function MatchPage({
                 an established rating may appear as provisional or unrated, and temporary refresh
                 issues may briefly mark ratings unavailable.
               </p>
+              {toVisibilityPolicyMessage(participantRatingsState.visibilityPolicy) ? (
+                <p data-testid="match-participant-ratings-visibility-policy-message">
+                  {toVisibilityPolicyMessage(participantRatingsState.visibilityPolicy)}
+                </p>
+              ) : null}
             </header>
 
             <ParticipantRatingStatusNotice
