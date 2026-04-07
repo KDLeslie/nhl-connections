@@ -23,8 +23,16 @@ import {
 } from '../services/privateLobbyService';
 import type { LobbyInviteStatus, InviteableLobbyFriend } from '../types/lobby';
 import { createLobbyInvites, getLobbyInviteFriends } from '../services/lobbyInviteApi';
+import {
+  createSpectateInvites,
+  getSpectateInviteFriends
+} from '../services/spectateInviteClient';
 import type { ProfileSessionContext } from '../services/profileApiClient';
 import { createLobbyEventsClient } from '../services/realtime/lobbyEvents';
+import type {
+  SpectateInviteStatus,
+  SpectateInviteableFriend
+} from '../types/spectate';
 import type {
   LobbyClientEvent,
   PrivateLobbyBannerKind,
@@ -201,6 +209,48 @@ function describeOpenSlots({
   }
 
   return `${openSlots} open slots remaining.`;
+}
+
+function mapSpectateInviteFriendToLobbyFriend(
+  friend: SpectateInviteableFriend
+): InviteableLobbyFriend {
+  const activeInviteStatus =
+    friend.activeInviteStatus === 'queued'
+      ? 'pending'
+      : friend.activeInviteStatus === 'accepted' ||
+          friend.activeInviteStatus === 'delivered' ||
+          friend.activeInviteStatus === 'failed'
+        ? friend.activeInviteStatus
+        : null;
+
+  return {
+    activeInviteStatus,
+    displayName: friend.displayName,
+    inviteState: friend.inviteState === 'already_spectating' ? 'already_in_lobby' : friend.inviteState,
+    lastSeenAt: friend.lastSeenAt,
+    onlineStatus: friend.isOnline ? 'online' : 'offline',
+    playerId: friend.userId
+  };
+}
+
+function mapSpectateInviteStatusToLobbyInviteStatus(
+  invite: SpectateInviteStatus
+): LobbyInviteStatus {
+  return {
+    deliveryChannel:
+      invite.deliveryChannel === 'in_app' || invite.deliveryChannel === 'push'
+        ? invite.deliveryChannel
+        : undefined,
+    expiresAt: invite.expiresAt,
+    friendId: invite.friendUserId,
+    inviteId: invite.inviteId,
+    status:
+      invite.status === 'failed'
+        ? 'failed'
+        : invite.status === 'queued'
+          ? 'pending'
+          : 'delivered'
+  };
 }
 
 /**
@@ -475,41 +525,95 @@ export function PrivateLobbyPage({
 
     setIsLoadingInviteFriends(true);
     setInviteFriendErrorMessage(null);
-    void loadInviteFriends({
-      lobbyId: lobby.lobbyId,
-      sessionId: requestedSessionId
-    })
-      .then((result) => {
-        if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
-          return;
-        }
-
-        startTransition(() => {
-          if (result.kind === 'error') {
-            setInviteFriendErrorMessage(result.message);
-            setInviteFriends((currentFriends) => (currentFriends.length === 0 ? currentFriends : []));
+    if (hasStartedMatch) {
+      void getSpectateInviteFriends({
+        matchId: lobby.lobbyId,
+        sessionId: requestedSessionId
+      })
+        .then((result) => {
+          if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
             return;
           }
 
-          setInviteFriends((currentFriends) =>
-            areInviteFriendsEquivalent(currentFriends, result.friends)
-              ? currentFriends
-              : result.friends
-          );
-        });
-      })
-      .finally(() => {
-        if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
-          return;
-        }
+          startTransition(() => {
+            if (result.kind === 'error') {
+              setInviteFriendErrorMessage(result.message);
+              setInviteFriends((currentFriends) => (currentFriends.length === 0 ? currentFriends : []));
+              return;
+            }
 
-        setIsLoadingInviteFriends(false);
-      });
+            const normalizedFriends = result.friends.map(mapSpectateInviteFriendToLobbyFriend);
+            setInviteFriends((currentFriends) =>
+              areInviteFriendsEquivalent(currentFriends, normalizedFriends)
+                ? currentFriends
+                : normalizedFriends
+            );
+          });
+        })
+        .catch(() => {
+          if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+            return;
+          }
+
+          startTransition(() => {
+            setInviteFriendErrorMessage('Unable to load spectator invite friends right now.');
+            setInviteFriends((currentFriends) => (currentFriends.length === 0 ? currentFriends : []));
+          });
+        })
+        .finally(() => {
+          if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+            return;
+          }
+
+          setIsLoadingInviteFriends(false);
+        });
+    } else {
+      void loadInviteFriends({
+        lobbyId: lobby.lobbyId,
+        sessionId: requestedSessionId
+      })
+        .then((result) => {
+          if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+            return;
+          }
+
+          startTransition(() => {
+            if (result.kind === 'error') {
+              setInviteFriendErrorMessage(result.message);
+              setInviteFriends((currentFriends) => (currentFriends.length === 0 ? currentFriends : []));
+              return;
+            }
+
+            setInviteFriends((currentFriends) =>
+              areInviteFriendsEquivalent(currentFriends, result.friends)
+                ? currentFriends
+                : result.friends
+            );
+          });
+        })
+        .catch(() => {
+          if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+            return;
+          }
+
+          startTransition(() => {
+            setInviteFriendErrorMessage('Unable to load inviteable friends right now.');
+            setInviteFriends((currentFriends) => (currentFriends.length === 0 ? currentFriends : []));
+          });
+        })
+        .finally(() => {
+          if (cancelled || !isLatestRegisteredSession(requestedSessionId)) {
+            return;
+          }
+
+          setIsLoadingInviteFriends(false);
+        });
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [lobby, loadInviteFriends, sessionContext]);
+  }, [hasStartedMatch, lobby, loadInviteFriends, sessionContext]);
 
   async function connectExistingLobby(lobbyToConnect: PrivateLobbySummary) {
     /* c8 ignore start */
@@ -840,6 +944,47 @@ export function PrivateLobbyPage({
     setIsSendingInvites(true);
     setInviteFriendErrorMessage(null);
     try {
+      if (hasStartedMatch) {
+        const result = await createSpectateInvites({
+          friendUserIds: friendIds,
+          matchId: lobby.lobbyId,
+          sessionId: requestedSessionId
+        });
+        if (!isLatestRegisteredSession(requestedSessionId)) {
+          return;
+        }
+
+        startTransition(() => {
+          if (result.kind === 'error') {
+            setInviteFriendErrorMessage(result.message);
+            onStatusNotice?.(result.message);
+            return;
+          }
+
+          const normalizedStatuses = result.invites.map(mapSpectateInviteStatusToLobbyInviteStatus);
+          setInviteStatuses(normalizedStatuses);
+          onStatusNotice?.(
+            'Spectator invite delivery processed. Check each friend status for delivered, queued, or failed.'
+          );
+          setInviteFriends((currentFriends) =>
+            currentFriends.map((friend) => {
+              const inviteStatus = normalizedStatuses.find((invite) => invite.friendId === friend.playerId);
+              if (!inviteStatus) {
+                return friend;
+              }
+
+              return {
+                ...friend,
+                activeInviteStatus: inviteStatus.status,
+                inviteState: inviteStatus.status === 'failed' ? 'retry_available' : 'already_invited'
+              };
+            })
+          );
+        });
+
+        return;
+      }
+
       const result = await sendInvites({
         friendIds,
         lobbyId: lobby.lobbyId,

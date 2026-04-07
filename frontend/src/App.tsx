@@ -26,6 +26,10 @@ import {
   getReceivedLobbyInvites
 } from './services/lobbyInviteApi';
 import {
+  acceptSpectateInvite,
+  getReceivedSpectateInvites
+} from './services/spectateInviteClient';
+import {
   getPrivateLobbyState,
   leavePrivateLobby,
   requestPrivateLobbyRematch
@@ -1385,6 +1389,7 @@ export function App() {
                     displayMode="participant_panel_only"
                     matchId={routeState.matchId ?? ''}
                     participantSessionContext={matchSessionContext}
+                    sessionContext={profileSessionContext}
                   />
                   {isPrivateMatch && profileSessionContext?.playerType === 'registered_user' ? (
                     <LobbyPage
@@ -1568,7 +1573,9 @@ export function App() {
             {renderPageToolbar()}
             <FriendsPanel
               acceptLobbyInvite={acceptLobbyInvite}
+              acceptSpectateInvite={acceptSpectateInvite}
               loadLobbyInvites={getReceivedLobbyInvites}
+              loadSpectateInvites={getReceivedSpectateInvites}
               onLobbyInviteOpened={navigateToInvite}
               onStatusNotice={(message) => {
                 setDashboardNotice(message);
