@@ -1,415 +1,438 @@
 /* Purpose: Assemble the registration feature application and expose a runnable HTTP server. */
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
-import express from 'express';
-import { createDirectMessagesRouter } from './directMessages/index.js';
-import { createFriendsRouter } from './friends/friendsRoutes.js';
-import { createLobbyChatRouter } from './lobby/index.js';
-import { createLobbyInviteRouter } from './lobbyInviteRoutes.js';
-import { createRankedMatchmakingRouter } from './matchmaking/rankedMatchmakingRoutes.js';
-import { createMatchmakingRouter } from './routes/matchmaking.routes.js';
-import { createPublicLobbyRouter } from './publicLobbyRoutes.js';
-import { createSpectateInviteRouter } from './spectate/spectateInviteRoutes.js';
-import { createAuthRouter } from './auth/routes.js';
-import { createDatasetRefreshAdminRouter } from './admin/datasetRefresh/index.js';
-import { createGraphIngestionRouter } from './admin/graph-ingestion-routes.js';
-import { createCompetitiveRatingRouter } from './competitiveRating/competitiveRatingRoutes.js';
-import { createCompetitiveLeaderboardController } from './leaderboards/index.js';
-import { createPrivateLobbyRouter } from './lobbies/privateLobbyRoutes.js';
-import { createMatchParticipantRatingsController } from './matches/matchParticipantRatingsController.js';
-import { createMatchRatingOutcomeController } from './rankedMatches/matchRatingOutcomeController.js';
-import { createMatchRatingOutcomeRoutes } from './rankedMatches/matchRatingOutcomeRoutes.js';
-import { createPrematchPowerupLoadoutController } from './prematch/powerupLoadoutController.js';
-import { createPrematchPowerupLoadoutRouter } from './prematch/powerupLoadoutRoutes.js';
-import { createIdempotencyKeyMiddleware } from './middleware/idempotencyKey.js';
-import { createAuthoritativeAuthz } from './middleware/authoritativeAuthz.js';
-import { createAuthoritativeStateGuard } from './middleware/authoritativeStateGuard.js';
-import { createLobbyRateLimitMiddleware } from './middleware/lobbyRateLimit.js';
-import { createMatchSessionGuard } from './middleware/matchSessionGuard.js';
-import { createMatchSubmissionAuthGuard } from './middleware/matchSubmissionAuthGuard.js';
-import { createSessionAuth as createSubmissionSessionAuth } from './middleware/sessionAuth.js';
-import { createRequirePracticeAccess } from './middleware/requirePracticeAccess.js';
-import { createPrivateLobbyAccessGuard } from './middleware/privateLobbyAccess.js';
-import { createPublicLobbyAuthGuard } from './middleware/publicLobbyAuth.js';
-import { createRequireMatchParticipant } from './prematch/requireMatchParticipant.js';
-import { createRequireSession } from './middleware/requireSession.js';
-import { createRequireRole } from './middleware/requireRole.js';
-import { createUc44SignalAccessGuard } from './middleware/uc44SignalAccessGuard.js';
-import { createUc44SubmissionAuthGuard } from './middleware/uc44SubmissionAuthGuard.js';
-import { createMatchRouter } from './matches/routes.js';
-import { createPracticeRouter } from './practice/routes.js';
-import { createCloseSinglePlayerPracticeFullPathHandler } from './practice/closeSinglePlayerPracticeFullPath.js';
-import { createGiveUpSinglePlayerPracticeHandler } from './practice/giveUpSinglePlayerPractice.js';
-import { createJoinMatchController } from './controllers/joinMatchController.js';
-import { createMatchPlayerSearchController } from './controllers/matchPlayerSearchController.js';
-import { createMatchTurnStateController } from './controllers/matchTurnStateController.js';
-import { createSpectatorTurnStateController } from './controllers/spectatorTurnStateController.js';
-import { createTurnDisambiguateController } from './controllers/turnDisambiguateController.js';
-import { createTurnGuessesController } from './controllers/turnGuessesController.js';
-import { createCancelSubmission } from './submissions/cancelSubmission.js';
-import { createGetDependencyEvaluation } from './submissions/getDependencyEvaluation.js';
-import { createPostSubmission } from './submissions/postSubmission.js';
-import { createDisconnectDiagnosticsController } from './disconnectDiagnosticsController.js';
-import { createReconnectController } from './reconnectController.js';
-import { createCurrentMatchController } from './currentMatchController.js';
-import { createGetSinglePlayerPracticeFullPathHandler } from './practice/getSinglePlayerPracticeFullPath.js';
-import { createStartSinglePlayerPracticeHandler } from './practice/startSinglePlayerPractice.js';
-import { createGetSinglePlayerPracticeStateHandler } from './practice/getSinglePlayerPracticeState.js';
-import { createSearchSinglePlayerPlayersHandler } from './practice/searchSinglePlayerPlayers.js';
-import { createSubmitSinglePlayerConnectionHandler } from './practice/submitSinglePlayerConnection.js';
-import { createExitSinglePlayerPracticeHandler } from './practice/exitSinglePlayerPractice.js';
-import { createOperationalSignalsController } from './operationalSignalsController.js';
-import { createSubmissionRetryController } from './submissionRetryController.js';
-import { createConnectionExplanationHistoryApi } from './connectionExplanationHistoryApi.js';
-import { createConnectionExplanationSupportingRecordsApi } from './connectionExplanationSupportingRecordsApi.js';
-import { createConnectionMetadataContextsApi } from './connectionMetadataContextsApi.js';
-import { createConnectionMetadataHistoryApi } from './connectionMetadataHistoryApi.js';
-import { createEvidenceReferenceController } from './matches/evidenceReferenceController.js';
-import { createGetSuspiciousAuditFeedController } from './matches/getSuspiciousAuditFeed.js';
-import { createGetSuspiciousAuditSummaryController } from './matches/getSuspiciousAuditSummary.js';
-import { createGetOperationalSignalsController } from './matches/getOperationalSignals.js';
-import { createGetReliabilitySummaryController } from './matches/getReliabilitySummary.js';
-import { createJoinMatchSessionController } from './matches/joinMatchSession.js';
-import { createSpectatorChainEvidenceController } from './spectatorChainEvidence.js';
-import { createSpectatorChainHttpController } from './spectatorChainHttp.js';
-import { createPostMatchActionController } from './matches/postMatchAction.js';
-import { createSecurityEventLogger } from '../observability/security-events.js';
-import { createRegistrationMetrics } from '../observability/registration-metrics.js';
-import { createJoinFlowLogger, createTurnSubmissionLogger } from '../observability/logger.js';
-import { getAuthPolicy } from '../config/authPolicy.js';
-import { getDatasetRefreshEnv, getJoinMatchEnv, getTurnSubmissionEnv } from '../config/env.js';
-import { getGraphMaintenanceConfig } from '../config/graph-maintenance-config.js';
-import { createSqliteConnection } from '../db/sqlite.js';
-import { errorHandler } from './error-handler.js';
-import { createGuestAuthzGuard } from './guest/guestAuthzGuard.js';
-import { createGuestSessionRouter } from './guest/guestSessionRoutes.js';
-import { createValidationRelationshipRouter } from './internal/validation-relationship-routes.js';
-import { createProfileRouter } from './profileRoutes.js';
-import { createJoinMatchRouter } from './routes/matchRoutes.js';
-import { createDirectMessageAccessGuard } from '../auth/directMessageAccessGuard.js';
-import { createRequireLobbyParticipant } from '../auth/requireLobbyParticipant.js';
-import { createSpectatorAccessGuard } from '../auth/spectatorAccess.js';
-import { createRbacGuard } from '../middleware/rbac.js';
-import { createSessionAuthMiddleware } from '../middleware/sessionAuth.js';
-import { createTimeoutAuthz } from '../middleware/timeoutAuthz.js';
-import { createAuthenticatedSessionModel } from '../models/auth/AuthenticatedSession.js';
-import { createAuthenticationAttemptModel } from '../models/auth/AuthenticationAttempt.js';
-import { createMfaChallengeModel } from '../models/auth/MfaChallenge.js';
-import { createRegisteredPlayerAccountModel } from '../models/auth/RegisteredPlayerAccount.js';
-import { createCompetitiveLeaderboardOperationalEventModel } from '../models/leaderboards/competitiveLeaderboardOperationalEventModel.js';
-import { createCompetitiveRatingOperationalEventModel } from '../models/competitiveRating/competitiveRatingOperationalEventModel.js';
-import { createMatchParticipantRatingOperationalEventModel } from '../models/matchParticipantRatings/matchParticipantRatingOperationalEventModel.js';
-import { createMatchRatingOperationalEventModel } from '../models/matchRating/matchRatingOperationalEventModel.js';
-import { createDirectMessageRetentionPolicy } from '../models/directMessages/DirectMessageRetentionPolicy.js';
-import { createRegistrationRouter } from './routes/registration.routes.js';
-import { createGuestOperationalEventModel } from '../models/guest/guestOperationalEventModel.js';
-import { createGuestSessionModel } from '../models/guest/guestSessionModel.js';
-import { createGuestThrottlePolicyModel } from '../models/guest/guestThrottlePolicyModel.js';
-import { createPlayerAccountModel } from '../models/player-account.js';
-import { createPlayerCompetitiveProfileModel } from '../models/player-competitive-profile.js';
-import { createPlayerMatchHistoryModel } from '../models/player-match-history.js';
-import { createPlayerRelationshipRepository } from '../graph/player-relationship-repository.js';
-import { createRegistrationAttemptWindowModel } from '../models/registration-attempt-window.js';
-import { createRegistrationIdempotencyModel } from '../models/registration-idempotency.js';
-import { createGraphIndexMonitorJob } from '../jobs/graph-index-monitor-job.js';
-import { createRunScheduledDatasetRefreshJob } from '../jobs/datasetRefresh/runScheduledDatasetRefresh.js';
-import { createDailySnapshotPruningJob } from '../jobs/datasetRefresh/dailySnapshotPruningJob.js';
-import { createRelationshipRecoveryJob } from '../jobs/relationship-recovery-job.js';
-import { createCooldownPolicy } from '../services/guest/cooldownPolicy.js';
-import { createGuestOperationalEventService } from '../services/guest/guestOperationalEventService.js';
-import { createGuestRealtimeIntegrityService } from '../services/guest/guestRealtimeIntegrityService.js';
-import { createGuestSessionManager } from '../services/guest/guestSessionManager.js';
-import { createGuestStartFlowService } from '../services/guest/guestStartFlowService.js';
-import { createCanonicalPlayerIdentityResolutionService } from '../services/canonical-player-identity-resolution-service.js';
-import { createSubmissionFeedbackPublisher } from '../realtime/submissionFeedbackPublisher.js';
-import { createCanonicalPlayerResolver } from '../validation/canonicalPlayerResolver.js';
-import { createConflictPrecedencePolicy } from '../services/conflictPrecedencePolicy.js';
-import { createConflictResolutionStore } from '../services/conflictResolutionStore.js';
-import { createDependencyPolicyService } from '../services/dependencyPolicyService.js';
-import { createMatchProgressSnapshotService } from '../services/matchProgressSnapshotService.js';
-import { createSubmissionLatencyMetricsService } from '../services/submissionLatencyMetricsService.js';
-import { createSubmissionValidationService } from '../services/submissionValidationService.js';
-import { createUnavailableGuidanceService } from '../services/unavailableGuidanceService.js';
-import { createUsedPlayerReservationStore } from '../services/usedPlayerReservationStore.js';
-import { createDirectMessageModerationRepository } from '../services/directMessages/directMessageModerationRepository.js';
-import { createDirectMessageModerationService } from '../services/directMessages/directMessageModerationService.js';
-import { createDirectMessagePermissionService } from '../services/directMessages/directMessagePermissionService.js';
-import { createDirectMessageRateLimitService } from '../services/directMessages/directMessageRateLimitService.js';
-import { createDirectMessageRepository } from '../services/directMessages/directMessageRepository.js';
-import { createDirectMessageRetentionService } from '../services/directMessages/directMessageRetentionService.js';
-import { createDirectMessageService } from '../services/directMessages/directMessageService.js';
-import { createSendIdempotencyRepository } from '../services/directMessages/sendIdempotencyRepository.js';
-import { createGraphIngestionService } from '../services/graph-ingestion-service.js';
-import { createGraphMaintenanceObservabilityService } from '../services/graph-maintenance-observability-service.js';
-import { createGraphMaintenanceRequestValidator } from '../services/graph-maintenance-request-validator.js';
-import { createGraphRecoveryService } from '../services/graph-recovery-service.js';
-import { createCandidateDatasetService } from '../services/datasetRefresh/candidateDatasetService.js';
-import { createDatasetPublicationService } from '../services/datasetRefresh/datasetPublicationService.js';
-import { createDatasetRefreshMetricsService } from '../services/datasetRefresh/datasetRefreshMetricsService.js';
-import { createDatasetVersionRepository } from '../services/datasetRefresh/datasetVersionRepository.js';
-import { createRefreshFailureAlertService } from '../services/datasetRefresh/refreshFailureAlertService.js';
-import { createRefreshRetryPolicy } from '../services/datasetRefresh/refreshRetryPolicy.js';
-import { createRefreshRunAuditService } from '../services/datasetRefresh/refreshRunAuditService.js';
-import { createRefreshRunRepository } from '../services/datasetRefresh/refreshRunRepository.js';
-import { createSourceFailureClassifier } from '../services/datasetRefresh/sourceFailureClassifier.js';
-import { createSourceIngestionClient } from '../services/datasetRefresh/sourceIngestionClient.js';
-import { createSourceNormalizationService } from '../services/datasetRefresh/sourceNormalizationService.js';
-import { createSnapshotPruningService } from '../services/datasetRefresh/snapshotPruningService.js';
-import { createConnectionMetadataChannel } from '../realtime/connectionMetadataChannel.js';
-import { createConnectionExplanationChannel } from '../realtime/connectionExplanationChannel.js';
-import { createConnectionValidationPublisher } from '../realtime/connectionValidationPublisher.js';
-import { createSpectatorChainWs } from '../realtime/spectatorChainWs.js';
-import { createTurnChannel } from '../realtime/turnChannel.js';
-import { createDirectMessageBroadcaster } from '../realtime/directMessages/directMessageBroadcaster.js';
-import { createDirectMessageChannel } from '../realtime/directMessages/directMessageChannel.js';
-import { createSpectateInviteEventsPublisher } from '../realtime/spectateInviteEvents.js';
-import { createFriendPresenceService } from '../services/friendPresenceService.js';
-import { createFriendsPresenceService } from '../services/friends/friendsPresenceService.js';
-import { createFriendRequestNotifier } from '../notifications/friendRequestNotifier.js';
-import { createSpectateInviteNotifier } from '../notifications/spectateInviteNotifier.js';
-import { createInviteCodeService } from '../services/inviteCodeService.js';
-import { createInviteDeliveryService } from '../services/inviteDeliveryService.js';
-import { createJoinAttemptService } from '../services/joinAttemptService.js';
-import { createLobbyConnectionService } from '../services/lobbyConnectionService.js';
-import { createLobbyConnectService } from '../services/lobbyConnectService.js';
-import { createLobbyCreateService } from '../services/lobbyCreateService.js';
-import { createLobbyErrorCatalog } from '../services/lobbyErrorCatalog.js';
-import { createLobbyIdService } from '../services/lobbyIdService.js';
-import { createLobbyInviteService } from '../services/lobbyInviteService.js';
-import { createPrivateLobbyLifecycleService } from '../services/privateLobbyLifecycleService.js';
-import { createPrivateLobbyRematchService } from '../services/privateLobbyRematchService.js';
-import { createPrivateLobbyStartService } from '../services/privateLobbyStartService.js';
-import { createPrivateLobbyStateService } from '../services/privateLobbyStateService.js';
-import { createPrivateLobbyPowerupLoadoutService } from '../services/privateLobbyPowerupLoadoutService.js';
-import { createLobbyParticipantService } from '../services/lobbyParticipantService.js';
-import { createLobbyRepository } from '../services/lobbyRepository.js';
-import { createPrivateLobbyJoinService } from '../services/privateLobbyJoinService.js';
-import { createMatchmakingService } from '../services/matchmakingService.js';
-import { createMatchStartLoadoutAssignmentService } from '../services/matchSetup/matchStartLoadoutAssignmentService.js';
-import { createPrematchPowerupLoadoutService } from '../services/matchSetup/prematchPowerupLoadoutService.js';
-import { createPrematchPowerupLoadoutValidationService } from '../services/matchSetup/prematchPowerupLoadoutValidationService.js';
-import { createPrematchPowerupSaveRecoveryService } from '../services/matchSetup/prematchPowerupSaveRecoveryService.js';
-import { createRankedMatchmakingRecoveryService } from '../services/matchmaking/rankedMatchmakingRecoveryService.js';
-import { createRankedMatchmakingRequestPolicy } from '../services/matchmaking/rankedMatchmakingRequestPolicy.js';
-import { createRankedMatchmakingSelectionService } from '../services/matchmaking/rankedMatchmakingSelectionService.js';
-import { createRankedMatchmakingStatusMapper } from '../services/matchmaking/rankedMatchmakingStatusMapper.js';
-import { createRankedMatchmakingTelemetryService } from '../services/matchmaking/rankedMatchmakingTelemetryService.js';
-import { createConcurrentMatchmakingService } from '../modules/matchmaking/services/concurrentMatchmakingService.js';
-import { createMatchmakingAccessControl } from '../modules/matchmaking/middleware/matchmakingAccessControl.js';
-import { createRequestController } from '../modules/matchmaking/controllers/requestController.js';
-import { createPolicyController } from '../modules/matchmaking/controllers/policyController.js';
-import { createOperationalSummaryController } from '../modules/matchmaking/controllers/operationalSummaryController.js';
-import { createRetryController } from '../modules/matchmaking/controllers/retryController.js';
-import { MATCHMAKING_TRIGGER_TYPE } from '../modules/matchmaking/policy/matchmakingPolicy.js';
-import { createPublicLobbyCreateService } from '../services/publicLobbyCreateService.js';
-import { createPublicLobbyLeaveService } from '../services/publicLobbyLeaveService.js';
-import { createPublicLobbyStateService } from '../services/publicLobbyStateService.js';
-import { createJoinDeduplicationService } from '../services/joinDeduplicationService.js';
-import { createJoinPlacementService } from '../services/joinPlacementService.js';
-import { createJoinValidationService } from '../services/joinValidationService.js';
-import { createLobbyEventsPublisher } from '../services/realtime/lobbyEvents.js';
-import { createRankedMatchmakingEventPublisher } from '../realtime/matchmaking/rankedMatchmakingEventPublisher.js';
-import { createPublicLobbyEventsPublisher } from '../services/realtime/publicLobbyEvents.js';
-import { createLobbyInviteEventsPublisher } from '../services/realtime/lobbyInviteEvents.js';
-import { createRankedMatchmakingMatchService } from '../services/matchmaking/rankedMatchmakingMatchService.js';
-import { createRankedMatchmakingQueueService } from '../services/matchmaking/rankedMatchmakingQueueService.js';
-import { createRankedMatchmakingController } from './matchmaking/rankedMatchmakingController.js';
-import { createFriendsEventsPublisher } from '../realtime/friendsEvents.js';
-import { createMatchChannel } from '../realtime/matchChannel.js';
-import { createMatchTurnWebSocketServer } from '../realtime/matchTurnWebSocketServer.js';
-import { createRankedMatchmakingWebSocketServer } from '../realtime/rankedMatchmakingWebSocketServer.js';
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
+import express from "express";
+import { createDirectMessagesRouter } from "./directMessages/index.js";
+import { createFriendsRouter } from "./friends/friendsRoutes.js";
+import { createLobbyChatRouter } from "./lobby/index.js";
+import { createLobbyInviteRouter } from "./lobbyInviteRoutes.js";
+import { createRankedMatchmakingRouter } from "./matchmaking/rankedMatchmakingRoutes.js";
+import { createMatchmakingRouter } from "./routes/matchmaking.routes.js";
+import { createPublicLobbyRouter } from "./publicLobbyRoutes.js";
+import { createSpectateInviteRouter } from "./spectate/spectateInviteRoutes.js";
+import { createAuthRouter } from "./auth/routes.js";
+import { createDatasetRefreshAdminRouter } from "./admin/datasetRefresh/index.js";
+import { createGraphIngestionRouter } from "./admin/graph-ingestion-routes.js";
+import { createCompetitiveRatingRouter } from "./competitiveRating/competitiveRatingRoutes.js";
+import { createCompetitiveLeaderboardController } from "./leaderboards/index.js";
+import { createPrivateLobbyRouter } from "./lobbies/privateLobbyRoutes.js";
+import { createMatchParticipantRatingsController } from "./matches/matchParticipantRatingsController.js";
+import { createMatchPowerupController } from "./matchPowerups/matchPowerupController.js";
+import { createOpponentPowerupUsageController } from "./matchPowerups/opponentPowerupUsageController.js";
+import { createOpponentPowerupUsageRoutes } from "./matchPowerups/opponentPowerupUsageRoutes.js";
+import { createPowerupFeedbackController } from "./matchPowerups/powerupFeedbackController.js";
+import { createPowerupFeedbackRoutes } from "./matchPowerups/powerupFeedbackRoutes.js";
+import { createMatchPowerupRoutes } from "./matchPowerups/matchPowerupRoutes.js";
+import { createRequireOpponentUsageAccess } from "./matchPowerups/requireOpponentUsageAccess.js";
+import { createRequireMatchFeedbackAccess } from "./matchPowerups/requireMatchFeedbackAccess.js";
+import { createMatchPowerupRequireParticipant } from "./matchPowerups/requireMatchParticipant.js";
+import { createMatchRatingOutcomeController } from "./rankedMatches/matchRatingOutcomeController.js";
+import { createMatchRatingOutcomeRoutes } from "./rankedMatches/matchRatingOutcomeRoutes.js";
+import { createPrematchPowerupLoadoutController } from "./prematch/powerupLoadoutController.js";
+import { createPrematchPowerupLoadoutRouter } from "./prematch/powerupLoadoutRoutes.js";
+import { createIdempotencyKeyMiddleware } from "./middleware/idempotencyKey.js";
+import { createAuthoritativeAuthz } from "./middleware/authoritativeAuthz.js";
+import { createAuthoritativeStateGuard } from "./middleware/authoritativeStateGuard.js";
+import { createLobbyRateLimitMiddleware } from "./middleware/lobbyRateLimit.js";
+import { createMatchSessionGuard } from "./middleware/matchSessionGuard.js";
+import { createMatchSubmissionAuthGuard } from "./middleware/matchSubmissionAuthGuard.js";
+import { createSessionAuth as createSubmissionSessionAuth } from "./middleware/sessionAuth.js";
+import { createRequirePracticeAccess } from "./middleware/requirePracticeAccess.js";
+import { createPrivateLobbyAccessGuard } from "./middleware/privateLobbyAccess.js";
+import { createPublicLobbyAuthGuard } from "./middleware/publicLobbyAuth.js";
+import { createRequireMatchParticipant } from "./prematch/requireMatchParticipant.js";
+import { createRequireSession } from "./middleware/requireSession.js";
+import { createRequireRole } from "./middleware/requireRole.js";
+import { createUc44SignalAccessGuard } from "./middleware/uc44SignalAccessGuard.js";
+import { createUc44SubmissionAuthGuard } from "./middleware/uc44SubmissionAuthGuard.js";
+import { createMatchRouter } from "./matches/routes.js";
+import { createPracticeRouter } from "./practice/routes.js";
+import { createCloseSinglePlayerPracticeFullPathHandler } from "./practice/closeSinglePlayerPracticeFullPath.js";
+import { createGiveUpSinglePlayerPracticeHandler } from "./practice/giveUpSinglePlayerPractice.js";
+import { createJoinMatchController } from "./controllers/joinMatchController.js";
+import { createMatchPlayerSearchController } from "./controllers/matchPlayerSearchController.js";
+import { createMatchTurnStateController } from "./controllers/matchTurnStateController.js";
+import { createSpectatorTurnStateController } from "./controllers/spectatorTurnStateController.js";
+import { createTurnDisambiguateController } from "./controllers/turnDisambiguateController.js";
+import { createTurnGuessesController } from "./controllers/turnGuessesController.js";
+import { createCancelSubmission } from "./submissions/cancelSubmission.js";
+import { createGetDependencyEvaluation } from "./submissions/getDependencyEvaluation.js";
+import { createPostSubmission } from "./submissions/postSubmission.js";
+import { createDisconnectDiagnosticsController } from "./disconnectDiagnosticsController.js";
+import { createReconnectController } from "./reconnectController.js";
+import { createCurrentMatchController } from "./currentMatchController.js";
+import { createGetSinglePlayerPracticeFullPathHandler } from "./practice/getSinglePlayerPracticeFullPath.js";
+import { createStartSinglePlayerPracticeHandler } from "./practice/startSinglePlayerPractice.js";
+import { createGetSinglePlayerPracticeStateHandler } from "./practice/getSinglePlayerPracticeState.js";
+import { createSearchSinglePlayerPlayersHandler } from "./practice/searchSinglePlayerPlayers.js";
+import { createSubmitSinglePlayerConnectionHandler } from "./practice/submitSinglePlayerConnection.js";
+import { createExitSinglePlayerPracticeHandler } from "./practice/exitSinglePlayerPractice.js";
+import { createOperationalSignalsController } from "./operationalSignalsController.js";
+import { createSubmissionRetryController } from "./submissionRetryController.js";
+import { createConnectionExplanationHistoryApi } from "./connectionExplanationHistoryApi.js";
+import { createConnectionExplanationSupportingRecordsApi } from "./connectionExplanationSupportingRecordsApi.js";
+import { createConnectionMetadataContextsApi } from "./connectionMetadataContextsApi.js";
+import { createConnectionMetadataHistoryApi } from "./connectionMetadataHistoryApi.js";
+import { createEvidenceReferenceController } from "./matches/evidenceReferenceController.js";
+import { createGetSuspiciousAuditFeedController } from "./matches/getSuspiciousAuditFeed.js";
+import { createGetSuspiciousAuditSummaryController } from "./matches/getSuspiciousAuditSummary.js";
+import { createGetOperationalSignalsController } from "./matches/getOperationalSignals.js";
+import { createGetReliabilitySummaryController } from "./matches/getReliabilitySummary.js";
+import { createJoinMatchSessionController } from "./matches/joinMatchSession.js";
+import { createSpectatorChainEvidenceController } from "./spectatorChainEvidence.js";
+import { createSpectatorChainHttpController } from "./spectatorChainHttp.js";
+import { createSpectatorPowerupFeedController } from "./spectatorPowerupFeed.js";
+import { createPostMatchActionController } from "./matches/postMatchAction.js";
+import { createSecurityEventLogger } from "../observability/security-events.js";
+import { createRegistrationMetrics } from "../observability/registration-metrics.js";
 import {
-  createConnectionExplanationAccessService
-} from '../services/connectionExplanationAccessService.js';
-import { createConnectionExplanationRepository } from '../services/connectionExplanationRepository.js';
-import { createConnectionExplanationService } from '../services/connectionExplanationService.js';
+  createJoinFlowLogger,
+  createTurnSubmissionLogger,
+} from "../observability/logger.js";
+import { getAuthPolicy } from "../config/authPolicy.js";
 import {
-  createConnectionMetadataAccessService
-} from '../services/connectionMetadataAccessService.js';
-import { createConnectionMetadataRepository } from '../services/connectionMetadataRepository.js';
-import { createConnectionMetadataService } from '../services/connectionMetadataService.js';
+  getDatasetRefreshEnv,
+  getJoinMatchEnv,
+  getTurnSubmissionEnv,
+} from "../config/env.js";
+import { getGraphMaintenanceConfig } from "../config/graph-maintenance-config.js";
+import { createSqliteConnection } from "../db/sqlite.js";
+import { errorHandler } from "./error-handler.js";
+import { createGuestAuthzGuard } from "./guest/guestAuthzGuard.js";
+import { createGuestSessionRouter } from "./guest/guestSessionRoutes.js";
+import { createValidationRelationshipRouter } from "./internal/validation-relationship-routes.js";
+import { createProfileRouter } from "./profileRoutes.js";
+import { createJoinMatchRouter } from "./routes/matchRoutes.js";
+import { createDirectMessageAccessGuard } from "../auth/directMessageAccessGuard.js";
+import { createRequireLobbyParticipant } from "../auth/requireLobbyParticipant.js";
+import { createSpectatorAccessGuard } from "../auth/spectatorAccess.js";
+import { createRbacGuard } from "../middleware/rbac.js";
+import { createSessionAuthMiddleware } from "../middleware/sessionAuth.js";
+import { createTimeoutAuthz } from "../middleware/timeoutAuthz.js";
+import { createAuthenticatedSessionModel } from "../models/auth/AuthenticatedSession.js";
+import { createAuthenticationAttemptModel } from "../models/auth/AuthenticationAttempt.js";
+import { createMfaChallengeModel } from "../models/auth/MfaChallenge.js";
+import { createRegisteredPlayerAccountModel } from "../models/auth/RegisteredPlayerAccount.js";
+import { createCompetitiveLeaderboardOperationalEventModel } from "../models/leaderboards/competitiveLeaderboardOperationalEventModel.js";
+import { createCompetitiveRatingOperationalEventModel } from "../models/competitiveRating/competitiveRatingOperationalEventModel.js";
+import { createMatchParticipantRatingOperationalEventModel } from "../models/matchParticipantRatings/matchParticipantRatingOperationalEventModel.js";
+import { createMatchRatingOperationalEventModel } from "../models/matchRating/matchRatingOperationalEventModel.js";
+import { createDirectMessageRetentionPolicy } from "../models/directMessages/DirectMessageRetentionPolicy.js";
+import { createRegistrationRouter } from "./routes/registration.routes.js";
+import { createGuestOperationalEventModel } from "../models/guest/guestOperationalEventModel.js";
+import { createGuestSessionModel } from "../models/guest/guestSessionModel.js";
+import { createGuestThrottlePolicyModel } from "../models/guest/guestThrottlePolicyModel.js";
+import { createPlayerAccountModel } from "../models/player-account.js";
+import { createPlayerCompetitiveProfileModel } from "../models/player-competitive-profile.js";
+import { createPlayerMatchHistoryModel } from "../models/player-match-history.js";
+import { VALIDATION_READ_MODES } from "../models/relationship-update-batch.js";
+import { createPlayerRelationshipRepository } from "../graph/player-relationship-repository.js";
+import { createRegistrationAttemptWindowModel } from "../models/registration-attempt-window.js";
+import { createRegistrationIdempotencyModel } from "../models/registration-idempotency.js";
+import { createGraphIndexMonitorJob } from "../jobs/graph-index-monitor-job.js";
+import { createRunScheduledDatasetRefreshJob } from "../jobs/datasetRefresh/runScheduledDatasetRefresh.js";
+import { createDailySnapshotPruningJob } from "../jobs/datasetRefresh/dailySnapshotPruningJob.js";
+import { createRelationshipRecoveryJob } from "../jobs/relationship-recovery-job.js";
+import { createCooldownPolicy } from "../services/guest/cooldownPolicy.js";
+import { createGuestOperationalEventService } from "../services/guest/guestOperationalEventService.js";
+import { createGuestRealtimeIntegrityService } from "../services/guest/guestRealtimeIntegrityService.js";
+import { createGuestSessionManager } from "../services/guest/guestSessionManager.js";
+import { createGuestStartFlowService } from "../services/guest/guestStartFlowService.js";
+import { createCanonicalPlayerIdentityResolutionService } from "../services/canonical-player-identity-resolution-service.js";
+import { createSubmissionFeedbackPublisher } from "../realtime/submissionFeedbackPublisher.js";
+import { createCanonicalPlayerResolver } from "../validation/canonicalPlayerResolver.js";
+import { createConflictPrecedencePolicy } from "../services/conflictPrecedencePolicy.js";
+import { createConflictResolutionStore } from "../services/conflictResolutionStore.js";
+import { createDependencyPolicyService } from "../services/dependencyPolicyService.js";
+import { createMatchProgressSnapshotService } from "../services/matchProgressSnapshotService.js";
+import { createSubmissionLatencyMetricsService } from "../services/submissionLatencyMetricsService.js";
+import { createSubmissionValidationService } from "../services/submissionValidationService.js";
+import { createUnavailableGuidanceService } from "../services/unavailableGuidanceService.js";
+import { createUsedPlayerReservationStore } from "../services/usedPlayerReservationStore.js";
+import { createDirectMessageModerationRepository } from "../services/directMessages/directMessageModerationRepository.js";
+import { createDirectMessageModerationService } from "../services/directMessages/directMessageModerationService.js";
+import { createDirectMessagePermissionService } from "../services/directMessages/directMessagePermissionService.js";
+import { createDirectMessageRateLimitService } from "../services/directMessages/directMessageRateLimitService.js";
+import { createDirectMessageRepository } from "../services/directMessages/directMessageRepository.js";
+import { createDirectMessageRetentionService } from "../services/directMessages/directMessageRetentionService.js";
+import { createDirectMessageService } from "../services/directMessages/directMessageService.js";
+import { createSendIdempotencyRepository } from "../services/directMessages/sendIdempotencyRepository.js";
+import { createGraphIngestionService } from "../services/graph-ingestion-service.js";
+import { createGraphMaintenanceObservabilityService } from "../services/graph-maintenance-observability-service.js";
+import { createGraphMaintenanceRequestValidator } from "../services/graph-maintenance-request-validator.js";
+import { createGraphRecoveryService } from "../services/graph-recovery-service.js";
+import { createCandidateDatasetService } from "../services/datasetRefresh/candidateDatasetService.js";
+import { createDatasetPublicationService } from "../services/datasetRefresh/datasetPublicationService.js";
+import { createDatasetRefreshMetricsService } from "../services/datasetRefresh/datasetRefreshMetricsService.js";
+import { createDatasetVersionRepository } from "../services/datasetRefresh/datasetVersionRepository.js";
+import { createRefreshFailureAlertService } from "../services/datasetRefresh/refreshFailureAlertService.js";
+import { createRefreshRetryPolicy } from "../services/datasetRefresh/refreshRetryPolicy.js";
+import { createRefreshRunAuditService } from "../services/datasetRefresh/refreshRunAuditService.js";
+import { createRefreshRunRepository } from "../services/datasetRefresh/refreshRunRepository.js";
+import { createSourceFailureClassifier } from "../services/datasetRefresh/sourceFailureClassifier.js";
+import { createSourceIngestionClient } from "../services/datasetRefresh/sourceIngestionClient.js";
+import { createSourceNormalizationService } from "../services/datasetRefresh/sourceNormalizationService.js";
+import { createSnapshotPruningService } from "../services/datasetRefresh/snapshotPruningService.js";
+import { createConnectionMetadataChannel } from "../realtime/connectionMetadataChannel.js";
+import { createConnectionExplanationChannel } from "../realtime/connectionExplanationChannel.js";
+import { createConnectionValidationPublisher } from "../realtime/connectionValidationPublisher.js";
+import { createMatchPowerupFeedbackGateway } from "../realtime/matchPowerupFeedbackGateway.js";
+import { createMatchPowerupGateway } from "../realtime/matchPowerupGateway.js";
+import { createOpponentPowerupUsageGateway } from "../realtime/opponentPowerupUsageGateway.js";
+import { createSpectatorChainWs } from "../realtime/spectatorChainWs.js";
+import { createTurnChannel } from "../realtime/turnChannel.js";
+import { createDirectMessageBroadcaster } from "../realtime/directMessages/directMessageBroadcaster.js";
+import { createDirectMessageChannel } from "../realtime/directMessages/directMessageChannel.js";
+import { createSpectateInviteEventsPublisher } from "../realtime/spectateInviteEvents.js";
+import { createFriendPresenceService } from "../services/friendPresenceService.js";
+import { createFriendsPresenceService } from "../services/friends/friendsPresenceService.js";
+import { createFriendRequestNotifier } from "../notifications/friendRequestNotifier.js";
+import { createSpectateInviteNotifier } from "../notifications/spectateInviteNotifier.js";
+import { createInviteCodeService } from "../services/inviteCodeService.js";
+import { createInviteDeliveryService } from "../services/inviteDeliveryService.js";
+import { createJoinAttemptService } from "../services/joinAttemptService.js";
+import { createLobbyConnectionService } from "../services/lobbyConnectionService.js";
+import { createLobbyConnectService } from "../services/lobbyConnectService.js";
+import { createLobbyCreateService } from "../services/lobbyCreateService.js";
+import { createLobbyErrorCatalog } from "../services/lobbyErrorCatalog.js";
+import { createLobbyIdService } from "../services/lobbyIdService.js";
+import { createLobbyInviteService } from "../services/lobbyInviteService.js";
+import { createPrivateLobbyLifecycleService } from "../services/privateLobbyLifecycleService.js";
+import { createPrivateLobbyRematchService } from "../services/privateLobbyRematchService.js";
+import { createPrivateLobbyStartService } from "../services/privateLobbyStartService.js";
+import { createPrivateLobbyStateService } from "../services/privateLobbyStateService.js";
+import { createPrivateLobbyPowerupLoadoutService } from "../services/privateLobbyPowerupLoadoutService.js";
+import { createLobbyParticipantService } from "../services/lobbyParticipantService.js";
+import { createLobbyRepository } from "../services/lobbyRepository.js";
+import { createPrivateLobbyJoinService } from "../services/privateLobbyJoinService.js";
+import { createMatchmakingService } from "../services/matchmakingService.js";
+import { createMatchStartLoadoutAssignmentService } from "../services/matchSetup/matchStartLoadoutAssignmentService.js";
+import { createMatchPowerupActivationService } from "../services/matchPowerups/matchPowerupActivationService.js";
+import { createMatchPowerupAvailabilityService } from "../services/matchPowerups/matchPowerupAvailabilityService.js";
+import { createOpponentPowerupUsageService } from "../services/matchPowerups/opponentPowerupUsageService.js";
+import { createOpponentUsageAudienceService } from "../services/matchPowerups/opponentUsageAudienceService.js";
+import { createOpponentUsagePresentationService } from "../services/matchPowerups/opponentUsagePresentationService.js";
+import { createOpponentUsageReconnectService } from "../services/matchPowerups/opponentUsageReconnectService.js";
+import { createOpponentUsageReviewService } from "../services/matchPowerups/opponentUsageReviewService.js";
+import { createPowerupFallbackRecoveryService } from "../services/matchPowerups/powerupFallbackRecoveryService.js";
+import { createPowerupFeedbackAudienceService } from "../services/matchPowerups/powerupFeedbackAudienceService.js";
+import { createPowerupFeedbackService } from "../services/matchPowerups/powerupFeedbackService.js";
+import { createPowerupHistoryService } from "../services/matchPowerups/powerupHistoryService.js";
+import { createPowerupReconnectSyncService } from "../services/matchPowerups/powerupReconnectSyncService.js";
+import { createMatchPowerupResyncService } from "../services/matchPowerups/matchPowerupResyncService.js";
+import { createMatchPowerupValidationService } from "../services/matchPowerups/matchPowerupValidationService.js";
+import { createPowerupConflictPolicy } from "../services/matchPowerups/powerupConflictPolicy.js";
+import { createPowerupStateVersionService } from "../services/matchPowerups/powerupStateVersionService.js";
+import { createPrematchPowerupLoadoutService } from "../services/matchSetup/prematchPowerupLoadoutService.js";
+import { createPrematchPowerupLoadoutValidationService } from "../services/matchSetup/prematchPowerupLoadoutValidationService.js";
+import { createPrematchPowerupSaveRecoveryService } from "../services/matchSetup/prematchPowerupSaveRecoveryService.js";
+import { createRankedMatchmakingRecoveryService } from "../services/matchmaking/rankedMatchmakingRecoveryService.js";
+import { createRankedMatchmakingRequestPolicy } from "../services/matchmaking/rankedMatchmakingRequestPolicy.js";
+import { createRankedMatchmakingSelectionService } from "../services/matchmaking/rankedMatchmakingSelectionService.js";
+import { createRankedMatchmakingStatusMapper } from "../services/matchmaking/rankedMatchmakingStatusMapper.js";
+import { createRankedMatchmakingTelemetryService } from "../services/matchmaking/rankedMatchmakingTelemetryService.js";
+import { createConcurrentMatchmakingService } from "../modules/matchmaking/services/concurrentMatchmakingService.js";
+import { createMatchmakingAccessControl } from "../modules/matchmaking/middleware/matchmakingAccessControl.js";
+import { createRequestController } from "../modules/matchmaking/controllers/requestController.js";
+import { createPolicyController } from "../modules/matchmaking/controllers/policyController.js";
+import { createOperationalSummaryController } from "../modules/matchmaking/controllers/operationalSummaryController.js";
+import { createRetryController } from "../modules/matchmaking/controllers/retryController.js";
+import { MATCHMAKING_TRIGGER_TYPE } from "../modules/matchmaking/policy/matchmakingPolicy.js";
+import { createPublicLobbyCreateService } from "../services/publicLobbyCreateService.js";
+import { createPublicLobbyLeaveService } from "../services/publicLobbyLeaveService.js";
+import { createPublicLobbyStateService } from "../services/publicLobbyStateService.js";
+import { createJoinDeduplicationService } from "../services/joinDeduplicationService.js";
+import { createJoinPlacementService } from "../services/joinPlacementService.js";
+import { createJoinValidationService } from "../services/joinValidationService.js";
+import { createLobbyEventsPublisher } from "../services/realtime/lobbyEvents.js";
+import { createRankedMatchmakingEventPublisher } from "../realtime/matchmaking/rankedMatchmakingEventPublisher.js";
+import { createPublicLobbyEventsPublisher } from "../services/realtime/publicLobbyEvents.js";
+import { createLobbyInviteEventsPublisher } from "../services/realtime/lobbyInviteEvents.js";
+import { createRankedMatchmakingMatchService } from "../services/matchmaking/rankedMatchmakingMatchService.js";
+import { createRankedMatchmakingQueueService } from "../services/matchmaking/rankedMatchmakingQueueService.js";
+import { createRankedMatchmakingController } from "./matchmaking/rankedMatchmakingController.js";
+import { createFriendsEventsPublisher } from "../realtime/friendsEvents.js";
+import { createMatchChannel } from "../realtime/matchChannel.js";
+import { createMatchTurnWebSocketServer } from "../realtime/matchTurnWebSocketServer.js";
+import { createRankedMatchmakingWebSocketServer } from "../realtime/rankedMatchmakingWebSocketServer.js";
+import { createConnectionExplanationAccessService } from "../services/connectionExplanationAccessService.js";
+import { createConnectionExplanationRepository } from "../services/connectionExplanationRepository.js";
+import { createConnectionExplanationService } from "../services/connectionExplanationService.js";
+import { createConnectionMetadataAccessService } from "../services/connectionMetadataAccessService.js";
+import { createConnectionMetadataRepository } from "../services/connectionMetadataRepository.js";
+import { createConnectionMetadataService } from "../services/connectionMetadataService.js";
 import {
   createLobbyChatRealtimePublisher,
-  createLobbyChatSocket
-} from '../realtime/lobby/index.js';
-import { createConnectionValidationService } from '../services/validation/connectionValidationService.js';
-import { createOperationalSignalsService } from '../services/operationalSignalsService.js';
-import { createPlayerSubmissionValidationService } from '../services/playerSubmissionValidationService.js';
-import { createChainEventMapper } from '../services/chain/chainEventMapper.js';
-import { createChainRealtimeService } from '../services/chain/chainRealtimeService.js';
-import { createChainResyncService } from '../services/chain/chainResyncService.js';
-import { createChainSnapshotService } from '../services/chain/chainSnapshotService.js';
-import { createMatchRuntimeService } from '../services/validation/matchRuntimeService.js';
-import { createMatchTurnStateService } from '../services/validation/matchTurnStateService.js';
-import { createNhlEvidenceLookupService } from '../services/validation/nhlEvidenceLookupService.js';
-import { createPlayerIdentityResolutionService } from '../services/validation/playerIdentityResolutionService.js';
-import { createValidationEvidenceService } from '../services/validation/validationEvidenceService.js';
-import { createValidationLatencyMetricsService } from '../services/validation/validationLatencyMetricsService.js';
-import { createChainService } from '../services/chainService.js';
-import { createTeammateValidationService } from '../services/teammateValidationService.js';
-import { createTurnAdvanceService } from '../services/turnAdvanceService.js';
-import { createTurnAvailabilityService } from '../services/turnAvailabilityService.js';
-import { createTurnDuplicateService } from '../services/turnDuplicateService.js';
-import { createTurnGuessService } from '../services/turnGuessService.js';
-import { createTurnInputService } from '../services/turnInputService.js';
-import { createTurnTimerService } from '../services/turnTimerService.js';
-import { createTimerResyncService } from '../services/timer/timerResyncService.js';
-import { createTimerService } from '../services/timer/timerService.js';
-import { createTimeoutEventMapper } from '../services/timeout/timeoutEventMapper.js';
-import { createTimeoutRealtimeService } from '../services/timeout/timeoutRealtimeService.js';
-import { createTimeoutResolutionService } from '../services/timeout/timeoutResolutionService.js';
-import { createSpectatorInputGuard } from '../services/match/spectatorInputGuard.js';
-import { createSpectateInviteAcceptanceService } from '../services/spectate/spectateInviteAcceptanceService.js';
-import { createSpectateInviteMetrics } from '../services/spectate/spectateInviteMetrics.js';
-import { createSpectateInviteQueueWorker } from '../services/spectate/spectateInviteQueueWorker.js';
-import { createSpectateInviteRepository } from '../services/spectate/spectateInviteRepository.js';
-import { createSpectateInviteRetryPolicy } from '../services/spectate/spectateInviteRetryPolicy.js';
-import { createSpectateInviteService } from '../services/spectate/spectateInviteService.js';
-import { createSpectateRealtimeJoinService } from '../services/spectate/spectateRealtimeJoinService.js';
-import { createSpectateStateFilter } from '../services/spectate/spectateStateFilter.js';
-import { createSpectatorChainMetrics } from '../services/spectatorChainMetrics.js';
-import { createSpectatorChainPolicy } from '../services/spectatorChainPolicy.js';
-import { createSpectatorChainResyncService } from '../services/spectatorChainResync.js';
-import { createSpectatorChainRetryPolicy } from '../services/spectatorChainRetry.js';
-import { createSpectatorChainSnapshotService } from '../services/spectatorChainSnapshot.js';
-import { createValidationFeedbackService } from '../services/validationFeedbackService.js';
-import { createRateLimitService } from '../services/rateLimitService.js';
-import { createProfileDataAccessService } from '../services/profileDataAccessService.js';
-import { createProfileErrorStateService } from '../services/profileErrorStateService.js';
-import { createProfileSessionValidationService } from '../services/profileSessionValidationService.js';
-import { createProfileSummaryService } from '../services/profileSummaryService.js';
-import { createMatchOutcomeProfileSyncService } from '../services/matchOutcomeProfileSyncService.js';
-import { createRetryWindowPolicy } from '../services/guest/retryWindowPolicy.js';
-import { createOperationalSignalRepository } from '../services/realtime/operationalSignalRepository.js';
-import { createOperationalSignalEmitter } from '../services/realtime/operationalSignalEmitter.js';
-import { createRealtimeMatchService } from '../services/realtime/realtimeMatchService.js';
-import { createValidateCanonicalRelationship } from '../validation/authoritative-state/validateCanonicalRelationship.js';
-import { createMatchStateOrderingService } from '../services/realtime/matchStateOrderingService.js';
-import { createMatchStateBroadcastService } from '../services/realtime/matchStateBroadcastService.js';
-import { createRapidUpdateBatchDispatcher } from '../services/realtime/rapidUpdateBatchDispatcher.js';
-import { createSubscribeMatchUpdates } from './matches/subscribeMatchUpdates.js';
-import { createRejoinResyncService } from '../services/realtime/rejoinResyncService.js';
-import { createOutageActionRejectionService } from '../services/realtime/outageActionRejectionService.js';
-import { createReliabilitySummaryService } from '../services/realtime/reliabilitySummaryService.js';
-import { createActionValidityEvaluator } from '../services/realtime/actionValidityEvaluator.js';
-import { createConflictResolutionService } from '../services/realtime/conflictResolutionService.js';
-import { createDisconnectionTimerPolicyService } from '../services/realtime/disconnectionTimerPolicyService.js';
-import { createConnectionStatePolicy } from '../services/connection/connectionStatePolicy.js';
-import { createDisconnectDetectionService } from '../services/connection/disconnectDetectionService.js';
-import { createReconnectService } from '../services/connection/reconnectService.js';
-import { createReconnectIdentityGuard } from '../services/auth/reconnectIdentityGuard.js';
-import { createTurnTimerAuthorityService } from '../services/match/turnTimerAuthorityService.js';
-import { createTimeoutOutcomeResolver } from '../services/match/timeoutOutcomeResolver.js';
-import { createTimeoutResultDeliveryService } from '../services/match/timeoutResultDeliveryService.js';
-import { createTimeoutResultPolicy } from '../services/match/timeoutResultPolicy.js';
-import { createDisconnectDiagnosticsRecorder } from '../services/telemetry/disconnectDiagnosticsRecorder.js';
-import { createMatchEventPublisher } from '../realtime/matchEventPublisher.js';
-import { createConnectionStatusGateway } from '../realtime/connectionStatusGateway.js';
-import { createResyncSnapshotGateway } from '../realtime/resyncSnapshotGateway.js';
-import { createTimeoutOutcomeGateway } from '../realtime/timeoutOutcomeGateway.js';
-import { createPlayerSearchService } from '../services/validation/playerSearchService.js';
-import { createChatHistoryService } from '../lobby/chat/chatHistoryService.js';
-import { createChatIdempotencyStore } from '../lobby/chat/chatIdempotencyStore.js';
-import { createChatMetrics } from '../lobby/chat/chatMetrics.js';
-import { createChatModerationAuditStore } from '../lobby/chat/chatModerationAuditStore.js';
-import { createChatModerationService } from '../lobby/chat/chatModerationService.js';
-import { createChatPolicyService } from '../lobby/chat/chatPolicy.js';
-import { createChatRateLimiter } from '../lobby/chat/chatRateLimiter.js';
-import { createPracticeRepository } from '../practice/repository/practiceRepository.js';
-import { createChainProgressService } from '../practice/services/chainProgressService.js';
-import {
-  createChallengeGenerationPolicy
-} from '../practice/services/challengeGenerationPolicy.js';
-import {
-  createCompletionResultService
-} from '../practice/services/completionResultService.js';
-import { createExitPracticeAttemptService } from '../practice/services/exitPracticeAttemptService.js';
-import { createGiveUpPracticeAttemptService } from '../practice/services/giveUpPracticeAttemptService.js';
-import { createNhlValidationGateway } from '../practice/services/nhlValidationGateway.js';
-import {
-  createRejectionEvaluationService
-} from '../practice/services/rejectionEvaluationService.js';
-import {
-  createRejectionPayloadBuilder
-} from '../practice/services/rejectionPayloadBuilder.js';
-import {
-  createStartPracticeAttemptService
-} from '../practice/services/startPracticeAttemptService.js';
-import {
-  createSubmissionOutcomeTimingService
-} from '../practice/services/submissionOutcomeTimingService.js';
-import {
-  createSubmitConnectionService
-} from '../practice/services/submitConnectionService.js';
-import { createFullConnectionPathService } from '../practice/services/fullConnectionPathService.js';
-import { createSearchPracticePlayersService } from '../practice/services/searchPracticePlayersService.js';
-import { createChatSendService } from '../lobby/chat/chatSendService.js';
-import { createChatError } from './errors/chatErrorResponse.js';
-import { createFriendRequestExpiryWorker } from '../services/friends/friendRequestExpiryWorker.js';
-import { createFriendRequestRepository } from '../services/friends/friendRequestRepository.js';
-import { createFriendRequestResponseService } from '../services/friends/friendRequestResponseService.js';
-import { createFriendRequestService } from '../services/friends/friendRequestService.js';
-import { createFriendRemoveService } from '../services/friends/friendRemoveService.js';
-import { createFriendSearchService } from '../services/friends/friendSearchService.js';
-import { createFriendshipRepository } from '../services/friends/friendshipRepository.js';
-import { createFriendsIdempotencyService } from '../services/friends/friendsIdempotencyService.js';
-import { createFriendsLimitPolicy } from '../services/friends/friendsLimitPolicy.js';
-import { createFriendsListService } from '../services/friends/friendsListService.js';
-import { createFriendsMetrics } from '../services/friends/friendsMetrics.js';
-import { createAuthOperationalEventLogger } from '../services/auth/AuthOperationalEventLogger.js';
-import { createLockoutPolicyService } from '../services/auth/LockoutPolicyService.js';
-import { createLoginService } from '../services/auth/LoginService.js';
-import { createMfaVerificationService } from '../services/auth/MfaVerificationService.js';
-import { createProfileCompletenessService } from '../services/auth/ProfileCompletenessService.js';
-import { createRegistrationCreateService } from '../services/registration-create-service.js';
-import { createRegistrationThrottleService } from '../services/registration-throttle-service.js';
-import { createRegistrationTransactionService } from '../services/registration-transaction-service.js';
-import { createRegistrationValidationService } from '../services/registration-validation-service.js';
-import { createRoleAccessService } from '../services/auth/RoleAccessService.js';
-import { createSessionReplacementService } from '../services/auth/SessionReplacementService.js';
-import { createSessionValidityGuard } from '../services/auth/SessionValidityGuard.js';
-import { createCompetitiveLeaderboardPolicy } from '../policies/leaderboards/competitiveLeaderboardPolicy.js';
-import { createCompetitiveLeaderboardRepository } from '../repositories/leaderboards/competitiveLeaderboardRepository.js';
-import { createCompetitiveRatingRepository } from '../repositories/competitiveRating/competitiveRatingRepository.js';
-import { createMatchRatingRepository } from '../repositories/matchRating/matchRatingRepository.js';
-import { createMatchParticipantRatingsRepository } from '../repositories/matchParticipantRatings/matchParticipantRatingsRepository.js';
-import { createRankedMatchmakingRepository } from '../repositories/matchmaking/rankedMatchmakingRepository.js';
-import { createCompetitiveLeaderboardService } from '../services/leaderboards/competitiveLeaderboardService.js';
-import { createCompetitiveRatingAccessService } from '../services/competitiveRating/competitiveRatingAccessService.js';
-import { createCompetitiveRatingEnsureService } from '../services/competitiveRating/competitiveRatingEnsureService.js';
-import { createCompetitiveRatingMatchProjectionService } from '../services/competitiveRating/competitiveRatingMatchProjectionService.js';
-import { createCompetitiveRatingOperationalEventService } from '../services/competitiveRating/competitiveRatingOperationalEventService.js';
-import { createCompetitiveRatingReadService } from '../services/competitiveRating/competitiveRatingReadService.js';
-import { createCompetitiveRatingRequestPolicy } from '../services/competitiveRating/competitiveRatingRequestPolicy.js';
-import { createMatchRatingOperationalEventService } from '../services/matchRating/matchRatingOperationalEventService.js';
-import { createMatchRatingOutcomeQueryService } from '../services/matchRating/matchRatingOutcomeQueryService.js';
-import { createMatchRatingProcessingOrchestrator } from '../services/matchRating/matchRatingProcessingOrchestrator.js';
-import { createMatchRatingRequestPolicy } from '../services/matchRating/matchRatingRequestPolicy.js';
-import { createParticipantRatingStateService } from '../services/matchRating/participantRatingStateService.js';
-import { createMatchRatingComputationService } from '../services/matchRating/matchRatingComputationService.js';
-import { createMatchRatingReconciliationService } from '../services/matchRating/matchRatingReconciliationService.js';
-import { createMatchRatingHoldService } from '../services/matchRating/matchRatingHoldService.js';
-import { createProvisionalRatingPolicyService } from '../services/matchRating/provisionalRatingPolicyService.js';
-import { createMatchParticipantRatingsOperationalEventService } from '../services/matchParticipantRatings/matchParticipantRatingsOperationalEventService.js';
-import { createMatchParticipantRatingsQueryService } from '../services/matchParticipantRatings/matchParticipantRatingsQueryService.js';
-import { createMatchParticipantRatingsRequestPolicy } from '../services/matchParticipantRatings/matchParticipantRatingsRequestPolicy.js';
-import { createMatchParticipantRatingsResponseMapper } from '../services/matchParticipantRatings/matchParticipantRatingsResponseMapper.js';
-import { createMatchParticipantRatingsRetryService } from '../services/matchParticipantRatings/matchParticipantRatingsRetryService.js';
-import { createMatchParticipantRatingsVisibilityPolicyService } from '../services/matchParticipantRatings/matchParticipantRatingsVisibilityPolicyService.js';
-import { createRefreshErrorMapper } from './admin/datasetRefresh/refreshErrorMapper.js';
-import { createRefreshResponseMapper } from './admin/datasetRefresh/refreshResponseMapper.js';
-import { createPlayerRelationshipQueryService } from '../validation/player-relationship-query-service.js';
-import { createActiveValidationDatasetRouter } from '../validation/datasetVersion/getActiveValidationDatasetController.js';
-import { createDatasetBindingService } from '../validation/datasetVersion/datasetBindingService.js';
-import { createGetActiveValidationDatasetService } from '../validation/datasetVersion/getActiveValidationDatasetService.js';
-import { createMatchValidationBindingRepository } from '../validation/datasetVersion/matchValidationBindingRepository.js';
-import { verifyPassword } from '../security/password-hasher.js';
-import { createTurnEventsPublisher } from '../events/turnEventsPublisher.js';
-import { createTurnStateEventsPublisher } from '../events/turnStateEventsPublisher.js';
+  createLobbyChatSocket,
+} from "../realtime/lobby/index.js";
+import { createConnectionValidationService } from "../services/validation/connectionValidationService.js";
+import { createOperationalSignalsService } from "../services/operationalSignalsService.js";
+import { createPlayerSubmissionValidationService } from "../services/playerSubmissionValidationService.js";
+import { createChainEventMapper } from "../services/chain/chainEventMapper.js";
+import { createChainRealtimeService } from "../services/chain/chainRealtimeService.js";
+import { createChainResyncService } from "../services/chain/chainResyncService.js";
+import { createChainSnapshotService } from "../services/chain/chainSnapshotService.js";
+import { createMatchRuntimeService } from "../services/validation/matchRuntimeService.js";
+import { createMatchTurnStateService } from "../services/validation/matchTurnStateService.js";
+import { createNhlEvidenceLookupService } from "../services/validation/nhlEvidenceLookupService.js";
+import { createPlayerIdentityResolutionService } from "../services/validation/playerIdentityResolutionService.js";
+import { createValidationEvidenceService } from "../services/validation/validationEvidenceService.js";
+import { createValidationLatencyMetricsService } from "../services/validation/validationLatencyMetricsService.js";
+import { createChainService } from "../services/chainService.js";
+import { createTeammateValidationService } from "../services/teammateValidationService.js";
+import { createTurnAdvanceService } from "../services/turnAdvanceService.js";
+import { createTurnAvailabilityService } from "../services/turnAvailabilityService.js";
+import { createTurnDuplicateService } from "../services/turnDuplicateService.js";
+import { createTurnGuessService } from "../services/turnGuessService.js";
+import { createTurnInputService } from "../services/turnInputService.js";
+import { createTurnTimerService } from "../services/turnTimerService.js";
+import { createTimerResyncService } from "../services/timer/timerResyncService.js";
+import { createTimerService } from "../services/timer/timerService.js";
+import { createTimeoutEventMapper } from "../services/timeout/timeoutEventMapper.js";
+import { createTimeoutRealtimeService } from "../services/timeout/timeoutRealtimeService.js";
+import { createTimeoutResolutionService } from "../services/timeout/timeoutResolutionService.js";
+import { createSpectatorInputGuard } from "../services/match/spectatorInputGuard.js";
+import { createSpectateInviteAcceptanceService } from "../services/spectate/spectateInviteAcceptanceService.js";
+import { createSpectateInviteMetrics } from "../services/spectate/spectateInviteMetrics.js";
+import { createSpectateInviteQueueWorker } from "../services/spectate/spectateInviteQueueWorker.js";
+import { createSpectateInviteRepository } from "../services/spectate/spectateInviteRepository.js";
+import { createSpectateInviteRetryPolicy } from "../services/spectate/spectateInviteRetryPolicy.js";
+import { createSpectateInviteService } from "../services/spectate/spectateInviteService.js";
+import { createSpectateRealtimeJoinService } from "../services/spectate/spectateRealtimeJoinService.js";
+import { createSpectateStateFilter } from "../services/spectate/spectateStateFilter.js";
+import { createSpectatorChainMetrics } from "../services/spectatorChainMetrics.js";
+import { createSpectatorChainPolicy } from "../services/spectatorChainPolicy.js";
+import { createSpectatorChainResyncService } from "../services/spectatorChainResync.js";
+import { createSpectatorChainRetryPolicy } from "../services/spectatorChainRetry.js";
+import { createSpectatorChainSnapshotService } from "../services/spectatorChainSnapshot.js";
+import { createValidationFeedbackService } from "../services/validationFeedbackService.js";
+import { createRateLimitService } from "../services/rateLimitService.js";
+import { createProfileDataAccessService } from "../services/profileDataAccessService.js";
+import { createProfileErrorStateService } from "../services/profileErrorStateService.js";
+import { createProfileSessionValidationService } from "../services/profileSessionValidationService.js";
+import { createProfileSummaryService } from "../services/profileSummaryService.js";
+import { createMatchOutcomeProfileSyncService } from "../services/matchOutcomeProfileSyncService.js";
+import { createRetryWindowPolicy } from "../services/guest/retryWindowPolicy.js";
+import { createOperationalSignalRepository } from "../services/realtime/operationalSignalRepository.js";
+import { createOperationalSignalEmitter } from "../services/realtime/operationalSignalEmitter.js";
+import { createRealtimeMatchService } from "../services/realtime/realtimeMatchService.js";
+import { createValidateCanonicalRelationship } from "../validation/authoritative-state/validateCanonicalRelationship.js";
+import { createMatchStateOrderingService } from "../services/realtime/matchStateOrderingService.js";
+import { createMatchStateBroadcastService } from "../services/realtime/matchStateBroadcastService.js";
+import { createRapidUpdateBatchDispatcher } from "../services/realtime/rapidUpdateBatchDispatcher.js";
+import { createSubscribeMatchUpdates } from "./matches/subscribeMatchUpdates.js";
+import { createRejoinResyncService } from "../services/realtime/rejoinResyncService.js";
+import { createOutageActionRejectionService } from "../services/realtime/outageActionRejectionService.js";
+import { createReliabilitySummaryService } from "../services/realtime/reliabilitySummaryService.js";
+import { createActionValidityEvaluator } from "../services/realtime/actionValidityEvaluator.js";
+import { createConflictResolutionService } from "../services/realtime/conflictResolutionService.js";
+import { createDisconnectionTimerPolicyService } from "../services/realtime/disconnectionTimerPolicyService.js";
+import { createConnectionStatePolicy } from "../services/connection/connectionStatePolicy.js";
+import { createDisconnectDetectionService } from "../services/connection/disconnectDetectionService.js";
+import { createReconnectService } from "../services/connection/reconnectService.js";
+import { createReconnectIdentityGuard } from "../services/auth/reconnectIdentityGuard.js";
+import { createTurnTimerAuthorityService } from "../services/match/turnTimerAuthorityService.js";
+import { createTimeoutOutcomeResolver } from "../services/match/timeoutOutcomeResolver.js";
+import { createTimeoutResultDeliveryService } from "../services/match/timeoutResultDeliveryService.js";
+import { createTimeoutResultPolicy } from "../services/match/timeoutResultPolicy.js";
+import { createDisconnectDiagnosticsRecorder } from "../services/telemetry/disconnectDiagnosticsRecorder.js";
+import { createMatchEventPublisher } from "../realtime/matchEventPublisher.js";
+import { createConnectionStatusGateway } from "../realtime/connectionStatusGateway.js";
+import { createResyncSnapshotGateway } from "../realtime/resyncSnapshotGateway.js";
+import { createTimeoutOutcomeGateway } from "../realtime/timeoutOutcomeGateway.js";
+import { createPlayerSearchService } from "../services/validation/playerSearchService.js";
+import { createChatHistoryService } from "../lobby/chat/chatHistoryService.js";
+import { createChatIdempotencyStore } from "../lobby/chat/chatIdempotencyStore.js";
+import { createChatMetrics } from "../lobby/chat/chatMetrics.js";
+import { createChatModerationAuditStore } from "../lobby/chat/chatModerationAuditStore.js";
+import { createChatModerationService } from "../lobby/chat/chatModerationService.js";
+import { createChatPolicyService } from "../lobby/chat/chatPolicy.js";
+import { createChatRateLimiter } from "../lobby/chat/chatRateLimiter.js";
+import { createPracticeRepository } from "../practice/repository/practiceRepository.js";
+import { createChainProgressService } from "../practice/services/chainProgressService.js";
+import { createChallengeGenerationPolicy } from "../practice/services/challengeGenerationPolicy.js";
+import { createCompletionResultService } from "../practice/services/completionResultService.js";
+import { createExitPracticeAttemptService } from "../practice/services/exitPracticeAttemptService.js";
+import { createGiveUpPracticeAttemptService } from "../practice/services/giveUpPracticeAttemptService.js";
+import { createNhlValidationGateway } from "../practice/services/nhlValidationGateway.js";
+import { createRejectionEvaluationService } from "../practice/services/rejectionEvaluationService.js";
+import { createRejectionPayloadBuilder } from "../practice/services/rejectionPayloadBuilder.js";
+import { createStartPracticeAttemptService } from "../practice/services/startPracticeAttemptService.js";
+import { createSubmissionOutcomeTimingService } from "../practice/services/submissionOutcomeTimingService.js";
+import { createSubmitConnectionService } from "../practice/services/submitConnectionService.js";
+import { createFullConnectionPathService } from "../practice/services/fullConnectionPathService.js";
+import { createSearchPracticePlayersService } from "../practice/services/searchPracticePlayersService.js";
+import { createChatSendService } from "../lobby/chat/chatSendService.js";
+import { createChatError } from "./errors/chatErrorResponse.js";
+import { createFriendRequestExpiryWorker } from "../services/friends/friendRequestExpiryWorker.js";
+import { createFriendRequestRepository } from "../services/friends/friendRequestRepository.js";
+import { createFriendRequestResponseService } from "../services/friends/friendRequestResponseService.js";
+import { createFriendRequestService } from "../services/friends/friendRequestService.js";
+import { createFriendRemoveService } from "../services/friends/friendRemoveService.js";
+import { createFriendSearchService } from "../services/friends/friendSearchService.js";
+import { createFriendshipRepository } from "../services/friends/friendshipRepository.js";
+import { createFriendsIdempotencyService } from "../services/friends/friendsIdempotencyService.js";
+import { createFriendsLimitPolicy } from "../services/friends/friendsLimitPolicy.js";
+import { createFriendsListService } from "../services/friends/friendsListService.js";
+import { createFriendsMetrics } from "../services/friends/friendsMetrics.js";
+import { createAuthOperationalEventLogger } from "../services/auth/AuthOperationalEventLogger.js";
+import { createLockoutPolicyService } from "../services/auth/LockoutPolicyService.js";
+import { createLoginService } from "../services/auth/LoginService.js";
+import { createMfaVerificationService } from "../services/auth/MfaVerificationService.js";
+import { createProfileCompletenessService } from "../services/auth/ProfileCompletenessService.js";
+import { createRegistrationCreateService } from "../services/registration-create-service.js";
+import { createRegistrationThrottleService } from "../services/registration-throttle-service.js";
+import { createRegistrationTransactionService } from "../services/registration-transaction-service.js";
+import { createRegistrationValidationService } from "../services/registration-validation-service.js";
+import { createRoleAccessService } from "../services/auth/RoleAccessService.js";
+import { createSessionReplacementService } from "../services/auth/SessionReplacementService.js";
+import { createSessionPresenceService } from "../services/auth/sessionPresenceService.js";
+import { createSessionValidityGuard } from "../services/auth/SessionValidityGuard.js";
+import { createCompetitiveLeaderboardPolicy } from "../policies/leaderboards/competitiveLeaderboardPolicy.js";
+import { createCompetitiveLeaderboardRepository } from "../repositories/leaderboards/competitiveLeaderboardRepository.js";
+import { createCompetitiveRatingRepository } from "../repositories/competitiveRating/competitiveRatingRepository.js";
+import { createMatchRatingRepository } from "../repositories/matchRating/matchRatingRepository.js";
+import { createMatchParticipantRatingsRepository } from "../repositories/matchParticipantRatings/matchParticipantRatingsRepository.js";
+import { createRankedMatchmakingRepository } from "../repositories/matchmaking/rankedMatchmakingRepository.js";
+import { createCompetitiveLeaderboardService } from "../services/leaderboards/competitiveLeaderboardService.js";
+import { createCompetitiveRatingAccessService } from "../services/competitiveRating/competitiveRatingAccessService.js";
+import { createCompetitiveRatingEnsureService } from "../services/competitiveRating/competitiveRatingEnsureService.js";
+import { createCompetitiveRatingMatchProjectionService } from "../services/competitiveRating/competitiveRatingMatchProjectionService.js";
+import { createCompetitiveRatingOperationalEventService } from "../services/competitiveRating/competitiveRatingOperationalEventService.js";
+import { createCompetitiveRatingReadService } from "../services/competitiveRating/competitiveRatingReadService.js";
+import { createCompetitiveRatingRequestPolicy } from "../services/competitiveRating/competitiveRatingRequestPolicy.js";
+import { createMatchRatingOperationalEventService } from "../services/matchRating/matchRatingOperationalEventService.js";
+import { createMatchRatingOutcomeQueryService } from "../services/matchRating/matchRatingOutcomeQueryService.js";
+import { createMatchRatingProcessingOrchestrator } from "../services/matchRating/matchRatingProcessingOrchestrator.js";
+import { createMatchRatingRequestPolicy } from "../services/matchRating/matchRatingRequestPolicy.js";
+import { createParticipantRatingStateService } from "../services/matchRating/participantRatingStateService.js";
+import { createMatchRatingComputationService } from "../services/matchRating/matchRatingComputationService.js";
+import { createMatchRatingReconciliationService } from "../services/matchRating/matchRatingReconciliationService.js";
+import { createMatchRatingHoldService } from "../services/matchRating/matchRatingHoldService.js";
+import { createProvisionalRatingPolicyService } from "../services/matchRating/provisionalRatingPolicyService.js";
+import { createMatchParticipantRatingsOperationalEventService } from "../services/matchParticipantRatings/matchParticipantRatingsOperationalEventService.js";
+import { createMatchParticipantRatingsQueryService } from "../services/matchParticipantRatings/matchParticipantRatingsQueryService.js";
+import { createMatchParticipantRatingsRequestPolicy } from "../services/matchParticipantRatings/matchParticipantRatingsRequestPolicy.js";
+import { createMatchParticipantRatingsResponseMapper } from "../services/matchParticipantRatings/matchParticipantRatingsResponseMapper.js";
+import { createMatchParticipantRatingsRetryService } from "../services/matchParticipantRatings/matchParticipantRatingsRetryService.js";
+import { createMatchParticipantRatingsVisibilityPolicyService } from "../services/matchParticipantRatings/matchParticipantRatingsVisibilityPolicyService.js";
+import { createRefreshErrorMapper } from "./admin/datasetRefresh/refreshErrorMapper.js";
+import { createRefreshResponseMapper } from "./admin/datasetRefresh/refreshResponseMapper.js";
+import { createPlayerRelationshipQueryService } from "../validation/player-relationship-query-service.js";
+import { createActiveValidationDatasetRouter } from "../validation/datasetVersion/getActiveValidationDatasetController.js";
+import { createDatasetBindingService } from "../validation/datasetVersion/datasetBindingService.js";
+import { createGetActiveValidationDatasetService } from "../validation/datasetVersion/getActiveValidationDatasetService.js";
+import { createMatchValidationBindingRepository } from "../validation/datasetVersion/matchValidationBindingRepository.js";
+import { verifyPassword } from "../security/password-hasher.js";
+import { createTurnEventsPublisher } from "../events/turnEventsPublisher.js";
+import { createTurnStateEventsPublisher } from "../events/turnStateEventsPublisher.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const DEFAULT_CANONICAL_PLAYER_DISPLAY_NAME_BY_ID = Object.freeze({
+  8478402: "Connor McDavid",
+});
 
 /**
  * Return a stable clock abstraction for production or test injection.
@@ -417,7 +440,7 @@ const __dirname = path.dirname(__filename);
  */
 function createClock(options = {}) {
   return {
-    now: options.now ?? (() => new Date())
+    now: options.now ?? (() => new Date()),
   };
 }
 
@@ -480,7 +503,7 @@ export function createApp(options = {}) {
     databasePath:
       options.databasePath ??
       process.env.SQLITE_DB_PATH ??
-      path.resolve(__dirname, '../../.data/registration.sqlite')
+      path.resolve(__dirname, "../../.data/registration.sqlite"),
   });
 
   const authPolicy = getAuthPolicy();
@@ -489,75 +512,95 @@ export function createApp(options = {}) {
   const turnSubmissionEnv = getTurnSubmissionEnv();
   const graphMaintenanceConfig = getGraphMaintenanceConfig();
   const persistRelationshipSnapshotsInSqlite =
-    typeof datasetRefreshEnv.persistRelationshipSnapshotsInSqlite === 'boolean'
+    typeof datasetRefreshEnv.persistRelationshipSnapshotsInSqlite === "boolean"
       ? datasetRefreshEnv.persistRelationshipSnapshotsInSqlite
       : graphMaintenanceConfig.neo4jEnabled !== true;
   const datasetRefreshConfig = Object.freeze({
     ...datasetRefreshEnv,
-    persistRelationshipSnapshotsInSqlite
+    persistRelationshipSnapshotsInSqlite,
   });
   const directMessagePolicy = createDirectMessageRetentionPolicy({
     dedupeWindowSeconds: parsePositiveInteger(
       process.env.DIRECT_MESSAGES_DEDUPE_WINDOW_SECONDS,
-      600
+      600,
     ),
     maxMessageLength: parsePositiveInteger(
       process.env.DIRECT_MESSAGES_MAX_MESSAGE_LENGTH,
-      500
+      500,
     ),
     rateLimitMaxAccepted: parsePositiveInteger(
       process.env.DIRECT_MESSAGES_RATE_LIMIT_MAX_ACCEPTED,
-      20
+      20,
     ),
     rateLimitWindowSeconds: parsePositiveInteger(
       process.env.DIRECT_MESSAGES_RATE_LIMIT_WINDOW_SECONDS,
-      60
+      60,
     ),
-    retentionDays: parsePositiveInteger(process.env.DIRECT_MESSAGES_RETENTION_DAYS, 365)
+    retentionDays: parsePositiveInteger(
+      process.env.DIRECT_MESSAGES_RETENTION_DAYS,
+      365,
+    ),
   });
-  const securityEventLogger = options.securityEventLogger ?? createSecurityEventLogger();
+  const securityEventLogger =
+    options.securityEventLogger ?? createSecurityEventLogger();
   const authOperationalEventLogger =
     options.authOperationalEventLogger ?? createAuthOperationalEventLogger();
-  const metricCollector = options.metricCollector ?? createRegistrationMetrics();
+  const metricCollector =
+    options.metricCollector ?? createRegistrationMetrics();
   const guestSessionModel = createGuestSessionModel();
   const guestThrottlePolicyModel = createGuestThrottlePolicyModel();
   const guestOperationalEventModel = createGuestOperationalEventModel();
   const competitiveLeaderboardOperationalEventModel =
     createCompetitiveLeaderboardOperationalEventModel();
-  const competitiveRatingOperationalEventModel = createCompetitiveRatingOperationalEventModel();
+  const competitiveRatingOperationalEventModel =
+    createCompetitiveRatingOperationalEventModel();
   const matchParticipantRatingOperationalEventModel =
     createMatchParticipantRatingOperationalEventModel();
-  const matchRatingOperationalEventModel = createMatchRatingOperationalEventModel();
+  const matchRatingOperationalEventModel =
+    createMatchRatingOperationalEventModel();
   const lobbyRepository = createLobbyRepository();
   const spectateInviteRepository = createSpectateInviteRepository();
   const playerRelationshipRepository = createPlayerRelationshipRepository({
-    config: graphMaintenanceConfig
+    config: graphMaintenanceConfig,
   });
-  const graphMaintenanceObservabilityService = createGraphMaintenanceObservabilityService();
-  const graphMaintenanceRequestValidator = createGraphMaintenanceRequestValidator();
+  const graphMaintenanceObservabilityService =
+    createGraphMaintenanceObservabilityService();
+  const graphMaintenanceRequestValidator =
+    createGraphMaintenanceRequestValidator();
   const canonicalPlayerIdentityResolutionService =
     createCanonicalPlayerIdentityResolutionService();
   const refreshRunRepository = createRefreshRunRepository({ db });
   const datasetVersionRepository = createDatasetVersionRepository({
     clock,
     db,
-    loadCurrentRelationshipSnapshot: () => playerRelationshipRepository.listRelationships(),
+    loadCurrentRelationshipSnapshot: () =>
+      playerRelationshipRepository.listRelationships(),
     maxDatasetStalenessHours: datasetRefreshConfig.maxDatasetStalenessHours,
-    persistRelationshipSnapshots: datasetRefreshConfig.persistRelationshipSnapshotsInSqlite
+    persistRelationshipSnapshots:
+      datasetRefreshConfig.persistRelationshipSnapshotsInSqlite,
   });
-  const matchValidationBindingRepository = createMatchValidationBindingRepository();
+  const matchValidationBindingRepository =
+    createMatchValidationBindingRepository();
   const refreshErrorMapper = createRefreshErrorMapper();
   const refreshResponseMapper = createRefreshResponseMapper();
 
   const playerAccountModel = createPlayerAccountModel({ db });
-  const playerCompetitiveProfileModel = createPlayerCompetitiveProfileModel({ db });
+  const playerCompetitiveProfileModel = createPlayerCompetitiveProfileModel({
+    db,
+  });
   const playerMatchHistoryModel = createPlayerMatchHistoryModel({ db });
-  const registeredPlayerAccountModel = createRegisteredPlayerAccountModel({ db });
+  const registeredPlayerAccountModel = createRegisteredPlayerAccountModel({
+    db,
+  });
   const authenticationAttemptModel = createAuthenticationAttemptModel({ db });
   const authenticatedSessionModel = createAuthenticatedSessionModel({ db });
   const mfaChallengeModel = createMfaChallengeModel({ db });
-  const registrationAttemptWindowModel = createRegistrationAttemptWindowModel({ db });
-  const registrationIdempotencyModel = createRegistrationIdempotencyModel({ db });
+  const registrationAttemptWindowModel = createRegistrationAttemptWindowModel({
+    db,
+  });
+  const registrationIdempotencyModel = createRegistrationIdempotencyModel({
+    db,
+  });
   const friendRequestRepository = createFriendRequestRepository({ db });
   const friendshipRepository = createFriendshipRepository({ db });
   const registrationTransactionService = createRegistrationTransactionService({
@@ -566,7 +609,7 @@ export function createApp(options = {}) {
     playerAccountModel,
     playerCompetitiveProfileModel,
     registrationIdempotencyModel,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
 
   const registrationCreateService = createRegistrationCreateService({
@@ -577,36 +620,36 @@ export function createApp(options = {}) {
     playerCompetitiveProfileModel,
     registrationIdempotencyModel,
     registrationTransactionService,
-    securityEventLogger
+    securityEventLogger,
   });
 
   const registrationThrottleService = createRegistrationThrottleService({
     clock,
     metricCollector,
     registrationAttemptWindowModel,
-    securityEventLogger
+    securityEventLogger,
   });
 
   const registrationValidationService = createRegistrationValidationService({
-    playerAccountModel
+    playerAccountModel,
   });
   const roleAccessService = createRoleAccessService();
   const lockoutPolicyService = createLockoutPolicyService({
     authenticationAttemptModel,
     clock,
     policy: authPolicy,
-    registeredPlayerAccountModel
+    registeredPlayerAccountModel,
   });
   const profileCompletenessService = createProfileCompletenessService({
     clock,
     playerCompetitiveProfileModel,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const sessionReplacementService = createSessionReplacementService({
     authenticatedSessionModel,
     clock,
     logger: authOperationalEventLogger,
-    policy: authPolicy
+    policy: authPolicy,
   });
   const loginService = createLoginService({
     authenticatedSessionModel,
@@ -620,7 +663,7 @@ export function createApp(options = {}) {
     roleAccessService,
     sessionReplacementService,
     verifyPasswordImplementation:
-      options.testControls?.authVerifyPasswordImplementation ?? verifyPassword
+      options.testControls?.authVerifyPasswordImplementation ?? verifyPassword,
   });
   const mfaVerificationService = createMfaVerificationService({
     clock,
@@ -630,182 +673,564 @@ export function createApp(options = {}) {
     policy: authPolicy,
     registeredPlayerAccountModel,
     verifySecretImplementation:
-      options.testControls?.verifyMfaSecretImplementation ?? verifyPassword
+      options.testControls?.verifyMfaSecretImplementation ?? verifyPassword,
+  });
+  const sessionPresenceService = createSessionPresenceService({
+    authenticatedSessionModel,
+    clock,
   });
   const sessionValidityGuard = createSessionValidityGuard({
     authenticatedSessionModel,
-    roleAccessService
+    roleAccessService,
+    sessionPresenceService,
   });
   const profileDataAccessService = createProfileDataAccessService({
     clock,
     playerCompetitiveProfileModel,
     playerMatchHistoryModel,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const profileErrorStateService = createProfileErrorStateService();
-  const profileSessionValidationService = createProfileSessionValidationService({
-    authenticatedSessionModel,
-    guestSessionModel
-  });
+  const profileSessionValidationService = createProfileSessionValidationService(
+    {
+      authenticatedSessionModel,
+      guestSessionModel,
+    },
+  );
   const profileSummaryService = createProfileSummaryService({
     clock,
     guestSessionModel,
-    profileDataAccessService
+    profileDataAccessService,
   });
   const competitiveLeaderboardPolicy = createCompetitiveLeaderboardPolicy();
-  const competitiveLeaderboardRepository = createCompetitiveLeaderboardRepository({
-    db,
-    policy: competitiveLeaderboardPolicy,
-    testControls: options.testControls
-  });
+  const competitiveLeaderboardRepository =
+    createCompetitiveLeaderboardRepository({
+      db,
+      policy: competitiveLeaderboardPolicy,
+      testControls: options.testControls,
+    });
   const competitiveLeaderboardService = createCompetitiveLeaderboardService({
     clock,
     operationalEventModel: competitiveLeaderboardOperationalEventModel,
-    repository: competitiveLeaderboardRepository
+    repository: competitiveLeaderboardRepository,
   });
   const competitiveRatingRequestPolicy = createCompetitiveRatingRequestPolicy({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
   });
   const competitiveRatingRepository = createCompetitiveRatingRepository({
     clock,
     playerCompetitiveProfileModel,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const competitiveRatingAccessService = createCompetitiveRatingAccessService();
-  const competitiveRatingOperationalEventService = createCompetitiveRatingOperationalEventService({
-    clock,
-    operationalEventModel: competitiveRatingOperationalEventModel
-  });
-  const competitiveRatingMatchProjectionService = createCompetitiveRatingMatchProjectionService({
-    clock
-  });
+  const competitiveRatingOperationalEventService =
+    createCompetitiveRatingOperationalEventService({
+      clock,
+      operationalEventModel: competitiveRatingOperationalEventModel,
+    });
+  const competitiveRatingMatchProjectionService =
+    createCompetitiveRatingMatchProjectionService({
+      clock,
+    });
   const competitiveRatingEnsureService = createCompetitiveRatingEnsureService({
     accessService: competitiveRatingAccessService,
     operationalEventService: competitiveRatingOperationalEventService,
-    repository: competitiveRatingRepository
+    repository: competitiveRatingRepository,
   });
   const competitiveRatingReadService = createCompetitiveRatingReadService({
     accessService: competitiveRatingAccessService,
     matchProjectionService: competitiveRatingMatchProjectionService,
     operationalEventService: competitiveRatingOperationalEventService,
-    repository: competitiveRatingRepository
+    repository: competitiveRatingRepository,
   });
   const matchRatingRepository = createMatchRatingRepository({
     clock,
     playerCompetitiveProfileModel,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const provisionalRatingPolicyService = createProvisionalRatingPolicyService();
   const matchRatingComputationService = createMatchRatingComputationService({
     clock,
     matchRatingRepository,
-    provisionalRatingPolicyService
+    provisionalRatingPolicyService,
   });
   const participantRatingStateService = createParticipantRatingStateService({
     clock,
     matchRatingRepository,
     playerCompetitiveProfileModel,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
-  const matchRatingOperationalEventService = createMatchRatingOperationalEventService({
-    clock,
-    operationalEventModel: matchRatingOperationalEventModel
-  });
-  const matchRatingReconciliationService = createMatchRatingReconciliationService({
-    clock,
-    matchRatingRepository,
-    operationalEventService: matchRatingOperationalEventService
-  });
+  const matchRatingOperationalEventService =
+    createMatchRatingOperationalEventService({
+      clock,
+      operationalEventModel: matchRatingOperationalEventModel,
+    });
+  const matchRatingReconciliationService =
+    createMatchRatingReconciliationService({
+      clock,
+      matchRatingRepository,
+      operationalEventService: matchRatingOperationalEventService,
+    });
   const matchRatingHoldService = createMatchRatingHoldService({
     clock,
     matchRatingRepository,
     operationalEventService: matchRatingOperationalEventService,
-    reconciliationService: matchRatingReconciliationService
+    reconciliationService: matchRatingReconciliationService,
   });
-  const matchRatingProcessingOrchestrator = createMatchRatingProcessingOrchestrator({
-    clock,
-    matchRatingComputationService,
-    matchRatingHoldService,
-    matchRatingOperationalEventService,
-    matchRatingRepository,
-    matchRatingReconciliationService,
-    participantRatingStateService
-  });
+  const matchRatingProcessingOrchestrator =
+    createMatchRatingProcessingOrchestrator({
+      clock,
+      matchRatingComputationService,
+      matchRatingHoldService,
+      matchRatingOperationalEventService,
+      matchRatingRepository,
+      matchRatingReconciliationService,
+      participantRatingStateService,
+    });
   const matchRatingOutcomeQueryService = createMatchRatingOutcomeQueryService({
     clock,
-    matchRatingRepository
+    matchRatingRepository,
   });
   const matchRatingRequestPolicy = createMatchRatingRequestPolicy({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
   });
   const matchRatingOutcomeController = createMatchRatingOutcomeController({
     matchRatingOutcomeQueryService,
     matchRatingProcessingOrchestrator,
-    matchRatingRequestPolicy
+    matchRatingRequestPolicy,
   });
-  const prematchPowerupLoadoutValidationService = createPrematchPowerupLoadoutValidationService({
-    clock
-  });
-  const prematchPowerupSaveRecoveryService = createPrematchPowerupSaveRecoveryService({
-    clock
-  });
-  const matchStartLoadoutAssignmentService = createMatchStartLoadoutAssignmentService({
-    clock
-  });
+  const prematchPowerupLoadoutValidationService =
+    createPrematchPowerupLoadoutValidationService({
+      clock,
+    });
+  const prematchPowerupSaveRecoveryService =
+    createPrematchPowerupSaveRecoveryService({
+      clock,
+    });
+  const matchStartLoadoutAssignmentService =
+    createMatchStartLoadoutAssignmentService({
+      clock,
+    });
   const prematchPowerupLoadoutService = createPrematchPowerupLoadoutService({
     clock,
     matchStartLoadoutAssignmentService,
     saveRecoveryService: prematchPowerupSaveRecoveryService,
     testControls: options.testControls,
-    validationService: prematchPowerupLoadoutValidationService
+    validationService: prematchPowerupLoadoutValidationService,
+  });
+  const matchPowerupFeedbackGateway = createMatchPowerupFeedbackGateway();
+  const matchPowerupGateway = createMatchPowerupGateway();
+  const opponentPowerupUsageGateway = createOpponentPowerupUsageGateway();
+  const turnChannel = createTurnChannel();
+  const turnAdvanceService = createTurnAdvanceService();
+  const matchRuntimeService = createMatchRuntimeService({
+    clock,
+    turnAdvanceService,
+  });
+  const powerupStateVersionService = createPowerupStateVersionService();
+  const powerupConflictPolicy = createPowerupConflictPolicy({
+    clock,
+  });
+  const opponentUsageAudienceService = createOpponentUsageAudienceService();
+  const opponentUsagePresentationService =
+    createOpponentUsagePresentationService();
+  const opponentUsageReconnectService = createOpponentUsageReconnectService();
+  const opponentUsageReviewService = createOpponentUsageReviewService();
+  const powerupFeedbackAudienceService = createPowerupFeedbackAudienceService();
+  const powerupHistoryService = createPowerupHistoryService({
+    clock,
+  });
+  const powerupReconnectSyncService = createPowerupReconnectSyncService({
+    clock,
+    matchPowerupFeedbackGateway,
+  });
+  const powerupFallbackRecoveryService = createPowerupFallbackRecoveryService({
+    clock,
+    matchPowerupFeedbackGateway,
+  });
+  const matchPowerupAvailabilityService = createMatchPowerupAvailabilityService(
+    {
+      clock,
+    },
+  );
+  const matchPowerupValidationService = createMatchPowerupValidationService({
+    clock,
+    validateGraphRelationship({ target }) {
+      if (target?.graphValid === false) {
+        return false;
+      }
+
+      if (
+        typeof target?.sourcePlayerId === "string" &&
+        typeof target?.targetPlayerId === "string"
+      ) {
+        const graphRelationship =
+          playerRelationshipQueryService.queryRelationship({
+            playerAId: target.sourcePlayerId,
+            playerBId: target.targetPlayerId,
+          });
+        return graphRelationship.relationshipFound === true;
+      }
+
+      return true;
+    },
+  });
+  const matchPowerupResyncService = createMatchPowerupResyncService({
+    clock,
+  });
+  const powerupFeedbackService = createPowerupFeedbackService({
+    clock,
+    matchPowerupFeedbackGateway,
+    powerupFallbackRecoveryService,
+    powerupFeedbackAudienceService,
+    powerupHistoryService,
+    powerupReconnectSyncService,
+  });
+  const opponentPowerupUsageService = createOpponentPowerupUsageService({
+    clock,
+    opponentPowerupUsageGateway,
+    opponentUsageAudienceService,
+    opponentUsagePresentationService,
+    opponentUsageReconnectService,
+    opponentUsageReviewService,
+  });
+  let turnTimerService = null;
+  const matchPowerupActivationService = createMatchPowerupActivationService({
+    blockTargetCatalogResolver() {
+      const teamOptions = new Set();
+      const yearOptions = new Set();
+      const readMode = VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE;
+
+      if (
+        typeof playerRelationshipRepository.listTeamYearOptions === "function"
+      ) {
+        const optionResult = playerRelationshipRepository.listTeamYearOptions({
+          readMode,
+        });
+        const hasOptimizedData =
+          Array.isArray(optionResult?.teamIds) &&
+          optionResult.teamIds.length > 0;
+
+        if (hasOptimizedData) {
+          for (const teamId of optionResult.teamIds) {
+            if (typeof teamId !== "string" || teamId.trim().length === 0) {
+              continue;
+            }
+
+            teamOptions.add(
+              validationEvidenceService.getTeamDisplayName(teamId) ?? teamId,
+            );
+          }
+
+          for (const year of optionResult.years ?? []) {
+            if (typeof year === "string" && year.trim().length > 0) {
+              yearOptions.add(year.trim());
+            }
+          }
+
+          return {
+            teamOptions: [...teamOptions].sort((left, right) =>
+              left.localeCompare(right),
+            ),
+            yearOptions: [...yearOptions].sort(
+              (left, right) => Number(right) - Number(left),
+            ),
+          };
+        }
+      }
+
+      for (const relationship of playerRelationshipRepository.listRelationships()) {
+        const teamId =
+          typeof relationship.supportingTeamId === "string" &&
+          relationship.supportingTeamId.trim().length > 0
+            ? relationship.supportingTeamId.trim()
+            : null;
+        const seasonLabel =
+          typeof relationship.supportingSeasonLabel === "string" &&
+          relationship.supportingSeasonLabel.trim().length > 0
+            ? relationship.supportingSeasonLabel.trim()
+            : null;
+
+        if (teamId) {
+          teamOptions.add(
+            validationEvidenceService.getTeamDisplayName(teamId) ?? teamId,
+          );
+        }
+
+        if (seasonLabel) {
+          const seasonYears = seasonLabel.match(/\d{4}/gu) ?? [];
+          seasonYears.forEach((year) => {
+            yearOptions.add(year);
+          });
+        }
+      }
+
+      return {
+        teamOptions: [...teamOptions].sort((left, right) =>
+          left.localeCompare(right),
+        ),
+        yearOptions: [...yearOptions].sort(
+          (left, right) => Number(right) - Number(left),
+        ),
+      };
+    },
+    clock,
+    getTurnTimerService: () => turnTimerService,
+    listTeamsResolver({ matchId }) {
+      const runtimeMatch = matchRuntimeService.getMatch(matchId);
+      const currentPlayerId =
+        typeof runtimeMatch?.currentPlayerId === "string" &&
+        runtimeMatch.currentPlayerId.trim().length > 0
+          ? runtimeMatch.currentPlayerId.trim()
+          : null;
+      if (!currentPlayerId) {
+        return null;
+      }
+
+      const currentPlayerDisplayName =
+        playerIdentityResolutionService.getCanonicalPlayerDisplayName(
+          currentPlayerId,
+        ) ??
+        DEFAULT_CANONICAL_PLAYER_DISPLAY_NAME_BY_ID[currentPlayerId] ??
+        currentPlayerId;
+      const uniqueTeamSeasonPairsByKey = new Map();
+
+      if (
+        typeof playerRelationshipRepository.listTeamSeasonPairsForPlayer ===
+        "function"
+      ) {
+        const teamSeasonPairs =
+          playerRelationshipRepository.listTeamSeasonPairsForPlayer({
+            playerId: currentPlayerId,
+            readMode: VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE,
+          });
+        const hasOptimizedData =
+          Array.isArray(teamSeasonPairs) && teamSeasonPairs.length > 0;
+
+        if (hasOptimizedData) {
+          for (const teamSeasonPair of teamSeasonPairs) {
+            const teamId =
+              typeof teamSeasonPair?.teamId === "string" &&
+              teamSeasonPair.teamId.trim().length > 0
+                ? teamSeasonPair.teamId.trim()
+                : null;
+            const seasonLabel =
+              typeof teamSeasonPair?.seasonLabel === "string" &&
+              teamSeasonPair.seasonLabel.trim().length > 0
+                ? teamSeasonPair.seasonLabel.trim()
+                : null;
+            if (!teamId || !seasonLabel) {
+              continue;
+            }
+
+            const teamSeasonKey = `${teamId}::${seasonLabel}`;
+            uniqueTeamSeasonPairsByKey.set(teamSeasonKey, {
+              seasonLabel,
+              teamDisplayName:
+                validationEvidenceService.getTeamDisplayName(teamId),
+              teamId,
+            });
+          }
+        } else {
+          for (const relationship of playerRelationshipRepository.listRelationships()) {
+            if (
+              relationship.playerAId !== currentPlayerId &&
+              relationship.playerBId !== currentPlayerId
+            ) {
+              continue;
+            }
+
+            const teamId =
+              typeof relationship.supportingTeamId === "string" &&
+              relationship.supportingTeamId.trim().length > 0
+                ? relationship.supportingTeamId.trim()
+                : null;
+            const seasonLabel =
+              typeof relationship.supportingSeasonLabel === "string" &&
+              relationship.supportingSeasonLabel.trim().length > 0
+                ? relationship.supportingSeasonLabel.trim()
+                : null;
+            if (!teamId || !seasonLabel) {
+              continue;
+            }
+
+            const teamSeasonKey = `${teamId}::${seasonLabel}`;
+            if (uniqueTeamSeasonPairsByKey.has(teamSeasonKey)) {
+              continue;
+            }
+
+            uniqueTeamSeasonPairsByKey.set(teamSeasonKey, {
+              seasonLabel,
+              teamDisplayName:
+                validationEvidenceService.getTeamDisplayName(teamId),
+              teamId,
+            });
+          }
+        }
+      } else {
+        for (const relationship of playerRelationshipRepository.listRelationships()) {
+          if (
+            relationship.playerAId !== currentPlayerId &&
+            relationship.playerBId !== currentPlayerId
+          ) {
+            continue;
+          }
+
+          const teamId =
+            typeof relationship.supportingTeamId === "string" &&
+            relationship.supportingTeamId.trim().length > 0
+              ? relationship.supportingTeamId.trim()
+              : null;
+          const seasonLabel =
+            typeof relationship.supportingSeasonLabel === "string" &&
+            relationship.supportingSeasonLabel.trim().length > 0
+              ? relationship.supportingSeasonLabel.trim()
+              : null;
+          if (!teamId || !seasonLabel) {
+            continue;
+          }
+
+          const teamSeasonKey = `${teamId}::${seasonLabel}`;
+          if (uniqueTeamSeasonPairsByKey.has(teamSeasonKey)) {
+            continue;
+          }
+
+          uniqueTeamSeasonPairsByKey.set(teamSeasonKey, {
+            seasonLabel,
+            teamDisplayName:
+              validationEvidenceService.getTeamDisplayName(teamId),
+            teamId,
+          });
+        }
+      }
+
+      const teams = [...uniqueTeamSeasonPairsByKey.values()].sort(
+        (left, right) => {
+          const seasonComparison = right.seasonLabel.localeCompare(
+            left.seasonLabel,
+          );
+          if (seasonComparison !== 0) {
+            return seasonComparison;
+          }
+
+          const leftTeamId = Number(left.teamId);
+          const rightTeamId = Number(right.teamId);
+          if (
+            Number.isFinite(leftTeamId) &&
+            Number.isFinite(rightTeamId) &&
+            leftTeamId !== rightTeamId
+          ) {
+            return rightTeamId - leftTeamId;
+          }
+
+          return right.teamId.localeCompare(left.teamId);
+        },
+      );
+
+      return {
+        currentPlayerDisplayName,
+        currentPlayerId,
+        generatedAt: clock.now().toISOString(),
+        teams,
+      };
+    },
+    matchRuntimeService,
+    matchPowerupAvailabilityService,
+    matchPowerupGateway,
+    opponentPowerupUsageService,
+    powerupFeedbackService,
+    matchPowerupResyncService,
+    matchPowerupValidationService,
+    powerupConflictPolicy,
+    powerupStateVersionService,
+    turnChannel,
   });
   const rankedMatchmakingRepository = createRankedMatchmakingRepository({
-    connectionQualityByPair: options.testControls?.rankedMatchmakingConnectionQualityByPair
+    connectionQualityByPair:
+      options.testControls?.rankedMatchmakingConnectionQualityByPair,
   });
   const rankedMatchmakingRequestPolicy = createRankedMatchmakingRequestPolicy({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
   });
   const rankedMatchmakingStatusMapper = createRankedMatchmakingStatusMapper();
-  const rankedMatchmakingTelemetryService = createRankedMatchmakingTelemetryService({
-    clock
-  });
-  const rankedMatchmakingSelectionService = createRankedMatchmakingSelectionService({
-    rankedMatchmakingRepository
-  });
+  const rankedMatchmakingTelemetryService =
+    createRankedMatchmakingTelemetryService({
+      clock,
+    });
+  const rankedMatchmakingSelectionService =
+    createRankedMatchmakingSelectionService({
+      rankedMatchmakingRepository,
+    });
   const idempotencyKeyMiddleware = createIdempotencyKeyMiddleware();
   const requireRole = createRequireRole({
-    authenticatedSessionModel
+    authenticatedSessionModel,
+    sessionPresenceService,
   });
   const requireMatchParticipant = createRequireMatchParticipant({
     authenticatedSessionModel,
     guestSessionModel,
-    prematchPowerupLoadoutService
+    prematchPowerupLoadoutService,
+    sessionPresenceService,
   });
-  const prematchPowerupLoadoutController = createPrematchPowerupLoadoutController({
-    prematchPowerupLoadoutService
+  let matchPowerupRequireParticipant = null;
+  const prematchPowerupLoadoutController =
+    createPrematchPowerupLoadoutController({
+      prematchPowerupLoadoutService,
+    });
+  const matchPowerupController = createMatchPowerupController({
+    matchPowerupActivationService,
+  });
+  const powerupFeedbackController = createPowerupFeedbackController({
+    matchPowerupActivationService,
+    powerupFeedbackService,
+  });
+  const opponentPowerupUsageController = createOpponentPowerupUsageController({
+    matchPowerupActivationService,
+    opponentPowerupUsageService,
+  });
+  const requireMatchFeedbackAccess = createRequireMatchFeedbackAccess({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchPowerupActivationService,
+    powerupFeedbackService,
+    sessionPresenceService,
+  });
+  const requireOpponentUsageAccess = createRequireOpponentUsageAccess({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchPowerupActivationService,
+    opponentPowerupUsageService,
+    sessionPresenceService,
   });
   const publicLobbyAuthGuard = createPublicLobbyAuthGuard({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
+    playerAccountModel,
+    sessionPresenceService,
   });
   const sessionAuthMiddleware = createSessionAuthMiddleware({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
+    playerAccountModel,
+    sessionPresenceService,
   });
   const privateLobbyAccessGuard = createPrivateLobbyAccessGuard({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
+    playerAccountModel,
+    sessionPresenceService,
   });
   const requireLobbyParticipant = createRequireLobbyParticipant({
     authenticatedSessionModel,
     guestSessionModel,
-    lobbyRepository
+    playerAccountModel,
+    lobbyRepository,
   });
   const lobbyRateLimitMiddleware = createLobbyRateLimitMiddleware({
-    clock
+    clock,
   });
   const fallbackLobbyIdService = createLobbyIdService();
   const lobbyIdSequence = [...(options.testControls?.lobbyIdSequence ?? [])];
@@ -815,56 +1240,61 @@ export function createApp(options = {}) {
           generateValue: () =>
             lobbyIdSequence.shift() ??
             fallbackLobbyIdService.generateUniqueLobbyId({
-              exists: () => false
-            })
+              exists: () => false,
+            }),
         })
       : fallbackLobbyIdService;
   const inviteCodeService = createInviteCodeService({
-    baseUrl: process.env.PRIVATE_LOBBY_INVITE_BASE_URL ?? 'http://localhost:5173/lobbies',
-    clock
+    baseUrl:
+      process.env.PRIVATE_LOBBY_INVITE_BASE_URL ??
+      "http://localhost:5173/lobbies",
+    clock,
   });
   const friendsEventsPublisher = createFriendsEventsPublisher();
   const lobbyChatRealtimePublisher = createLobbyChatRealtimePublisher();
   const friendRequestNotifier = createFriendRequestNotifier();
   const spectateInviteNotifier = createSpectateInviteNotifier({
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const friendsMetrics = createFriendsMetrics();
   const friendsLimitPolicy = createFriendsLimitPolicy();
   const friendsIdempotencyService = createFriendsIdempotencyService({
     clock,
-    db
+    db,
   });
   const directMessageRepository = createDirectMessageRepository({
     db,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const sendIdempotencyRepository = createSendIdempotencyRepository({
-    db
+    db,
   });
-  const directMessageModerationRepository = createDirectMessageModerationRepository({
-    db
-  });
+  const directMessageModerationRepository =
+    createDirectMessageModerationRepository({
+      db,
+    });
   const directMessageRateLimitService = createDirectMessageRateLimitService({
     clock,
     directMessageRepository,
-    policy: directMessagePolicy
+    policy: directMessagePolicy,
   });
   const directMessageRetentionService = createDirectMessageRetentionService({
     clock,
     directMessageRepository,
-    policy: directMessagePolicy
+    policy: directMessagePolicy,
   });
   const directMessagePermissionService = createDirectMessagePermissionService({
     friendshipRepository,
-    playerAccountModel
+    playerAccountModel,
   });
   const directMessageModerationService = createDirectMessageModerationService({
     directMessageModerationRepository,
     moderationEnabled:
-      String(process.env.DIRECT_MESSAGES_MODERATION_ENABLED ?? 'true').toLowerCase() !== 'false',
+      String(
+        process.env.DIRECT_MESSAGES_MODERATION_ENABLED ?? "true",
+      ).toLowerCase() !== "false",
     policy: directMessagePolicy,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const directMessageBroadcaster = createDirectMessageBroadcaster();
   const directMessageService = createDirectMessageService({
@@ -878,26 +1308,28 @@ export function createApp(options = {}) {
     directMessageRepository,
     directMessageRetentionService,
     policy: directMessagePolicy,
-    sendIdempotencyRepository
+    sendIdempotencyRepository,
   });
   const directMessageChannel = createDirectMessageChannel({
     directMessageBroadcaster,
-    directMessageService
+    directMessageService,
   });
   const directMessageAccessGuard = createDirectMessageAccessGuard({
-    authenticatedSessionModel
+    authenticatedSessionModel,
   });
   const lobbyErrorCatalog = createLobbyErrorCatalog();
   const lobbyEventsPublisher = createLobbyEventsPublisher();
   const lobbyInviteEventsPublisher = createLobbyInviteEventsPublisher();
   const spectateInviteEventsPublisher = createSpectateInviteEventsPublisher();
   const publicLobbyEventsPublisher = createPublicLobbyEventsPublisher();
-  const rankedMatchmakingEventPublisher = createRankedMatchmakingEventPublisher();
-  const rankedMatchmakingRecoveryService = createRankedMatchmakingRecoveryService({
-    rankedMatchmakingEventPublisher,
-    rankedMatchmakingRepository,
-    rankedMatchmakingTelemetryService
-  });
+  const rankedMatchmakingEventPublisher =
+    createRankedMatchmakingEventPublisher();
+  const rankedMatchmakingRecoveryService =
+    createRankedMatchmakingRecoveryService({
+      rankedMatchmakingEventPublisher,
+      rankedMatchmakingRepository,
+      rankedMatchmakingTelemetryService,
+    });
   const rankedMatchmakingQueueService = createRankedMatchmakingQueueService({
     clock,
     playerCompetitiveProfileModel,
@@ -907,47 +1339,47 @@ export function createApp(options = {}) {
     rankedMatchmakingSelectionService,
     rankedMatchmakingTelemetryService,
     searchConfig: options.testControls?.rankedMatchmakingSearchConfig,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const rankedMatchmakingController = createRankedMatchmakingController({
     rankedMatchmakingQueueService,
     rankedMatchmakingRequestPolicy,
-    rankedMatchmakingStatusMapper
+    rankedMatchmakingStatusMapper,
   });
   const matchmakingAccessControl = createMatchmakingAccessControl({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
   });
   const concurrentMatchmakingService = createConcurrentMatchmakingService({
     clock,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const requestController = createRequestController({
     concurrentMatchmakingService,
-    matchmakingAccessControl
+    matchmakingAccessControl,
   });
   const policyController = createPolicyController({
     concurrentMatchmakingService,
-    matchmakingAccessControl
+    matchmakingAccessControl,
   });
   const operationalSummaryController = createOperationalSummaryController({
     concurrentMatchmakingService,
-    matchmakingAccessControl
+    matchmakingAccessControl,
   });
   const retryController = createRetryController({
     concurrentMatchmakingService,
-    matchmakingAccessControl
+    matchmakingAccessControl,
   });
   const matchChannel = createMatchChannel();
   const operationalSignalRepository = createOperationalSignalRepository({
-    clock
+    clock,
   });
   const operationalSignalEmitter = createOperationalSignalEmitter({
     clock,
-    operationalSignalRepository
+    operationalSignalRepository,
   });
   const matchStateOrderingService = createMatchStateOrderingService({
-    clock
+    clock,
   });
   const matchStateBroadcastService = createMatchStateBroadcastService();
   const rapidUpdateBatchDispatcher = createRapidUpdateBatchDispatcher();
@@ -958,25 +1390,27 @@ export function createApp(options = {}) {
     playerRelationshipQueryService: {
       queryRelationship(options) {
         return playerRelationshipQueryService.queryRelationship(options);
-      }
-    }
+      },
+    },
   });
   const actionValidityEvaluator = createActionValidityEvaluator({
     canonicalRelationshipValidator: {
       validateAction({ action }) {
         return action?.canonicalRelationshipValid !== false;
-      }
+      },
     },
     gameplayRuleValidator: {
       validateAction({ action }) {
         return action?.gameplayRuleValid !== false;
-      }
-    }
+      },
+    },
   });
   const conflictResolutionService = createConflictResolutionService();
-  const disconnectionTimerPolicyService = createDisconnectionTimerPolicyService({
-    clock
-  });
+  const disconnectionTimerPolicyService = createDisconnectionTimerPolicyService(
+    {
+      clock,
+    },
+  );
   const realtimeMatchService = createRealtimeMatchService({
     actionValidityEvaluator,
     broadcastService: matchStateBroadcastService,
@@ -987,6 +1421,7 @@ export function createApp(options = {}) {
     operationalSignalRepository,
     orderingService: matchStateOrderingService,
     outageActionRejectionService,
+    playerAccountModel,
     rapidUpdateBatchDispatcher,
     rejoinResyncService,
     reliabilitySummaryService,
@@ -994,82 +1429,88 @@ export function createApp(options = {}) {
       validate({ action, match, participantId }) {
         if (action?.gameplayRuleValid === false) {
           return {
-            reasonCode: 'gameplay_rule_invalid',
-            validationStatus: 'rejected_invalid',
-            valid: false
+            reasonCode: "gameplay_rule_invalid",
+            validationStatus: "rejected_invalid",
+            valid: false,
           };
         }
 
         if (!canonicalRelationshipValidator.validate({ action, match })) {
           return {
-            reasonCode: 'canonical_relationship_invalid',
-            validationStatus: 'rejected_invalid',
-            valid: false
+            reasonCode: "canonical_relationship_invalid",
+            validationStatus: "rejected_invalid",
+            valid: false,
           };
         }
 
-        if (action?.actorParticipantId && action.actorParticipantId !== participantId) {
+        if (
+          action?.actorParticipantId &&
+          action.actorParticipantId !== participantId
+        ) {
           return {
-            reasonCode: 'participant_spoof_detected',
-            validationStatus: 'rejected_suspicious',
-            valid: false
+            reasonCode: "participant_spoof_detected",
+            validationStatus: "rejected_suspicious",
+            valid: false,
           };
         }
 
-        if (action?.payload && typeof action.payload !== 'object') {
+        if (action?.payload && typeof action.payload !== "object") {
           return {
-            reasonCode: 'action_payload_invalid',
-            validationStatus: 'rejected_invalid',
-            valid: false
+            reasonCode: "action_payload_invalid",
+            validationStatus: "rejected_invalid",
+            valid: false,
           };
         }
 
-        if (action?.payload?.forceSuspicious === true || Number(action?.timerRemainingMs) < 0) {
+        if (
+          action?.payload?.forceSuspicious === true ||
+          Number(action?.timerRemainingMs) < 0
+        ) {
           return {
-            reasonCode: 'suspicious_payload_detected',
-            validationStatus: 'rejected_suspicious',
-            valid: false
+            reasonCode: "suspicious_payload_detected",
+            validationStatus: "rejected_suspicious",
+            valid: false,
           };
         }
 
         if (match.state.turnOwnerParticipantId !== participantId) {
           return {
-            reasonCode: 'turn_not_owned_by_participant',
-            validationStatus: 'rejected_out_of_turn',
-            valid: false
+            reasonCode: "turn_not_owned_by_participant",
+            validationStatus: "rejected_out_of_turn",
+            valid: false,
           };
         }
 
         return {
           reasonCode: null,
-          validationStatus: 'accepted',
-          valid: true
+          validationStatus: "accepted",
+          valid: true,
         };
-      }
-    }
+      },
+    },
   });
   const matchEventPublisher = createMatchEventPublisher();
   const connectionStatePolicy = createConnectionStatePolicy({
-    clock
+    clock,
   });
   const disconnectDiagnosticsRecorder = createDisconnectDiagnosticsRecorder();
   const connectionStatusGateway = createConnectionStatusGateway({
     clock,
-    matchEventPublisher
+    matchEventPublisher,
   });
   const resyncSnapshotGateway = createResyncSnapshotGateway({
     clock,
-    matchEventPublisher
+    matchEventPublisher,
   });
   const timeoutOutcomeGateway = createTimeoutOutcomeGateway({
-    matchEventPublisher
+    matchEventPublisher,
   });
   const timeoutResultPolicy = createTimeoutResultPolicy();
   const turnTimerAuthorityService = createTurnTimerAuthorityService();
   const disconnectDetectionService = createDisconnectDetectionService({
     connectionStatePolicy,
     connectionStatusGateway,
-    disconnectDiagnosticsRecorder
+    disconnectDiagnosticsRecorder,
   });
   const reconnectIdentityGuard = createReconnectIdentityGuard();
   const reconnectService = createReconnectService({
@@ -1079,32 +1520,34 @@ export function createApp(options = {}) {
     disconnectDiagnosticsRecorder,
     realtimeMatchService,
     reconnectIdentityGuard,
-    resyncSnapshotGateway
+    resyncSnapshotGateway,
   });
   const timeoutOutcomeResolver = createTimeoutOutcomeResolver({
     clock,
-    connectionStatePolicy
+    connectionStatePolicy,
   });
   const timeoutResultDeliveryService = createTimeoutResultDeliveryService({
     clock,
-    timeoutOutcomeGateway
+    timeoutOutcomeGateway,
   });
   const reconnectController = createReconnectController({
-    reconnectService
+    reconnectService,
   });
   const turnAdvanceService = createTurnAdvanceService();
   const matchRuntimeService = createMatchRuntimeService({
     clock,
-    turnAdvanceService
+    turnAdvanceService,
   });
   const currentMatchController = createCurrentMatchController({
-    matchRuntimeService
+    matchRuntimeService,
   });
-  const disconnectDiagnosticsController = createDisconnectDiagnosticsController({
-    disconnectDiagnosticsRecorder
-  });
+  const disconnectDiagnosticsController = createDisconnectDiagnosticsController(
+    {
+      disconnectDiagnosticsRecorder,
+    },
+  );
   const subscribeMatchUpdates = createSubscribeMatchUpdates({
-    realtimeMatchService
+    realtimeMatchService,
   });
   const authoritativeAuthz = createAuthoritativeAuthz();
   const authoritativeStateGuard = createAuthoritativeStateGuard();
@@ -1113,36 +1556,37 @@ export function createApp(options = {}) {
   const spectateInviteRetryPolicy = createSpectateInviteRetryPolicy();
   const spectateInviteMetrics = createSpectateInviteMetrics();
   const chatPolicyService = createChatPolicyService({
-    clock
+    clock,
   });
   const chatRateLimiter = createChatRateLimiter({
-    clock
+    clock,
   });
   const chatIdempotencyStore = createChatIdempotencyStore();
   const chatHistoryService = createChatHistoryService({
     clock,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const chatModerationAuditStore = createChatModerationAuditStore();
   const chatMetrics = createChatMetrics();
   const chatModerationService = createChatModerationService({
     chatErrorCatalog: createChatError,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const friendPresenceService = createFriendPresenceService({
     authenticatedSessionModel,
     friendshipRepository,
     playerAccountModel,
-    testControls: options.testControls
+    sessionPresenceService,
+    testControls: options.testControls,
   });
   const friendsPresenceService = createFriendsPresenceService({
-    friendPresenceService
+    friendPresenceService,
   });
   const friendRequestExpiryWorker = createFriendRequestExpiryWorker({
     clock,
     friendRequestRepository,
     friendsEventsPublisher,
-    friendsMetrics
+    friendsMetrics,
   });
   const friendsListService = createFriendsListService({
     authenticatedSessionModel,
@@ -1151,11 +1595,12 @@ export function createApp(options = {}) {
     friendshipRepository,
     friendsMetrics,
     playerAccountModel,
-    testControls: options.testControls
+    sessionPresenceService,
+    testControls: options.testControls,
   });
   const friendSearchService = createFriendSearchService({
     playerAccountModel,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const friendRequestService = createFriendRequestService({
     clock,
@@ -1167,7 +1612,7 @@ export function createApp(options = {}) {
     friendsLimitPolicy,
     friendsMetrics,
     playerAccountModel,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const friendRequestResponseService = createFriendRequestResponseService({
     clock,
@@ -1179,32 +1624,32 @@ export function createApp(options = {}) {
     friendsLimitPolicy,
     friendsMetrics,
     playerAccountModel,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const friendRemoveService = createFriendRemoveService({
     clock,
     friendshipRepository,
     friendsEventsPublisher,
     friendsMetrics,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const inviteDeliveryService = createInviteDeliveryService({
     clock,
     lobbyInviteEventsPublisher,
     lobbyRepository,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const matchmakingService = createMatchmakingService({
     clock,
     lobbyRepository,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const lobbyConnectionService = createLobbyConnectionService({
     clock,
     errorCatalog: lobbyErrorCatalog,
     lobbyEventsPublisher,
     lobbyRepository,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const lobbyCreateService = createLobbyCreateService({
     clock,
@@ -1213,14 +1658,22 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyIdService,
     lobbyRepository,
-    prematchPowerupLoadoutService
+    playerAccountModel,
+    prematchPowerupLoadoutService,
   });
   let lobbyInviteService;
   const lobbyParticipantService = createLobbyParticipantService({
     clock,
     errorCatalog: lobbyErrorCatalog,
     lobbyEventsPublisher,
-    lobbyRepository
+    lobbyRepository,
+  });
+  matchPowerupRequireParticipant = createMatchPowerupRequireParticipant({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchPowerupActivationService,
+    matchRuntimeService,
+    sessionPresenceService,
   });
   const privateLobbyLifecycleService = createPrivateLobbyLifecycleService({
     clock,
@@ -1228,14 +1681,15 @@ export function createApp(options = {}) {
     lobbyConnectionService,
     lobbyEventsPublisher,
     lobbyRepository,
-    matchRuntimeService
+    matchRuntimeService,
   });
   const privateLobbyRematchService = createPrivateLobbyRematchService({
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
     lobbyRepository,
+    matchPowerupActivationService,
     matchRuntimeService,
-    prematchPowerupLoadoutService
+    prematchPowerupLoadoutService,
   });
   const privateLobbyJoinService = createPrivateLobbyJoinService({
     clock,
@@ -1243,19 +1697,20 @@ export function createApp(options = {}) {
     inviteCodeService,
     lobbyConnectionService,
     lobbyRepository,
-    prematchPowerupLoadoutService
+    prematchPowerupLoadoutService,
   });
   const privateLobbyStateService = createPrivateLobbyStateService({
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
     lobbyRepository,
-    prematchPowerupLoadoutService
+    prematchPowerupLoadoutService,
   });
-  const privateLobbyPowerupLoadoutService = createPrivateLobbyPowerupLoadoutService({
-    errorCatalog: lobbyErrorCatalog,
-    lobbyConnectionService,
-    lobbyRepository
-  });
+  const privateLobbyPowerupLoadoutService =
+    createPrivateLobbyPowerupLoadoutService({
+      errorCatalog: lobbyErrorCatalog,
+      lobbyConnectionService,
+      lobbyRepository,
+    });
   const chatSendService = createChatSendService({
     chatHistoryService,
     chatIdempotencyStore,
@@ -1267,49 +1722,57 @@ export function createApp(options = {}) {
     clock,
     lobbyChatRealtimePublisher,
     matchRuntimeService,
-    lobbyRepository
+    lobbyRepository,
+    playerAccountModel,
   });
   const lobbyChatSocket = createLobbyChatSocket({
     chatSendService,
-    lobbyChatRealtimePublisher
+    lobbyChatRealtimePublisher,
   });
-  const matchParticipantRatingsRequestPolicy = createMatchParticipantRatingsRequestPolicy({
-    authenticatedSessionModel,
-    guestSessionModel,
-    matchRuntimeService
-  });
-  const matchParticipantRatingsRepository = createMatchParticipantRatingsRepository({
-    clock,
-    matchRuntimeService,
-    playerAccountModel,
-    playerCompetitiveProfileModel,
-    testControls: options.testControls
-  });
+  const matchParticipantRatingsRequestPolicy =
+    createMatchParticipantRatingsRequestPolicy({
+      authenticatedSessionModel,
+      guestSessionModel,
+      matchRuntimeService,
+    });
+  const matchParticipantRatingsRepository =
+    createMatchParticipantRatingsRepository({
+      clock,
+      guestSessionModel,
+      matchRuntimeService,
+      playerAccountModel,
+      playerCompetitiveProfileModel,
+      testControls: options.testControls,
+    });
   const matchParticipantRatingsOperationalEventService =
     createMatchParticipantRatingsOperationalEventService({
       clock,
-      operationalEventModel: matchParticipantRatingOperationalEventModel
+      operationalEventModel: matchParticipantRatingOperationalEventModel,
     });
   const matchParticipantRatingsVisibilityPolicyService =
     createMatchParticipantRatingsVisibilityPolicyService({
-      clock
+      clock,
     });
-  const matchParticipantRatingsResponseMapper = createMatchParticipantRatingsResponseMapper();
-  const matchParticipantRatingsRetryService = createMatchParticipantRatingsRetryService({
-    repository: matchParticipantRatingsRepository
-  });
-  const matchParticipantRatingsQueryService = createMatchParticipantRatingsQueryService({
-    clock,
-    operationalEventService: matchParticipantRatingsOperationalEventService,
-    repository: matchParticipantRatingsRepository,
-    responseMapper: matchParticipantRatingsResponseMapper,
-    retryService: matchParticipantRatingsRetryService,
-    visibilityPolicyService: matchParticipantRatingsVisibilityPolicyService
-  });
-  const matchParticipantRatingsController = createMatchParticipantRatingsController({
-    matchParticipantRatingsQueryService,
-    matchParticipantRatingsRequestPolicy
-  });
+  const matchParticipantRatingsResponseMapper =
+    createMatchParticipantRatingsResponseMapper();
+  const matchParticipantRatingsRetryService =
+    createMatchParticipantRatingsRetryService({
+      repository: matchParticipantRatingsRepository,
+    });
+  const matchParticipantRatingsQueryService =
+    createMatchParticipantRatingsQueryService({
+      clock,
+      operationalEventService: matchParticipantRatingsOperationalEventService,
+      repository: matchParticipantRatingsRepository,
+      responseMapper: matchParticipantRatingsResponseMapper,
+      retryService: matchParticipantRatingsRetryService,
+      visibilityPolicyService: matchParticipantRatingsVisibilityPolicyService,
+    });
+  const matchParticipantRatingsController =
+    createMatchParticipantRatingsController({
+      matchParticipantRatingsQueryService,
+      matchParticipantRatingsRequestPolicy,
+    });
   const spectateStateFilter = createSpectateStateFilter();
   const spectateRealtimeJoinService = createSpectateRealtimeJoinService({
     clock,
@@ -1317,7 +1780,7 @@ export function createApp(options = {}) {
     spectateInviteMetrics,
     spectateInviteRepository,
     spectateStateFilter,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   lobbyInviteService = createLobbyInviteService({
     friendPresenceService,
@@ -1328,11 +1791,12 @@ export function createApp(options = {}) {
     lobbyEventsPublisher,
     lobbyInviteEventsPublisher,
     lobbyRepository,
+    playerAccountModel,
     spectateRealtimeJoinService,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const liveMatchRbacGuard = createRbacGuard({
-    matchRuntimeService
+    matchRuntimeService,
   });
   const spectateInviteService = createSpectateInviteService({
     clock,
@@ -1342,7 +1806,7 @@ export function createApp(options = {}) {
     spectateInviteMetrics,
     spectateInviteNotifier,
     spectateInviteRepository,
-    spectateInviteRetryPolicy
+    spectateInviteRetryPolicy,
   });
   const spectateInviteQueueWorker = createSpectateInviteQueueWorker({
     clock,
@@ -1350,18 +1814,20 @@ export function createApp(options = {}) {
     spectateInviteEventsPublisher,
     spectateInviteMetrics,
     spectateInviteNotifier,
-    spectateInviteRepository
-  });
-  const spectateInviteAcceptanceService = createSpectateInviteAcceptanceService({
-    clock,
-    matchRuntimeService,
-    spectateInviteEventsPublisher,
-    spectateInviteMetrics,
     spectateInviteRepository,
-    spectateRealtimeJoinService
   });
+  const spectateInviteAcceptanceService = createSpectateInviteAcceptanceService(
+    {
+      clock,
+      matchRuntimeService,
+      spectateInviteEventsPublisher,
+      spectateInviteMetrics,
+      spectateInviteRepository,
+      spectateRealtimeJoinService,
+    },
+  );
   const spectatorInputGuard = createSpectatorInputGuard({
-    spectateInviteRepository
+    spectateInviteRepository,
   });
   const joinAttemptService = createJoinAttemptService({
     clock,
@@ -1372,14 +1838,16 @@ export function createApp(options = {}) {
     playerRelationshipRepository,
     publicLobbyEventsPublisher,
     realtimeMatchService,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const rankedMatchmakingMatchService = createRankedMatchmakingMatchService({
     clock,
     joinAttemptService,
-    lobbyRepository
+    lobbyRepository,
   });
-  rankedMatchmakingRecoveryService.setMatchAssignmentService(rankedMatchmakingMatchService);
+  rankedMatchmakingRecoveryService.setMatchAssignmentService(
+    rankedMatchmakingMatchService,
+  );
   const joinValidationService = createJoinValidationService();
   const joinDeduplicationService = createJoinDeduplicationService();
   const joinPlacementService = createJoinPlacementService({
@@ -1388,7 +1856,7 @@ export function createApp(options = {}) {
     joinEnv: joinMatchEnv,
     lobbyRepository,
     matchRuntimeService,
-    privateLobbyJoinService
+    privateLobbyJoinService,
   });
   const joinMatchController = createJoinMatchController({
     clock,
@@ -1396,58 +1864,58 @@ export function createApp(options = {}) {
     joinFlowLogger,
     joinPlacementService,
     joinValidationService,
-    matchChannel
+    matchChannel,
   });
   const publicLobbyCreateService = createPublicLobbyCreateService({
     clock,
     lobbyIdService,
     lobbyRepository,
     prematchPowerupLoadoutService,
-    publicLobbyEventsPublisher
+    publicLobbyEventsPublisher,
   });
   const publicLobbyStateService = createPublicLobbyStateService({
     clock,
     joinAttemptService,
-    lobbyRepository
+    lobbyRepository,
   });
   const publicLobbyLeaveService = createPublicLobbyLeaveService({
     clock,
     joinAttemptService,
     lobbyRepository,
-    publicLobbyEventsPublisher
+    publicLobbyEventsPublisher,
   });
   const lobbyConnectService = createLobbyConnectService({
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
-    lobbyRepository
+    lobbyRepository,
   });
   const retryWindowPolicy = createRetryWindowPolicy({ clock });
   const guestOperationalEventService = createGuestOperationalEventService({
     clock,
-    guestOperationalEventModel
+    guestOperationalEventModel,
   });
   const guestSessionManager = createGuestSessionManager({
     clock,
     guestOperationalEventService,
     guestSessionModel,
     retryWindowPolicy,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const guestRealtimeIntegrityService = createGuestRealtimeIntegrityService({
     clock,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const cooldownPolicy = createCooldownPolicy({
     clock,
     guestOperationalEventService,
-    guestThrottlePolicyModel
+    guestThrottlePolicyModel,
   });
   const guestStartFlowService = createGuestStartFlowService({
     afterSafeRetryFailure: options.testControls?.afterGuestStartFailure,
     clock,
     guestRealtimeIntegrityService,
     guestSessionManager,
-    retryWindowPolicy
+    retryWindowPolicy,
   });
   const guestAuthzGuard = createGuestAuthzGuard();
   const graphIngestionService = createGraphIngestionService({
@@ -1456,130 +1924,136 @@ export function createApp(options = {}) {
     graphMaintenanceObservabilityService,
     identityResolutionService: canonicalPlayerIdentityResolutionService,
     playerRelationshipRepository,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const graphRecoveryService = createGraphRecoveryService({
     clock,
     graphIngestionService,
     graphMaintenanceObservabilityService,
     playerRelationshipRepository,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const relationshipRecoveryJob = createRelationshipRecoveryJob({
-    graphRecoveryService
+    graphRecoveryService,
   });
   const graphIndexMonitorJob = createGraphIndexMonitorJob({
-    graphIngestionService
+    graphIngestionService,
   });
   const playerRelationshipQueryService = createPlayerRelationshipQueryService({
     graphIngestionService,
-    playerRelationshipRepository
+    playerRelationshipRepository,
   });
   const sourceIngestionClient = createSourceIngestionClient({
     config: datasetRefreshEnv,
     fetchImplementation: options.datasetRefreshFetchImplementation,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const sourceNormalizationService = createSourceNormalizationService();
   const snapshotPruningService = createSnapshotPruningService({
     db,
     clock,
-    logger: console
+    logger: console,
   });
   const refreshRetryPolicy = createRefreshRetryPolicy({
-    maxFetchRetries: datasetRefreshConfig.maxFetchRetries
+    maxFetchRetries: datasetRefreshConfig.maxFetchRetries,
   });
   const sourceFailureClassifier = createSourceFailureClassifier();
   const refreshFailureAlertService = createRefreshFailureAlertService({
     clock,
-    refreshRunRepository
+    refreshRunRepository,
   });
   const datasetPublicationService = createDatasetPublicationService({
     clock,
     datasetVersionRepository,
     playerRelationshipRepository,
-    refreshFailureAlertService
+    refreshFailureAlertService,
   });
   const candidateDatasetService = createCandidateDatasetService({
     clock,
     datasetVersionRepository,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const refreshRunAuditService = createRefreshRunAuditService({
     clock,
     datasetVersionRepository,
-    refreshRunRepository
+    refreshRunRepository,
   });
   const datasetRefreshMetricsService = createDatasetRefreshMetricsService({
     maxDatasetStalenessHours: datasetRefreshConfig.maxDatasetStalenessHours,
-    publicationTargetMinutes: datasetRefreshConfig.publicationTargetMinutes
+    publicationTargetMinutes: datasetRefreshConfig.publicationTargetMinutes,
   });
   const datasetBindingService = createDatasetBindingService({
     clock,
     datasetVersionRepository,
-    matchValidationBindingRepository
+    matchValidationBindingRepository,
   });
-  const getActiveValidationDatasetService = createGetActiveValidationDatasetService({
-    datasetBindingService
-  });
+  const getActiveValidationDatasetService =
+    createGetActiveValidationDatasetService({
+      datasetBindingService,
+    });
   const scheduledDatasetRefreshJob = createRunScheduledDatasetRefreshJob({
     candidateDatasetService,
     datasetPublicationService,
+    playerRelationshipRepository,
     refreshFailureAlertService,
     refreshRetryPolicy,
     refreshRunAuditService,
     sourceFailureClassifier,
     sourceIngestionClient,
     sourceNormalizationService,
-    waitForActiveSnapshot: () => playerRelationshipRepository.waitForIdle()
   });
   const dailySnapshotPruningJob = createDailySnapshotPruningJob({
     snapshotPruningService,
-    logger: console
+    logger: console,
   });
-  const playerIdentityResolutionService = createPlayerIdentityResolutionService({
-    playerRelationshipRepository
-  });
+  const playerIdentityResolutionService = createPlayerIdentityResolutionService(
+    {
+      playerRelationshipRepository,
+    },
+  );
   const nhlEvidenceLookupService = createNhlEvidenceLookupService({
     graphIngestionService,
-    playerRelationshipRepository
+    playerRelationshipRepository,
   });
   const validationEvidenceService = createValidationEvidenceService({
-    clock
+    clock,
   });
-  const connectionExplanationRepository = createConnectionExplanationRepository();
+  const connectionExplanationRepository =
+    createConnectionExplanationRepository();
   const connectionExplanationChannel = createConnectionExplanationChannel();
-  const connectionExplanationAccessService = createConnectionExplanationAccessService({
-    matchRuntimeService
-  });
+  const connectionExplanationAccessService =
+    createConnectionExplanationAccessService({
+      matchRuntimeService,
+    });
   const connectionMetadataRepository = createConnectionMetadataRepository();
   const connectionMetadataChannel = createConnectionMetadataChannel();
-  const connectionMetadataAccessService = createConnectionMetadataAccessService({
-    matchRuntimeService
-  });
+  const connectionMetadataAccessService = createConnectionMetadataAccessService(
+    {
+      matchRuntimeService,
+    },
+  );
   const connectionMetadataService = createConnectionMetadataService({
     clock,
     connectionMetadataAccessService,
     connectionMetadataRepository,
-    validationEvidenceService
+    validationEvidenceService,
   });
   const connectionExplanationService = createConnectionExplanationService({
     clock,
     connectionExplanationAccessService,
     connectionExplanationRepository,
-    connectionMetadataService
+    connectionMetadataService,
   });
   const connectionValidationPublisher = createConnectionValidationPublisher();
   const spectatorChainWs = createSpectatorChainWs();
-  const turnChannel = createTurnChannel();
   const turnEventsPublisher = createTurnEventsPublisher({
-    turnChannel
+    turnChannel,
   });
   const turnStateEventsPublisher = createTurnStateEventsPublisher({
-    turnChannel
+    turnChannel,
   });
   const turnInputService = createTurnInputService();
-  const turnTimerService = createTurnTimerService({
+  turnTimerService = createTurnTimerService({
     clock,
     resolveTurnDurationMilliseconds: ({ matchId }) => {
       const match = matchRuntimeService.getMatch(matchId);
@@ -1588,77 +2062,81 @@ export function createApp(options = {}) {
       }
 
       const configuredTurnSeconds = Number(match.turnTimerSeconds);
-      if (!Number.isInteger(configuredTurnSeconds) || configuredTurnSeconds <= 0) {
+      if (
+        !Number.isInteger(configuredTurnSeconds) ||
+        configuredTurnSeconds <= 0
+      ) {
         return null;
       }
 
       return configuredTurnSeconds * 1000;
-    }
+    },
   });
   const timerService = createTimerService({
-    turnTimerService
+    turnTimerService,
   });
   const timeoutEventMapper = createTimeoutEventMapper();
   const timeoutRealtimeService = createTimeoutRealtimeService({
     timeoutEventMapper,
-    turnChannel
+    turnChannel,
   });
   const matchOutcomeProfileSyncService = createMatchOutcomeProfileSyncService({
     clock,
     guestSessionModel,
     lobbyRepository,
+    playerAccountModel,
     playerCompetitiveProfileModel,
-    playerMatchHistoryModel
+    playerMatchHistoryModel,
   });
   const timeoutResolutionService = createTimeoutResolutionService({
     clock,
     matchRuntimeService,
     matchOutcomeProfileSyncService,
-    timerService
+    timerService,
   });
   const timerResyncService = createTimerResyncService({
     matchRuntimeService,
     timerService,
     timeoutRealtimeService,
-    timeoutResolutionService
+    timeoutResolutionService,
   });
   const rateLimitService = createRateLimitService();
   const validationSubmissionRateLimitService = createRateLimitService({
     cooldownMilliseconds: 15_000,
     maxSubmissionsPerWindow: 5,
-    windowMilliseconds: 10_000
+    windowMilliseconds: 10_000,
   });
   const validationFeedbackService = createValidationFeedbackService();
   const teammateValidationService = createTeammateValidationService({
-    nhlEvidenceLookupService
+    nhlEvidenceLookupService,
   });
   const practiceRepository = createPracticeRepository();
   const playerSearchService = createPlayerSearchService({
-    playerRelationshipRepository
+    playerRelationshipRepository,
   });
   const nhlValidationGateway = createNhlValidationGateway({
     playerIdentityResolutionService,
     playerRelationshipRepository,
-    teammateValidationService
+    teammateValidationService,
   });
   const challengeGenerationPolicy = createChallengeGenerationPolicy({
     clock,
-    nhlValidationGateway
+    nhlValidationGateway,
   });
   const rejectionPayloadBuilder = createRejectionPayloadBuilder();
   const rejectionEvaluationService = createRejectionEvaluationService({
-    rejectionPayloadBuilder
+    rejectionPayloadBuilder,
   });
   const chainProgressService = createChainProgressService();
   const completionResultService = createCompletionResultService();
   const submissionOutcomeTimingService = createSubmissionOutcomeTimingService({
-    clock
+    clock,
   });
   const startPracticeAttemptService = createStartPracticeAttemptService({
     challengeGenerationPolicy,
     clock,
     nhlValidationGateway,
-    practiceRepository
+    practiceRepository,
   });
   const submitConnectionService = createSubmitConnectionService({
     chainProgressService,
@@ -1668,26 +2146,26 @@ export function createApp(options = {}) {
     practiceRepository,
     rejectionEvaluationService,
     sleep: options.sleep,
-    submissionOutcomeTimingService
+    submissionOutcomeTimingService,
   });
   const fullConnectionPathService = createFullConnectionPathService({
     clock,
     nhlValidationGateway,
-    practiceRepository
+    practiceRepository,
   });
   const searchPracticePlayersService = createSearchPracticePlayersService({
     playerSearchService,
-    practiceRepository
+    practiceRepository,
   });
   const exitPracticeAttemptService = createExitPracticeAttemptService({
     clock,
-    practiceRepository
+    practiceRepository,
   });
   const giveUpPracticeAttemptService = createGiveUpPracticeAttemptService({
     clock,
     completionResultService,
     nhlValidationGateway,
-    practiceRepository
+    practiceRepository,
   });
   const turnDuplicateService = createTurnDuplicateService();
   const chainService = createChainService();
@@ -1696,59 +2174,66 @@ export function createApp(options = {}) {
     connectionExplanationService,
     connectionMetadataService,
     matchRuntimeService,
-    playerRelationshipRepository
+    playerRelationshipRepository,
   });
   const chainEventMapper = createChainEventMapper();
   const chainRealtimeService = createChainRealtimeService({
     chainEventMapper,
     chainSnapshotService,
-    turnChannel
+    turnChannel,
   });
   const chainResyncService = createChainResyncService({
     chainRealtimeService,
-    chainSnapshotService
+    chainSnapshotService,
   });
   const turnAvailabilityService = createTurnAvailabilityService({
     alertThresholdSeconds: turnSubmissionEnv.validationUnavailableAlertSeconds,
-    logger: turnSubmissionLogger
+    logger: turnSubmissionLogger,
   });
   const submissionOperationalSignalsService = createOperationalSignalsService();
-  const playerSubmissionValidationService = createPlayerSubmissionValidationService({
-    clock,
-    matchRuntimeService,
-    operationalSignalsService: submissionOperationalSignalsService,
-    turnAvailabilityService
-  });
-  const validationLatencyMetricsService = createValidationLatencyMetricsService();
+  const playerSubmissionValidationService =
+    createPlayerSubmissionValidationService({
+      clock,
+      matchRuntimeService,
+      operationalSignalsService: submissionOperationalSignalsService,
+      turnAvailabilityService,
+    });
+  const validationLatencyMetricsService =
+    createValidationLatencyMetricsService();
   const matchTurnStateService = createMatchTurnStateService({
     clock,
     lobbyRepository,
     matchRuntimeService,
+    playerAccountModel,
     playerRelationshipRepository,
     turnStateEventsPublisher,
-    turnTimerService
+    turnTimerService,
   });
   const spectatorChainPolicy = createSpectatorChainPolicy();
   const spectatorChainMetrics = createSpectatorChainMetrics();
   const spectatorChainRetryPolicy = createSpectatorChainRetryPolicy();
   const spectatorChainSnapshotService = createSpectatorChainSnapshotService({
+    chainSnapshotService,
     matchRuntimeService,
     playerRelationshipRepository,
-    spectatorChainPolicy
+    spectatorChainPolicy,
   });
   const spectatorChainResyncService = createSpectatorChainResyncService({
     clock,
     spectatorChainMetrics,
     spectatorChainSnapshotService,
-    spectatorChainWs
+    spectatorChainWs,
   });
   const spectatorChainUpdatePublisher = {
     publishAcceptedUpdate({ matchId }) {
       const startedAt = clock.now().getTime();
       const snapshot = spectatorChainSnapshotService.getSnapshot({
-        matchId
+        matchId,
       });
-      if (snapshot.visibilityStatus !== 'available' || !Array.isArray(snapshot.entries)) {
+      if (
+        snapshot.visibilityStatus !== "available" ||
+        !Array.isArray(snapshot.entries)
+      ) {
         return null;
       }
 
@@ -1760,17 +2245,17 @@ export function createApp(options = {}) {
       spectatorChainMetrics.recordUpdateDuration({
         durationMs: clock.now().getTime() - startedAt,
         entryIndex: entry.entryIndex,
-        matchId
+        matchId,
       });
 
       return spectatorChainWs.publishChainUpdate({
         matchId,
         payload: {
           entry,
-          matchId
-        }
+          matchId,
+        },
       });
-    }
+    },
   };
   const connectionValidationService = createConnectionValidationService({
     chainService,
@@ -1797,28 +2282,29 @@ export function createApp(options = {}) {
     timeoutResolutionService,
     timerService,
     validationEvidenceService,
-    validationLatencyMetricsService
+    validationLatencyMetricsService,
   });
   const conflictPrecedencePolicy = createConflictPrecedencePolicy();
   const conflictResolutionStore = createConflictResolutionStore();
   const submissionFeedbackPublisher = createSubmissionFeedbackPublisher();
   const canonicalPlayerResolver = createCanonicalPlayerResolver({
     playerIdentityResolutionService,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const usedPlayerReservationStore = createUsedPlayerReservationStore({
     clock,
     conflictPrecedencePolicy,
     conflictResolutionStore,
-    testControls: options.testControls
+    testControls: options.testControls,
   });
   const dependencyPolicyService = createDependencyPolicyService({
     clock,
     canonicalPlayerResolver,
-    usedPlayerReservationStore
+    usedPlayerReservationStore,
   });
   const unavailableGuidanceService = createUnavailableGuidanceService();
-  const submissionLatencyMetricsService = createSubmissionLatencyMetricsService();
+  const submissionLatencyMetricsService =
+    createSubmissionLatencyMetricsService();
   const matchProgressSnapshotService = createMatchProgressSnapshotService();
   const submissionValidationService = createSubmissionValidationService({
     clock,
@@ -1832,7 +2318,7 @@ export function createApp(options = {}) {
     turnChannel,
     turnInputService,
     unavailableGuidanceService,
-    usedPlayerReservationStore
+    usedPlayerReservationStore,
   });
   const turnGuessService = createTurnGuessService({
     clock,
@@ -1845,7 +2331,7 @@ export function createApp(options = {}) {
     turnTimerService,
     validationDelayMillisecondsResolver: () =>
       Number(options.testControls?.turnGuessValidationDelayMilliseconds ?? 0),
-    validationFeedbackService
+    validationFeedbackService,
   });
   const privateLobbyStartService = createPrivateLobbyStartService({
     clock,
@@ -1853,347 +2339,472 @@ export function createApp(options = {}) {
     lobbyConnectionService,
     lobbyEventsPublisher,
     lobbyRepository,
+    matchPowerupActivationService,
     matchRuntimeService,
     realtimeMatchService,
     prematchPowerupLoadoutService,
     playerRelationshipRepository,
     timerService,
-    timeoutResolutionService
+    timeoutResolutionService,
   });
   const matchSubmissionAuthGuard = createMatchSubmissionAuthGuard({
     authenticatedSessionModel,
     guestSessionModel,
     matchRuntimeService,
-    spectatorInputGuard
-  });
-  const submissionSessionAuth = createSubmissionSessionAuth({
-    authenticatedSessionModel,
-    guestSessionModel,
-    matchRuntimeService
+    sessionPresenceService,
+    spectatorInputGuard,
   });
   const uc44SubmissionAuthGuard = createUc44SubmissionAuthGuard({
     authenticatedSessionModel,
     guestSessionModel,
-    matchRuntimeService
+    matchRuntimeService,
+    sessionPresenceService,
+  });
+  const uc44SubmissionAuthGuard = createUc44SubmissionAuthGuard({
+    authenticatedSessionModel,
+    guestSessionModel,
+    matchRuntimeService,
+    sessionPresenceService,
   });
   const uc44SignalAccessGuard = createUc44SignalAccessGuard({
-    matchRuntimeService
+    matchRuntimeService,
   });
   const requirePracticeAccess = createRequirePracticeAccess({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
+    sessionPresenceService,
   });
   const timeoutAuthz = createTimeoutAuthz({
     authenticatedSessionModel,
     guestSessionModel,
-    matchRuntimeService
+    matchRuntimeService,
   });
   const spectatorAccessGuard = createSpectatorAccessGuard({
     authenticatedSessionModel,
     guestSessionModel,
-    spectateInviteRepository
+    spectateInviteRepository,
   });
   const requireSession = createRequireSession({
-    matchSubmissionAuthGuard
+    matchSubmissionAuthGuard,
   });
   const matchSessionGuard = createMatchSessionGuard({
     authenticatedSessionModel,
     guestSessionModel,
-    realtimeMatchService
+    realtimeMatchService,
+    sessionPresenceService,
   });
   const submissionPostController = createPostSubmission({
     submissionValidationService,
     timeoutRealtimeService,
     timeoutResolutionService,
-    turnTimerService
+    turnTimerService,
   });
   const submissionCancelController = createCancelSubmission({
-    submissionValidationService
+    submissionValidationService,
   });
-  const submissionDependencyEvaluationController = createGetDependencyEvaluation({
-    dependencyPolicyService
-  });
+  const submissionDependencyEvaluationController =
+    createGetDependencyEvaluation({
+      dependencyPolicyService,
+    });
   const turnGuessesController = createTurnGuessesController({
-    turnGuessService
+    turnGuessService,
   });
   const turnDisambiguateController = createTurnDisambiguateController({
-    connectionValidationService
+    connectionValidationService,
   });
-  const startSinglePlayerPracticeHandler = createStartSinglePlayerPracticeHandler({
-    startPracticeAttemptService
-  });
-  const getSinglePlayerPracticeStateHandler = createGetSinglePlayerPracticeStateHandler({
-    nhlValidationGateway,
-    practiceRepository
-  });
-  const getSinglePlayerPracticeFullPathHandler = createGetSinglePlayerPracticeFullPathHandler({
-    fullConnectionPathService
-  });
-  const searchSinglePlayerPlayersHandler = createSearchSinglePlayerPlayersHandler({
-    searchPracticePlayersService
-  });
-  const submitSinglePlayerConnectionHandler = createSubmitSinglePlayerConnectionHandler({
-    submitConnectionService
-  });
-  const closeSinglePlayerPracticeFullPathHandler = createCloseSinglePlayerPracticeFullPathHandler({
-    fullConnectionPathService
-  });
-  const exitSinglePlayerPracticeHandler = createExitSinglePlayerPracticeHandler({
-    exitPracticeAttemptService
-  });
-  const giveUpSinglePlayerPracticeHandler = createGiveUpSinglePlayerPracticeHandler({
-    giveUpPracticeAttemptService
-  });
+  const startSinglePlayerPracticeHandler =
+    createStartSinglePlayerPracticeHandler({
+      startPracticeAttemptService,
+    });
+  const getSinglePlayerPracticeStateHandler =
+    createGetSinglePlayerPracticeStateHandler({
+      nhlValidationGateway,
+      practiceRepository,
+    });
+  const getSinglePlayerPracticeFullPathHandler =
+    createGetSinglePlayerPracticeFullPathHandler({
+      fullConnectionPathService,
+    });
+  const searchSinglePlayerPlayersHandler =
+    createSearchSinglePlayerPlayersHandler({
+      searchPracticePlayersService,
+    });
+  const submitSinglePlayerConnectionHandler =
+    createSubmitSinglePlayerConnectionHandler({
+      submitConnectionService,
+    });
+  const closeSinglePlayerPracticeFullPathHandler =
+    createCloseSinglePlayerPracticeFullPathHandler({
+      fullConnectionPathService,
+    });
+  const exitSinglePlayerPracticeHandler = createExitSinglePlayerPracticeHandler(
+    {
+      exitPracticeAttemptService,
+    },
+  );
+  const giveUpSinglePlayerPracticeHandler =
+    createGiveUpSinglePlayerPracticeHandler({
+      giveUpPracticeAttemptService,
+    });
   const submissionRetryController = createSubmissionRetryController({
-    playerSubmissionValidationService
+    playerSubmissionValidationService,
   });
   const operationalSignalsController = createOperationalSignalsController({
-    playerSubmissionValidationService
+    playerSubmissionValidationService,
   });
   const evidenceReferenceController = createEvidenceReferenceController({
-    connectionValidationService
+    connectionValidationService,
   });
   const matchTurnStateController = createMatchTurnStateController({
-    matchTurnStateService
+    matchTurnStateService,
   });
   const spectatorTurnStateController = createSpectatorTurnStateController({
-    matchTurnStateService
+    matchTurnStateService,
   });
   const spectatorChainHttpController = createSpectatorChainHttpController({
-    spectatorChainSnapshotService
+    spectatorChainSnapshotService,
   });
-  const spectatorChainEvidenceController = createSpectatorChainEvidenceController({
-    spectatorChainSnapshotService
+  const spectatorChainEvidenceController =
+    createSpectatorChainEvidenceController({
+      spectatorChainSnapshotService,
+    });
+  const spectatorPowerupFeedController = createSpectatorPowerupFeedController({
+    matchRuntimeService,
+    opponentPowerupUsageService,
+    powerupFeedbackService,
   });
   const matchPlayerSearchController = createMatchPlayerSearchController({
-    matchTurnStateService
+    matchTurnStateService,
   });
   const joinMatchSessionController = createJoinMatchSessionController({
     playerSubmissionValidationService,
-    realtimeMatchService
+    realtimeMatchService,
   });
   const postMatchActionController = createPostMatchActionController({
-    realtimeMatchService
+    realtimeMatchService,
   });
-  const getSuspiciousAuditSummaryController = createGetSuspiciousAuditSummaryController({
-    realtimeMatchService
-  });
-  const getSuspiciousAuditFeedController = createGetSuspiciousAuditFeedController({
-    realtimeMatchService
-  });
-  const getOperationalSignalsController = createGetOperationalSignalsController({
-    operationalSignalRepository
-  });
-  const getReliabilitySummaryController = createGetReliabilitySummaryController({
-    realtimeMatchService
-  });
+  const getSuspiciousAuditSummaryController =
+    createGetSuspiciousAuditSummaryController({
+      realtimeMatchService,
+    });
+  const getSuspiciousAuditFeedController =
+    createGetSuspiciousAuditFeedController({
+      realtimeMatchService,
+    });
+  const getOperationalSignalsController = createGetOperationalSignalsController(
+    {
+      operationalSignalRepository,
+    },
+  );
+  const getReliabilitySummaryController = createGetReliabilitySummaryController(
+    {
+      realtimeMatchService,
+    },
+  );
   const connectionMetadataHistoryApi = createConnectionMetadataHistoryApi({
-    connectionMetadataService
+    connectionMetadataService,
   });
   const connectionMetadataContextsApi = createConnectionMetadataContextsApi({
-    connectionMetadataService
+    connectionMetadataService,
   });
-  const connectionExplanationHistoryApi = createConnectionExplanationHistoryApi({
-    connectionExplanationService
-  });
+  const connectionExplanationHistoryApi = createConnectionExplanationHistoryApi(
+    {
+      connectionExplanationService,
+    },
+  );
   const connectionExplanationSupportingRecordsApi =
     createConnectionExplanationSupportingRecordsApi({
-      connectionExplanationService
+      connectionExplanationService,
     });
 
   app.use(express.json());
-  app.use('/api/admin/dataset-refresh', createDatasetRefreshAdminRouter({
-    getDailyRefreshRunStatusHandlerOptions: {
-      datasetPublicationService,
-      datasetRefreshMetricsService,
-      refreshErrorMapper,
+  app.use(
+    "/api/admin/dataset-refresh",
+    createDatasetRefreshAdminRouter({
+      getDailyRefreshRunStatusHandlerOptions: {
+        datasetPublicationService,
+        datasetRefreshMetricsService,
+        refreshErrorMapper,
+        refreshResponseMapper,
+        refreshRunAuditService,
+      },
+      startDailyRefreshRunHandlerOptions: {
+        refreshErrorMapper,
+        refreshResponseMapper,
+        refreshRunAuditService,
+        scheduledDatasetRefreshJob,
+      },
+    }),
+  );
+  app.use(
+    "/api/admin/graph-ingestion",
+    createGraphIngestionRouter({
+      graphIngestionService,
+      graphMaintenanceRequestValidator,
+      relationshipRecoveryJob,
+    }),
+  );
+  app.use(
+    "/api/auth",
+    createAuthRouter({
+      loginService,
+      mfaVerificationService,
+      sessionValidityGuard,
+    }),
+  );
+  app.use(
+    "/api/guest",
+    createGuestSessionRouter({
+      cooldownPolicy,
+      guestAuthzGuard,
+      guestOperationalEventService,
+      guestRealtimeIntegrityService,
+      guestSessionManager,
+      guestStartFlowService,
+    }),
+  );
+  app.use(
+    "/api/profile",
+    createProfileRouter({
+      profileErrorStateService,
+      profileSessionValidationService,
+      profileSummaryService,
+    }),
+  );
+  app.use(
+    "/api",
+    createPracticeRouter({
+      closeSinglePlayerPracticeFullPathHandler,
+      exitSinglePlayerPracticeHandler,
+      giveUpSinglePlayerPracticeHandler,
+      getSinglePlayerPracticeFullPathHandler,
+      getSinglePlayerPracticeStateHandler,
+      requirePracticeAccess,
+      searchSinglePlayerPlayersHandler,
+      startSinglePlayerPracticeHandler,
+      submitSinglePlayerConnectionHandler,
+    }),
+  );
+  app.use(
+    "/api/competitive-rating",
+    createCompetitiveRatingRouter({
+      competitiveRatingAccessService,
+      competitiveRatingEnsureService,
+      competitiveRatingReadService,
+      competitiveRatingRequestPolicy,
+    }),
+  );
+  app.use(
+    "/api",
+    createMatchRatingOutcomeRoutes({
+      matchRatingOutcomeController,
+    }),
+  );
+  app.use(
+    "/api/leaderboards",
+    createCompetitiveLeaderboardController({
+      authenticatedSessionModel,
+      competitiveLeaderboardPolicy,
+      competitiveLeaderboardService,
+      guestSessionModel,
+      sessionPresenceService,
+    }),
+  );
+  app.use(
+    "/api",
+    createPrematchPowerupLoadoutRouter({
+      prematchPowerupLoadoutController,
+      requireMatchParticipant,
+    }),
+  );
+  app.use(
+    "/api",
+    createMatchPowerupRoutes({
+      matchPowerupController,
+      matchPowerupRequireParticipant,
+    }),
+  );
+  app.use(
+    "/api",
+    createPowerupFeedbackRoutes({
+      powerupFeedbackController,
+      requireMatchFeedbackAccess,
+    }),
+  );
+  app.use(
+    "/api",
+    createOpponentPowerupUsageRoutes({
+      opponentPowerupUsageController,
+      requireOpponentUsageAccess,
+    }),
+  );
+  app.use(
+    "/api",
+    createJoinMatchRouter({
+      joinMatchController,
+      sessionAuthMiddleware,
+    }),
+  );
+  app.use(
+    "/api",
+    createDirectMessagesRouter({
+      directMessageAccessGuard,
+      directMessageModerationService,
+      directMessageService,
+    }),
+  );
+  app.use(
+    "/api",
+    createFriendsRouter({
+      friendRemoveService,
+      friendRequestResponseService,
+      friendRequestService,
+      friendSearchService,
+      friendsIdempotencyService,
+      friendsListService,
+      requireRole,
+    }),
+  );
+  app.use(
+    "/api",
+    createRankedMatchmakingRouter({
+      rankedMatchmakingController,
+    }),
+  );
+  app.use(
+    "/api",
+    createMatchmakingRouter({
+      operationalSummaryController,
+      policyController,
+      requestController,
+      retryController,
+    }),
+  );
+  app.use(
+    "/api",
+    createPublicLobbyRouter({
+      idempotencyKeyMiddleware,
+      publicLobbyCreateService,
+      joinAttemptService,
+      publicLobbyLeaveService,
+      publicLobbyStateService,
+      lobbyRateLimitMiddleware,
+      publicLobbyAuthGuard,
+    }),
+  );
+  app.use(
+    "/api",
+    createLobbyInviteRouter({
+      lobbyInviteService,
+      lobbyRateLimitMiddleware,
+      requireRole,
+    }),
+  );
+  app.use(
+    "/api",
+    createSpectateInviteRouter({
+      requireRole,
+      spectateInviteAcceptanceService,
+      spectateInviteService,
+    }),
+  );
+  app.use(
+    "/api",
+    createPrivateLobbyRouter({
+      idempotencyKeyMiddleware,
+      lobbyConnectService,
+      lobbyCreateService,
+      lobbyInviteService,
+      privateLobbyLifecycleService,
+      privateLobbyAccessGuard,
+      privateLobbyJoinService,
+      privateLobbyRematchService,
+      privateLobbyPowerupLoadoutService,
+      privateLobbyStartService,
+      privateLobbyStateService,
+      lobbyRateLimitMiddleware,
+      requireRole,
+    }),
+  );
+  app.use(
+    "/api",
+    createLobbyChatRouter({
+      chatSendService,
+      requireLobbyParticipant,
+    }),
+  );
+  app.use(
+    "/api/internal/validation",
+    createValidationRelationshipRouter({
+      graphMaintenanceRequestValidator,
+      playerRelationshipQueryService,
+    }),
+  );
+  app.use(
+    "/api/internal/validation",
+    createActiveValidationDatasetRouter({
+      getActiveValidationDatasetService,
       refreshResponseMapper,
-      refreshRunAuditService
-    },
-    startDailyRefreshRunHandlerOptions: {
-      refreshErrorMapper,
-      refreshResponseMapper,
-      refreshRunAuditService,
-      scheduledDatasetRefreshJob
-    }
-  }));
-  app.use('/api/admin/graph-ingestion', createGraphIngestionRouter({
-    graphIngestionService,
-    graphMaintenanceRequestValidator,
-    relationshipRecoveryJob
-  }));
-  app.use('/api/auth', createAuthRouter({
-    loginService,
-    mfaVerificationService,
-    sessionValidityGuard
-  }));
-  app.use('/api/guest', createGuestSessionRouter({
-    cooldownPolicy,
-    guestAuthzGuard,
-    guestOperationalEventService,
-    guestRealtimeIntegrityService,
-    guestSessionManager,
-    guestStartFlowService
-  }));
-  app.use('/api/profile', createProfileRouter({
-    profileErrorStateService,
-    profileSessionValidationService,
-    profileSummaryService
-  }));
-  app.use('/api', createPracticeRouter({
-    closeSinglePlayerPracticeFullPathHandler,
-    exitSinglePlayerPracticeHandler,
-    giveUpSinglePlayerPracticeHandler,
-    getSinglePlayerPracticeFullPathHandler,
-    getSinglePlayerPracticeStateHandler,
-    requirePracticeAccess,
-    searchSinglePlayerPlayersHandler,
-    startSinglePlayerPracticeHandler,
-    submitSinglePlayerConnectionHandler
-  }));
-  app.use('/api/competitive-rating', createCompetitiveRatingRouter({
-    competitiveRatingAccessService,
-    competitiveRatingEnsureService,
-    competitiveRatingReadService,
-    competitiveRatingRequestPolicy
-  }));
-  app.use('/api', createMatchRatingOutcomeRoutes({
-    matchRatingOutcomeController
-  }));
-  app.use('/api/leaderboards', createCompetitiveLeaderboardController({
-    authenticatedSessionModel,
-    competitiveLeaderboardPolicy,
-    competitiveLeaderboardService,
-    guestSessionModel
-  }));
-  app.use('/api', createPrematchPowerupLoadoutRouter({
-    prematchPowerupLoadoutController,
-    requireMatchParticipant
-  }));
-  app.use('/api', createJoinMatchRouter({
-    joinMatchController,
-    sessionAuthMiddleware
-  }));
-  app.use('/api', createDirectMessagesRouter({
-    directMessageAccessGuard,
-    directMessageModerationService,
-    directMessageService
-  }));
-  app.use('/api', createFriendsRouter({
-    friendRemoveService,
-    friendRequestResponseService,
-    friendRequestService,
-    friendSearchService,
-    friendsIdempotencyService,
-    friendsListService,
-    requireRole
-  }));
-  app.use('/api', createRankedMatchmakingRouter({
-    rankedMatchmakingController
-  }));
-  app.use('/api', createMatchmakingRouter({
-    operationalSummaryController,
-    policyController,
-    requestController,
-    retryController
-  }));
-  app.use('/api', createPublicLobbyRouter({
-    idempotencyKeyMiddleware,
-    publicLobbyCreateService,
-    joinAttemptService,
-    publicLobbyLeaveService,
-    publicLobbyStateService,
-    lobbyRateLimitMiddleware,
-    publicLobbyAuthGuard
-  }));
-  app.use('/api', createLobbyInviteRouter({
-    lobbyInviteService,
-    lobbyRateLimitMiddleware,
-    requireRole
-  }));
-  app.use('/api', createSpectateInviteRouter({
-    requireRole,
-    spectateInviteAcceptanceService,
-    spectateInviteService
-  }));
-  app.use('/api', createPrivateLobbyRouter({
-    idempotencyKeyMiddleware,
-    lobbyConnectService,
-    lobbyCreateService,
-    lobbyInviteService,
-    privateLobbyLifecycleService,
-    privateLobbyAccessGuard,
-    privateLobbyJoinService,
-    privateLobbyRematchService,
-    privateLobbyPowerupLoadoutService,
-    privateLobbyStartService,
-    privateLobbyStateService,
-    lobbyRateLimitMiddleware,
-    requireRole
-  }));
-  app.use('/api', createLobbyChatRouter({
-    chatSendService,
-    requireLobbyParticipant
-  }));
-  app.use('/api/internal/validation', createValidationRelationshipRouter({
-    graphMaintenanceRequestValidator,
-    playerRelationshipQueryService
-  }));
-  app.use('/api/internal/validation', createActiveValidationDatasetRouter({
-    getActiveValidationDatasetService,
-    refreshResponseMapper
-  }));
-  app.use('/api/matches', createMatchRouter({
-    authoritativeAuthz,
-    authoritativeStateGuard,
-    chainResyncService,
-    connectionExplanationHistoryApi,
-    connectionExplanationSupportingRecordsApi,
-    connectionMetadataContextsApi,
-    connectionMetadataHistoryApi,
-    currentMatchController,
-    disconnectDiagnosticsController,
-    evidenceReferenceController,
-    getSuspiciousAuditFeedController,
-    getSuspiciousAuditSummaryController,
-    getOperationalSignalsController,
-    getReliabilitySummaryController,
-    joinMatchSessionController,
-    matchParticipantRatingsController,
-    requireSession,
-    sessionAuth: submissionSessionAuth,
-    matchSessionGuard,
-    matchPlayerSearchController,
-    postMatchActionController,
-    matchSubmissionAuthGuard,
-    matchTurnStateController,
-    operationalSignalsController,
-    reconnectController,
-    spectatorAccessGuard,
-    spectatorChainEvidenceController,
-    spectatorChainHttpController,
-    spectatorTurnStateController,
-    submissionCancelController,
-    submissionDependencyEvaluationController,
-    submissionPostController,
-    submissionRetryController,
-    timeoutAuthz,
-    timeoutRealtimeService,
-    timeoutResolutionService,
-    timerResyncService,
-    turnGuessesController,
-    turnDisambiguateController,
-    uc44SignalAccessGuard,
-    uc44SubmissionAuthGuard
-  }));
-  app.use('/api/players', createRegistrationRouter({
-    clock,
-    metricCollector,
-    registrationCreateService,
-    registrationThrottleService,
-    registrationValidationService,
-    securityEventLogger
-  }));
+    }),
+  );
+  app.use(
+    "/api/matches",
+    createMatchRouter({
+      authoritativeAuthz,
+      authoritativeStateGuard,
+      chainResyncService,
+      connectionExplanationHistoryApi,
+      connectionExplanationSupportingRecordsApi,
+      connectionMetadataContextsApi,
+      connectionMetadataHistoryApi,
+      currentMatchController,
+      disconnectDiagnosticsController,
+      evidenceReferenceController,
+      getSuspiciousAuditFeedController,
+      getSuspiciousAuditSummaryController,
+      getOperationalSignalsController,
+      getReliabilitySummaryController,
+      joinMatchSessionController,
+      matchParticipantRatingsController,
+      requireSession,
+      sessionAuth: submissionSessionAuth,
+      matchSessionGuard,
+      matchPlayerSearchController,
+      postMatchActionController,
+      matchSubmissionAuthGuard,
+      matchTurnStateController,
+      operationalSignalsController,
+      reconnectController,
+      spectatorAccessGuard,
+      spectatorChainEvidenceController,
+      spectatorChainHttpController,
+      spectatorPowerupFeedController,
+      spectatorTurnStateController,
+      submissionCancelController,
+      submissionDependencyEvaluationController,
+      submissionPostController,
+      submissionRetryController,
+      timeoutAuthz,
+      timeoutRealtimeService,
+      timeoutResolutionService,
+      timerResyncService,
+      turnGuessesController,
+      turnDisambiguateController,
+      uc44SignalAccessGuard,
+      uc44SubmissionAuthGuard,
+    }),
+  );
+  app.use(
+    "/api/players",
+    createRegistrationRouter({
+      clock,
+      metricCollector,
+      registrationCreateService,
+      registrationThrottleService,
+      registrationValidationService,
+      securityEventLogger,
+    }),
+  );
   app.use(errorHandler);
 
   app.locals.registrationContext = {
@@ -2204,31 +2815,31 @@ export function createApp(options = {}) {
       playerAccountModel,
       playerCompetitiveProfileModel,
       registrationAttemptWindowModel,
-      registrationIdempotencyModel
+      registrationIdempotencyModel,
     },
-    securityEventLogger
+    securityEventLogger,
   };
   app.locals.profileContext = {
     clock,
     models: {
       playerCompetitiveProfileModel,
-      playerMatchHistoryModel
+      playerMatchHistoryModel,
     },
     services: {
       profileDataAccessService,
       profileErrorStateService,
       profileSessionValidationService,
-      profileSummaryService
-    }
+      profileSummaryService,
+    },
   };
   app.locals.competitiveRatingContext = {
     clock,
     models: {
       competitiveRatingOperationalEventModel,
-      playerCompetitiveProfileModel
+      playerCompetitiveProfileModel,
     },
     repositories: {
-      competitiveRatingRepository
+      competitiveRatingRepository,
     },
     services: {
       competitiveRatingAccessService,
@@ -2236,17 +2847,17 @@ export function createApp(options = {}) {
       competitiveRatingMatchProjectionService,
       competitiveRatingOperationalEventService,
       competitiveRatingReadService,
-      competitiveRatingRequestPolicy
-    }
+      competitiveRatingRequestPolicy,
+    },
   };
   app.locals.matchRatingContext = {
     clock,
     models: {
       matchRatingOperationalEventModel,
-      playerCompetitiveProfileModel
+      playerCompetitiveProfileModel,
     },
     repositories: {
-      matchRatingRepository
+      matchRatingRepository,
     },
     services: {
       matchRatingComputationService,
@@ -2257,16 +2868,16 @@ export function createApp(options = {}) {
       matchRatingReconciliationService,
       matchRatingRequestPolicy,
       participantRatingStateService,
-      provisionalRatingPolicyService
-    }
+      provisionalRatingPolicyService,
+    },
   };
   app.locals.matchParticipantRatingsContext = {
     clock,
     models: {
-      matchParticipantRatingOperationalEventModel
+      matchParticipantRatingOperationalEventModel,
     },
     repositories: {
-      matchParticipantRatingsRepository
+      matchParticipantRatingsRepository,
     },
     services: {
       matchParticipantRatingsOperationalEventService,
@@ -2274,8 +2885,8 @@ export function createApp(options = {}) {
       matchParticipantRatingsRequestPolicy,
       matchParticipantRatingsResponseMapper,
       matchParticipantRatingsRetryService,
-      matchParticipantRatingsVisibilityPolicyService
-    }
+      matchParticipantRatingsVisibilityPolicyService,
+    },
   };
   app.locals.prematchContext = {
     clock,
@@ -2283,16 +2894,42 @@ export function createApp(options = {}) {
       matchStartLoadoutAssignmentService,
       prematchPowerupLoadoutService,
       prematchPowerupLoadoutValidationService,
-      prematchPowerupSaveRecoveryService
-    }
+      prematchPowerupSaveRecoveryService,
+    },
+  };
+  app.locals.matchPowerupContext = {
+    clock,
+    realtime: {
+      matchPowerupFeedbackGateway,
+      matchPowerupGateway,
+      opponentPowerupUsageGateway,
+    },
+    services: {
+      matchPowerupActivationService,
+      matchPowerupAvailabilityService,
+      matchPowerupResyncService,
+      matchPowerupValidationService,
+      opponentPowerupUsageService,
+      opponentUsageAudienceService,
+      opponentUsagePresentationService,
+      opponentUsageReconnectService,
+      opponentUsageReviewService,
+      powerupFallbackRecoveryService,
+      powerupFeedbackAudienceService,
+      powerupFeedbackService,
+      powerupHistoryService,
+      powerupConflictPolicy,
+      powerupReconnectSyncService,
+      powerupStateVersionService,
+    },
   };
   app.locals.rankedMatchmakingContext = {
     clock,
     realtime: {
-      rankedMatchmakingEventPublisher
+      rankedMatchmakingEventPublisher,
     },
     repositories: {
-      rankedMatchmakingRepository
+      rankedMatchmakingRepository,
     },
     services: {
       rankedMatchmakingQueueService,
@@ -2300,47 +2937,47 @@ export function createApp(options = {}) {
       rankedMatchmakingRequestPolicy,
       rankedMatchmakingSelectionService,
       rankedMatchmakingStatusMapper,
-      rankedMatchmakingTelemetryService
-    }
+      rankedMatchmakingTelemetryService,
+    },
   };
   app.locals.concurrentMatchmakingContext = {
     clock,
     controls: {
       setCapacityControlled() {
         return concurrentMatchmakingService.setAvailabilityMode(
-          'capacity_controlled',
-          MATCHMAKING_TRIGGER_TYPE.UTILIZATION_THRESHOLD
+          "capacity_controlled",
+          MATCHMAKING_TRIGGER_TYPE.UTILIZATION_THRESHOLD,
         );
       },
       setUnavailable() {
         return concurrentMatchmakingService.setAvailabilityMode(
-          'unavailable',
-          MATCHMAKING_TRIGGER_TYPE.SERVICE_OUTAGE
+          "unavailable",
+          MATCHMAKING_TRIGGER_TYPE.SERVICE_OUTAGE,
         );
       },
       setAvailable() {
-        return concurrentMatchmakingService.setAvailabilityMode('available');
-      }
+        return concurrentMatchmakingService.setAvailabilityMode("available");
+      },
     },
     services: {
       concurrentMatchmakingService,
-      matchmakingAccessControl
-    }
+      matchmakingAccessControl,
+    },
   };
   app.locals.competitiveLeaderboardContext = {
     clock,
     models: {
-      competitiveLeaderboardOperationalEventModel
+      competitiveLeaderboardOperationalEventModel,
     },
     policies: {
-      competitiveLeaderboardPolicy
+      competitiveLeaderboardPolicy,
     },
     repositories: {
-      competitiveLeaderboardRepository
+      competitiveLeaderboardRepository,
     },
     services: {
-      competitiveLeaderboardService
-    }
+      competitiveLeaderboardService,
+    },
   };
   app.locals.authContext = {
     clock,
@@ -2349,7 +2986,7 @@ export function createApp(options = {}) {
       authenticatedSessionModel,
       authenticationAttemptModel,
       mfaChallengeModel,
-      registeredPlayerAccountModel
+      registeredPlayerAccountModel,
     },
     policy: authPolicy,
     services: {
@@ -2359,15 +2996,15 @@ export function createApp(options = {}) {
       profileCompletenessService,
       roleAccessService,
       sessionReplacementService,
-      sessionValidityGuard
-    }
+      sessionValidityGuard,
+    },
   };
   app.locals.guestContext = {
     clock,
     models: {
       guestOperationalEventModel,
       guestSessionModel,
-      guestThrottlePolicyModel
+      guestThrottlePolicyModel,
     },
     services: {
       cooldownPolicy,
@@ -2375,33 +3012,33 @@ export function createApp(options = {}) {
       guestRealtimeIntegrityService,
       guestSessionManager,
       guestStartFlowService,
-      retryWindowPolicy
+      retryWindowPolicy,
     },
-    testControls: options.testControls
+    testControls: options.testControls,
   };
   app.locals.joinMatchContext = {
     config: joinMatchEnv,
     observability: {
-      joinFlowLogger
+      joinFlowLogger,
     },
     realtime: {
-      matchChannel
+      matchChannel,
     },
     services: {
       joinDeduplicationService,
       joinPlacementService,
       joinValidationService,
-      sessionAuthMiddleware
-    }
+      sessionAuthMiddleware,
+    },
   };
   app.locals.realtimeMatchContext = {
     clock,
     realtime: {
       matchStateBroadcastService,
-      subscribeMatchUpdates
+      subscribeMatchUpdates,
     },
     repositories: {
-      operationalSignalRepository
+      operationalSignalRepository,
     },
     services: {
       actionValidityEvaluator,
@@ -2414,8 +3051,8 @@ export function createApp(options = {}) {
       rapidUpdateBatchDispatcher,
       realtimeMatchService,
       rejoinResyncService,
-      reliabilitySummaryService
-    }
+      reliabilitySummaryService,
+    },
   };
   app.locals.disconnectHandlingContext = {
     clock,
@@ -2423,7 +3060,7 @@ export function createApp(options = {}) {
       connectionStatusGateway,
       matchEventPublisher,
       resyncSnapshotGateway,
-      timeoutOutcomeGateway
+      timeoutOutcomeGateway,
     },
     services: {
       connectionStatePolicy,
@@ -2434,8 +3071,8 @@ export function createApp(options = {}) {
       timeoutOutcomeResolver,
       timeoutResultDeliveryService,
       timeoutResultPolicy,
-      turnTimerAuthorityService
-    }
+      turnTimerAuthorityService,
+    },
   };
   app.locals.lobbyContext = {
     clock,
@@ -2444,7 +3081,7 @@ export function createApp(options = {}) {
       lobbyChatSocket,
       lobbyInviteEventsPublisher,
       lobbyEventsPublisher,
-      publicLobbyEventsPublisher
+      publicLobbyEventsPublisher,
     },
     services: {
       chatHistoryService,
@@ -2482,24 +3119,24 @@ export function createApp(options = {}) {
       publicLobbyCreateService,
       publicLobbyLeaveService,
       publicLobbyStateService,
-      requireRole
-    }
+      requireRole,
+    },
   };
   app.locals.spectateContext = {
     authorization: {
       rbacGuard: liveMatchRbacGuard,
-      spectatorAccessGuard
+      spectatorAccessGuard,
     },
     clock,
     notifications: {
-      spectateInviteNotifier
+      spectateInviteNotifier,
     },
     realtime: {
       spectatorChainWs,
-      spectateInviteEventsPublisher
+      spectateInviteEventsPublisher,
     },
     repositories: {
-      spectateInviteRepository
+      spectateInviteRepository,
     },
     services: {
       friendsPresenceService,
@@ -2516,20 +3153,20 @@ export function createApp(options = {}) {
       spectatorChainRetryPolicy,
       spectatorChainSnapshotService,
       spectatorChainUpdatePublisher,
-      spectatorInputGuard
-    }
+      spectatorInputGuard,
+    },
   };
   app.locals.friendsContext = {
     clock,
     notifications: {
-      friendRequestNotifier
+      friendRequestNotifier,
     },
     realtime: {
-      friendsEventsPublisher
+      friendsEventsPublisher,
     },
     repositories: {
       friendRequestRepository,
-      friendshipRepository
+      friendshipRepository,
     },
     services: {
       friendRemoveService,
@@ -2540,37 +3177,37 @@ export function createApp(options = {}) {
       friendsIdempotencyService,
       friendsLimitPolicy,
       friendsListService,
-      friendsMetrics
-    }
+      friendsMetrics,
+    },
   };
   app.locals.directMessagesContext = {
     access: {
-      directMessageAccessGuard
+      directMessageAccessGuard,
     },
     clock,
     policy: directMessagePolicy,
     realtime: {
       directMessageBroadcaster,
-      directMessageChannel
+      directMessageChannel,
     },
     repositories: {
       directMessageModerationRepository,
       directMessageRepository,
-      sendIdempotencyRepository
+      sendIdempotencyRepository,
     },
     services: {
       directMessageModerationService,
       directMessagePermissionService,
       directMessageRateLimitService,
       directMessageRetentionService,
-      directMessageService
-    }
+      directMessageService,
+    },
   };
   app.locals.graphContext = {
     config: graphMaintenanceConfig,
     jobs: {
       graphIndexMonitorJob,
-      relationshipRecoveryJob
+      relationshipRecoveryJob,
     },
     observability: graphMaintenanceObservabilityService,
     repository: playerRelationshipRepository,
@@ -2579,19 +3216,19 @@ export function createApp(options = {}) {
       graphIngestionService,
       graphMaintenanceRequestValidator,
       graphRecoveryService,
-      playerRelationshipQueryService
-    }
+      playerRelationshipQueryService,
+    },
   };
   app.locals.datasetRefreshContext = {
     config: datasetRefreshConfig,
     jobs: {
       dailySnapshotPruningJob,
-      scheduledDatasetRefreshJob
+      scheduledDatasetRefreshJob,
     },
     repositories: {
       datasetVersionRepository,
       matchValidationBindingRepository,
-      refreshRunRepository
+      refreshRunRepository,
     },
     services: {
       candidateDatasetService,
@@ -2605,16 +3242,16 @@ export function createApp(options = {}) {
       snapshotPruningService,
       sourceFailureClassifier,
       sourceIngestionClient,
-      sourceNormalizationService
-    }
+      sourceNormalizationService,
+    },
   };
   app.locals.validationContext = {
     config: {
-      turnSubmissionEnv
+      turnSubmissionEnv,
     },
     clock,
     observability: {
-      turnSubmissionLogger
+      turnSubmissionLogger,
     },
     realtime: {
       chainRealtimeService,
@@ -2625,7 +3262,7 @@ export function createApp(options = {}) {
       spectatorChainWs,
       turnChannel,
       turnEventsPublisher,
-      turnStateEventsPublisher
+      turnStateEventsPublisher,
     },
     services: {
       chainEventMapper,
@@ -2680,13 +3317,13 @@ export function createApp(options = {}) {
       uc44SubmissionAuthGuard,
       validationEvidenceService,
       validationFeedbackService,
-      validationLatencyMetricsService
-    }
+      validationLatencyMetricsService,
+    },
   };
   app.locals.practiceContext = {
     clock,
     repositories: {
-      practiceRepository
+      practiceRepository,
     },
     services: {
       chainProgressService,
@@ -2703,8 +3340,8 @@ export function createApp(options = {}) {
       searchPracticePlayersService,
       startPracticeAttemptService,
       submissionOutcomeTimingService,
-      submitConnectionService
-    }
+      submitConnectionService,
+    },
   };
 
   return app;
@@ -2716,24 +3353,39 @@ export function createApp(options = {}) {
 /* c8 ignore start */
 export function startServer() {
   dotenv.config({
-    path: path.resolve(__dirname, '../../.env')
+    path: path.resolve(__dirname, "../../.env"),
   });
 
   const port = Number(process.env.PORT ?? 3100);
   const app = createApp();
+  const shouldRunRankedMatchmakingTick = process.env.NODE_ENV !== "test";
+  const rankedMatchmakingTickIntervalMs = 1000;
+  const rankedMatchmakingTickHandle = shouldRunRankedMatchmakingTick
+    ? setInterval(() => {
+        app.locals.rankedMatchmakingContext?.services?.rankedMatchmakingQueueService?.processSearchTick?.();
+      }, rankedMatchmakingTickIntervalMs)
+    : null;
+
+  if (typeof rankedMatchmakingTickHandle?.unref === "function") {
+    rankedMatchmakingTickHandle.unref();
+  }
+
   const server = app.listen(port, () => {
     console.log(`Feature API listening on port ${port}.`);
   });
   const matchTurnWebSocketServer = createMatchTurnWebSocketServer({
-    app
+    app,
   });
-  const rankedMatchmakingWebSocketServer = createRankedMatchmakingWebSocketServer({
-    app
-  });
-  if (typeof server.on === 'function') {
-    server.on('upgrade', (request, socket) => {
+  const rankedMatchmakingWebSocketServer =
+    createRankedMatchmakingWebSocketServer({
+      app,
+    });
+  if (typeof server.on === "function") {
+    server.on("upgrade", (request, socket) => {
       void (async () => {
-        if (await rankedMatchmakingWebSocketServer.handleUpgrade(request, socket)) {
+        if (
+          await rankedMatchmakingWebSocketServer.handleUpgrade(request, socket)
+        ) {
           return;
         }
 
@@ -2750,7 +3402,10 @@ export function startServer() {
         }
       });
     });
-    server.on('close', () => {
+    server.on("close", () => {
+      if (rankedMatchmakingTickHandle) {
+        clearInterval(rankedMatchmakingTickHandle);
+      }
       app.locals.graphContext.repository.close().catch(() => {});
       app.locals.registrationContext.db.close();
     });

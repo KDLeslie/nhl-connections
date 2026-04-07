@@ -551,7 +551,8 @@ test('login service covers missing-account, locked-account, remember-me profile 
         return {
           accountId: 'account-default',
           mfaEnabled: false,
-          passwordHash: 'plain'
+          passwordHash: 'plain',
+          username: 'default-user'
         };
       },
       findById() {
@@ -588,6 +589,7 @@ test('login service covers missing-account, locked-account, remember-me profile 
   assert.equal(defaultLoginResult.accountId, 'account-default');
   assert.equal(defaultLoginResult.previousSessionTerminated, false);
   assert.equal(defaultLoginResult.role, 'registered_user');
+  assert.equal(defaultLoginResult.username, 'default-user');
   assert.equal(defaultLoginResult.sessionStatus, 'active');
 });
 

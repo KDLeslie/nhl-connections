@@ -13,13 +13,15 @@ function readHeader(request, headerName) {
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
- *   prematchPowerupLoadoutService: ReturnType<import('../../services/matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService>
+ *   prematchPowerupLoadoutService: ReturnType<import('../../services/matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService>,
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createRequireMatchParticipant({
   authenticatedSessionModel,
   guestSessionModel,
-  prematchPowerupLoadoutService
+  prematchPowerupLoadoutService,
+  sessionPresenceService = null
 }) {
   function resolveRegisteredSession(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -52,8 +54,9 @@ export function createRequireMatchParticipant({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
-      participantId: `account:${session.accountId}`,
+      participantId: `account:${refreshedSession.accountId}`,
       participantRole: ROLES.REGISTERED_USER
     };
   }

@@ -44,6 +44,7 @@ function normalizeSupportingExplanationRecord(record) {
     explanationText: normalizeOptionalString(record.explanationText),
     gameType: normalizeGameType(record.gameType),
     isPrimary: record.isPrimary === true,
+    numStrikes: Number.isInteger(record.numStrikes) ? Math.max(0, Math.min(3, record.numStrikes)) : undefined,
     seasonLabel: normalizeOptionalString(record.seasonLabel),
     teamDisplayName: normalizeOptionalString(record.teamDisplayName),
     teamId: normalizeOptionalString(record.teamId)
@@ -104,6 +105,7 @@ function normalizeExplanationDetail(detail) {
  *       explanationText?: string | null,
  *       gameType?: 'playoff' | 'regular_season' | null,
  *       isPrimary?: boolean,
+ *       numStrikes?: number,
  *       seasonLabel?: string | null,
  *       teamDisplayName?: string | null,
  *       teamId?: string | null

@@ -5,10 +5,14 @@ import { ApiError } from '../error-handler.js';
 /**
  * Create the generic role guard for protected API routes.
  * @param {{
- *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>
+ *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
-export function createRequireRole({ authenticatedSessionModel }) {
+export function createRequireRole({
+  authenticatedSessionModel,
+  sessionPresenceService = null
+}) {
   function getSessionId(request) {
     const sessionId = request.headers['x-session-id'];
     return typeof sessionId === 'string' && sessionId.trim().length > 0 ? sessionId.trim() : '';
@@ -49,7 +53,7 @@ export function createRequireRole({ authenticatedSessionModel }) {
             });
           }
 
-          request.authenticatedSession = session;
+          request.authenticatedSession = sessionPresenceService?.touchSession(session) ?? session;
           next();
         } catch (error) {
           next(error);

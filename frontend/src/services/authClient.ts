@@ -23,6 +23,7 @@ export interface AuthSuccessResult {
   sessionId: string;
   sessionStatus: 'active';
   supportReference: string | null;
+  username: string;
 }
 
 export interface AuthMfaRequiredResult {
@@ -92,6 +93,7 @@ interface AuthApiSuccessPayload {
   sessionId?: string;
   sessionStatus?: 'active';
   supportReference?: string | null;
+  username?: string;
 }
 
 /**
@@ -114,7 +116,8 @@ function mapAuthResponse(
       role: data.role ?? 'registered_user',
       sessionId: data.sessionId ?? '',
       sessionStatus: data.sessionStatus ?? 'active',
-      supportReference: data.supportReference ?? null
+      supportReference: data.supportReference ?? null,
+      username: data.username ?? data.accountId
     };
   }
 

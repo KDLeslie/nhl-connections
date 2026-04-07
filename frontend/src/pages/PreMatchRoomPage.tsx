@@ -175,8 +175,9 @@ export function PreMatchRoomPage({
       </header>
 
       <p>
-        Exact ELO appears only in ranked rooms. Other participants may appear as provisional or
-        unrated, rating hidden, or temporarily unavailable while refresh completes.
+        Participant ratings show each user&apos;s current ELO when available. Players without an
+        established rating may appear as provisional or unrated, and temporary refresh issues may
+        briefly mark ratings unavailable.
       </p>
 
       <ParticipantRatingStatusNotice
@@ -187,7 +188,6 @@ export function PreMatchRoomPage({
           void participantRatingsStore.retry();
         }}
         panelState={participantRatingsState.panelState}
-        visibilityPolicy={participantRatingsState.visibilityPolicy}
       />
 
       {participantRatingsState.panelState !== 'access_denied' ? (

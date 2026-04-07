@@ -9,6 +9,7 @@ import { getTeamDisplayName, getTeamLogoUrl, resolveTeamConnection } from './tea
 import { buildPlayerImageUrl, handlePlayerImageError } from '../../utils/playerHeadshots';
 
 export interface ChainEntryRowProps {
+  attachmentSlotId?: string;
   entry: ChainEntryView;
   isNewest: boolean;
 }
@@ -41,6 +42,12 @@ function normalizeNumStrikes(record: ChainSupportingExplanationRecord) {
 
 function toSortedTeamConnections(teamConnections: TeamConnection[]) {
   return [...teamConnections].sort((left, right) => {
+    const leftStrikeValue = Number(left.numStrikes);
+    const rightStrikeValue = Number(right.numStrikes);
+    if (leftStrikeValue !== rightStrikeValue) {
+      return rightStrikeValue - leftStrikeValue;
+    }
+
     const leftSeasonSortValue = parseSeasonSortValue(left.seasonLabel ?? null);
     const rightSeasonSortValue = parseSeasonSortValue(right.seasonLabel ?? null);
 
@@ -79,6 +86,7 @@ function toFallbackTeamConnection(record: ChainSupportingExplanationRecord): Tea
  * Render one read-only chain entry row.
  */
 export function ChainEntryRow({
+  attachmentSlotId,
   entry,
   isNewest
 }: ChainEntryRowProps) {
@@ -167,6 +175,16 @@ export function ChainEntryRow({
           <strong>{entry.displayName}</strong>
         </p>
         {isNewest ? <p className="chain-entry-player-newest" data-testid="chain-entry-newest-badge">Newest</p> : null}
+        {attachmentSlotId ? (
+          <div
+            className="chain-entry-newest-attachment-slot"
+            data-chain-entry-id={entry.entryId}
+            data-chain-entry-newest={isNewest ? 'true' : 'false'}
+            data-chain-player-id={entry.playerId}
+            data-testid="chain-entry-attachment-slot"
+            id={attachmentSlotId}
+          />
+        ) : null}
       </article>
     </li>
   );

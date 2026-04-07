@@ -2,6 +2,7 @@
 import { GUEST_SESSION_STATUS } from '../models/guest/guestSessionModel.js';
 import { ROLES } from '../security/roles.js';
 import { createChatError } from '../api/errors/chatErrorResponse.js';
+import { resolveRegisteredPlayerDisplayName } from '../services/registeredPlayerDisplayName.js';
 
 function readHeader(request, headerName) {
   const value = request.headers[headerName];
@@ -20,12 +21,18 @@ function participantMatchesPlayer(participant, player) {
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   guestSessionModel: ReturnType<import('../models/guest/guestSessionModel.js').createGuestSessionModel>,
+ *   playerAccountModel?: { findById: (accountId: string) => { username?: string | null } | null },
  *   lobbyRepository: ReturnType<import('../services/lobbyRepository.js').createLobbyRepository>
  * }} options
  */
 export function createRequireLobbyParticipant({
   authenticatedSessionModel,
   guestSessionModel,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  },
   lobbyRepository
 }) {
   function resolveRegisteredPlayer(request) {
@@ -45,7 +52,11 @@ export function createRequireLobbyParticipant({
 
     return {
       accountId: session.accountId,
-      displayName: session.accountId,
+      displayName: resolveRegisteredPlayerDisplayName({
+        accountId: session.accountId,
+        fallback: 'Registered player',
+        playerAccountModel
+      }),
       playerId: `account:${session.accountId}`,
       role: session.role,
       sessionId

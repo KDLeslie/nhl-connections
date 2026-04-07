@@ -1,6 +1,7 @@
 /* Purpose: Cover UC-37 graph-maintenance models, services, routes, and branch behavior. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import neo4j from 'neo4j-driver';
 import { getGraphMaintenanceConfig } from '../../src/config/graph-maintenance-config.js';
 import {
   createCanonicalPlayerRecord,
@@ -848,6 +849,295 @@ test('repository and observability services keep current and query-ready graph s
   assert.deepEqual(observability.listAlerts(), []);
 });
 
+test('repository teammate upsert derives storage keys from fallback field values when relationshipId is blank', () => {
+  const repository = createPlayerRelationshipRepository();
+
+  const fallbackStored = repository.upsertTeammateRelationship({
+    playerAId: null,
+    playerBId: undefined,
+    relationshipId: '   ',
+    supportingGameId: null,
+    supportingGameType: undefined,
+    supportingSeasonLabel: null,
+    supportingTeamId: undefined
+  });
+
+  assert.equal(fallbackStored.relationshipId, '::::::::::');
+  assert.equal(repository.listRelationships({ includeInactive: true }).length, 1);
+});
+
+test('repository hydration from Neo4j snapshot keeps only active query-ready relationships', async () => {
+  const originalDriver = neo4j.driver;
+  const originalAuthBasic = neo4j.auth.basic;
+  let canonicalReadCount = 0;
+  let relationshipReadCount = 0;
+
+  const activeRelationshipId = createRelationshipId({
+    playerAId: '8477934',
+    playerBId: '8478402',
+    supportingGameId: '2025021042',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: '22'
+  });
+  const inactiveRelationshipId = createRelationshipId({
+    playerAId: '8475786',
+    playerBId: '8477000',
+    supportingGameId: '2024021042',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2024-2025',
+    supportingTeamId: '11'
+  });
+
+  neo4j.auth.basic = () => ({ token: 'mock-auth' });
+  neo4j.driver = () => ({
+    async close() {},
+    session() {
+      return {
+        async close() {},
+        async run(query) {
+          if (query.includes('CREATE CONSTRAINT canonical_player_id')) {
+            return { records: [] };
+          }
+
+          if (query.includes('MATCH (player:CanonicalPlayer)')) {
+            if (canonicalReadCount > 0) {
+              return { records: [] };
+            }
+            canonicalReadCount += 1;
+            return {
+              records: [
+                {
+                  get(key) {
+                    if (key === 'player') {
+                      return {
+                        properties: {
+                          canonicalPlayerId: '8478402',
+                          displayName: 'Connor McDavid',
+                          lastGraphWriteAt: '2026-03-14T19:00:00.000Z',
+                          lastSourceUpdateAt: '2026-03-14T19:00:00.000Z',
+                          normalizedName: 'connor mcdavid',
+                          sourceAttributesJson: '{}',
+                          status: 'active'
+                        }
+                      };
+                    }
+                    return null;
+                  }
+                }
+              ]
+            };
+          }
+
+          if (query.includes('MATCH (playerA:CanonicalPlayer)-[relationship:TEAMMATE]->(playerB:CanonicalPlayer)')) {
+            if (relationshipReadCount > 0) {
+              return { records: [] };
+            }
+            relationshipReadCount += 1;
+            return {
+              records: [
+                {
+                  get(key) {
+                    if (key === 'relationship') {
+                      return {
+                        properties: {
+                          isInQueryReadySnapshot: true,
+                          lastQueryReadyAt: '2026-03-14T19:00:00.000Z',
+                          lastValidatedFromSourceAt: '2026-03-14T19:00:00.000Z',
+                          relationshipId: activeRelationshipId,
+                          relationshipStatus: TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE,
+                          sourceSnapshotId: 'snapshot-hydrated-active',
+                          supportingGameId: '2025021042',
+                          supportingGameType: 'regular_season',
+                          supportingSeasonLabel: '2025-2026',
+                          supportingTeamId: '22'
+                        }
+                      };
+                    }
+                    if (key === 'playerAId') {
+                      return '8477934';
+                    }
+                    if (key === 'playerBId') {
+                      return '8478402';
+                    }
+                    return null;
+                  }
+                },
+                {
+                  get(key) {
+                    if (key === 'relationship') {
+                      return {
+                        properties: {
+                          isInQueryReadySnapshot: true,
+                          lastQueryReadyAt: null,
+                          lastValidatedFromSourceAt: '2026-03-14T19:00:00.000Z',
+                          relationshipId: inactiveRelationshipId,
+                          relationshipStatus: TEAMMATE_RELATIONSHIP_STATUSES.INACTIVE,
+                          sourceSnapshotId: 'snapshot-hydrated-inactive',
+                          supportingGameId: '2024021042',
+                          supportingGameType: 'regular_season',
+                          supportingSeasonLabel: '2024-2025',
+                          supportingTeamId: '11'
+                        }
+                      };
+                    }
+                    if (key === 'playerAId') {
+                      return '8475786';
+                    }
+                    if (key === 'playerBId') {
+                      return '8477000';
+                    }
+                    return null;
+                  }
+                }
+              ]
+            };
+          }
+
+          return { records: [] };
+        }
+      };
+    }
+  });
+
+  const repository = createPlayerRelationshipRepository({
+    config: {
+      neo4jDatabase: 'neo4j',
+      neo4jEnabled: true,
+      neo4jFallbackEnabled: false,
+      neo4jPassword: 'password',
+      neo4jUri: 'neo4j://mock',
+      neo4jUsername: 'neo4j'
+    },
+    logger: {
+      error() {}
+    }
+  });
+
+  try {
+    await repository.waitForIdle();
+    assert.equal(repository.listCanonicalPlayers().length, 1);
+    assert.equal(repository.listRelationships({ includeInactive: true }).length, 2);
+    assert.equal(
+      repository.listRelationships({
+        includeInactive: true,
+        readMode: VALIDATION_READ_MODES.LAST_QUERY_READY_STATE
+      }).length,
+      1
+    );
+    assert.equal(
+      repository.listRelationships({
+        includeInactive: true,
+        readMode: VALIDATION_READ_MODES.LAST_QUERY_READY_STATE
+      })[0].relationshipId,
+      activeRelationshipId
+    );
+    assert.deepEqual(repository.getSearchRevisions(), {
+      canonicalPlayersRevision: 1,
+      relationshipsRevision: 1
+    });
+  } finally {
+    await repository.close();
+    neo4j.driver = originalDriver;
+    neo4j.auth.basic = originalAuthBasic;
+  }
+});
+
+test('repository listTeamYearOptions and random-player selection cover single-player and extracted-year branches', () => {
+  const repository = createPlayerRelationshipRepository();
+  repository.upsertCanonicalPlayer(
+    createCanonicalPlayerRecord({
+      canonicalPlayerId: '8478402',
+      displayName: 'Connor McDavid',
+      lastGraphWriteAt: '2026-03-14T19:00:00.000Z',
+      lastSourceUpdateAt: '2026-03-14T19:00:00.000Z',
+      normalizedName: 'connor mcdavid'
+    })
+  );
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-team-years',
+      lastValidatedFromSourceAt: '2026-03-14T19:00:00.000Z',
+      playerAId: '8478402',
+      playerBId: '8477934',
+      sourceSnapshotId: 'snapshot-team-years',
+      supportingGameId: '2025021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    })
+  );
+
+  const options = repository.listTeamYearOptions();
+  assert.deepEqual(options.teamIds, ['22']);
+  assert.deepEqual(options.years, ['2025', '2026']);
+  assert.equal(repository.getRandomCanonicalPlayerId(), '8478402');
+});
+
+test('repository team-season and team-year queries skip inactive rows by default and include them when requested', () => {
+  const repository = createPlayerRelationshipRepository();
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-active-team-season',
+      lastValidatedFromSourceAt: '2026-03-14T19:00:00.000Z',
+      playerAId: '8478402',
+      playerBId: '8477934',
+      sourceSnapshotId: 'snapshot-active-team-season',
+      supportingGameId: '2025021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    })
+  );
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-inactive-team-season',
+      lastValidatedFromSourceAt: '2026-03-14T19:00:00.000Z',
+      playerAId: '8478402',
+      playerBId: '8477000',
+      relationshipStatus: TEAMMATE_RELATIONSHIP_STATUSES.INACTIVE,
+      sourceSnapshotId: 'snapshot-inactive-team-season',
+      supportingGameId: '2024021042',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2024-2025',
+      supportingTeamId: '11'
+    })
+  );
+
+  assert.deepEqual(repository.listTeamSeasonPairsForPlayer({ playerId: '   ' }), []);
+  assert.deepEqual(repository.listTeamSeasonPairsForPlayer({ playerId: '8478402' }), [
+    {
+      seasonLabel: '2025-2026',
+      teamId: '22'
+    }
+  ]);
+  assert.deepEqual(
+    repository.listTeamSeasonPairsForPlayer({
+      includeInactive: true,
+      playerId: '8478402'
+    }),
+    [
+      {
+        seasonLabel: '2025-2026',
+        teamId: '22'
+      },
+      {
+        seasonLabel: '2024-2025',
+        teamId: '11'
+      }
+    ]
+  );
+
+  assert.deepEqual(repository.listTeamYearOptions(), {
+    teamIds: ['22'],
+    years: ['2025', '2026']
+  });
+  assert.deepEqual(repository.listTeamYearOptions({ includeInactive: true }), {
+    teamIds: ['22', '11'],
+    years: ['2025', '2026', '2024']
+  });
+});
+
 test('request validator and identity resolver enforce malformed-input and duplicate-identity rules', () => {
   const validator = createGraphMaintenanceRequestValidator();
   const identityResolutionService = createCanonicalPlayerIdentityResolutionService();
@@ -1484,4 +1774,124 @@ test('graph routes reject unauthorized callers and surface request-validation er
   } finally {
     await server.close();
   }
+});
+
+test('player relationship repository covers fallback storage-key normalization and random-id fallback branches', () => {
+  const repository = createPlayerRelationshipRepository();
+
+  repository.upsertCanonicalPlayer(
+    createCanonicalPlayerRecord({
+      canonicalPlayerId: '100',
+      displayName: 'Player 100',
+      lastGraphWriteAt: '2026-04-01T12:00:00.000Z',
+      lastSourceUpdateAt: '2026-04-01T12:00:00.000Z',
+      normalizedName: 'player 100'
+    })
+  );
+  repository.upsertCanonicalPlayer(
+    createCanonicalPlayerRecord({
+      canonicalPlayerId: '200',
+      displayName: 'Player 200',
+      lastGraphWriteAt: '2026-04-01T12:00:00.000Z',
+      lastSourceUpdateAt: '2026-04-01T12:00:00.000Z',
+      normalizedName: 'player 200'
+    })
+  );
+
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-fallback-seasons',
+      lastValidatedFromSourceAt: '2026-04-01T12:00:00.000Z',
+      playerAId: '100',
+      playerBId: '200',
+      sourceSnapshotId: 'snapshot-fallback-seasons',
+      supportingGameId: 'game-fallback-seasons',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: 'playoff-round',
+      supportingTeamId: '22'
+    })
+  );
+
+  const teamYearOptions = repository.listTeamYearOptions();
+  assert.deepEqual(teamYearOptions.years, []);
+
+  const originalMathRandom = Math.random;
+  try {
+    Math.random = () => 0.75;
+    assert.equal(
+      repository.getRandomCanonicalPlayerId(),
+      '200'
+    );
+  } finally {
+    Math.random = originalMathRandom;
+  }
+
+  assert.equal(
+    repository.getRandomCanonicalPlayerId({
+      randomIntImplementation: () => -1
+    }),
+    '100'
+  );
+});
+
+test('player relationship repository explicitly covers nullish season-year extraction and random-index fallbacks', () => {
+  const repository = createPlayerRelationshipRepository();
+
+  repository.upsertCanonicalPlayer(
+    createCanonicalPlayerRecord({
+      canonicalPlayerId: '10',
+      displayName: 'Player 10',
+      lastGraphWriteAt: '2026-04-01T12:00:00.000Z',
+      lastSourceUpdateAt: '2026-04-01T12:00:00.000Z',
+      normalizedName: 'player 10'
+    })
+  );
+  repository.upsertCanonicalPlayer(
+    createCanonicalPlayerRecord({
+      canonicalPlayerId: '20',
+      displayName: 'Player 20',
+      lastGraphWriteAt: '2026-04-01T12:00:00.000Z',
+      lastSourceUpdateAt: '2026-04-01T12:00:00.000Z',
+      normalizedName: 'player 20'
+    })
+  );
+
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-nullish-season-years',
+      lastValidatedFromSourceAt: '2026-04-01T12:00:00.000Z',
+      playerAId: '10',
+      playerBId: '20',
+      sourceSnapshotId: 'snapshot-nullish-season-years',
+      supportingGameId: 'game-nullish-season-years',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: 'playoff-round',
+      supportingTeamId: '22'
+    })
+  );
+
+  assert.deepEqual(repository.listTeamYearOptions(), {
+    teamIds: ['22'],
+    years: []
+  });
+
+  const originalMathRandom = Math.random;
+  try {
+    Math.random = () => 0.75;
+    assert.equal(
+      repository.getRandomCanonicalPlayerId({
+        randomIntImplementation: 'not-a-function'
+      }),
+      '20'
+    );
+  } finally {
+    Math.random = originalMathRandom;
+  }
+
+  assert.equal(
+    repository.getRandomCanonicalPlayerId({
+      randomIntImplementation: () => Number.NaN
+    }),
+    '10'
+  );
 });

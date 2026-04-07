@@ -13,13 +13,15 @@ function readHeader(request, headerName) {
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
- *   realtimeMatchService: ReturnType<import('../../services/realtime/realtimeMatchService.js').createRealtimeMatchService>
+ *   realtimeMatchService: ReturnType<import('../../services/realtime/realtimeMatchService.js').createRealtimeMatchService>,
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createMatchSessionGuard({
   authenticatedSessionModel,
   guestSessionModel,
-  realtimeMatchService
+  realtimeMatchService,
+  sessionPresenceService = null
 }) {
   function resolveRegisteredActor(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -36,10 +38,11 @@ export function createMatchSessionGuard({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
-      accountId: session.accountId,
-      role: session.role,
-      sessionId
+      accountId: refreshedSession.accountId,
+      role: refreshedSession.role,
+      sessionId: refreshedSession.sessionId ?? sessionId
     };
   }
 

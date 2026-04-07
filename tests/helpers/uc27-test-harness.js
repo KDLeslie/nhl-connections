@@ -110,6 +110,32 @@ export async function createUc27Harness({
   const guestOpponentSession = seedGuestSession(context, {
     guestSessionId: 'guest-uc27-opponent'
   });
+  context.models.guestSessionModel.update(viewerGuestSession.guestSessionId, (session) => ({
+    ...session,
+    playerState: {
+      ...session.playerState,
+      sessionCompetitiveProfile: {
+        eloRating: 1474,
+        initializedAt: '2026-03-14T12:00:00.000Z',
+        losses: 0,
+        recentGames: [],
+        wins: 0
+      }
+    }
+  }));
+  context.models.guestSessionModel.update(guestOpponentSession.guestSessionId, (session) => ({
+    ...session,
+    playerState: {
+      ...session.playerState,
+      sessionCompetitiveProfile: {
+        eloRating: 1388,
+        initializedAt: '2026-03-14T12:00:00.000Z',
+        losses: 0,
+        recentGames: [],
+        wins: 0
+      }
+    }
+  }));
 
   const registeredViewerParticipant = createParticipant({
     accountId: registeredViewer.accountId,

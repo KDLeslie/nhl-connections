@@ -4,6 +4,7 @@ import { normalizeSupportingGameType } from './normalized-relationship-evidence-
 
 export const TEAMMATE_RELATIONSHIP_STATUSES = Object.freeze({
   ACTIVE: 'active',
+  INACTIVE: 'removed_from_active_use',
   REMOVED_FROM_ACTIVE_USE: 'removed_from_active_use'
 });
 

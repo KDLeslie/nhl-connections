@@ -5,6 +5,7 @@ import {
   PUBLIC_LOBBY_ERROR_CODES
 } from '../../models/publicLobbyErrors.js';
 import { ROLES } from '../../security/roles.js';
+import { resolveRegisteredPlayerDisplayName } from '../../services/registeredPlayerDisplayName.js';
 
 function readHeader(request, headerName) {
   const value = request.headers[headerName];
@@ -15,12 +16,20 @@ function readHeader(request, headerName) {
  * Create the public-lobby auth guard.
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
- *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>
+ *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
+ *   playerAccountModel?: { findById: (accountId: string) => { username?: string | null } | null },
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createPublicLobbyAuthGuard({
   authenticatedSessionModel,
-  guestSessionModel
+  guestSessionModel,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  },
+  sessionPresenceService = null
 }) {
   function resolveRegisteredPlayer(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -37,10 +46,15 @@ export function createPublicLobbyAuthGuard({
       throw createPublicLobbyError(PUBLIC_LOBBY_ERROR_CODES.FORBIDDEN);
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
-      accountId: session.accountId,
-      displayName: session.accountId,
-      playerId: `account:${session.accountId}`,
+      accountId: refreshedSession.accountId,
+      displayName: resolveRegisteredPlayerDisplayName({
+        accountId: refreshedSession.accountId,
+        fallback: 'Registered player',
+        playerAccountModel
+      }),
+      playerId: `account:${refreshedSession.accountId}`,
       role: ROLES.REGISTERED_USER,
       sessionId
     };

@@ -15,6 +15,7 @@ export interface ChainSupportingExplanationRecord {
   explanationText: string | null;
   gameType: 'playoff' | 'regular_season' | null;
   isPrimary: boolean;
+  numStrikes?: number;
   seasonLabel: string | null;
   teamDisplayName: string | null;
   teamId: string | null;
@@ -93,6 +94,9 @@ function normalizeSupportingExplanationRecord(
         ? ((record as { gameType: 'playoff' | 'regular_season' }).gameType)
         : null,
     isPrimary: (record as { isPrimary?: unknown }).isPrimary === true,
+    numStrikes: Number.isInteger((record as { numStrikes?: unknown }).numStrikes)
+      ? Math.max(0, Math.min(3, Number((record as { numStrikes: number }).numStrikes)))
+      : undefined,
     seasonLabel: normalizeOptionalString((record as { seasonLabel?: unknown }).seasonLabel),
     teamDisplayName: normalizeOptionalString((record as { teamDisplayName?: unknown }).teamDisplayName),
     teamId: normalizeOptionalString((record as { teamId?: unknown }).teamId)

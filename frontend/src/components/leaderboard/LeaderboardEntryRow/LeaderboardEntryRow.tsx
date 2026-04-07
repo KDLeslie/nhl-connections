@@ -15,13 +15,28 @@ export function LeaderboardEntryRow({ entry }: LeaderboardEntryRowProps) {
       className={`leaderboard-entry-row${entry.isRequestingPlayer ? ' leaderboard-entry-row--requesting' : ''}`}
       data-testid="leaderboard-entry-row"
     >
-      <span data-testid="leaderboard-entry-rank">#{entry.rankPosition}</span>
-      <strong data-testid="leaderboard-entry-name">{entry.playerName}</strong>
-      <span data-testid="leaderboard-entry-elo">ELO {entry.currentElo}</span>
-      <span data-testid="leaderboard-entry-winloss">
-        {entry.winCount}-{entry.lossCount}
-      </span>
-      {entry.isRequestingPlayer ? <span data-testid="leaderboard-entry-self">You</span> : null}
+      <div className="leaderboard-entry-row__rank">
+        <span className="leaderboard-entry-row__cell-label">Rank</span>
+        <strong data-testid="leaderboard-entry-rank">#{entry.rankPosition}</strong>
+      </div>
+
+      <div className="leaderboard-entry-row__player">
+        <span className="leaderboard-entry-row__cell-label">Player</span>
+        <strong data-testid="leaderboard-entry-name">{entry.playerName}</strong>
+        {entry.isRequestingPlayer ? <span data-testid="leaderboard-entry-self">You</span> : null}
+      </div>
+
+      <div className="leaderboard-entry-row__elo">
+        <span className="leaderboard-entry-row__cell-label">ELO</span>
+        <strong data-testid="leaderboard-entry-elo">{entry.currentElo}</strong>
+      </div>
+
+      <div className="leaderboard-entry-row__record">
+        <span className="leaderboard-entry-row__cell-label">Record</span>
+        <strong data-testid="leaderboard-entry-winloss">
+          {entry.winCount}-{entry.lossCount}
+        </strong>
+      </div>
     </li>
   );
 }

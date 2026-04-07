@@ -23,14 +23,14 @@ describe('matchParticipantRatingsApiClient', () => {
                 displayName: 'opponent',
                 exactEloRating: 1632,
                 participantId: 'participant-2',
-                policyReason: 'ranked_exact_display',
+                policyReason: 'exact_rating_display',
                 ratingState: 'exact_rating',
                 stateLabelKey: 'EXACT_RATING'
               }
             ],
             phase: 'in_match',
             temporaryNoticeVisible: false,
-            visibilityPolicy: 'ranked_exact_display'
+            visibilityPolicy: 'exact_rating_display'
           }),
           { status: 200 }
         )
@@ -56,7 +56,7 @@ describe('matchParticipantRatingsApiClient', () => {
             ],
             phase: 'pre_match',
             temporaryNoticeVisible: true,
-            visibilityPolicy: 'ranked_exact_display'
+            visibilityPolicy: 'exact_rating_display'
           }),
           { status: 206 }
         )

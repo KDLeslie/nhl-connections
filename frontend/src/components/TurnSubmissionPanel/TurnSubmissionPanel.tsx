@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TURN_REASON_COPY, TURN_STATUS_COPY } from '../../constants/turnCopy';
+import { TransientMatchAlert } from '../matchAlerts/TransientMatchAlert/TransientMatchAlert';
 import { PlayerSummaryCard } from '../player/PlayerSummaryCard';
 import { PlayerSearchSuggestions } from '../player-search/PlayerSearchSuggestions';
 import { LobbyChatPanel } from '../lobby-chat/LobbyChatPanel/LobbyChatPanel';
@@ -33,6 +34,7 @@ import {
   type ProfileSummaryResult
 } from '../../services/profileApiClient';
 import { getMatchTimeoutResult, resolveMatchTimeout } from '../../services/timeout/timeoutApi';
+import type { TimeoutRealtimeEvent } from '../../services/timeout/timeoutRealtime';
 import type { TimeoutResultViewState } from '../../services/timeout/timeoutViewState';
 import type { TurnIndicatorState } from '../../types/turnIndicator';
 import {
@@ -71,6 +73,7 @@ export interface TurnSubmissionPanelProps {
   readOnly?: boolean;
   readOnlyMessage?: string;
   sessionContext?: MatchSessionContext;
+  transientAlertDismissMs?: number;
 }
 
 const MIN_SEARCH_QUERY_LENGTH = 3;
@@ -78,6 +81,7 @@ const POST_MATCH_PROFILE_MAX_ATTEMPTS = 5;
 const POST_MATCH_PROFILE_RETRY_DELAY_MS = 800;
 const SEARCH_DEBOUNCE_MS = 70;
 const SEARCH_CACHE_MAX_ENTRIES = 30;
+const TURN_STATE_FALLBACK_REFRESH_MS = 1500;
 
 function buildSubmissionId() {
   return `submission-${Date.now()}`;
@@ -229,7 +233,8 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     profileSessionContext = null,
     readOnly = false,
     readOnlyMessage = 'Spectator mode mirrors the live turn state, but only active participants can submit teammates.',
-    sessionContext
+    sessionContext,
+    transientAlertDismissMs = 3000
   } = props;
   const [submissionText, setSubmissionText] = useState('');
   const [submissionId, setSubmissionId] = useState<string | null>(null);
@@ -237,6 +242,9 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const [turnState, setTurnState] = useState<MatchTurnState | null>(null);
   const [result, setResult] = useState<TurnSubmissionResult | null>(null);
   const [feedbackState, setFeedbackState] = useState(createInitialSubmissionFeedbackState);
+  const [warningAlert, setWarningAlert] = useState<{ body: string; id: string; title: string } | null>(
+    null
+  );
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchResults, setSearchResults] = useState<MatchPlayerSearchCandidate[]>([]);
@@ -260,6 +268,8 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
   const latestSearchRequestIdRef = useRef(0);
   const timeoutResolutionTurnRef = useRef<string | null>(null);
   const timeoutResultRef = useRef<TimeoutResultViewState | null>(null);
+  const warningAlertTimeoutRef = useRef<number | null>(null);
+  const lastShownWarningAlertIdRef = useRef<string | null>(null);
   const turnIdRef = useRef(initialTurnId);
   const resolvedProfileSessionContext = useMemo(() => {
     if (profileSessionContext) {
@@ -353,12 +363,50 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
 
       if (event.eventType === 'match.turn.state') {
         updateTurnId(event.payload.turnId);
+        setTurnState((current) => {
+          if (!current) {
+            return current;
+          }
+
+          const nextCurrentParticipantId = event.payload.currentParticipantId;
+          const currentTurnParticipant = current.participants.find(
+            (participant) => participant.participantId === nextCurrentParticipantId
+          );
+
+          return {
+            ...current,
+            activePlayerId: event.payload.activePlayerId,
+            activePlayerName: event.payload.activePlayerName,
+            currentParticipantId: nextCurrentParticipantId,
+            currentParticipantLabel:
+              currentTurnParticipant?.playerLabel ?? current.currentParticipantLabel,
+            currentPlayer: event.payload.activePlayerId
+              ? {
+                  canonicalPlayerId: event.payload.activePlayerId,
+                  displayName: event.payload.activePlayerName || event.payload.activePlayerId
+                }
+              : current.currentPlayer,
+            errorMessage: null,
+            isCurrentUsersTurn: sessionContext?.participantId === nextCurrentParticipantId,
+            isPaused: false,
+            participants: current.participants.map((participant) => ({
+              ...participant,
+              isCurrentTurn: participant.participantId === nextCurrentParticipantId
+            })),
+            remainingMs: event.payload.remainingMs,
+            resyncRequestedAt: null,
+            resyncState: 'idle',
+            serverTimestamp: event.payload.serverTimestamp,
+            statusMessage: null,
+            turnId: event.payload.turnId
+          };
+        });
       }
 
       setTurnStateSyncState('idle');
       setTurnStateSyncError(null);
     },
-    [matchId, updateTurnId]
+    [matchId, sessionContext?.participantId, updateTurnId]
   );
 
   useEffect(() => {
@@ -553,6 +601,22 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     [applyRealtimeTurnEvent, loadCurrentTurnState, syncTimeoutOutcome, updateTurnId]
   );
 
+  const handleTimeoutRealtimeEvent = useCallback(
+    (event: TimeoutRealtimeEvent) => {
+      if (event.payload.matchId !== matchId) {
+        return;
+      }
+
+      if (event.eventType === 'timeout.resolved') {
+        setTimeoutResult((current) =>
+          areTimeoutResultsEqual(current, event.payload) ? current : event.payload
+        );
+        setIsResolvingTimeout(false);
+      }
+    },
+    [matchId]
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -624,6 +688,9 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       onEvent(event) {
         void refreshFromRealtimeEvent(event);
       },
+      onTimeoutEvent(event) {
+        handleTimeoutRealtimeEvent(event);
+      },
       onOpen() {
         setTurnSocketState('connected');
         setTurnStateSyncError(null);
@@ -634,7 +701,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     return () => {
       connection.close();
     };
-  }, [matchId, refreshFromRealtimeEvent, sessionContext]);
+  }, [handleTimeoutRealtimeEvent, matchId, refreshFromRealtimeEvent, sessionContext]);
 
   useEffect(() => {
     if (turnSocketState !== 'disconnected') {
@@ -642,7 +709,13 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     }
 
     let cancelled = false;
+    let refreshInFlight = false;
     async function refreshFallbackSnapshot() {
+      if (refreshInFlight) {
+        return;
+      }
+
+      refreshInFlight = true;
       try {
         const nextTurnState = await loadCurrentTurnState();
         if (cancelled) {
@@ -656,13 +729,15 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         if (!cancelled) {
           setTurnStateSyncState('failed');
         }
+      } finally {
+        refreshInFlight = false;
       }
     }
 
     void refreshFallbackSnapshot();
     const intervalId = window.setInterval(() => {
       void refreshFallbackSnapshot();
-    }, 5000);
+    }, TURN_STATE_FALLBACK_REFRESH_MS);
 
     return () => {
       cancelled = true;
@@ -862,6 +937,54 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
       window.clearTimeout(timeoutId);
     };
   }, [isSubmitting, matchId, readOnly, result?.kind, sessionContext, submissionText]);
+
+  useEffect(() => {
+    return () => {
+      if (warningAlertTimeoutRef.current !== null) {
+        window.clearTimeout(warningAlertTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!feedbackState.activeErrorGroup) {
+      return;
+    }
+
+    const nextAlertId =
+      feedbackState.activeErrorGroup.messageGroupId ?? feedbackState.activeErrorGroup.submissionId;
+    if (lastShownWarningAlertIdRef.current === nextAlertId) {
+      return;
+    }
+    lastShownWarningAlertIdRef.current = nextAlertId;
+
+    const firstError = Array.isArray(feedbackState.activeErrorGroup.errors)
+      ? feedbackState.activeErrorGroup.errors[0]
+      : null;
+    if (!firstError) {
+      return;
+    }
+
+    if (warningAlertTimeoutRef.current !== null) {
+      window.clearTimeout(warningAlertTimeoutRef.current);
+    }
+
+    const body =
+      typeof firstError.reasonCode === 'string' && firstError.reasonCode.trim().length > 0
+        ? (TURN_REASON_COPY[firstError.reasonCode] ?? firstError.message)
+        : (firstError.message ?? TURN_STATUS_COPY.rejected);
+
+    setWarningAlert({
+      body,
+      id: nextAlertId,
+      title: 'Invalid connection'
+    });
+
+    warningAlertTimeoutRef.current = window.setTimeout(() => {
+      setWarningAlert(null);
+      warningAlertTimeoutRef.current = null;
+    }, transientAlertDismissMs);
+  }, [feedbackState.activeErrorGroup, transientAlertDismissMs]);
 
   useEffect(() => {
     if (!feedbackState.activeErrorGroup) {
@@ -1452,6 +1575,30 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
           state={turnIndicatorState}
         />
       </div>
+      {warningAlert ? (
+        typeof document !== 'undefined'
+          ? createPortal(
+              <div className="match-transient-alert-host match-transient-alert-host--top-fixed">
+                <TransientMatchAlert
+                  body={warningAlert.body}
+                  kind="warning"
+                  testId="turn-warning-transient-alert"
+                  title={warningAlert.title}
+                />
+              </div>,
+              document.body
+            )
+          : (
+              <div className="match-transient-alert-host match-transient-alert-host--top-fixed">
+                <TransientMatchAlert
+                  body={warningAlert.body}
+                  kind="warning"
+                  testId="turn-warning-transient-alert"
+                  title={warningAlert.title}
+                />
+              </div>
+            )
+      ) : null}
       <ResyncBanner
         errorMessage={effectiveResyncError}
         onRetry={() => {

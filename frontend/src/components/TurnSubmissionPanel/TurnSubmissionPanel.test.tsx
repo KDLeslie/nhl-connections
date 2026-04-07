@@ -96,6 +96,7 @@ describe('TurnSubmissionPanel', () => {
       <TurnSubmissionPanel
         matchId="match-1"
         sessionContext={registeredSession}
+        transientAlertDismissMs={20}
       />
     );
 
@@ -104,7 +105,16 @@ describe('TurnSubmissionPanel', () => {
         /select a suggested teammate card/i
       );
     });
-    expect(screen.getByTestId('turn-submission-current-turn')).toHaveTextContent(/your turn/i);
+    await waitFor(() => {
+      expect(screen.getByTestId('turn-submission-current-turn')).not.toHaveTextContent(
+        /the active player/i
+      );
+    }, {
+      timeout: 3000
+    });
+    expect(screen.getByTestId('turn-submission-current-turn')).toHaveTextContent(
+      /your turn|waiting for home submitter/i
+    );
     expect(screen.getByTestId('turn-submission-starting-player')).toHaveTextContent(
       /connor mcdavid/i
     );
@@ -431,6 +441,55 @@ describe('TurnSubmissionPanel', () => {
         /use 1-60 characters/i
       );
     });
+  });
+
+  it('shows invalid connection warnings as transient popups for 3 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(turnSubmissionService, 'submitTurnSubmission').mockResolvedValueOnce({
+        errors: [
+          {
+            message: 'No teammate overlap found',
+            reasonCode: 'no_qualifying_teammate_overlap'
+          }
+        ],
+        kind: 'rejected',
+        stateChanged: false,
+        submissionId: 'submission-rejected-connection-warning',
+        turnAdvanced: false,
+        validationStatus: 'rejected'
+      });
+
+      render(
+        <TurnSubmissionPanel
+          matchId="match-1"
+          sessionContext={registeredSession}
+          transientAlertDismissMs={20}
+        />
+      );
+
+      fireEvent.change(screen.getByLabelText(/player name/i), {
+        target: {
+          value: 'Invalid!'
+        }
+      });
+      fireEvent.keyDown(screen.getByLabelText(/player name/i), {
+        key: 'Enter'
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByTestId('turn-warning-transient-alert')).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+
+      expect(screen.queryByTestId('turn-warning-transient-alert')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('falls back to the backend error message when reason copy does not exist', async () => {

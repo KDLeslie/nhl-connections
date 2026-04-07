@@ -6,10 +6,8 @@ import {
   createMatchParticipantRatingView
 } from '../../models/matchParticipantRatings/matchParticipantRatingViewModel.js';
 
-function toVisibilityPolicyLabel(policyEvaluation) {
-  return policyEvaluation.allowedDisplay === 'exact_rating'
-    ? 'ranked_exact_display'
-    : 'restricted_rating_hidden';
+function toVisibilityPolicyLabel() {
+  return 'exact_rating_display';
 }
 
 /**
@@ -53,7 +51,6 @@ export function createMatchParticipantRatingsResponseMapper() {
     mapParticipantView({
       generatedAt,
       participant,
-      policyEvaluation,
       ratingRecord,
       requestId,
       unavailableAt
@@ -80,25 +77,12 @@ export function createMatchParticipantRatingsResponseMapper() {
         });
       }
 
-      if (policyEvaluation.allowedDisplay === 'rating_hidden') {
-        return createMatchParticipantRatingView({
-          displayName: participant.displayName,
-          generatedAt,
-          participantId: participant.participantId,
-          policyReason: policyEvaluation.privacyRestricted
-            ? 'privacy_restriction'
-            : 'non_ranked_restriction',
-          ratingState: 'rating_hidden',
-          requestId
-        });
-      }
-
       return createMatchParticipantRatingView({
         displayName: participant.displayName,
         exactEloRating: ratingRecord.eloRating,
         generatedAt,
         participantId: participant.participantId,
-        policyReason: 'ranked_exact_display',
+        policyReason: 'exact_rating_display',
         ratingState: 'exact_rating',
         requestId
       });

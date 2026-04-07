@@ -67,7 +67,6 @@ export function GuestEntryPage({
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [safeRetryState, setSafeRetryState] = useState<GuestSessionSafeRetryResult | null>(null);
-  const [selectedMode, setSelectedMode] = useState<GuestMode>(initialMode);
 
   async function handleStartGuestSession() {
     setIsBusy(true);
@@ -78,7 +77,7 @@ export function GuestEntryPage({
 
     try {
       const result = await startSession({
-        mode: selectedMode
+        mode: initialMode
       });
 
       startTransition(() => {
@@ -195,20 +194,6 @@ export function GuestEntryPage({
         </article>
       ) : (
         <div className="guest-entry-controls">
-          <label htmlFor="guest-mode">Gameplay Mode</label>
-          <select
-            id="guest-mode"
-            onChange={(event) => {
-              setSelectedMode(event.target.value as GuestMode);
-            }}
-            value={selectedMode}
-          >
-            <option value="ranked">Ranked Competitive</option>
-            <option value="casual">Casual Match</option>
-            <option value="practice">Solo Practice</option>
-            <option value="private_lobby">Private Lobby</option>
-          </select>
-
           <button disabled={isBusy} onClick={handleStartGuestSession} type="button">
             {isBusy ? 'Starting Guest Session...' : 'Play as Guest'}
           </button>

@@ -5,6 +5,7 @@ import { createMockRequest, createMockResponse } from '../helpers/mock-http.js';
 import { createSpectatorAccessGuard } from '../../src/auth/spectatorAccess.js';
 import { createSpectatorChainEvidenceController } from '../../src/api/spectatorChainEvidence.js';
 import { createSpectatorChainHttpController } from '../../src/api/spectatorChainHttp.js';
+import { createSpectatorPowerupFeedController } from '../../src/api/spectatorPowerupFeed.js';
 import { createSpectatorTurnStateController } from '../../src/api/controllers/spectatorTurnStateController.js';
 import { createSpectatorChainWs } from '../../src/realtime/spectatorChainWs.js';
 import {
@@ -415,6 +416,69 @@ test('spectator controllers forward explicit limit parsing and service failures'
     nextError = error;
   });
   assert.match(nextError.message, /evidence failure/i);
+
+  const powerupFeedController = createSpectatorPowerupFeedController({
+    matchRuntimeService: {
+      getMatch(matchId) {
+        return matchId === 'match-1'
+          ? {
+              matchId
+            }
+          : null;
+      }
+    },
+    opponentPowerupUsageService: {
+      getReviewRecords() {
+        return [
+          {
+            reviewRecordId: 'review-1'
+          }
+        ];
+      }
+    },
+    powerupFeedbackService: {
+      getHistory() {
+        return [
+          {
+            historyEntryId: 'history-1'
+          }
+        ];
+      }
+    }
+  });
+  const powerupFeedRequest = createMockRequest({
+    url: '/api/matches/match-1/spectator/powerups/feed'
+  });
+  powerupFeedRequest.params = {
+    matchId: 'match-1'
+  };
+  const powerupFeedResponse = createMockResponse();
+  nextError = null;
+  powerupFeedController.get(powerupFeedRequest, powerupFeedResponse, (error) => {
+    nextError = error ?? null;
+  });
+  assert.equal(nextError, null);
+  assert.deepEqual(powerupFeedResponse._getJSONData(), {
+    feedbackHistory: [
+      {
+        historyEntryId: 'history-1'
+      }
+    ],
+    matchId: 'match-1',
+    opponentUsageReviewRecords: [
+      {
+        reviewRecordId: 'review-1'
+      }
+    ]
+  });
+
+  powerupFeedRequest.params = {
+    matchId: 'match-missing'
+  };
+  powerupFeedController.get(powerupFeedRequest, createMockResponse(), (error) => {
+    nextError = error;
+  });
+  assert.match(nextError.message, /No active match exists/i);
 });
 
 test('spectator snapshot and resync helpers cover fallback evidence and error branches', () => {
@@ -866,6 +930,190 @@ test('spectator chain update publisher returns null for restricted, empty, and s
   );
 });
 
+test('spectator chain evidence uses authoritative validation-detail season and team fallbacks when primary records are missing', () => {
+  const spectatorChainSnapshotService = createSpectatorChainSnapshotService({
+    chainSnapshotService: {
+      getSnapshot() {
+        return {
+          entries: [
+            {
+              entryId: 'chain-entry-0',
+              orderIndex: 0
+            },
+            {
+              entryId: 'chain-entry-1',
+              orderIndex: 1,
+              validationDetail: {
+                seasonRange: '2021-2022',
+                teamName: 'Calgary Flames'
+              }
+            }
+          ],
+          matchId: 'match-authoritative-fallback',
+          snapshotVersion: 1,
+          visibilityStatus: 'available'
+        };
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          chainPlayerIds: ['8478402', '8477934'],
+          currentPlayerId: '8477934',
+          matchId: 'match-authoritative-fallback',
+          spectatorModeEnabled: true,
+          status: 'active'
+        };
+      },
+      listSubmissions() {
+        return [
+          {
+            outcome: 'accepted',
+            receivedAt: '2026-03-15T18:00:00.000Z',
+            response: {
+              body: {
+                canonicalPlayerId: '8477934',
+                chainEntryId: 'chain-entry-1',
+                validationStatus: 'accepted'
+              }
+            },
+            submissionId: 'submission-authoritative-fallback'
+          }
+        ];
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer() {
+        return null;
+      }
+    },
+    spectatorChainPolicy: {
+      resolveVisibility() {
+        return {
+          message: null,
+          visibilityStatus: 'available'
+        };
+      }
+    }
+  });
+
+  assert.deepEqual(
+    spectatorChainSnapshotService.getEvidence({
+      entryIndex: 1,
+      matchId: 'match-authoritative-fallback'
+    }),
+    {
+      entryIndex: 1,
+      season: '2021-2022',
+      teamName: 'Calgary Flames'
+    }
+  );
+});
+
+test('spectator chain evidence derives team and season from primary-record fallbacks when one side is missing', () => {
+  const makeService = (primaryRecord) =>
+    createSpectatorChainSnapshotService({
+      chainSnapshotService: {
+        getSnapshot() {
+          return {
+            entries: [
+              {
+                entryId: 'chain-entry-0',
+                orderIndex: 0
+              },
+              {
+                entryId: 'chain-entry-1',
+                explanationDetail: {
+                  supportingRecords: [primaryRecord]
+                },
+                orderIndex: 1
+              }
+            ],
+            matchId: 'match-authoritative-primary-fallbacks',
+            snapshotVersion: 1,
+            visibilityStatus: 'available'
+          };
+        }
+      },
+      matchRuntimeService: {
+        getMatch() {
+          return {
+            chainPlayerIds: ['8478402', '8477934'],
+            currentPlayerId: '8477934',
+            matchId: 'match-authoritative-primary-fallbacks',
+            spectatorModeEnabled: true,
+            status: 'active'
+          };
+        },
+        listSubmissions() {
+          return [
+            {
+              outcome: 'accepted',
+              receivedAt: '2026-03-15T18:00:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '8477934',
+                  chainEntryId: 'chain-entry-1',
+                  validationStatus: 'accepted'
+                }
+              },
+              submissionId: 'submission-authoritative-primary-fallbacks'
+            }
+          ];
+        }
+      },
+      playerRelationshipRepository: {
+        findCanonicalPlayer() {
+          return null;
+        }
+      },
+      spectatorChainPolicy: {
+        resolveVisibility() {
+          return {
+            message: null,
+            visibilityStatus: 'available'
+          };
+        }
+      }
+    });
+
+  const teamOnlyService = makeService({
+    isPrimary: true,
+    seasonLabel: '   ',
+    teamId: 'ANA',
+    teamDisplayName: '   '
+  });
+  assert.deepEqual(
+    teamOnlyService.getEvidence({
+      entryIndex: 1,
+      matchId: 'match-authoritative-primary-fallbacks'
+    }),
+    {
+      entryIndex: 1,
+      season: '',
+      teamName: 'ANA'
+    }
+  );
+
+  const seasonOnlyService = makeService({
+    isPrimary: true,
+    seasonLabel: '2022-2023',
+    teamId: '   ',
+    teamDisplayName: '   '
+  });
+  assert.deepEqual(
+    seasonOnlyService.getEvidence({
+      entryIndex: 1,
+      matchId: 'match-authoritative-primary-fallbacks'
+    }),
+    {
+      entryIndex: 1,
+      season: '2022-2023',
+      teamName: ''
+    }
+  );
+});
+
 test('spectator chain snapshot, resync, realtime, and controllers expose authoritative read-only data', async () => {
   const harness = await createUc22Harness();
 
@@ -883,8 +1131,18 @@ test('spectator chain snapshot, resync, realtime, and controllers expose authori
       matchId: harness.matchId
     });
     assert.equal(snapshot.visibilityStatus, 'available');
+    assert.equal(snapshot.entries[0].playerId, '8478402');
+    assert.equal(snapshot.entries[1].playerId, '8477934');
     assert.equal(snapshot.entries[0].playerName, 'Connor McDavid');
     assert.equal(snapshot.entries[1].playerName, 'Leon Draisaitl');
+    assert.equal(
+      snapshot.entries[1].explanationDetail.supportingRecords[0].teamDisplayName,
+      'Edmonton Oilers'
+    );
+    assert.equal(
+      snapshot.entries[1].validationDetail.teamName,
+      'Edmonton Oilers'
+    );
     assert.equal(snapshot.lastEntryIndex, 1);
 
     const evidence = snapshotService.getEvidence({

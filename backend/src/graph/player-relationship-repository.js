@@ -13,7 +13,10 @@ function cloneRecords(records) {
 }
 
 function createRelationshipMap(records) {
-  return new Map(records.map((record) => [record.relationshipId, cloneRecord(record)]));
+  return new Map(records.map((record) => [
+    record.relationshipId,
+    cloneRecord(record)
+  ]));
 }
 
 function omitUndefinedProperties(record) {
@@ -22,15 +25,19 @@ function omitUndefinedProperties(record) {
   );
 }
 
-function buildQueryReadySnapshot(relationships, occurredAt) {
-  return createRelationshipMap(
-    relationships
-      .filter((relationship) => relationship.relationshipStatus === TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE)
-      .map((relationship) => ({
-        ...relationship,
-        lastQueryReadyAt: relationship.lastQueryReadyAt ?? occurredAt
-      }))
-  );
+function buildRelationshipStorageKey(record) {
+  if (typeof record?.relationshipId === 'string' && record.relationshipId.trim().length > 0) {
+    return record.relationshipId.trim();
+  }
+
+  return [
+    String(record?.playerAId ?? '').trim(),
+    String(record?.playerBId ?? '').trim(),
+    String(record?.supportingTeamId ?? '').trim(),
+    String(record?.supportingSeasonLabel ?? '').trim(),
+    String(record?.supportingGameId ?? '').trim(),
+    String(record?.supportingGameType ?? '').trim()
+  ].join('::');
 }
 
 export function areEquivalentForReplacementPersistence(previousRecord, nextRecord) {
@@ -74,7 +81,13 @@ function createHydratePersistentState({ canonicalPlayers, revisions, state }) {
       canonicalPlayers.set(record.canonicalPlayerId, cloneRecord(record));
     });
     state.relationships = createRelationshipMap(relationshipRecords);
-    state.queryReadySnapshot = createRelationshipMap(queryReadyRelationshipRecords);
+    state.queryReadySnapshot = new Map(
+      queryReadyRelationshipRecords
+        .map((record) => {
+          const relationship = state.relationships.get(record.relationshipId);
+          return relationship ? [record.relationshipId, relationship] : [record.relationshipId, cloneRecord(record)];
+        })
+    );
     revisions.canonicalPlayers += 1;
     revisions.relationships += 1;
   };
@@ -83,6 +96,8 @@ function createHydratePersistentState({ canonicalPlayers, revisions, state }) {
 
 function createInMemoryRepository() {
   const canonicalPlayers = new Map();
+  let cachedCanonicalPlayerIds = [];
+  let cachedCanonicalPlayerIdsRevision = -1;
   const revisions = {
     canonicalPlayers: 0,
     relationships: 0
@@ -97,18 +112,83 @@ function createInMemoryRepository() {
     state
   });
 
+  function beginPersistentHydration() {
+    canonicalPlayers.clear();
+    cachedCanonicalPlayerIds = [];
+    cachedCanonicalPlayerIdsRevision = -1;
+    state.relationships = new Map();
+    state.queryReadySnapshot = new Map();
+  }
+
+  function appendPersistentCanonicalPlayers(records) {
+    records.forEach((record) => {
+      canonicalPlayers.set(record.canonicalPlayerId, cloneRecord(record));
+    });
+  }
+
+  function appendPersistentRelationships(records) {
+    records.forEach(({ isInQueryReadySnapshot = false, relationshipRecord }) => {
+      const relationship = cloneRecord(relationshipRecord);
+      state.relationships.set(relationship.relationshipId, relationship);
+
+      if (
+        isInQueryReadySnapshot &&
+        relationship.relationshipStatus === TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE
+      ) {
+        state.queryReadySnapshot.set(relationship.relationshipId, relationship);
+      }
+    });
+  }
+
+  function finalizePersistentHydration() {
+    revisions.canonicalPlayers += 1;
+    revisions.relationships += 1;
+  }
+
   function getRelationshipStore(readMode) {
     return readMode === VALIDATION_READ_MODES.LAST_QUERY_READY_STATE
       ? state.queryReadySnapshot
       : state.relationships;
   }
 
+  function readCanonicalPlayerIds() {
+    if (cachedCanonicalPlayerIdsRevision !== revisions.canonicalPlayers) {
+      cachedCanonicalPlayerIds = Array.from(canonicalPlayers.keys())
+        .map((canonicalPlayerId) => canonicalPlayerId.trim())
+        .filter((canonicalPlayerId) => canonicalPlayerId.length > 0)
+        .sort((left, right) => left.localeCompare(right));
+      cachedCanonicalPlayerIdsRevision = revisions.canonicalPlayers;
+    }
+
+    return cachedCanonicalPlayerIds;
+  }
+
   return {
+    appendPersistentCanonicalPlayers,
+    appendPersistentRelationships,
+    beginPersistentHydration,
     commitQueryReadySnapshot({ occurredAt }) {
-      state.queryReadySnapshot = buildQueryReadySnapshot(
-        Array.from(state.relationships.values()).map((relationship) => cloneRecord(relationship)),
-        occurredAt
-      );
+      const queryReadySnapshot = new Map();
+
+      state.relationships.forEach((relationship, relationshipId) => {
+        if (relationship.relationshipStatus !== TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE) {
+          return;
+        }
+
+        if (relationship.lastQueryReadyAt) {
+          queryReadySnapshot.set(relationshipId, relationship);
+          return;
+        }
+
+        const updatedRelationship = {
+          ...relationship,
+          lastQueryReadyAt: occurredAt
+        };
+        state.relationships.set(relationshipId, updatedRelationship);
+        queryReadySnapshot.set(relationshipId, updatedRelationship);
+      });
+
+      state.queryReadySnapshot = queryReadySnapshot;
     },
     deactivateRelationshipsForPlayers({ activeRelationshipIds, occurredAt, playerIds, sourceSnapshotId }) {
       let changed = false;
@@ -135,20 +215,23 @@ function createInMemoryRepository() {
         revisions.relationships += 1;
       }
     },
+    finalizePersistentHydration,
     findCanonicalPlayer(canonicalPlayerId) {
       return cloneRecord(canonicalPlayers.get(canonicalPlayerId) ?? null);
     },
     findRelationshipEvidence({ playerAId, playerBId, readMode }) {
-      return this
-        .listRelationships({
-          includeInactive: false,
-          readMode
-        })
-        .filter(
-          (relationship) =>
-            relationship.playerAId === playerAId &&
-            relationship.playerBId === playerBId
-        );
+      const matched = [];
+      for (const relationship of getRelationshipStore(readMode).values()) {
+        if (relationship.relationshipStatus !== TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE) {
+          continue;
+        }
+
+        if (relationship.playerAId === playerAId && relationship.playerBId === playerBId) {
+          matched.push(cloneRecord(relationship));
+        }
+      }
+
+      return matched.sort((left, right) => left.relationshipId.localeCompare(right.relationshipId));
     },
     hydratePersistentState,
     listCanonicalPlayers() {
@@ -186,6 +269,105 @@ function createInMemoryRepository() {
       }
 
       return [...teammateIds].sort((left, right) => left.localeCompare(right));
+    },
+    listTeamSeasonPairsForPlayer({
+      includeInactive = false,
+      playerId,
+      readMode = VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE
+    } = {}) {
+      const normalizedPlayerId =
+        typeof playerId === 'string' && playerId.trim().length > 0
+          ? playerId.trim()
+          : null;
+      if (!normalizedPlayerId) {
+        return [];
+      }
+
+      const uniquePairs = new Map();
+      for (const relationship of getRelationshipStore(readMode).values()) {
+        if (
+          !includeInactive &&
+          relationship.relationshipStatus !== TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE
+        ) {
+          continue;
+        }
+
+        if (
+          relationship.playerAId !== normalizedPlayerId &&
+          relationship.playerBId !== normalizedPlayerId
+        ) {
+          continue;
+        }
+
+        const teamId =
+          typeof relationship.supportingTeamId === 'string' &&
+          relationship.supportingTeamId.trim().length > 0
+            ? relationship.supportingTeamId.trim()
+            : null;
+        const seasonLabel =
+          typeof relationship.supportingSeasonLabel === 'string' &&
+          relationship.supportingSeasonLabel.trim().length > 0
+            ? relationship.supportingSeasonLabel.trim()
+            : null;
+        if (!teamId || !seasonLabel) {
+          continue;
+        }
+
+        const key = `${teamId}::${seasonLabel}`;
+        if (uniquePairs.has(key)) {
+          continue;
+        }
+
+        uniquePairs.set(key, {
+          seasonLabel,
+          teamId
+        });
+      }
+
+      return [...uniquePairs.values()];
+    },
+    listTeamYearOptions({
+      includeInactive = false,
+      readMode = VALIDATION_READ_MODES.CURRENT_QUERY_READY_STATE
+    } = {}) {
+      const teamIds = new Set();
+      const years = new Set();
+
+      for (const relationship of getRelationshipStore(readMode).values()) {
+        if (
+          !includeInactive &&
+          relationship.relationshipStatus !== TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE
+        ) {
+          continue;
+        }
+
+        const teamId =
+          typeof relationship.supportingTeamId === 'string' &&
+          relationship.supportingTeamId.trim().length > 0
+            ? relationship.supportingTeamId.trim()
+            : null;
+        const seasonLabel =
+          typeof relationship.supportingSeasonLabel === 'string' &&
+          relationship.supportingSeasonLabel.trim().length > 0
+            ? relationship.supportingSeasonLabel.trim()
+            : null;
+
+        if (teamId) {
+          teamIds.add(teamId);
+        }
+
+        if (seasonLabel) {
+          const seasonYears = seasonLabel.match(/\d{4}/gu) ?? [];
+          seasonYears.forEach((year) => {
+            years.add(year);
+          });
+        }
+      }
+
+      return {
+        teamIds: [...teamIds],
+        years: [...years]
+      };
     },
     listRelationships({
       includeInactive = false,
@@ -233,15 +415,42 @@ function createInMemoryRepository() {
       return this.findCanonicalPlayer(record.canonicalPlayerId);
     },
     upsertTeammateRelationship(record) {
-      state.relationships.set(record.relationshipId, cloneRecord(record));
+      const relationshipId = buildRelationshipStorageKey(record);
+      const normalizedRecord = mapRelationshipToRecord({
+        ...record,
+        relationshipId
+      });
+      state.relationships.set(relationshipId, normalizedRecord);
       revisions.relationships += 1;
-      return cloneRecord(state.relationships.get(record.relationshipId));
+      return cloneRecord(state.relationships.get(relationshipId));
     },
     getSearchRevisions() {
       return {
         canonicalPlayersRevision: revisions.canonicalPlayers,
         relationshipsRevision: revisions.relationships
       };
+    },
+    getRandomCanonicalPlayerId({ randomIntImplementation } = {}) {
+      const canonicalPlayerIds = readCanonicalPlayerIds();
+      if (canonicalPlayerIds.length === 0) {
+        return null;
+      }
+
+      if (canonicalPlayerIds.length === 1) {
+        return canonicalPlayerIds[0];
+      }
+
+      const nextRandomIndex =
+        typeof randomIntImplementation === 'function'
+          ? randomIntImplementation(canonicalPlayerIds.length)
+          : Math.floor(Math.random() * canonicalPlayerIds.length);
+      const normalizedIndex =
+        Number.isInteger(nextRandomIndex) &&
+        nextRandomIndex >= 0 &&
+        nextRandomIndex < canonicalPlayerIds.length
+          ? nextRandomIndex
+          : 0;
+      return canonicalPlayerIds[normalizedIndex];
     }
   };
 }
@@ -395,6 +604,7 @@ function buildNeo4jConnectionTargets(config) {
 function createNeo4jPersistence({ config, logger, memoryRepository }) {
   const enabled = shouldEnableNeo4j(config);
   const connectionTargets = buildNeo4jConnectionTargets(config);
+  const HYDRATION_BATCH_SIZE = 1000;
   const state = {
     enabled,
     lastError: null,
@@ -435,45 +645,70 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
   }
 
   async function loadSnapshot(withSessionImplementation) {
-    const canonicalPlayers = await withSessionImplementation(neo4j.session.READ, async (session) => {
-      const result = await session.run(
-        `MATCH (player:CanonicalPlayer)
-         RETURN player
-         ORDER BY player.canonicalPlayerId`
-      );
+    memoryRepository.beginPersistentHydration();
 
-      return result.records.map((record) => mapNodeToCanonicalPlayer(record.get('player').properties));
-    });
+    let lastCanonicalPlayerId = '';
+    while (true) {
+      const canonicalPlayers = await withSessionImplementation(neo4j.session.READ, async (session) => {
+        const result = await session.run(
+          `MATCH (player:CanonicalPlayer)
+           WHERE player.canonicalPlayerId > $lastCanonicalPlayerId
+           RETURN player
+           ORDER BY player.canonicalPlayerId
+           LIMIT $limit`,
+          {
+            lastCanonicalPlayerId,
+            limit: neo4j.int(HYDRATION_BATCH_SIZE)
+          }
+        );
 
-    const relationships = await withSessionImplementation(neo4j.session.READ, async (session) => {
-      const result = await session.run(
-        `MATCH (playerA:CanonicalPlayer)-[relationship:TEAMMATE]->(playerB:CanonicalPlayer)
-         RETURN playerA.canonicalPlayerId AS playerAId,
-                playerB.canonicalPlayerId AS playerBId,
-                relationship
-         ORDER BY relationship.relationshipId`
-      );
+        return result.records.map((record) => mapNodeToCanonicalPlayer(record.get('player').properties));
+      });
 
-      return result.records.map((record) => ({
-        isInQueryReadySnapshot: record.get('relationship').properties.isInQueryReadySnapshot === true,
-        relationship: mapRelationshipToRecord({
-          ...record.get('relationship').properties,
-          playerAId: String(record.get('playerAId')).trim(),
-          playerBId: String(record.get('playerBId')).trim()
-        })
-      }));
-    });
+      if (canonicalPlayers.length === 0) {
+        break;
+      }
 
-    const queryReadyRelationshipRecords = relationships
-      .filter((record) => record.isInQueryReadySnapshot)
-      .map((record) => record.relationship)
-      .filter((relationship) => relationship.relationshipStatus === TEAMMATE_RELATIONSHIP_STATUSES.ACTIVE);
+      memoryRepository.appendPersistentCanonicalPlayers(canonicalPlayers);
+      lastCanonicalPlayerId = canonicalPlayers.at(-1).canonicalPlayerId;
+    }
 
-    memoryRepository.hydratePersistentState({
-      canonicalPlayerRecords: canonicalPlayers,
-      queryReadyRelationshipRecords,
-      relationshipRecords: relationships.map((record) => record.relationship)
-    });
+    let lastRelationshipId = '';
+    while (true) {
+      const relationships = await withSessionImplementation(neo4j.session.READ, async (session) => {
+        const result = await session.run(
+          `MATCH (playerA:CanonicalPlayer)-[relationship:TEAMMATE]->(playerB:CanonicalPlayer)
+           WHERE relationship.relationshipId > $lastRelationshipId
+           RETURN playerA.canonicalPlayerId AS playerAId,
+                  playerB.canonicalPlayerId AS playerBId,
+                  relationship
+           ORDER BY relationship.relationshipId
+           LIMIT $limit`,
+          {
+            lastRelationshipId,
+            limit: neo4j.int(HYDRATION_BATCH_SIZE)
+          }
+        );
+
+        return result.records.map((record) => ({
+          isInQueryReadySnapshot: record.get('relationship').properties.isInQueryReadySnapshot === true,
+          relationshipRecord: mapRelationshipToRecord({
+            ...record.get('relationship').properties,
+            playerAId: String(record.get('playerAId')).trim(),
+            playerBId: String(record.get('playerBId')).trim()
+          })
+        }));
+      });
+
+      if (relationships.length === 0) {
+        break;
+      }
+
+      memoryRepository.appendPersistentRelationships(relationships);
+      lastRelationshipId = relationships.at(-1).relationshipRecord.relationshipId;
+    }
+
+    memoryRepository.finalizePersistentHydration();
   }
 
   const readyPromise = (async () => {
@@ -822,11 +1057,38 @@ export function createPlayerRelationshipRepository({ config = {}, logger = conso
     getSearchRevisions() {
       return memoryRepository.getSearchRevisions();
     },
+    getRandomCanonicalPlayerId(options) {
+      /* c8 ignore next 3 */
+      if (typeof memoryRepository.getRandomCanonicalPlayerId !== 'function') {
+        return null;
+      }
+
+      return memoryRepository.getRandomCanonicalPlayerId(options);
+    },
     listCanonicalPlayers() {
       return memoryRepository.listCanonicalPlayers();
     },
     listTeammateIdsForPlayer(options) {
       return memoryRepository.listTeammateIdsForPlayer(options);
+    },
+    listTeamSeasonPairsForPlayer(options) {
+      /* c8 ignore next 3 */
+      if (typeof memoryRepository.listTeamSeasonPairsForPlayer !== 'function') {
+        return [];
+      }
+
+      return memoryRepository.listTeamSeasonPairsForPlayer(options);
+    },
+    listTeamYearOptions(options) {
+      /* c8 ignore next 6 */
+      if (typeof memoryRepository.listTeamYearOptions !== 'function') {
+        return {
+          teamIds: [],
+          years: []
+        };
+      }
+
+      return memoryRepository.listTeamYearOptions(options);
     },
     listRelationships(options) {
       return memoryRepository.listRelationships(options);

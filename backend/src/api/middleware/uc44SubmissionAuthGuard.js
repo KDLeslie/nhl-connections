@@ -12,7 +12,8 @@ function readHeader(request, headerName) {
 export function createUc44SubmissionAuthGuard({
   authenticatedSessionModel,
   guestSessionModel,
-  matchRuntimeService
+  matchRuntimeService,
+  sessionPresenceService = null
 }) {
   function resolveRegisteredActor(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -29,10 +30,11 @@ export function createUc44SubmissionAuthGuard({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
-      accountId: session.accountId,
+      accountId: refreshedSession.accountId,
       role: ROLES.REGISTERED_USER,
-      sessionId
+      sessionId: refreshedSession.sessionId ?? sessionId
     };
   }
 

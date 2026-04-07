@@ -22,7 +22,7 @@ describe('LeaderboardEntryRow', () => {
 
     expect(screen.getByTestId('leaderboard-entry-rank')).toHaveTextContent('#1');
     expect(screen.getByTestId('leaderboard-entry-name')).toHaveTextContent('player-one');
-    expect(screen.getByTestId('leaderboard-entry-elo')).toHaveTextContent('ELO 1500');
+    expect(screen.getByTestId('leaderboard-entry-elo')).toHaveTextContent('1500');
     expect(screen.getByTestId('leaderboard-entry-winloss')).toHaveTextContent('9-3');
     expect(screen.queryByTestId('leaderboard-entry-self')).not.toBeInTheDocument();
   });

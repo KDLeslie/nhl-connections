@@ -273,59 +273,69 @@ export function PrivateLobbyInvitePage({
     const participantId = joinedLobby.participantId;
     const lobbyId = joinedLobby.lobbyId;
     const activeSessionContext = sessionContext;
+    let refreshInFlight = false;
 
     async function refreshLobbyState() {
-      const result = await loadLobbyState({
-        lobbyId,
-        participantId,
-        sessionContext: activeSessionContext
-      });
-      if (cancelled) {
+      if (refreshInFlight) {
         return;
       }
 
-      startTransition(() => {
-        if (result.kind === 'error') {
-          if (result.errorCode === 'LOBBY_EXPIRED' || result.errorCode === 'LOBBY_NOT_FOUND') {
-            setBanner({
-              kind: 'closed',
-              message:
-                'The host closed this private lobby. Ask for a fresh invite if they open a new one.'
-            });
-            setErrorMessage(null);
-            setJoinedLobby(null);
-            return;
-          }
-
-          setBanner({
-            kind: 'recoverable_error',
-            message: result.message,
-            retryAfterSeconds: result.retryAfterSeconds
-          });
+      refreshInFlight = true;
+      try {
+        const result = await loadLobbyState({
+          lobbyId,
+          participantId,
+          sessionContext: activeSessionContext
+        });
+        if (cancelled) {
           return;
         }
 
-        setJoinedLobby((currentLobby) => {
-          if (!currentLobby) {
-            return currentLobby;
+        startTransition(() => {
+          if (result.kind === 'error') {
+            if (result.errorCode === 'LOBBY_EXPIRED' || result.errorCode === 'LOBBY_NOT_FOUND') {
+              setBanner({
+                kind: 'closed',
+                message:
+                  'The host closed this private lobby. Ask for a fresh invite if they open a new one.'
+              });
+              setErrorMessage(null);
+              setJoinedLobby(null);
+              return;
+            }
+
+            setBanner({
+              kind: 'recoverable_error',
+              message: result.message,
+              retryAfterSeconds: result.retryAfterSeconds
+            });
+            return;
           }
 
-          if (result.lobby.status === 'expired') {
-            return currentLobby;
-          }
+          setJoinedLobby((currentLobby) => {
+            if (!currentLobby) {
+              return currentLobby;
+            }
 
-          const nextLobby: PrivateLobbyJoinPayload = {
-            ...currentLobby,
-            matchStartedAt: result.lobby.matchStartedAt,
-            participants: result.lobby.participants,
-            settings: result.lobby.settings,
-            status: result.lobby.status,
-            visibility: result.lobby.visibility
-          };
+            if (result.lobby.status === 'expired') {
+              return currentLobby;
+            }
 
-          return areJoinedLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
+            const nextLobby: PrivateLobbyJoinPayload = {
+              ...currentLobby,
+              matchStartedAt: result.lobby.matchStartedAt,
+              participants: result.lobby.participants,
+              settings: result.lobby.settings,
+              status: result.lobby.status,
+              visibility: result.lobby.visibility
+            };
+
+            return areJoinedLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
+          });
         });
-      });
+      } finally {
+        refreshInFlight = false;
+      }
     }
 
     const intervalId = window.setInterval(() => {

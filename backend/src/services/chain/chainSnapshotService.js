@@ -34,6 +34,17 @@ function normalizeGameType(value) {
   return value === 'playoff' || value === 'regular_season' ? value : null;
 }
 
+function createConnectionUsageKey({ seasonLabel, teamId }) {
+  const normalizedTeamId = normalizeOptionalString(teamId);
+  const normalizedSeasonLabel = normalizeOptionalString(seasonLabel);
+
+  if (!normalizedTeamId || !normalizedSeasonLabel) {
+    return null;
+  }
+
+  return `${normalizedTeamId.toLowerCase()}::${normalizedSeasonLabel.toLowerCase()}`;
+}
+
 function formatGameType(gameType) {
   return gameType.replace('_', ' ');
 }
@@ -111,6 +122,7 @@ function toExplanationRecord(record) {
     explanationText,
     gameType,
     isPrimary: record.isPrimary === true,
+    numStrikes: 0,
     seasonLabel,
     teamDisplayName,
     teamId
@@ -208,6 +220,72 @@ function getAcceptedSubmissions(match) {
   return Object.values(match.submissions ?? {}).filter((submission) => submission?.outcome === 'accepted');
 }
 
+function applyCumulativeStrikeCountsByOrder(metadataByOrderIndex) {
+  const runningCounts = new Map();
+  const orderedIndexes = [...metadataByOrderIndex.keys()].sort((left, right) => left - right);
+
+  for (const orderIndex of orderedIndexes) {
+    const metadata = metadataByOrderIndex.get(orderIndex);
+    const connectionUsageKeys = metadata.connectionUsageKeys;
+    const explanationDetail = metadata?.explanationDetail;
+    const countedKeysForEntry = new Set();
+
+    for (const key of connectionUsageKeys) {
+      if (typeof key !== 'string' || key.length === 0 || countedKeysForEntry.has(key)) {
+        continue;
+      }
+
+      countedKeysForEntry.add(key);
+      runningCounts.set(key, (runningCounts.get(key) ?? 0) + 1);
+    }
+
+    if (!explanationDetail || !Array.isArray(explanationDetail.supportingRecords)) {
+      continue;
+    }
+
+    for (const record of explanationDetail.supportingRecords) {
+      const key = createConnectionUsageKey({
+        seasonLabel: record?.seasonLabel,
+        teamId: record?.teamId
+      });
+
+      if (!key || countedKeysForEntry.has(key)) {
+        continue;
+      }
+
+      countedKeysForEntry.add(key);
+      runningCounts.set(key, (runningCounts.get(key) ?? 0) + 1);
+    }
+
+    const supportingRecords = explanationDetail.supportingRecords.map((record) => {
+      const key = createConnectionUsageKey({
+        seasonLabel: record?.seasonLabel,
+        teamId: record?.teamId
+      });
+
+      if (!key) {
+        return {
+          ...record,
+          numStrikes: 0
+        };
+      }
+
+      return {
+        ...record,
+        numStrikes: runningCounts.get(key)
+      };
+    });
+
+    metadataByOrderIndex.set(orderIndex, {
+      ...metadata,
+      explanationDetail: {
+        ...explanationDetail,
+        supportingRecords
+      }
+    });
+  }
+}
+
 /**
  * Create authoritative chain snapshots for API and realtime projection flows.
  * @param {{
@@ -276,8 +354,24 @@ export function createChainSnapshotService({
           typeof submission.receivedAt === 'string' && submission.receivedAt.trim().length > 0
             ? submission.receivedAt
             : match.createdAt;
+        const connectionUsageKeys = [];
+        const metadataSourceRecords = [
+          storedMetadataRecord?.snapshot,
+          ...(Array.isArray(storedMetadataRecord?.alternateContexts)
+            ? storedMetadataRecord.alternateContexts
+            : [])
+        ];
+        for (const metadataRecord of metadataSourceRecords) {
+          const key = createConnectionUsageKey({
+            seasonLabel: metadataRecord?.seasonLabel,
+            teamId: metadataRecord?.teamId
+          });
+
+          connectionUsageKeys.push(key);
+        }
 
         metadataByOrderIndex.set(resolvedOrderIndex, {
+          connectionUsageKeys,
           entryId:
             typeof responseBody.chainEntryId === 'string' && responseBody.chainEntryId.trim().length > 0
               ? responseBody.chainEntryId.trim()
@@ -292,6 +386,7 @@ export function createChainSnapshotService({
           validationDetailId: validationDetail ? submission.submissionId : null
         });
       }
+      applyCumulativeStrikeCountsByOrder(metadataByOrderIndex);
 
       const createdAt =
         typeof match.createdAt === 'string' && match.createdAt.trim().length > 0

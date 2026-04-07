@@ -36,6 +36,7 @@ import { createTurnRoutes } from '../routes/turnRoutes.js';
  *   spectatorAccessGuard: ReturnType<import('../../auth/spectatorAccess.js').createSpectatorAccessGuard>,
   *   spectatorChainEvidenceController: ReturnType<import('../spectatorChainEvidence.js').createSpectatorChainEvidenceController>,
   *   spectatorChainHttpController: ReturnType<import('../spectatorChainHttp.js').createSpectatorChainHttpController>,
+  *   spectatorPowerupFeedController: ReturnType<import('../spectatorPowerupFeed.js').createSpectatorPowerupFeedController>,
   *   spectatorTurnStateController: ReturnType<import('../controllers/spectatorTurnStateController.js').createSpectatorTurnStateController>,
  *   submissionCancelController: ReturnType<import('../submissions/cancelSubmission.js').createCancelSubmission>,
  *   submissionDependencyEvaluationController: ReturnType<import('../submissions/getDependencyEvaluation.js').createGetDependencyEvaluation>,
@@ -80,6 +81,7 @@ export function createMatchRouter({
   spectatorAccessGuard,
   spectatorChainEvidenceController,
   spectatorChainHttpController,
+  spectatorPowerupFeedController,
   spectatorTurnStateController,
   submissionCancelController,
   submissionDependencyEvaluationController,
@@ -167,6 +169,11 @@ export function createMatchRouter({
     '/:matchId/spectator/chain/links/:entryIndex/evidence',
     spectatorAccessGuard.requireSpectator(),
     spectatorChainEvidenceController.get
+  );
+  router.get(
+    '/:matchId/spectator/powerups/feed',
+    spectatorAccessGuard.requireSpectator(),
+    spectatorPowerupFeedController.get
   );
   router.get(
     '/:matchId/turn-state',

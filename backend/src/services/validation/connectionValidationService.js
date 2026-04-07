@@ -1,5 +1,5 @@
 /* Purpose: Orchestrate authoritative UC-35/UC-06 identity resolution, validation, and turn-state outcomes. */
-import { ApiError } from '../../api/error-handler.js';
+import { ApiError } from "../../api/error-handler.js";
 import {
   TURN_NEXT_STEP_CLASS,
   TURN_REASON_CATEGORY,
@@ -7,11 +7,19 @@ import {
   createRateLimitedTurnResponse,
   createRejectedTurnResponse,
   createTurnValidationError,
-  createUnavailableTurnResponse
-} from '../../api/errors/turnSubmissionErrors.js';
-import { selectGuidance } from '../../validation/uc44/guidance-policy.js';
-import { normalizePlayerSubmissionText } from '../../validation/uc44/normalization.js';
-import { aggregateValidationErrors } from '../../validation/uc44/reason-aggregation.js';
+  createUnavailableTurnResponse,
+} from "../../api/errors/turnSubmissionErrors.js";
+import { selectGuidance } from "../../validation/uc44/guidance-policy.js";
+import { normalizePlayerSubmissionText } from "../../validation/uc44/normalization.js";
+import { aggregateValidationErrors } from "../../validation/uc44/reason-aggregation.js";
+
+const CONNECTION_USAGE_LIMIT = 3;
+
+function normalizeOptionalString(value) {
+  return typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : null;
+}
 
 function buildAcceptedEvent({
   canonicalPlayerId,
@@ -20,7 +28,7 @@ function buildAcceptedEvent({
   participantId,
   responseBody,
   submissionId,
-  turnAdvanced
+  turnAdvanced,
 }) {
   return {
     canonicalPlayerId,
@@ -32,7 +40,7 @@ function buildAcceptedEvent({
     stateChanged: true,
     submissionId,
     turnAdvanced,
-    validationStatus: 'accepted'
+    validationStatus: "accepted",
   };
 }
 
@@ -41,7 +49,7 @@ function buildRejectedEvent({
   participantId,
   responseBody,
   submissionId,
-  validationStatus
+  validationStatus,
 }) {
   return {
     canonicalPlayerId,
@@ -51,12 +59,13 @@ function buildRejectedEvent({
     messageGroupId: responseBody.messageGroupId ?? null,
     participantId,
     replacedPriorMessageGroup: responseBody.replacedPriorMessageGroup ?? false,
-    replacedPriorMessageGroupId: responseBody.replacedPriorMessageGroupId ?? null,
+    replacedPriorMessageGroupId:
+      responseBody.replacedPriorMessageGroupId ?? null,
     stateChanged: false,
     submissionId,
-    timerBehavior: responseBody.timerBehavior ?? 'running_unchanged',
+    timerBehavior: responseBody.timerBehavior ?? "running_unchanged",
     turnAdvanced: false,
-    validationStatus
+    validationStatus,
   };
 }
 
@@ -67,7 +76,7 @@ function buildAmbiguousEvent({ disambiguation, participantId, submissionId }) {
     stateChanged: false,
     submissionId,
     turnAdvanced: false,
-    validationStatus: 'ambiguous'
+    validationStatus: "ambiguous",
   };
 }
 
@@ -78,13 +87,14 @@ function buildUnavailableEvent({ participantId, responseBody, submissionId }) {
     messageGroupId: responseBody.messageGroupId ?? null,
     participantId,
     replacedPriorMessageGroup: responseBody.replacedPriorMessageGroup ?? false,
-    replacedPriorMessageGroupId: responseBody.replacedPriorMessageGroupId ?? null,
+    replacedPriorMessageGroupId:
+      responseBody.replacedPriorMessageGroupId ?? null,
     retryContext: responseBody.retryContext,
     stateChanged: false,
     submissionId,
-    timerBehavior: responseBody.timerBehavior ?? 'running_unchanged',
+    timerBehavior: responseBody.timerBehavior ?? "running_unchanged",
     turnAdvanced: false,
-    validationStatus: 'validation_unavailable'
+    validationStatus: "validation_unavailable",
   };
 }
 
@@ -96,7 +106,7 @@ function buildRateLimitedEvent({ participantId, rateLimit, submissionId }) {
     stateChanged: false,
     submissionId,
     turnAdvanced: false,
-    validationStatus: 'rate_limited'
+    validationStatus: "rate_limited",
   };
 }
 
@@ -161,35 +171,35 @@ export function createConnectionValidationService({
   chainService = {
     createEntry() {
       return {
-        entryId: null
+        entryId: null,
       };
-    }
+    },
   },
   chainRealtimeService = {
     publishChainUpdated() {
       return null;
-    }
+    },
   },
   clock,
   connectionExplanationChannel = {
     publishAcceptedConnectionExplanation() {
       return null;
-    }
+    },
   },
   connectionExplanationService = {
     recordAcceptedConnectionExplanation() {
       return null;
-    }
+    },
   },
   connectionMetadataChannel = {
     publishAcceptedConnectionMetadata() {
       return null;
-    }
+    },
   },
   connectionMetadataService = {
     recordAcceptedConnectionMetadata() {
       return null;
-    }
+    },
   },
   connectionValidationPublisher,
   matchRuntimeService,
@@ -198,85 +208,87 @@ export function createConnectionValidationService({
   spectatorChainUpdatePublisher = {
     publishAcceptedUpdate() {
       return null;
-    }
+    },
   },
   submissionRateLimitService = {
     evaluateSubmission() {
       return {
         allowed: true,
         cooldownUntil: null,
-        state: null
+        state: null,
       };
-    }
+    },
   },
   teammateValidationService = {
     findTeammateEvidence({ currentPlayerId, submittedCanonicalPlayerId }) {
       return nhlEvidenceLookupService.lookupEvidence({
         currentPlayerId,
-        submittedCanonicalPlayerId
+        submittedCanonicalPlayerId,
       });
-    }
+    },
   },
   turnAvailabilityService = {
     buildRetryContext() {
       return {
         reasonCode: TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE,
-        retryMode: 'auto_retry_then_manual',
-        stateExpectation: 'match_progress_unchanged'
+        retryMode: "auto_retry_then_manual",
+        stateExpectation: "match_progress_unchanged",
       };
     },
     clearUnavailable() {},
     markUnavailable() {},
     shouldBlock() {
       return false;
-    }
+    },
   },
   turnDuplicateService = {
     findDuplicate() {
       return null;
-    }
+    },
   },
   turnInputService = {
     createAmbiguousDisambiguationPayload({ candidates, resolvedAt }) {
       return {
         candidates: candidates ?? [],
-        expiresAt: new Date(Date.parse(resolvedAt) + 60_000).toISOString()
+        expiresAt: new Date(Date.parse(resolvedAt) + 60_000).toISOString(),
       };
     },
     resolveCandidateFromDisambiguation({ candidateId, disambiguation }) {
-      return (disambiguation?.candidates ?? []).find(
-        (candidate) => candidate.candidateId === candidateId
-      ) ?? null;
+      return (
+        (disambiguation?.candidates ?? []).find(
+          (candidate) => candidate.candidateId === candidateId,
+        ) ?? null
+      );
     },
     validateSubmittedPlayerText(submittedPlayerText) {
       return {
         error: null,
         isValid: true,
-        normalizedText: submittedPlayerText
+        normalizedText: submittedPlayerText,
       };
-    }
+    },
   },
   turnChannel = {
     publishTurnAdvance() {},
     publishTurnPause() {},
     publishTurnState() {},
-    publishValidationResult() {}
+    publishValidationResult() {},
   },
   timeoutRealtimeService = {
     publishResolved() {
       return null;
-    }
+    },
   },
   observabilityLogger = {
     record() {
       return null;
-    }
+    },
   },
   playerSubmissionValidationService,
   timeoutResolutionService = {
     resolveTimeout() {
       return null;
-    }
+    },
   },
   timerService = {
     ensureTimer({ matchId, turnId }) {
@@ -286,23 +298,28 @@ export function createConnectionValidationService({
         matchId,
         remainingMs: 0,
         serverTimestamp,
-        turnId
+        turnId,
       };
     },
     isSubmissionBeforeExpiry() {
       return true;
-    }
+    },
   },
   validationEvidenceService,
-  validationLatencyMetricsService
+  validationLatencyMetricsService,
 }) {
   const uc44ValidationService = playerSubmissionValidationService ?? {
-    buildRejectedResponse({ errors, status = 409, submissionId, validationStatus = 'rejected' }) {
+    buildRejectedResponse({
+      errors,
+      status = 409,
+      submissionId,
+      validationStatus = "rejected",
+    }) {
       const response = createRejectedTurnResponse({
         errors,
         status,
         submissionId,
-        validationStatus
+        validationStatus,
       });
       response.body.message = errors[0]?.message ?? null;
       response.body.reasonCode = errors[0]?.reasonCode ?? null;
@@ -311,38 +328,287 @@ export function createConnectionValidationService({
     buildUnavailableResponse({ submissionId }) {
       const response = createUnavailableTurnResponse({
         retryContext: turnAvailabilityService.buildRetryContext(),
-        submissionId
+        submissionId,
       });
       response.body.message =
-        'NHL validation is temporarily unavailable. Match progress is unchanged and you can resubmit once service recovers.';
-      response.body.reasonCode = TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE;
+        "NHL validation is temporarily unavailable. Match progress is unchanged and you can resubmit once service recovers.";
+      response.body.reasonCode =
+        TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE;
       return response;
     },
     clearParticipantContext() {
       return null;
-    }
+    },
   };
 
   function resolveCurrentPlayerName(match) {
     return (
-      playerIdentityResolutionService.getCanonicalPlayerDisplayName?.(match.currentPlayerId) ??
-      match.currentPlayerId
+      playerIdentityResolutionService.getCanonicalPlayerDisplayName?.(
+        match.currentPlayerId,
+      ) ?? match.currentPlayerId
     );
   }
 
-  function resolveBlockingPolicy(match, canonicalPlayerId, participantId, submittedPlayerName) {
-    const policy = (match.blockedPlayerPolicies ?? []).find(
-      (candidate) =>
-        candidate.blockedCanonicalPlayerId === canonicalPlayerId &&
-        (!candidate.participantId || candidate.participantId === participantId)
+  function normalizeConnectionUsagePart(value) {
+    return typeof value === "string" && value.trim().length > 0
+      ? value.trim()
+      : null;
+  }
+
+  function resolveTeamDisplayName(teamId) {
+    return normalizeConnectionUsagePart(
+      validationEvidenceService.getTeamDisplayName?.(teamId),
     );
-    if (!policy) {
+  }
+
+  function createConnectionUsageKey({ seasonLabel, teamId }) {
+    const normalizedTeamId = normalizeConnectionUsagePart(teamId);
+    const normalizedSeasonLabel = normalizeConnectionUsagePart(seasonLabel);
+
+    if (!normalizedTeamId || !normalizedSeasonLabel) {
+      return null;
+    }
+
+    return `${normalizedTeamId.toLowerCase()}::${normalizedSeasonLabel.toLowerCase()}`;
+  }
+
+  function buildConnectionUsageContext({
+    seasonLabel,
+    teamDisplayName,
+    teamId,
+  }) {
+    const key = createConnectionUsageKey({
+      seasonLabel,
+      teamId,
+    });
+    if (!key) {
       return null;
     }
 
     return {
-      blockedPlayerName: policy.blockedPlayerName ?? submittedPlayerName,
-      blockingOpponentDisplayName: policy.blockingOpponentDisplayName ?? 'the opponent'
+      key,
+      seasonLabel: normalizeConnectionUsagePart(seasonLabel),
+      teamDisplayName:
+        normalizeConnectionUsagePart(teamDisplayName) ??
+        resolveTeamDisplayName(teamId) ??
+        normalizeConnectionUsagePart(teamId),
+      teamId: normalizeConnectionUsagePart(teamId),
+    };
+  }
+
+  function listQualifyingConnectionContexts(qualifyingCandidates) {
+    const contexts = [];
+    const seenKeys = new Set();
+
+    /* c8 ignore next 1 */
+    for (const candidate of qualifyingCandidates ?? []) {
+      const context = buildConnectionUsageContext({
+        seasonLabel: candidate?.supportingSeasonLabel,
+        teamDisplayName: resolveTeamDisplayName(candidate?.supportingTeamId),
+        teamId: candidate?.supportingTeamId,
+      });
+
+      if (!context || seenKeys.has(context.key)) {
+        continue;
+      }
+
+      seenKeys.add(context.key);
+      contexts.push(context);
+    }
+
+    return contexts;
+  }
+
+  function listAcceptedSubmissionConnectionContexts(submissionId) {
+    const metadataRecord =
+      connectionMetadataService?.getStoredRecord?.(submissionId);
+    if (!metadataRecord) {
+      return [];
+    }
+
+    const contexts = [];
+    const seenKeys = new Set();
+    const sourceRecords = [
+      metadataRecord.snapshot,
+      ...(Array.isArray(metadataRecord.alternateContexts)
+        ? metadataRecord.alternateContexts
+        : []),
+    ];
+
+    for (const record of sourceRecords) {
+      const context = buildConnectionUsageContext({
+        seasonLabel: record?.seasonLabel,
+        teamDisplayName: record?.teamDisplayName,
+        teamId: record?.teamId,
+      });
+
+      if (!context || seenKeys.has(context.key)) {
+        continue;
+      }
+
+      seenKeys.add(context.key);
+      contexts.push(context);
+    }
+
+    return contexts;
+  }
+
+  function buildAcceptedConnectionUsageCounts(match) {
+    const counts = new Map();
+
+    for (const submission of Object.values(match?.submissions ?? {})) {
+      if (
+        submission?.outcome !== "accepted" ||
+        typeof submission?.submissionId !== "string"
+      ) {
+        continue;
+      }
+
+      for (const context of listAcceptedSubmissionConnectionContexts(
+        submission.submissionId,
+      )) {
+        counts.set(context.key, (counts.get(context.key) ?? 0) + 1);
+      }
+    }
+
+    return counts;
+  }
+
+  function formatConnectionUsageLabel(context) {
+    /* c8 ignore next 1 */
+    return `${context.teamDisplayName ?? context.teamId} ${context.seasonLabel}`.trim();
+  }
+
+  function createConnectionUsageLimitError(exhaustedConnections) {
+    const exhaustedLabels = exhaustedConnections.map((context) =>
+      formatConnectionUsageLabel(context),
+    );
+    const listFormatter = new Intl.ListFormat("en", {
+      style: "long",
+      type: "conjunction",
+    });
+    const exhaustedLabelText = listFormatter.format(exhaustedLabels);
+
+    return createTurnValidationError({
+      message:
+        exhaustedConnections.length === 1
+          ? `This player cannot be used because the ${exhaustedLabelText} connection has already been used ${CONNECTION_USAGE_LIMIT} times in this match.`
+          : `This player cannot be used because these connections have already been used ${CONNECTION_USAGE_LIMIT} times in this match: ${exhaustedLabelText}.`,
+      nextStep:
+        "Choose a player connected through different team/year links. Each team/year connection can only be used 3 times per match.",
+      nextStepClass: TURN_NEXT_STEP_CLASS.CHOOSE_DIFFERENT_PLAYER,
+      reasonCategory: TURN_REASON_CATEGORY.RULE_VIOLATION,
+      reasonCode: TURN_REASON_CODE.CONNECTION_USAGE_LIMIT_REACHED,
+    });
+  }
+
+  function normalizeBlockingValue(value) {
+    return typeof value === "string" ? value.trim().toLowerCase() : "";
+  }
+
+  function readBlockingDisplayValue(value) {
+    if (typeof value !== "string") {
+      return "";
+    }
+
+    return value.trim();
+  }
+
+  function matchesBlockedSeason(criterionValue, seasonLabel) {
+    const normalizedCriterion = normalizeBlockingValue(criterionValue);
+    const normalizedSeasonLabel = normalizeBlockingValue(seasonLabel);
+    if (!normalizedCriterion || !normalizedSeasonLabel) {
+      return false;
+    }
+
+    if (normalizedCriterion === normalizedSeasonLabel) {
+      return true;
+    }
+
+    if (/^\d{4}$/.test(normalizedCriterion)) {
+      return normalizedSeasonLabel.split("-").includes(normalizedCriterion);
+    }
+
+    return false;
+  }
+
+  function matchesCriterionPolicy({ policy, qualifyingCandidates }) {
+    const blockedCriterionType = normalizeBlockingValue(
+      policy.blockedCriterionType,
+    );
+    const blockedCriterionValue = normalizeBlockingValue(
+      policy.blockedCriterionValue,
+    );
+    if (!blockedCriterionType || !blockedCriterionValue) {
+      return false;
+    }
+
+    return qualifyingCandidates.some((candidate) => {
+      if (blockedCriterionType === "team") {
+        const teamDisplayName = normalizeBlockingValue(
+          resolveTeamDisplayName(candidate.supportingTeamId),
+        );
+        const teamId = normalizeBlockingValue(candidate.supportingTeamId);
+        return (
+          (teamDisplayName &&
+            teamDisplayName.includes(blockedCriterionValue)) ||
+          (teamId && teamId === blockedCriterionValue)
+        );
+      }
+
+      if (blockedCriterionType === "year") {
+        return matchesBlockedSeason(
+          blockedCriterionValue,
+          candidate.supportingSeasonLabel,
+        );
+      }
+
+      return false;
+    });
+  }
+
+  function resolveBlockingPolicy(
+    match,
+    canonicalPlayerId,
+    participantId,
+    qualifyingCandidates,
+    submittedPlayerName,
+  ) {
+    const matchingPolicy = (match.blockedPlayerPolicies ?? []).find(
+      (candidate) => {
+        const appliesToParticipant =
+          !candidate.participantId || candidate.participantId === participantId;
+        const appliesToTurn =
+          !candidate.turnId || candidate.turnId === match.turnId;
+        if (!appliesToParticipant || !appliesToTurn) {
+          return false;
+        }
+
+        if (candidate.blockedCanonicalPlayerId === canonicalPlayerId) {
+          return true;
+        }
+
+        return matchesCriterionPolicy({
+          policy: candidate,
+          qualifyingCandidates,
+        });
+      },
+    );
+    if (!matchingPolicy) {
+      return null;
+    }
+
+    return {
+      blockedPlayerName:
+        matchingPolicy.blockedPlayerName ?? submittedPlayerName,
+      blockedCriterionType: normalizeBlockingValue(
+        matchingPolicy.blockedCriterionType,
+      ),
+      blockedCriterionValue: readBlockingDisplayValue(
+        matchingPolicy.blockedCriterionValue,
+      ),
+      blockingOpponentDisplayName:
+        matchingPolicy.blockingOpponentDisplayName ?? "the opponent",
     };
   }
 
@@ -352,33 +618,53 @@ export function createConnectionValidationService({
       return;
     }
 
-    const serverTimestamp = clock.now().toISOString();
-    const timerRemainingSeconds =
-      Number.isInteger(latestMatch.turnTimerSeconds) && latestMatch.turnTimerSeconds > 0
-        ? latestMatch.turnTimerSeconds
-        : 30;
+    const activeParticipant = (latestMatch.participants ?? []).find(
+      (participant) =>
+        participant.participantId === latestMatch.activeTurnParticipantId,
+    );
+    const activePlayerName =
+      normalizeOptionalString(activeParticipant?.displayName) ??
+      normalizeOptionalString(activeParticipant?.playerLabel) ??
+      "Unknown player";
+
+    const fallbackRemainingMs =
+      Number.isInteger(latestMatch.turnTimerSeconds) &&
+      latestMatch.turnTimerSeconds > 0
+        ? latestMatch.turnTimerSeconds * 1000
+        : 30_000;
+    const timerState = timerService.ensureTimer({
+      matchId,
+      turnId: latestMatch.turnId,
+    });
+    const remainingMs =
+      Number.isInteger(timerState?.remainingMs) && timerState.remainingMs > 0
+        ? timerState.remainingMs
+        : fallbackRemainingMs;
+    const serverTimestamp =
+      timerState?.serverTimestamp ?? clock.now().toISOString();
+    const timerRemainingSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
 
     turnChannel.publishTurnState({
       matchId,
       payload: {
         activePlayerId: latestMatch.currentPlayerId,
-        activePlayerName: latestMatch.currentPlayerId,
+        activePlayerName,
         currentParticipantId: latestMatch.activeTurnParticipantId,
         matchId,
         mostRecentPlayer: latestMatch.currentPlayerId,
-        remainingMs: timerRemainingSeconds * 1000,
+        remainingMs,
         serverTimestamp,
         timerRemainingSeconds,
-        turnId: latestMatch.turnId
-      }
+        turnId: latestMatch.turnId,
+      },
     });
     turnChannel.publishTurnAdvance({
       matchId,
       payload: {
         nextParticipantId: snapshotAfter.nextParticipantId ?? null,
         paused: snapshotAfter.paused,
-        skippedParticipantIds: snapshotAfter.skippedParticipantIds
-      }
+        skippedParticipantIds: snapshotAfter.skippedParticipantIds,
+      },
     });
 
     if (snapshotAfter.paused) {
@@ -388,9 +674,9 @@ export function createConnectionValidationService({
           activePlayerId: latestMatch.currentPlayerId,
           matchId,
           serverTimestamp,
-          statusMessage: 'Waiting for the active player to reconnect.',
-          turnId: latestMatch.turnId
-        }
+          statusMessage: "Waiting for the active player to reconnect.",
+          turnId: latestMatch.turnId,
+        },
       });
     }
   }
@@ -401,7 +687,7 @@ export function createConnectionValidationService({
     outcome,
     response,
     snapshotAfter = null,
-    submissionId
+    submissionId,
   }) {
     const finalizedSubmission = matchRuntimeService.finalizeSubmission({
       eventPayload,
@@ -409,24 +695,24 @@ export function createConnectionValidationService({
       outcome,
       response,
       snapshotAfter,
-      submissionId
+      submissionId,
     });
 
     if (eventPayload) {
       connectionValidationPublisher.publishValidationResult({
         matchId,
-        payload: eventPayload
+        payload: eventPayload,
       });
       turnChannel.publishValidationResult({
         matchId,
-        payload: eventPayload
+        payload: eventPayload,
       });
     }
 
-    if (snapshotAfter && outcome === 'accepted') {
+    if (snapshotAfter && outcome === "accepted") {
       publishTurnStateAndAdvance({
         matchId,
-        snapshotAfter
+        snapshotAfter,
       });
     }
 
@@ -440,7 +726,7 @@ export function createConnectionValidationService({
     participantId,
     receivedAt,
     submissionId,
-    validationStatus = 'rejected'
+    validationStatus = "rejected",
   }) {
     const validatedAt = clock.now().toISOString();
     const response = uc44ValidationService.buildRejectedResponse({
@@ -449,14 +735,17 @@ export function createConnectionValidationService({
       participantId,
       serverTimestamp: validatedAt,
       submissionId,
-      validationStatus
+      validationStatus,
     });
 
     validationLatencyMetricsService.recordOutcome({
-      outcome: validationStatus === 'rejected_no_evidence' ? validationStatus : 'rejected',
+      outcome:
+        validationStatus === "rejected_no_evidence"
+          ? validationStatus
+          : "rejected",
       receivedAt,
       submissionId,
-      validatedAt
+      validatedAt,
     });
 
     return finalizeAndPublish({
@@ -465,12 +754,12 @@ export function createConnectionValidationService({
         participantId,
         responseBody: response.body,
         submissionId,
-        validationStatus: response.body.validationStatus
+        validationStatus: response.body.validationStatus,
       }),
       matchId,
       outcome: validationStatus,
       response,
-      submissionId
+      submissionId,
     });
   }
 
@@ -482,62 +771,69 @@ export function createConnectionValidationService({
       matchId,
       participantId,
       serverTimestamp: occurredAt,
-      submissionId
+      submissionId,
     });
     const eventPayload = buildUnavailableEvent({
       participantId,
       responseBody: response.body,
-      submissionId
+      submissionId,
     });
 
     return finalizeAndPublish({
       eventPayload,
       matchId,
-      outcome: 'validation_unavailable',
+      outcome: "validation_unavailable",
       response,
-      submissionId
+      submissionId,
     });
   }
 
-  function rejectRateLimited({ matchId, participantId, rateLimitDecision, submissionId }) {
+  function rejectRateLimited({
+    matchId,
+    participantId,
+    rateLimitDecision,
+    submissionId,
+  }) {
     const retryAfterSeconds = Math.max(
       0,
       Math.ceil(
-        (Date.parse(rateLimitDecision.cooldownUntil ?? clock.now().toISOString()) -
+        (Date.parse(
+          rateLimitDecision.cooldownUntil ?? clock.now().toISOString(),
+        ) -
           clock.now().getTime()) /
-          1000
-      )
+          1000,
+      ),
     );
     const rateLimit = {
       cooldownSeconds: 15,
       currentCount: rateLimitDecision.state?.submissionCount ?? 0,
       limit: 5,
       retryAfterSeconds,
-      scope: 'participant_match',
-      windowSeconds: 10
+      scope: "participant_match",
+      windowSeconds: 10,
     };
     const response = createRateLimitedTurnResponse({
       rateLimit,
-      submissionId
+      submissionId,
     });
 
     observabilityLogger.record({
       blockedForMilliseconds: retryAfterSeconds * 1000,
-      eventType: 'turn_submission_rate_limited',
+      eventType: "turn_submission_rate_limited",
       matchId,
-      occurredAt: clock.now().toISOString()
+      occurredAt: clock.now().toISOString(),
     });
 
     return finalizeAndPublish({
       eventPayload: buildRateLimitedEvent({
         participantId,
         rateLimit,
-        submissionId
+        submissionId,
       }),
       matchId,
-      outcome: 'rejected',
+      outcome: "rejected",
       response,
-      submissionId
+      submissionId,
     });
   }
 
@@ -549,46 +845,51 @@ export function createConnectionValidationService({
     participantId,
     receivedAt,
     submissionId,
-    turnId
+    turnId,
   }) {
     const evidenceReference = validationEvidenceService.recordAcceptedEvidence({
       acceptedPlayerId: canonicalPlayerId,
       currentPlayerId: match.currentPlayerId,
       qualifyingCandidates: lookupResult.qualifyingCandidates,
-      submissionId
+      submissionId,
     });
     const validatedAt = clock.now().toISOString();
-    const snapshotAfter = matchRuntimeService.updateAcceptedMatchState({
-      acceptedPlayerId: canonicalPlayerId,
-      evaluatedAt: validatedAt,
-      matchId
-    });
+    const snapshotAfter =
+      typeof matchRuntimeService.updateAcceptedMatchState === "function"
+        ? matchRuntimeService.updateAcceptedMatchState({
+            acceptedPlayerId: canonicalPlayerId,
+            evaluatedAt: validatedAt,
+            matchId,
+          })
+        : null;
     const chainEntry = chainService.createEntry({
       acceptedAt: validatedAt,
       canonicalPlayerId,
       match,
-      participantId
+      participantId,
     });
-    const connectionMetadata = connectionMetadataService.recordAcceptedConnectionMetadata({
-      acceptedPlayerId: canonicalPlayerId,
-      evidenceReference,
-      matchId,
-      qualifyingCandidates: lookupResult.qualifyingCandidates,
-      submissionId,
-      turnId,
-      validatedAt
-    });
-    const connectionExplanation = connectionExplanationService.recordAcceptedConnectionExplanation({
-      acceptedPlayerId: canonicalPlayerId,
-      connectionMetadata,
-      evidenceReference,
-      matchId,
-      qualifyingCandidates: lookupResult.qualifyingCandidates,
-      submissionId,
-      turnId,
-      validatedAt
-    });
-    const turnAdvanced = snapshotAfter.paused !== true;
+    const connectionMetadata =
+      connectionMetadataService.recordAcceptedConnectionMetadata({
+        acceptedPlayerId: canonicalPlayerId,
+        evidenceReference,
+        matchId,
+        qualifyingCandidates: lookupResult.qualifyingCandidates,
+        submissionId,
+        turnId,
+        validatedAt,
+      });
+    const connectionExplanation =
+      connectionExplanationService.recordAcceptedConnectionExplanation({
+        acceptedPlayerId: canonicalPlayerId,
+        connectionMetadata,
+        evidenceReference,
+        matchId,
+        qualifyingCandidates: lookupResult.qualifyingCandidates,
+        submissionId,
+        turnId,
+        validatedAt,
+      });
+    const turnAdvanced = snapshotAfter?.paused !== true;
     const response = {
       body: {
         canonicalPlayerId,
@@ -600,16 +901,16 @@ export function createConnectionValidationService({
           gameType: evidenceReference.gameType,
           seasonLabel: evidenceReference.seasonLabel,
           teamDisplayName: evidenceReference.teamDisplayName,
-          teamId: evidenceReference.teamId
+          teamId: evidenceReference.teamId,
         },
-        nextParticipantId: snapshotAfter.nextParticipantId ?? null,
+        nextParticipantId: snapshotAfter?.nextParticipantId ?? null,
         serverAcceptedAt: receivedAt,
         stateChanged: true,
         submissionId,
         turnAdvanced,
-        validationStatus: 'accepted'
+        validationStatus: "accepted",
       },
-      status: 202
+      status: snapshotAfter ? 202 : 200,
     };
     const eventPayload = buildAcceptedEvent({
       canonicalPlayerId,
@@ -618,47 +919,47 @@ export function createConnectionValidationService({
       participantId,
       responseBody: response.body,
       submissionId,
-      turnAdvanced
+      turnAdvanced,
     });
     if (connectionMetadata) {
       connectionMetadataChannel.publishAcceptedConnectionMetadata({
         matchId,
-        payload: connectionMetadata
+        payload: connectionMetadata,
       });
     }
     if (connectionExplanation) {
       connectionExplanationChannel.publishAcceptedConnectionExplanation({
         matchId,
-        payload: connectionExplanation
+        payload: connectionExplanation,
       });
     }
     turnAvailabilityService.clearUnavailable(matchId, validatedAt);
     uc44ValidationService.clearParticipantContext({
       matchId,
-      participantId
+      participantId,
     });
     validationLatencyMetricsService.recordOutcome({
-      outcome: 'accepted',
+      outcome: "accepted",
       receivedAt,
       submissionId,
-      validatedAt
+      validatedAt,
     });
 
     const finalizedResult = finalizeAndPublish({
       eventPayload,
       matchId,
-      outcome: 'accepted',
+      outcome: "accepted",
       response,
       snapshotAfter,
-      submissionId
+      submissionId,
     });
 
     chainRealtimeService.publishChainUpdated({
-      matchId
+      matchId,
     });
     try {
       spectatorChainUpdatePublisher.publishAcceptedUpdate({
-        matchId
+        matchId,
       });
     } catch {
       // Keep gameplay authoritative even if spectator fan-out fails.
@@ -675,43 +976,63 @@ export function createConnectionValidationService({
     receivedAt,
     submissionId,
     submittedPlayerName,
-    turnId
+    turnId,
   }) {
     const duplicate = turnDuplicateService.findDuplicate({
       canonicalPlayerId,
-      chainPlayerIds: match.chainPlayerIds
+      chainPlayerIds: match.chainPlayerIds,
     });
 
     try {
       const lookupResult = teammateValidationService.findTeammateEvidence({
         currentPlayerId: match.currentPlayerId,
-        submittedCanonicalPlayerId: canonicalPlayerId
+        submittedCanonicalPlayerId: canonicalPlayerId,
       });
 
       const invalidConnection = lookupResult.qualifyingCandidates.length === 0;
+      const connectionUsageCounts = buildAcceptedConnectionUsageCounts(match);
+      const exhaustedConnections = listQualifyingConnectionContexts(
+        lookupResult.qualifyingCandidates,
+      ).filter(
+        (context) =>
+          (connectionUsageCounts.get(context.key) ?? 0) >=
+          CONNECTION_USAGE_LIMIT,
+      );
       const powerupBlock = resolveBlockingPolicy(
         match,
         canonicalPlayerId,
         participantId,
-        submittedPlayerName
+        lookupResult.qualifyingCandidates,
+        submittedPlayerName,
       );
 
-      if (invalidConnection || duplicate || powerupBlock) {
+      if (
+        invalidConnection ||
+        duplicate ||
+        powerupBlock ||
+        exhaustedConnections.length > 0
+      ) {
         return rejectInvalid({
           canonicalPlayerId,
-          errors: aggregateValidationErrors({
-            canonicalPlayerId,
-            currentPlayerName: resolveCurrentPlayerName(match),
-            duplicate,
-            invalidConnection,
-            powerupBlock,
-            submittedPlayerName,
-            unsupportedLeague: (lookupResult.unsupportedLeagueCandidates ?? []).length > 0
-          }),
+          errors: [
+            ...(exhaustedConnections.length > 0
+              ? [createConnectionUsageLimitError(exhaustedConnections)]
+              : []),
+            ...aggregateValidationErrors({
+              canonicalPlayerId,
+              currentPlayerName: resolveCurrentPlayerName(match),
+              duplicate,
+              invalidConnection,
+              powerupBlock,
+              submittedPlayerName,
+              unsupportedLeague:
+                (lookupResult.unsupportedLeagueCandidates ?? []).length > 0,
+            }),
+          ],
           matchId,
           participantId,
           receivedAt,
-          submissionId
+          submissionId,
         });
       }
 
@@ -724,12 +1045,13 @@ export function createConnectionValidationService({
         receivedAt,
         submissionId,
         submittedPlayerName,
-        turnId
+        turnId,
       });
     } catch (error) {
       if (
         !(error instanceof ApiError) ||
-        error.errorCode !== TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE
+        error.errorCode !==
+          TURN_REASON_CODE.NHL_VALIDATION_TEMPORARILY_UNAVAILABLE
       ) {
         throw error;
       }
@@ -737,7 +1059,7 @@ export function createConnectionValidationService({
       return rejectUnavailable({
         matchId,
         participantId,
-        submissionId
+        submissionId,
       });
     }
   }
@@ -750,20 +1072,24 @@ export function createConnectionValidationService({
     submissionId,
     submittedCanonicalPlayerId,
     submittedPlayerText,
-    turnId
+    turnId,
   }) {
-    if (typeof submittedCanonicalPlayerId === 'string' && submittedCanonicalPlayerId.trim().length > 0) {
+    if (
+      typeof submittedCanonicalPlayerId === "string" &&
+      submittedCanonicalPlayerId.trim().length > 0
+    ) {
       const selectedResolution =
-        typeof playerIdentityResolutionService.resolveSelectedCanonicalPlayer === 'function'
+        typeof playerIdentityResolutionService.resolveSelectedCanonicalPlayer ===
+        "function"
           ? playerIdentityResolutionService.resolveSelectedCanonicalPlayer({
               currentPlayerId: match.currentPlayerId,
               occurredAt: receivedAt,
               submittedCanonicalPlayerId,
-              submittedPlayerText
+              submittedPlayerText,
             })
           : null;
 
-      if (selectedResolution?.resolutionStatus === 'resolved') {
+      if (selectedResolution?.resolutionStatus === "resolved") {
         return validateCanonicalPlayer({
           canonicalPlayerId: selectedResolution.canonicalPlayerId,
           match,
@@ -772,50 +1098,53 @@ export function createConnectionValidationService({
           receivedAt,
           submissionId,
           submittedPlayerName: submittedPlayerText,
-          turnId
+          turnId,
         });
       }
     }
 
-    const resolutionResult = playerIdentityResolutionService.resolvePlayerIdentity({
-      currentPlayerId: match.currentPlayerId,
-      occurredAt: receivedAt,
-      submittedPlayerText
-    });
+    const resolutionResult =
+      playerIdentityResolutionService.resolvePlayerIdentity({
+        currentPlayerId: match.currentPlayerId,
+        occurredAt: receivedAt,
+        submittedPlayerText,
+      });
 
-    if (resolutionResult.resolutionStatus === 'ambiguous_blocked') {
+    if (resolutionResult.resolutionStatus === "ambiguous_blocked") {
       const response = {
         body: {
-          disambiguation: turnInputService.createAmbiguousDisambiguationPayload({
-            candidates: resolutionResult.candidates,
-            resolvedAt: resolutionResult.resolvedAt
-          }),
+          disambiguation: turnInputService.createAmbiguousDisambiguationPayload(
+            {
+              candidates: resolutionResult.candidates,
+              resolvedAt: resolutionResult.resolvedAt,
+            },
+          ),
           stateChanged: false,
           submissionId,
           turnAdvanced: false,
-          validationStatus: 'ambiguous'
+          validationStatus: "ambiguous",
         },
-        status: 200
+        status: 200,
       };
       const eventPayload = buildAmbiguousEvent({
         disambiguation: response.body.disambiguation,
         participantId,
-        submissionId
+        submissionId,
       });
 
       return finalizeAndPublish({
         eventPayload,
         matchId,
-        outcome: 'blocked_ambiguous_identity',
+        outcome: "blocked_ambiguous_identity",
         response,
-        submissionId
+        submissionId,
       });
     }
 
-    if (resolutionResult.resolutionStatus === 'not_found') {
+    if (resolutionResult.resolutionStatus === "not_found") {
       const guidance = selectGuidance({
         normalization: normalizePlayerSubmissionText(submittedPlayerText),
-        reasonCategory: TURN_REASON_CATEGORY.PLAYER_NOT_FOUND
+        reasonCategory: TURN_REASON_CATEGORY.PLAYER_NOT_FOUND,
       });
 
       return rejectInvalid({
@@ -827,14 +1156,14 @@ export function createConnectionValidationService({
             nextStep: guidance.nextStep,
             nextStepClass: guidance.nextStepClass,
             reasonCategory: TURN_REASON_CATEGORY.PLAYER_NOT_FOUND,
-            reasonCode: TURN_REASON_CODE.PLAYER_NOT_RECOGNIZED
-          })
+            reasonCode: TURN_REASON_CODE.PLAYER_NOT_RECOGNIZED,
+          }),
         ],
         matchId,
         participantId,
         receivedAt,
         submissionId,
-        validationStatus: 'rejected_no_evidence'
+        validationStatus: "rejected_no_evidence",
       });
     }
 
@@ -846,7 +1175,7 @@ export function createConnectionValidationService({
       receivedAt,
       submissionId,
       submittedPlayerName: submittedPlayerText,
-      turnId
+      turnId,
     });
   }
 
@@ -856,23 +1185,25 @@ export function createConnectionValidationService({
         actor,
         matchId,
         participantId,
-        submissionId
+        submissionId,
       });
 
-      if (submission.outcome !== 'accepted') {
+      if (submission.outcome !== "accepted") {
         throw new ApiError({
-          errorCode: 'validation_evidence_not_found',
-          message: 'Evidence references are only available for accepted submissions.',
-          status: 404
+          errorCode: "validation_evidence_not_found",
+          message:
+            "Evidence references are only available for accepted submissions.",
+          status: 404,
         });
       }
 
-      const evidenceReference = validationEvidenceService.findBySubmissionId(submissionId);
+      const evidenceReference =
+        validationEvidenceService.findBySubmissionId(submissionId);
       if (!evidenceReference) {
         throw new ApiError({
-          errorCode: 'validation_evidence_not_found',
-          message: 'No evidence reference exists for this submission.',
-          status: 404
+          errorCode: "validation_evidence_not_found",
+          message: "No evidence reference exists for this submission.",
+          status: 404,
         });
       }
 
@@ -886,65 +1217,76 @@ export function createConnectionValidationService({
           submissionId,
           teamDisplayName: evidenceReference.teamDisplayName,
           teamId: evidenceReference.teamId,
-          validationStatus: 'accepted'
+          validationStatus: "accepted",
         },
-        status: 200
+        status: 200,
       };
     },
-    resolveAmbiguousSubmission({ candidateId, matchId, participantId, submissionId }) {
-      const existingSubmission = matchRuntimeService.getSubmission(matchId, submissionId);
+    resolveAmbiguousSubmission({
+      candidateId,
+      matchId,
+      participantId,
+      submissionId,
+    }) {
+      const existingSubmission = matchRuntimeService.getSubmission(
+        matchId,
+        submissionId,
+      );
       if (!existingSubmission) {
         throw new ApiError({
-          errorCode: 'submission_not_found',
+          errorCode: "submission_not_found",
           message: `No submission exists for ${submissionId}.`,
-          status: 404
+          status: 404,
         });
       }
 
-      if (existingSubmission.outcome !== 'blocked_ambiguous_identity') {
+      if (existingSubmission.outcome !== "blocked_ambiguous_identity") {
         return existingSubmission.response;
       }
 
       const match = matchRuntimeService.assertSubmissionContext({
         matchId,
         participantId,
-        turnId: existingSubmission.turnId
+        turnId: existingSubmission.turnId,
       });
       const rateLimitDecision = submissionRateLimitService.evaluateSubmission({
         matchId,
         playerId: participantId,
         serverTimestamp: clock.now().toISOString(),
-        turnId: existingSubmission.turnId
+        turnId: existingSubmission.turnId,
       });
       if (!rateLimitDecision.allowed) {
         return rejectRateLimited({
           matchId,
           participantId,
           rateLimitDecision,
-          submissionId
+          submissionId,
         });
       }
-      const selectedCandidate = turnInputService.resolveCandidateFromDisambiguation({
-        candidateId,
-        disambiguation: existingSubmission.response?.body?.disambiguation
-      });
+      const selectedCandidate =
+        turnInputService.resolveCandidateFromDisambiguation({
+          candidateId,
+          disambiguation: existingSubmission.response?.body?.disambiguation,
+        });
 
       if (!selectedCandidate) {
         return rejectInvalid({
           canonicalPlayerId: null,
           errors: [
             createTurnValidationError({
-              message: 'Select one disambiguation candidate before continuing validation.',
-              nextStep: 'Select one player option from the disambiguation list.',
+              message:
+                "Select one disambiguation candidate before continuing validation.",
+              nextStep:
+                "Select one player option from the disambiguation list.",
               nextStepClass: TURN_NEXT_STEP_CLASS.CORRECT_INPUT,
               reasonCategory: TURN_REASON_CATEGORY.RULE_VIOLATION,
-              reasonCode: TURN_REASON_CODE.AMBIGUOUS_PLAYER_NAME
-            })
+              reasonCode: TURN_REASON_CODE.AMBIGUOUS_PLAYER_NAME,
+            }),
           ],
           matchId,
           participantId,
           receivedAt: existingSubmission.receivedAt,
-          submissionId
+          submissionId,
         });
       }
 
@@ -956,7 +1298,7 @@ export function createConnectionValidationService({
         receivedAt: existingSubmission.receivedAt,
         submissionId,
         submittedPlayerName: existingSubmission.submittedPlayerText,
-        turnId: existingSubmission.turnId
+        turnId: existingSubmission.turnId,
       });
     },
     submitConnection({
@@ -965,9 +1307,12 @@ export function createConnectionValidationService({
       submissionId,
       submittedCanonicalPlayerId,
       submittedPlayerText,
-      turnId
+      turnId,
     }) {
-      const existingSubmission = matchRuntimeService.getSubmission(matchId, submissionId);
+      const existingSubmission = matchRuntimeService.getSubmission(
+        matchId,
+        submissionId,
+      );
       if (existingSubmission?.response) {
         return existingSubmission.response;
       }
@@ -975,40 +1320,48 @@ export function createConnectionValidationService({
       const match = matchRuntimeService.assertSubmissionContext({
         matchId,
         participantId,
-        turnId
+        turnId,
       });
       const receivedAt = clock.now().toISOString();
       const rateLimitDecision = submissionRateLimitService.evaluateSubmission({
         matchId,
         playerId: participantId,
         serverTimestamp: receivedAt,
-        turnId
+        turnId,
       });
-      const inputValidation = turnInputService.validateSubmittedPlayerText(submittedPlayerText);
+      const inputValidation =
+        turnInputService.validateSubmittedPlayerText(submittedPlayerText);
       const timerState = timerService.ensureTimer({
         matchId,
-        turnId
+        turnId,
       });
 
-      if (!timerService.isSubmissionBeforeExpiry({
-        expiresAt: timerState.expiresAt,
-        serverTimestamp: receivedAt
-      })) {
+      if (
+        !timerService.isSubmissionBeforeExpiry({
+          expiresAt: timerState.expiresAt,
+          serverTimestamp: receivedAt,
+        })
+      ) {
         const timeoutResolution = timeoutResolutionService.resolveTimeout({
           matchId,
-          turnId
+          turnId,
         });
-        if (timeoutResolution?.timeoutResult && timeoutResolution.wasDuplicate !== true) {
-          timeoutRealtimeService.publishResolved(timeoutResolution.timeoutResult);
+        if (
+          timeoutResolution?.timeoutResult &&
+          timeoutResolution.wasDuplicate !== true
+        ) {
+          timeoutRealtimeService.publishResolved(
+            timeoutResolution.timeoutResult,
+          );
         }
 
         return {
           body: {
-            message: 'Submission received after timeout expiry.',
+            message: "Submission received after timeout expiry.",
             timeoutResult: timeoutResolution?.timeoutResult ?? null,
-            validationStatus: 'timeout'
+            validationStatus: "timeout",
           },
-          status: 409
+          status: 409,
         };
       }
 
@@ -1018,7 +1371,7 @@ export function createConnectionValidationService({
         receivedAt,
         submissionId,
         submittedPlayerText: inputValidation.normalizedText,
-        turnId
+        turnId,
       });
 
       if (!rateLimitDecision.allowed) {
@@ -1026,7 +1379,7 @@ export function createConnectionValidationService({
           matchId,
           participantId,
           rateLimitDecision,
-          submissionId
+          submissionId,
         });
       }
 
@@ -1037,7 +1390,7 @@ export function createConnectionValidationService({
           matchId,
           participantId,
           receivedAt,
-          submissionId
+          submissionId,
         });
       }
 
@@ -1045,7 +1398,7 @@ export function createConnectionValidationService({
         return rejectUnavailable({
           matchId,
           participantId,
-          submissionId
+          submissionId,
         });
       }
 
@@ -1057,8 +1410,8 @@ export function createConnectionValidationService({
         submissionId,
         submittedCanonicalPlayerId,
         submittedPlayerText: inputValidation.normalizedText,
-        turnId
+        turnId,
       });
-    }
+    },
   };
 }

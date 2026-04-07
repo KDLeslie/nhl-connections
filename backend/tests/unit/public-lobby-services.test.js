@@ -572,6 +572,17 @@ test('public-lobby auth guard accepts registered or guest sessions and rate limi
       findById(guestSessionId) {
         return guestSessions.get(guestSessionId) ?? null;
       }
+    },
+    playerAccountModel: {
+      findById(accountId) {
+        if (accountId === 'account-1') {
+          return {
+            username: 'registered_player'
+          };
+        }
+
+        return null;
+      }
     }
   });
   let nextError = null;
@@ -623,6 +634,7 @@ test('public-lobby auth guard accepts registered or guest sessions and rate limi
   });
   assert.equal(nextError, null);
   assert.equal(registeredRequest.publicLobbyPlayer.accountId, 'account-1');
+  assert.equal(registeredRequest.publicLobbyPlayer.displayName, 'registered_player');
 
   const guestRequest = {
     headers: {
@@ -678,6 +690,45 @@ test('public-lobby auth guard accepts registered or guest sessions and rate limi
   });
   assert.equal(nextError.status, 429);
   assert.equal(typeof nextError.retryAfterSeconds, 'number');
+});
+
+test('public lobby auth guard uses the default player-account model when none is provided', async () => {
+  const auth = createPublicLobbyAuthGuard({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return {
+          accountId: 'account-public-default',
+          role: 'registered_user',
+          sessionId,
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    }
+  });
+  const middleware = auth.requireJoinAccess();
+
+  await new Promise((resolve, reject) => {
+    const request = {
+      headers: {
+        'x-session-id': 'public-default-session'
+      }
+    };
+    middleware(request, {}, (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      assert.equal(request.publicLobbyPlayer.accountId, 'account-public-default');
+      assert.equal(request.publicLobbyPlayer.displayName, 'Registered player');
+      resolve();
+    });
+  });
 });
 
 test('public-lobby events publisher and matchmaking service cover listener, compatibility, retry, and denial branches', () => {

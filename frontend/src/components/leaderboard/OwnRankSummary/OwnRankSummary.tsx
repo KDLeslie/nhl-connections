@@ -16,7 +16,8 @@ export function OwnRankSummary({ ownRankContext }: OwnRankSummaryProps) {
 
   if (ownRankContext.contextState === 'highlighted_in_view') {
     return (
-      <aside data-testid="own-rank-summary">
+      <aside className="own-rank-summary" data-testid="own-rank-summary">
+        <p className="own-rank-summary__label">Your Standing</p>
         Your rank is highlighted in the visible leaderboard entries.
       </aside>
     );
@@ -24,14 +25,20 @@ export function OwnRankSummary({ ownRankContext }: OwnRankSummaryProps) {
 
   if (ownRankContext.contextState === 'separate_rank_summary') {
     return (
-      <aside data-testid="own-rank-summary">
+      <aside className="own-rank-summary" data-testid="own-rank-summary">
+        <p className="own-rank-summary__label">Your Standing</p>
         You are currently ranked #{ownRankContext.rankPosition} in this view.
       </aside>
     );
   }
 
   if (ownRankContext.contextState === 'unranked') {
-    return <aside data-testid="own-rank-summary">You are currently unranked in this view.</aside>;
+    return (
+      <aside className="own-rank-summary" data-testid="own-rank-summary">
+        <p className="own-rank-summary__label">Your Standing</p>
+        You are currently unranked in this view.
+      </aside>
+    );
   }
 
   return null;

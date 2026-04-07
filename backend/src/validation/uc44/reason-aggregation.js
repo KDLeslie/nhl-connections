@@ -15,7 +15,12 @@ import { createPowerupBlockedValidationError } from './powerup-blocked-message.j
  *   currentPlayerName: string,
  *   duplicate?: { priorChainEntryId: string, priorOrderIndex: number } | null,
  *   invalidConnection?: boolean,
- *   powerupBlock?: { blockedPlayerName: string, blockingOpponentDisplayName: string } | null,
+ *   powerupBlock?: {
+ *     blockedCriterionType?: string,
+ *     blockedCriterionValue?: string,
+ *     blockedPlayerName: string,
+ *     blockingOpponentDisplayName: string
+ *   } | null,
  *   submittedPlayerName: string,
  *   unsupportedLeague?: boolean
  * }} input
@@ -66,6 +71,8 @@ export function aggregateValidationErrors({
   if (powerupBlock) {
     errors.push(
       createPowerupBlockedValidationError({
+        blockedCriterionType: powerupBlock.blockedCriterionType,
+        blockedCriterionValue: powerupBlock.blockedCriterionValue,
         blockedPlayerName: powerupBlock.blockedPlayerName,
         blockingOpponentDisplayName: powerupBlock.blockingOpponentDisplayName,
         canonicalPlayerId

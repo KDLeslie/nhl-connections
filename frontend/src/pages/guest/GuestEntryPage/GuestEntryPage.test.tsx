@@ -25,13 +25,13 @@ describe('GuestEntryPage', () => {
     render(
       <GuestEntryPage
         endSession={endSession}
+        initialMode="casual"
         onSessionActivated={onSessionActivated}
         onSessionCleared={onSessionCleared}
         startSession={startSession}
       />
     );
 
-    await user.selectOptions(screen.getByLabelText(/gameplay mode/i), 'casual');
     await user.click(screen.getByRole('button', { name: /play as guest/i }));
 
     await waitFor(() => {

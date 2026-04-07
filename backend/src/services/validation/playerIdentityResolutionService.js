@@ -250,8 +250,10 @@ export function createPlayerIdentityResolutionService({
         };
       }
 
-      const { playersByCanonicalId } = readIdentityIndex();
-      const selectedPlayer = playersByCanonicalId.get(normalizedCanonicalPlayerId);
+      const selectedPlayer =
+        typeof playerRelationshipRepository.findCanonicalPlayer === 'function'
+          ? playerRelationshipRepository.findCanonicalPlayer(normalizedCanonicalPlayerId)
+          : readIdentityIndex().playersByCanonicalId.get(normalizedCanonicalPlayerId);
       if (!selectedPlayer) {
         return {
           canonicalPlayerId: normalizedCanonicalPlayerId,

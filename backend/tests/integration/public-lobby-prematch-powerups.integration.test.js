@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  getMatchPowerups,
   getPrematchPowerupSelection,
   postPublicLobbyCreate,
   postPublicLobbyJoin,
@@ -78,6 +79,102 @@ test('public-lobby players can access and save pre-match powerups with a three-s
       'skip',
       'block'
     ]);
+  } finally {
+    await harness.close();
+  }
+});
+
+test('public-lobby confirmed loadouts are carried into match powerup availability at game start', async () => {
+  const harness = await createPublicLobbyHarness();
+
+  try {
+    const preferences = {
+      region: 'ca-central',
+      settings: {
+        maxPlayers: 3,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      }
+    };
+
+    const createResponse = await postPublicLobbyCreate(
+      harness.server.baseUrl,
+      {
+        preferences
+      },
+      harness.registeredHeaders
+    );
+    assert.equal(createResponse.status, 201);
+
+    const matchId = createResponse.body.assignment.lobbyId;
+    const hostParticipantId = createResponse.body.assignment.participantId;
+
+    const hostSave = await putPrematchPowerupLoadout(
+      harness.server.baseUrl,
+      matchId,
+      {
+        selectedPowerupIds: ['skip', 'block']
+      },
+      harness.registeredHeaders
+    );
+    assert.equal(hostSave.status, 200);
+
+    const joinResponse = await postPublicLobbyJoin(
+      harness.server.baseUrl,
+      {
+        preferences
+      },
+      harness.guestHeaders
+    );
+    assert.equal(joinResponse.status, 200);
+    assert.equal(joinResponse.body.assignment.lobbyId, matchId);
+    const guestParticipantId = joinResponse.body.assignment.participantId;
+
+    const guestSave = await putPrematchPowerupLoadout(
+      harness.server.baseUrl,
+      matchId,
+      {
+        selectedPowerupIds: ['add_time']
+      },
+      harness.guestHeaders
+    );
+    assert.equal(guestSave.status, 200);
+
+    harness.clock.advanceByMilliseconds(21_000);
+    harness.context.lobby.services.joinAttemptService.synchronizePublicLobbyLifecycle({
+      lobbyId: matchId
+    });
+
+    const runtimeMatch = harness.context.validation.services.matchRuntimeService.getMatch(matchId);
+    assert.equal(runtimeMatch?.status, 'active');
+
+    const hostPowerups = await getMatchPowerups(
+      harness.server.baseUrl,
+      matchId,
+      {
+        ...harness.registeredHeaders,
+        'x-match-participant-id': hostParticipantId
+      }
+    );
+    assert.equal(hostPowerups.status, 200);
+    assert.deepEqual(
+      hostPowerups.body.powerups.map((powerup) => powerup.powerupId).sort(),
+      ['block', 'skip']
+    );
+
+    const guestPowerups = await getMatchPowerups(
+      harness.server.baseUrl,
+      matchId,
+      {
+        ...harness.guestHeaders,
+        'x-match-participant-id': guestParticipantId
+      }
+    );
+    assert.equal(guestPowerups.status, 200);
+    assert.deepEqual(
+      guestPowerups.body.powerups.map((powerup) => powerup.powerupId),
+      ['add_time']
+    );
   } finally {
     await harness.close();
   }

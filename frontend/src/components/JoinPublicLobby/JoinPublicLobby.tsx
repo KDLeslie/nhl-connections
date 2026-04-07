@@ -211,8 +211,14 @@ export function JoinPublicLobby({
     const lobbyId = assignedLobbyId!;
     const participantId = assignedParticipantId!;
     let isCancelled = false;
+    let refreshInFlight = false;
 
     async function refreshLobbyState() {
+      if (refreshInFlight) {
+        return;
+      }
+
+      refreshInFlight = true;
       try {
         const latestStateSnapshot = await getLobbyState({
           lobbyId,
@@ -236,6 +242,8 @@ export function JoinPublicLobby({
         });
       } catch {
         return;
+      } finally {
+        refreshInFlight = false;
       }
     }
 

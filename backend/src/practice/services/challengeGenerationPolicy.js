@@ -57,10 +57,12 @@ export function createChallengeGenerationPolicy({
       const [rootPlayerId] = remaining;
       const component = [];
       const queue = [rootPlayerId];
+      let queueReadIndex = 0;
       remaining.delete(rootPlayerId);
 
-      while (queue.length > 0) {
-        const currentPlayerId = queue.shift();
+      while (queueReadIndex < queue.length) {
+        const currentPlayerId = queue[queueReadIndex];
+        queueReadIndex += 1;
 
         component.push(currentPlayerId);
         for (const nextPlayerId of nhlValidationGateway.listTeammateIdsForPlayer(currentPlayerId)) {

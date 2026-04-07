@@ -14,9 +14,12 @@ export function CompetitiveLeaderboardPage({
   sessionContext = null
 }: CompetitiveLeaderboardPageProps) {
   return (
-    <section data-testid="competitive-leaderboard-page">
-      <h1>Competitive Leaderboard</h1>
-      <p>Track who is leading ranked play and compare your own standing in context.</p>
+    <section className="competitive-leaderboard-page" data-testid="competitive-leaderboard-page">
+      <header className="competitive-leaderboard-page__header">
+        <p className="eyebrow">Ranked Arena</p>
+        <h1>Competitive Leaderboard</h1>
+        <p>Track who is leading ranked play and compare your own standing in context.</p>
+      </header>
       <CompetitiveLeaderboard sessionContext={sessionContext} />
     </section>
   );

@@ -110,7 +110,24 @@ test('session auth middleware resolves registered and guest sessions and rejects
   };
   const auth = createSessionAuthMiddleware({
     authenticatedSessionModel,
-    guestSessionModel
+    guestSessionModel,
+    playerAccountModel: {
+      findById(accountId) {
+        if (accountId === 'account-1') {
+          return {
+            username: 'registered_player'
+          };
+        }
+
+        if (accountId === 'account-presence-fallback') {
+          return {
+            username: 'presence_fallback_player'
+          };
+        }
+
+        return null;
+      }
+    }
   });
   const middleware = auth.requireSession();
 
@@ -126,6 +143,7 @@ test('session auth middleware resolves registered and guest sessions and rejects
         return;
       }
 
+      assert.equal(request.joinPlayer.displayName, 'registered_player');
       assert.equal(request.joinPlayer.playerIdentity, 'account:account-1');
       resolve();
     });
@@ -248,6 +266,101 @@ test('session auth middleware covers guest fallback alias, invalid guest headers
     middleware({ headers: {} }, {}, (error) => {
       assert.equal(error instanceof JoinFlowError, true);
       assert.equal(error.message, 'Sign in or start a guest session before joining a match.');
+      resolve();
+    });
+  });
+});
+
+test('session auth middleware falls back to the original registered session when presence refresh returns null', async () => {
+  const auth = createSessionAuthMiddleware({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return {
+          accountId: 'account-presence-fallback',
+          role: 'registered_user',
+          sessionId,
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    playerAccountModel: {
+      findById(accountId) {
+        if (accountId === 'account-presence-fallback') {
+          return {
+            username: 'presence_fallback_player'
+          };
+        }
+
+        return null;
+      }
+    },
+    sessionPresenceService: {
+      touchSession() {
+        return null;
+      }
+    }
+  });
+  const middleware = auth.requireSession();
+
+  await new Promise((resolve, reject) => {
+    const request = {
+      headers: {
+        'x-session-id': 'registered-presence-fallback'
+      }
+    };
+    middleware(request, {}, (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      assert.equal(request.joinPlayer.displayName, 'presence_fallback_player');
+      assert.equal(request.joinPlayer.playerIdentity, 'account:account-presence-fallback');
+      assert.equal(request.joinPlayer.sessionId, 'registered-presence-fallback');
+      resolve();
+    });
+  });
+});
+
+test('session auth middleware uses the default player-account model when none is provided', async () => {
+  const auth = createSessionAuthMiddleware({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return {
+          accountId: 'account-default-model',
+          role: 'registered_user',
+          sessionId,
+          status: 'active'
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    }
+  });
+  const middleware = auth.requireSession();
+
+  await new Promise((resolve, reject) => {
+    const request = {
+      headers: {
+        'x-session-id': 'registered-default-model'
+      }
+    };
+    middleware(request, {}, (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      assert.equal(request.joinPlayer.accountId, 'account-default-model');
+      assert.equal(request.joinPlayer.displayName, 'Registered player');
       resolve();
     });
   });
@@ -389,7 +502,7 @@ test('join placement service covers private placement success, mapped private er
   };
   const player = {
     accountId: 'account-1',
-    displayName: 'account-1',
+    displayName: 'registered_player',
     role: 'registered_user',
     sessionType: 'registered'
   };

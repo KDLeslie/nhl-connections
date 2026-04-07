@@ -25,6 +25,7 @@ export async function createFriendsHarness(options = {}) {
   });
   const requesterSession = seedSession(context, {
     accountId: requester.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-friends-requester'
   });
   const recipient = await seedRegisteredAccount(context, {
@@ -32,6 +33,7 @@ export async function createFriendsHarness(options = {}) {
   });
   const recipientSession = seedSession(context, {
     accountId: recipient.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-friends-recipient'
   });
   const onlineFriend = await seedRegisteredAccount(context, {
@@ -39,6 +41,7 @@ export async function createFriendsHarness(options = {}) {
   });
   seedSession(context, {
     accountId: onlineFriend.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-friends-online'
   });
   const offlineFriend = await seedRegisteredAccount(context, {

@@ -2,6 +2,7 @@
 import { JOIN_REJECTION_REASONS, createJoinFlowError } from '../api/errors/joinErrors.js';
 import { GUEST_SESSION_STATUS } from '../models/guest/guestSessionModel.js';
 import { ROLES } from '../security/roles.js';
+import { resolveRegisteredPlayerDisplayName } from '../services/registeredPlayerDisplayName.js';
 
 function readHeader(request, headerName) {
   const value = request.headers[headerName];
@@ -12,12 +13,20 @@ function readHeader(request, headerName) {
  * Create middleware for resolving a join-capable session.
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
- *   guestSessionModel: ReturnType<import('../models/guest/guestSessionModel.js').createGuestSessionModel>
+ *   guestSessionModel: ReturnType<import('../models/guest/guestSessionModel.js').createGuestSessionModel>,
+ *   playerAccountModel?: { findById: (accountId: string) => { username?: string | null } | null },
+ *   sessionPresenceService?: ReturnType<import('../services/auth/sessionPresenceService.js').createSessionPresenceService> | null
  * }} options
  */
 export function createSessionAuthMiddleware({
   authenticatedSessionModel,
-  guestSessionModel
+  guestSessionModel,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  },
+  sessionPresenceService = null
 }) {
   function resolveRegisteredPlayer(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -38,11 +47,16 @@ export function createSessionAuthMiddleware({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
-      accountId: session.accountId,
-      displayName: session.accountId,
-      playerIdentity: `account:${session.accountId}`,
-      role: session.role,
+      accountId: refreshedSession.accountId,
+      displayName: resolveRegisteredPlayerDisplayName({
+        accountId: refreshedSession.accountId,
+        fallback: 'Registered player',
+        playerAccountModel
+      }),
+      playerIdentity: `account:${refreshedSession.accountId}`,
+      role: refreshedSession.role,
       sessionId,
       sessionType: 'registered'
     };

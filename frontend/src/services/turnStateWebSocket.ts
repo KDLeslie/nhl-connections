@@ -1,25 +1,63 @@
 /* Purpose: Open a real browser WebSocket connection for live match turn-state updates with session-aware query parameters. */
 import type { MatchSessionContext } from './connectionValidationApi';
+import { connectSharedMatchRealtimeSocket } from './sharedMatchRealtimeSocket';
 import type { TurnStateRealtimeEvent } from './turnStateEvents';
-
-function toWebSocketUrl(matchId: string, sessionContext: MatchSessionContext) {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const url = new URL(`/ws/matches/${encodeURIComponent(matchId)}/turn-state`, `${protocol}//${window.location.host}`);
-  url.searchParams.set('participantId', sessionContext.participantId);
-
-  if (sessionContext.playerType === 'registered_user') {
-    url.searchParams.set('playerRole', 'registered_user');
-    url.searchParams.set('sessionId', sessionContext.sessionId);
-  } else {
-    url.searchParams.set('guestSessionId', sessionContext.guestSessionId);
-    url.searchParams.set('playerRole', 'guest_user');
-  }
-
-  return url.toString();
-}
+import type { TimeoutRealtimeEvent } from './timeout/timeoutRealtime';
 
 export interface MatchTurnWebSocketClient {
   close: () => void;
+}
+
+function isTurnStateRealtimeEvent(input: unknown): input is TurnStateRealtimeEvent {
+  if (!input || typeof input !== 'object') {
+    return false;
+  }
+
+  const candidate = input as {
+    eventType?: unknown;
+    payload?: unknown;
+  };
+  if (typeof candidate.eventType !== 'string') {
+    return false;
+  }
+
+  if (!candidate.eventType.startsWith('match.turn.')) {
+    return false;
+  }
+
+  if (!candidate.payload || typeof candidate.payload !== 'object') {
+    return false;
+  }
+
+  const payload = candidate.payload as {
+    matchId?: unknown;
+  };
+  return typeof payload.matchId === 'string' && payload.matchId.length > 0;
+}
+
+function isTimeoutRealtimeEvent(input: unknown): input is TimeoutRealtimeEvent {
+  if (!input || typeof input !== 'object') {
+    return false;
+  }
+
+  const candidate = input as {
+    eventType?: unknown;
+    payload?: unknown;
+  };
+
+  if (candidate.eventType !== 'timeout.resolved' && candidate.eventType !== 'timer.resync') {
+    return false;
+  }
+
+  if (!candidate.payload || typeof candidate.payload !== 'object') {
+    return false;
+  }
+
+  const payload = candidate.payload as {
+    matchId?: unknown;
+  };
+
+  return typeof payload.matchId === 'string' && payload.matchId.length > 0;
 }
 
 /**
@@ -30,6 +68,7 @@ export function connectTurnStateWebSocket({
   onClose,
   onError,
   onEvent,
+  onTimeoutEvent,
   onOpen,
   sessionContext,
   webSocketFactory = (url: string) => new WebSocket(url)
@@ -38,29 +77,41 @@ export function connectTurnStateWebSocket({
   onClose?: () => void;
   onError?: () => void;
   onEvent: (event: TurnStateRealtimeEvent) => void;
+  onTimeoutEvent?: (event: TimeoutRealtimeEvent) => void;
   onOpen?: () => void;
   sessionContext: MatchSessionContext;
   webSocketFactory?: (url: string) => WebSocket;
 }): MatchTurnWebSocketClient {
-  const socket = webSocketFactory(toWebSocketUrl(matchId, sessionContext));
+  const sharedConnection = connectSharedMatchRealtimeSocket({
+    matchId,
+    onClose,
+    onError,
+    onMessage(message) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(message);
+      } catch {
+        return;
+      }
 
-  socket.addEventListener('open', () => {
-    onOpen?.();
-  });
-  socket.addEventListener('message', (event) => {
-    const parsed = JSON.parse(String(event.data)) as TurnStateRealtimeEvent;
-    onEvent(parsed);
-  });
-  socket.addEventListener('error', () => {
-    onError?.();
-  });
-  socket.addEventListener('close', () => {
-    onClose?.();
+      if (!isTurnStateRealtimeEvent(parsed)) {
+        if (isTimeoutRealtimeEvent(parsed)) {
+          onTimeoutEvent?.(parsed);
+        }
+
+        return;
+      }
+
+      onEvent(parsed);
+    },
+    onOpen,
+    sessionContext,
+    webSocketFactory
   });
 
   return {
     close() {
-      socket.close();
+      sharedConnection.close();
     }
   };
 }

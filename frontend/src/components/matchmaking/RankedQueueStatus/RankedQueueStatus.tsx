@@ -22,6 +22,15 @@ function statusLabel(status: RankedMatchmakingState['status']) {
   return status.replaceAll('_', ' ');
 }
 
+function shouldTickWaitProgress(viewState: RankedMatchmakingState['viewState']) {
+  return (
+    viewState === 'searching' ||
+    viewState === 'expanded' ||
+    viewState === 'delayed' ||
+    viewState === 'requeued'
+  );
+}
+
 /**
  * Render one ranked queue status panel from store state.
  */
@@ -30,6 +39,26 @@ export function RankedQueueStatus({
 }: {
   state: RankedMatchmakingState;
 }) {
+  const [localElapsedSeconds, setLocalElapsedSeconds] = React.useState(0);
+
+  React.useEffect(() => {
+    setLocalElapsedSeconds(0);
+  }, [state.lastUpdatedAt, state.requestId, state.viewState, state.waitProgressSeconds]);
+
+  React.useEffect(() => {
+    if (!state.requestId || !shouldTickWaitProgress(state.viewState)) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      setLocalElapsedSeconds((currentSeconds) => currentSeconds + 1);
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [state.requestId, state.viewState]);
+
   if (!state.requestId) {
     return (
       <section aria-live="polite" data-testid="ranked-queue-status-idle">
@@ -45,6 +74,7 @@ export function RankedQueueStatus({
     state.viewState === 'access_denied'
       ? 'assertive'
       : 'polite';
+  const displayedWaitProgressSeconds = state.waitProgressSeconds + localElapsedSeconds;
 
   return (
     <section aria-live={ariaLive} data-testid="ranked-queue-status-active">
@@ -66,7 +96,7 @@ export function RankedQueueStatus({
         </div>
         <div>
           <dt>Wait progress</dt>
-          <dd>{state.waitProgressSeconds}s</dd>
+          <dd>{displayedWaitProgressSeconds}s</dd>
         </div>
       </dl>
 

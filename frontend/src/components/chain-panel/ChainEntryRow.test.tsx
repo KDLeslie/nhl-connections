@@ -165,9 +165,11 @@ describe('ChainEntryRow', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Resolved Team A 2026-2027 \(P\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Resolved Team B Unknown year/i)).toBeInTheDocument();
     });
-    expect(screen.getByText(/Resolved Team B Unknown year/i)).toBeInTheDocument();
+    const items = screen.getAllByTestId('chain-entry-connection-item').map((item) => item.textContent ?? '');
+    expect(items[0]).toContain('Resolved Team B Unknown year');
+    expect(items[1]).toContain('Resolved Team A 2026-2027 (P)');
     expect(screen.getAllByText('✕')).toHaveLength(6);
   });
 
@@ -214,7 +216,7 @@ describe('ChainEntryRow', () => {
     expect(teamLogo.resolveTeamConnection).toHaveBeenCalled();
   });
 
-  it('sorts connections by season descending then team name ascending, and resolves team names from team ids', () => {
+  it('sorts connections by strikes first, then season descending, then team name ascending', () => {
     render(
       <ChainEntryRow
         entry={{
@@ -227,7 +229,8 @@ describe('ChainEntryRow', () => {
                 isPrimary: false,
                 seasonLabel: '2024-2025',
                 teamDisplayName: null,
-                teamId: '22'
+                teamId: '22',
+                numStrikes: 2
               },
               {
                 explanationText: null,
@@ -235,7 +238,8 @@ describe('ChainEntryRow', () => {
                 isPrimary: false,
                 seasonLabel: '2025-2026',
                 teamDisplayName: 'Boston Bruins',
-                teamId: '6'
+                teamId: '6',
+                numStrikes: 1
               },
               {
                 explanationText: null,
@@ -243,7 +247,8 @@ describe('ChainEntryRow', () => {
                 isPrimary: true,
                 seasonLabel: '2025-2026',
                 teamDisplayName: 'Anaheim Ducks',
-                teamId: '24'
+                teamId: '24',
+                numStrikes: 1
               }
             ],
             transparencyWarning: null
@@ -256,9 +261,9 @@ describe('ChainEntryRow', () => {
 
     const items = screen.getAllByTestId('chain-entry-connection-item').map((item) => item.textContent ?? '');
     expect(items).toHaveLength(3);
-    expect(items[0]).toContain('Anaheim Ducks 2025-2026');
-    expect(items[1]).toContain('Boston Bruins 2025-2026');
-    expect(items[2]).toContain('Edmonton Oilers 2024-2025');
+    expect(items[0]).toContain('Edmonton Oilers 2024-2025');
+    expect(items[1]).toContain('Anaheim Ducks 2025-2026');
+    expect(items[2]).toContain('Boston Bruins 2025-2026');
   });
 
   it('sorts same-season records by team name and handles non-year season strings', () => {

@@ -184,6 +184,14 @@ test('uc44 helper utilities cover fallback branches for guidance, normalization,
     blockingOpponentDisplayName: 'Opponent Name'
   });
   assert.equal(blockedError.canonicalPlayerId, null);
+  const unsupportedCriterionBlockedError = createPowerupBlockedValidationError({
+    blockedCriterionType: 'unsupported',
+    blockedCriterionValue: 'ignored',
+    blockedPlayerName: 'Blocked Player',
+    blockingOpponentDisplayName: 'Opponent Name'
+  });
+  assert.match(unsupportedCriterionBlockedError.message, /Choose a different player\./u);
+  assert.equal(/targets/iu.test(unsupportedCriterionBlockedError.message), false);
 });
 
 test('operational signal service ignores rejection errors that do not provide a reason category', () => {
@@ -883,4 +891,259 @@ test('connection validation resolves blocking policy when blocked-player policie
 
   assert.equal(response.status, 409);
   assert.equal(response.body.validationStatus, 'rejected');
+});
+
+test('connection validation ignores unsupported or out-of-scope blocking policies', () => {
+  const { service } = createConnectionValidationHarness({
+    match: {
+      blockedPlayerPolicies: [
+        {
+          blockedCriterionType: 'unsupported_criterion',
+          blockedCriterionValue: 'anything',
+          participantId: 'participant-other',
+          turnId: 'turn-other'
+        }
+      ],
+      chainPlayerIds: ['player-current'],
+      currentPlayerId: 'player-current',
+      turnId: 'turn-1'
+    },
+    playerIdentityResolutionService: {
+      resolveSelectedCanonicalPlayer() {
+        return {
+          canonicalPlayerId: 'player-next',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ],
+          unsupportedLeagueCandidates: []
+        };
+      }
+    }
+  });
+
+  const response = service.submitConnection({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-unsupported-blocking-policy',
+    submittedCanonicalPlayerId: 'player-next',
+    submittedPlayerText: 'Player Next',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.validationStatus, 'accepted');
+});
+
+test('connection validation ignores matching unsupported and empty blocking criteria', () => {
+  const { service: unsupportedCriterionService } = createConnectionValidationHarness({
+    match: {
+      blockedPlayerPolicies: [
+        {
+          blockedCriterionType: 'unsupported_criterion',
+          blockedCriterionValue: 'anything',
+          participantId: 'participant-1',
+          turnId: 'turn-1'
+        }
+      ],
+      chainPlayerIds: ['player-current'],
+      currentPlayerId: 'player-current',
+      turnId: 'turn-1'
+    },
+    playerIdentityResolutionService: {
+      resolveSelectedCanonicalPlayer() {
+        return {
+          canonicalPlayerId: 'player-next',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ],
+          unsupportedLeagueCandidates: []
+        };
+      }
+    }
+  });
+
+  const unsupportedCriterionResponse = unsupportedCriterionService.submitConnection({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-unsupported-matching-policy',
+    submittedCanonicalPlayerId: 'player-next',
+    submittedPlayerText: 'Player Next',
+    turnId: 'turn-1'
+  });
+  assert.equal(unsupportedCriterionResponse.status, 200);
+
+  const { service: emptyCriterionService } = createConnectionValidationHarness({
+    match: {
+      blockedPlayerPolicies: [
+        {
+          blockedCriterionType: 'team',
+          blockedCriterionValue: '   ',
+          participantId: 'participant-1',
+          turnId: 'turn-1'
+        }
+      ],
+      chainPlayerIds: ['player-current'],
+      currentPlayerId: 'player-current',
+      turnId: 'turn-1'
+    },
+    playerIdentityResolutionService: {
+      resolveSelectedCanonicalPlayer() {
+        return {
+          canonicalPlayerId: 'player-next',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ],
+          unsupportedLeagueCandidates: []
+        };
+      }
+    }
+  });
+
+  const emptyCriterionResponse = emptyCriterionService.submitConnection({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-empty-criterion-policy',
+    submittedCanonicalPlayerId: 'player-next',
+    submittedPlayerText: 'Player Next',
+    turnId: 'turn-1'
+  });
+  assert.equal(emptyCriterionResponse.status, 200);
+});
+
+test('connection validation rejects exact team-id and matching year blocking policies', () => {
+  const { service: teamBlockedService } = createConnectionValidationHarness({
+    match: {
+      blockedPlayerPolicies: [
+        {
+          blockedCriterionType: 'team',
+          blockedCriterionValue: '22',
+          participantId: 'participant-1',
+          turnId: 'turn-1'
+        }
+      ],
+      chainPlayerIds: ['player-current'],
+      currentPlayerId: 'player-current',
+      turnId: 'turn-1'
+    },
+    playerIdentityResolutionService: {
+      resolveSelectedCanonicalPlayer() {
+        return {
+          canonicalPlayerId: 'player-next',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ],
+          unsupportedLeagueCandidates: []
+        };
+      }
+    }
+  });
+
+  const teamBlockedResponse = teamBlockedService.submitConnection({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-blocked-team-id',
+    submittedCanonicalPlayerId: 'player-next',
+    submittedPlayerText: 'Player Next',
+    turnId: 'turn-1'
+  });
+  assert.equal(teamBlockedResponse.status, 409);
+  assert.equal(teamBlockedResponse.body.validationStatus, 'rejected');
+
+  const { service: yearBlockedService } = createConnectionValidationHarness({
+    match: {
+      blockedPlayerPolicies: [
+        {
+          blockedCriterionType: 'year',
+          blockedCriterionValue: '2025',
+          participantId: 'participant-1',
+          turnId: 'turn-1'
+        }
+      ],
+      chainPlayerIds: ['player-current'],
+      currentPlayerId: 'player-current',
+      turnId: 'turn-1'
+    },
+    playerIdentityResolutionService: {
+      resolveSelectedCanonicalPlayer() {
+        return {
+          canonicalPlayerId: 'player-next',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '31'
+            }
+          ],
+          unsupportedLeagueCandidates: []
+        };
+      }
+    }
+  });
+
+  const yearBlockedResponse = yearBlockedService.submitConnection({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-blocked-year',
+    submittedCanonicalPlayerId: 'player-next',
+    submittedPlayerText: 'Player Next',
+    turnId: 'turn-1'
+  });
+  assert.equal(yearBlockedResponse.status, 409);
+  assert.equal(yearBlockedResponse.body.validationStatus, 'rejected');
 });

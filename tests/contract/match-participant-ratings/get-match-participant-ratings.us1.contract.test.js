@@ -1,17 +1,18 @@
-/* Purpose: Verify UC-027 ranked exact-rating, guest access, and match-scoped denial contract behavior. */
+/* Purpose: Verify UC-027 exact-rating availability, guest access, and match-scoped denial contract behavior. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seedRegisteredAccount, seedSession } from '../../../backend/tests/helpers/auth-fixtures.js';
 import { getMatchParticipantRatings } from '../../../backend/tests/helpers/http.js';
 import { createUc27Harness } from '../../helpers/uc27-test-harness.js';
 
-test('GET /api/matches/:matchId/participants/ratings returns ranked exact payloads for registered and allowed guest participants', async () => {
+test('GET /api/matches/:matchId/participants/ratings returns exact-rating payloads for registered and allowed guest participants', async () => {
   const registeredHarness = await createUc27Harness({
     phase: 'pre_match'
   });
   const guestHarness = await createUc27Harness({
     useGuestViewer: true
   });
+  const mixedRosterHarness = await createUc27Harness();
 
   try {
     registeredHarness.setMatch({
@@ -35,10 +36,25 @@ test('GET /api/matches/:matchId/participants/ratings returns ranked exact payloa
       },
       guestHarness.guestViewerHeaders
     );
+    mixedRosterHarness.setMatch({
+      participants: [
+        mixedRosterHarness.registeredViewerParticipant,
+        mixedRosterHarness.guestOpponentParticipant
+      ]
+    });
+    const mixedRosterResponse = await getMatchParticipantRatings(
+      mixedRosterHarness.app,
+      mixedRosterHarness.matchId,
+      {
+        phase: 'in_match',
+        source: 'panel_open'
+      },
+      mixedRosterHarness.registeredViewerHeaders
+    );
 
     assert.equal(registeredResponse.status, 200);
     assert.equal(registeredResponse.body.panelState, 'loaded');
-    assert.equal(registeredResponse.body.visibilityPolicy, 'ranked_exact_display');
+    assert.equal(registeredResponse.body.visibilityPolicy, 'exact_rating_display');
     assert.equal(Array.isArray(registeredResponse.body.participants), true);
     assert.equal(
       registeredResponse.body.participants.every(
@@ -52,7 +68,16 @@ test('GET /api/matches/:matchId/participants/ratings returns ranked exact payloa
 
     assert.equal(guestResponse.status, 200);
     assert.equal(guestResponse.body.panelState, 'loaded');
-    assert.equal(guestResponse.body.visibilityPolicy, 'ranked_exact_display');
+    assert.equal(guestResponse.body.visibilityPolicy, 'exact_rating_display');
+    assert.equal(
+      guestResponse.body.participants.some(
+        (participant) =>
+          participant.participantId === guestHarness.guestViewerParticipant.participantId &&
+          participant.ratingState === 'exact_rating' &&
+          participant.exactEloRating === 1474
+      ),
+      true
+    );
     assert.equal(
       guestResponse.body.participants.some(
         (participant) =>
@@ -62,9 +87,23 @@ test('GET /api/matches/:matchId/participants/ratings returns ranked exact payloa
       ),
       true
     );
+
+    assert.equal(mixedRosterResponse.status, 200);
+    assert.equal(mixedRosterResponse.body.panelState, 'loaded');
+    assert.equal(mixedRosterResponse.body.visibilityPolicy, 'exact_rating_display');
+    assert.equal(
+      mixedRosterResponse.body.participants.some(
+        (participant) =>
+          participant.participantId === mixedRosterHarness.guestOpponentParticipant.participantId &&
+          participant.ratingState === 'exact_rating' &&
+          participant.exactEloRating === 1388
+      ),
+      true
+    );
   } finally {
     await registeredHarness.close();
     await guestHarness.close();
+    await mixedRosterHarness.close();
   }
 });
 

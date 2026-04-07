@@ -286,6 +286,7 @@ test('practice gateway finds challenge players, direct teammates, and shortest p
 
   assert.deepEqual(gateway.listChallengePlayerIds(), ['player-a', 'player-b', 'player-c']);
   assert.deepEqual(gateway.listTeammateIdsForPlayer('player-b'), ['player-a', 'player-c']);
+  assert.deepEqual(gateway.listTeammateIdsForPlayer('   '), []);
   assert.equal(
     gateway.resolveSelectedPlayer({
       occurredAt: '2026-03-27T12:00:00.000Z',
@@ -351,6 +352,121 @@ test('practice gateway returns null when selected-player resolution is unavailab
   );
 });
 
+test('practice gateway refreshes cached graph lookups when teammate relationships change', () => {
+  const occurredAt = '2026-03-27T12:00:00.000Z';
+  const repository = createPlayerRelationshipRepository();
+  seedPracticeRepository(repository);
+  const gateway = createNhlValidationGateway({
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return null;
+      }
+    },
+    playerRelationshipRepository: repository,
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: []
+        };
+      }
+    }
+  });
+
+  assert.deepEqual(gateway.listChallengePlayerIds(), ['player-a', 'player-b', 'player-c']);
+  assert.deepEqual(gateway.listTeammateIdsForPlayer('player-d'), []);
+
+  repository.upsertTeammateRelationship(
+    createTeammateRelationshipRecord({
+      batchId: 'batch-uc30-unit',
+      lastValidatedFromSourceAt: occurredAt,
+      playerAId: 'player-c',
+      playerBId: 'player-d',
+      sourceSnapshotId: 'snapshot-uc30-unit',
+      supportingGameId: '2025022003',
+      supportingGameType: 'regular_season',
+      supportingSeasonLabel: '2025-2026',
+      supportingTeamId: '22'
+    })
+  );
+
+  assert.deepEqual(gateway.listChallengePlayerIds(), ['player-a', 'player-b', 'player-c', 'player-d']);
+  assert.deepEqual(gateway.listTeammateIdsForPlayer('player-d'), ['player-c']);
+});
+
+test('practice gateway ignores invalid relationships and supports repositories without revision metadata', () => {
+  const gateway = createNhlValidationGateway({
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return null;
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer(playerId) {
+        return {
+          displayName: `Display ${playerId}`
+        };
+      },
+      listCanonicalPlayers() {
+        return [{ canonicalPlayerId: 'player-a' }, { canonicalPlayerId: 'player-b' }];
+      },
+      listRelationships() {
+        return [
+          { playerAId: 'player-a', playerBId: 'player-a' },
+          { playerAId: '', playerBId: 'player-b' },
+          { playerAId: 'player-a', playerBId: 'player-b' }
+        ];
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: []
+        };
+      }
+    }
+  });
+
+  assert.deepEqual(gateway.listChallengePlayerIds(), ['player-a', 'player-b']);
+  assert.deepEqual(gateway.listTeammateIdsForPlayer('player-a'), ['player-b']);
+  assert.deepEqual(gateway.listTeammateIdsForPlayer(123), []);
+});
+
+test('practice gateway treats missing revision fields as null when reading cache revisions', () => {
+  const gateway = createNhlValidationGateway({
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return null;
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer(playerId) {
+        return {
+          displayName: playerId
+        };
+      },
+      getSearchRevisions() {
+        return {};
+      },
+      listCanonicalPlayers() {
+        return [{ canonicalPlayerId: 'player-a' }, { canonicalPlayerId: 'player-b' }];
+      },
+      listRelationships() {
+        return [{ playerAId: 'player-a', playerBId: 'player-b' }];
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: []
+        };
+      }
+    }
+  });
+
+  assert.deepEqual(gateway.listChallengePlayerIds(), ['player-a', 'player-b']);
+  assert.deepEqual(gateway.listTeammateIdsForPlayer('player-a'), ['player-b']);
+});
+
 test('practice gateway returns null when shortest-path reconstruction loses a predecessor', () => {
   const repository = createPlayerRelationshipRepository();
   seedPracticeRepository(repository);
@@ -369,6 +485,9 @@ test('practice gateway returns null when shortest-path reconstruction loses a pr
       }
     }
   });
+  // Prime the cached graph before patching Map#get so the patch only affects
+  // shortest-path predecessor reconstruction.
+  gateway.listChallengePlayerIds();
   const originalMapGet = Map.prototype.get;
   let allowMissingPredecessor = false;
 

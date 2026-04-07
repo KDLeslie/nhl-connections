@@ -124,6 +124,19 @@ export function createSpectateInviteService({
     });
   }
 
+  function resolveSenderDisplayName(sessionAccountId) {
+    try {
+      const presenceDisplayName = friendsPresenceService.getPresence(sessionAccountId)?.displayName;
+      if (typeof presenceDisplayName === 'string' && presenceDisplayName.trim().length > 0) {
+        return presenceDisplayName.trim();
+      }
+    } catch {
+      // fall through
+    }
+
+    return 'Registered player';
+  }
+
   function buildFriendResponse(matchId, friendPresence) {
     const latestInvite = getLatestInvite(matchId, friendPresence.userId);
     const activeInviteStatus =
@@ -180,7 +193,7 @@ export function createSpectateInviteService({
       const delivery = spectateInviteNotifier.notifyInvite({
         invite,
         presence,
-        senderDisplayName: invite.senderUserId
+        senderDisplayName: resolveSenderDisplayName(invite.senderUserId)
       });
       const deliveredAt = clock.now().toISOString();
       const updatedInvite = spectateInviteRepository.updateInvite(invite.inviteId, (currentInvite) => ({

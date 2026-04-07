@@ -120,6 +120,17 @@ test('private-lobby access guard covers registered, guest, fallback, and unautho
       findById(guestSessionId) {
         return guestSessions.get(guestSessionId) ?? null;
       }
+    },
+    playerAccountModel: {
+      findById(accountId) {
+        if (accountId === 'account-player') {
+          return {
+            username: 'registered_player'
+          };
+        }
+
+        return null;
+      }
     }
   });
   let nextError = null;
@@ -164,6 +175,47 @@ test('private-lobby access guard covers registered, guest, fallback, and unautho
   assert.equal(nextError.errorCode, 'FORBIDDEN');
   assert.equal(nextError.status, 403);
 
+
+test('private-lobby access guard uses the default player-account model when none is provided', () => {
+  const sessions = new Map([
+    [
+      'session-player-default',
+      {
+        accountId: 'account-player-default',
+        role: ROLES.REGISTERED_USER,
+        sessionId: 'session-player-default',
+        status: 'active'
+      }
+    ]
+  ]);
+  const guard = createPrivateLobbyAccessGuard({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return sessions.get(sessionId) ?? null;
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    }
+  });
+
+  const request = {
+    headers: {
+      'x-session-id': 'session-player-default'
+    }
+  };
+
+  let nextError = null;
+  guard.requireJoinAccess()(request, {}, (error) => {
+    nextError = error ?? null;
+  });
+
+  assert.equal(nextError, null);
+  assert.equal(request.privateLobbyPlayer.accountId, 'account-player-default');
+  assert.equal(request.privateLobbyPlayer.displayName, 'Registered player');
+});
   const registeredRequest = {
     headers: {
       'x-session-id': ' session-player '
@@ -175,7 +227,7 @@ test('private-lobby access guard covers registered, guest, fallback, and unautho
   assert.equal(nextError, null);
   assert.deepEqual(registeredRequest.privateLobbyPlayer, {
     accountId: 'account-player',
-    displayName: 'account-player',
+    displayName: 'registered_player',
     playerId: 'account:account-player',
     role: ROLES.REGISTERED_USER,
     sessionId: 'session-player'

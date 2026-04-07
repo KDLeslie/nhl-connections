@@ -1306,6 +1306,62 @@ test('spectate invite queue worker expires stale queued invites and delivers onl
   );
 });
 
+test('spectate invite queue worker falls back to the registered-player label when sender presence is unavailable', () => {
+  const clock = createFakeClock('2026-03-24T18:00:00.000Z');
+  const repository = createSpectateInviteRepository();
+  const metrics = createSpectateInviteMetrics();
+  const publisher = createSpectateInviteEventsPublisher();
+  const notifier = createSpectateInviteNotifier();
+  const worker = createSpectateInviteQueueWorker({
+    clock: {
+      now: () => clock.now()
+    },
+    friendsPresenceService: {
+      getPresence(friendUserId) {
+        if (friendUserId === 'sender-account') {
+          throw new Error('presence unavailable');
+        }
+
+        return createSpectatorPresence({
+          displayName: 'Online Friend',
+          isOnline: true,
+          userId: friendUserId
+        });
+      }
+    },
+    spectateInviteEventsPublisher: publisher,
+    spectateInviteMetrics: metrics,
+    spectateInviteNotifier: notifier,
+    spectateInviteRepository: repository
+  });
+
+  repository.createInvite(
+    createSpectateInviteRecord({
+      createdAt: '2026-03-24T17:30:00.000Z',
+      deliveryStatus: SPECTATE_DELIVERY_STATUS.QUEUED,
+      friendUserId: 'online-friend',
+      inviteId: 'invite-fallback',
+      matchId: 'match-queue',
+      senderUserId: 'sender-account',
+      status: SPECTATE_INVITE_STATUS.QUEUED
+    })
+  );
+
+  const delivered = worker.deliverQueuedInvites({
+    friendUserId: 'online-friend'
+  });
+
+  assert.equal(delivered.length, 1);
+  assert.equal(notifier.listNotifications('online-friend')[0].senderDisplayName, 'Registered player');
+  assert.equal(metrics.getSnapshot().deliveries.length, 1);
+  assert.equal(
+    publisher.listPublishedEvents(createSpectateInviteStreamId({ matchId: 'match-queue' })).some(
+      (event) => event.eventType === 'spectate_invite.sent'
+    ),
+    true
+  );
+});
+
 test('spectate invite acceptance service covers not found, expiry, authorization, existing sessions, capacity, match end, realtime failures, and success', () => {
   const clock = createFakeClock('2026-03-24T18:00:00.000Z');
   const repository = createSpectateInviteRepository();

@@ -24,6 +24,7 @@ export async function createDirectMessagesHarness(options = {}) {
   });
   const requesterSession = seedSession(context, {
     accountId: requester.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-dm-requester'
   });
   const onlineFriend = await seedRegisteredAccount(context, {
@@ -31,6 +32,7 @@ export async function createDirectMessagesHarness(options = {}) {
   });
   const onlineFriendSession = seedSession(context, {
     accountId: onlineFriend.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-dm-online-friend'
   });
   const offlineFriend = await seedRegisteredAccount(context, {
@@ -45,6 +47,7 @@ export async function createDirectMessagesHarness(options = {}) {
   });
   const adminSession = seedSession(context, {
     accountId: admin.accountId,
+    createdAt: clock.now().toISOString(),
     role: 'admin',
     sessionId: 'session-dm-admin'
   });
@@ -74,6 +77,7 @@ export async function createDirectMessagesHarness(options = {}) {
     connectOfflineFriend(sessionId = 'session-dm-offline-friend') {
       return seedSession(context, {
         accountId: offlineFriend.accountId,
+        createdAt: clock.now().toISOString(),
         sessionId
       });
     },

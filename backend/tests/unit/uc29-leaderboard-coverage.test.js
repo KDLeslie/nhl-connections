@@ -7,6 +7,7 @@ import {
   createOwnRankContext,
   sanitizeCompetitiveLeaderboardMetadata
 } from '../../src/models/leaderboards/competitiveLeaderboard.js';
+import { createCompetitiveLeaderboardController } from '../../src/api/leaderboards/competitiveLeaderboardController.js';
 import { createCompetitiveLeaderboardOperationalEventModel } from '../../src/models/leaderboards/competitiveLeaderboardOperationalEventModel.js';
 import { createCompetitiveLeaderboardPolicy } from '../../src/policies/leaderboards/competitiveLeaderboardPolicy.js';
 import { createCompetitiveLeaderboardRepository } from '../../src/repositories/leaderboards/competitiveLeaderboardRepository.js';
@@ -430,4 +431,96 @@ test('leaderboard service defaults temporary-unavailable reason metadata when re
   assert.equal(events.length, 2);
   assert.equal(events[0].metadata.reason, 'storage_unavailable');
   assert.equal(events[1].metadata.reason, 'storage_unavailable');
+});
+
+test('leaderboard controller falls back to the original session when presence refresh returns null', async () => {
+  const router = createCompetitiveLeaderboardController({
+    authenticatedSessionModel: {
+      findById(sessionId) {
+        return {
+          accountId: 'account-controller-fallback',
+          role: 'registered_user',
+          sessionId,
+          status: 'active'
+        };
+      }
+    },
+    competitiveLeaderboardPolicy: {
+      assertSource(source) {
+        return source ?? 'page_open';
+      },
+      assertViewRequest() {
+        return {
+          qualifier: null,
+          scope: 'global'
+        };
+      }
+    },
+    competitiveLeaderboardService: {
+      async getLeaderboardResult({ sessionContext }) {
+        assert.deepEqual(sessionContext, {
+          accountId: 'account-controller-fallback',
+          playerType: 'registered_user',
+          sessionId: 'session-controller-fallback'
+        });
+
+        return {
+          emptyStateVisible: false,
+          entries: [],
+          generatedAt: '2026-03-17T00:00:00.000Z',
+          ownRankContext: null,
+          panelState: 'ready',
+          qualifier: null,
+          rankingPolicy: {
+            visibleLimit: 10
+          },
+          scope: 'global',
+          stateMessageKey: 'competitiveLeaderboard.ready',
+          status: 'success',
+          temporaryNoticeVisible: false
+        };
+      }
+    },
+    guestSessionModel: {
+      findById() {
+        return null;
+      }
+    },
+    sessionPresenceService: {
+      touchSession() {
+        return null;
+      }
+    }
+  });
+  const handler = router.stack[0].route.stack[0].handle;
+  const request = {
+    headers: {
+      'x-session-id': 'session-controller-fallback'
+    },
+    query: {
+      scope: 'global',
+      source: 'page_open'
+    }
+  };
+  const response = {
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    statusCode: null,
+    json(payload) {
+      this.body = payload;
+      return this;
+    }
+  };
+  let forwardedError;
+
+  await handler(request, response, (error) => {
+    forwardedError = error;
+  });
+
+  assert.equal(forwardedError, undefined);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.scope, 'global');
 });

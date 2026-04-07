@@ -14,6 +14,7 @@ function readHeader(request, headerName) {
  *   authenticatedSessionModel: ReturnType<import('../../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   guestSessionModel: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
  *   matchRuntimeService: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService>,
+ *   sessionPresenceService?: ReturnType<import('../../services/auth/sessionPresenceService.js').createSessionPresenceService> | null,
  *   spectatorInputGuard?: ReturnType<import('../../services/match/spectatorInputGuard.js').createSpectatorInputGuard>
  * }} options
  */
@@ -21,6 +22,7 @@ export function createMatchSubmissionAuthGuard({
   authenticatedSessionModel,
   guestSessionModel,
   matchRuntimeService,
+  sessionPresenceService = null,
   spectatorInputGuard = {
     assertNotSpectator() {
       return null;
@@ -42,10 +44,11 @@ export function createMatchSubmissionAuthGuard({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
-      accountId: session.accountId,
+      accountId: refreshedSession.accountId,
       role: ROLES.REGISTERED_USER,
-      sessionId
+      sessionId: refreshedSession.sessionId ?? sessionId
     };
   }
 

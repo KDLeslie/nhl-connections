@@ -1,6 +1,10 @@
 /* Purpose: Build authoritative spectator-chain snapshots and on-demand evidence from runtime match state. */
 import { ApiError } from '../api/error-handler.js';
 
+function normalizeOptionalString(value) {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
 function resolvePlayerName(playerRelationshipRepository, canonicalPlayerId) {
   if (typeof canonicalPlayerId !== 'string' || canonicalPlayerId.trim().length === 0) {
     return '';
@@ -55,12 +59,14 @@ function createEntryNotFoundError(entryIndex) {
 /**
  * Create spectator-chain snapshot and evidence readers.
  * @param {{
+ *   chainSnapshotService?: ReturnType<import('./chain/chainSnapshotService.js').createChainSnapshotService> | null,
  *   matchRuntimeService: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   playerRelationshipRepository: ReturnType<import('../graph/player-relationship-repository.js').createPlayerRelationshipRepository>,
  *   spectatorChainPolicy: ReturnType<import('./spectatorChainPolicy.js').createSpectatorChainPolicy>
  * }} options
  */
 export function createSpectatorChainSnapshotService({
+  chainSnapshotService = null,
   matchRuntimeService,
   playerRelationshipRepository,
   spectatorChainPolicy
@@ -101,17 +107,48 @@ export function createSpectatorChainSnapshotService({
       .sort((left, right) => left.entryIndex - right.entryIndex);
   }
 
+  function getAuthoritativeEntries(matchId) {
+    if (!chainSnapshotService || typeof chainSnapshotService.getSnapshot !== 'function') {
+      return [];
+    }
+
+    return chainSnapshotService.getSnapshot({
+      matchId
+    }).entries;
+  }
+
   function buildEntries(matchId) {
     const match = getMatch(matchId);
     const acceptedSubmissionsByEntryIndex = new Map(
       listAcceptedSubmissions(matchId).map((submission) => [submission.entryIndex, submission])
     );
+    const authoritativeEntriesByOrderIndex = new Map(
+      getAuthoritativeEntries(matchId).map((entry) => [entry.orderIndex, entry])
+    );
 
     return (match.chainPlayerIds ?? []).map((canonicalPlayerId, entryIndex) => {
       const acceptedSubmission = acceptedSubmissionsByEntryIndex.get(entryIndex) ?? null;
+      const normalizedPlayerId =
+        typeof canonicalPlayerId === 'string' && canonicalPlayerId.trim().length > 0
+          ? canonicalPlayerId.trim()
+          : `spectator-chain-player-${entryIndex}`;
+      const authoritativeEntry = authoritativeEntriesByOrderIndex.get(entryIndex) ?? null;
       const entry = {
+        entryId: normalizeOptionalString(authoritativeEntry?.entryId) ?? `chain-entry-${entryIndex}`,
         entryIndex,
-        playerName: resolvePlayerName(playerRelationshipRepository, canonicalPlayerId)
+        explanationDetail: authoritativeEntry?.explanationDetail ?? null,
+        playerId: normalizedPlayerId,
+        playerName:
+          normalizeOptionalString(authoritativeEntry?.displayName) ??
+          resolvePlayerName(playerRelationshipRepository, canonicalPlayerId),
+        submittedAt:
+          normalizeOptionalString(authoritativeEntry?.submittedAt) ??
+          acceptedSubmission?.timestamp ??
+          null,
+        submittedByParticipantId:
+          normalizeOptionalString(authoritativeEntry?.submittedByParticipantId) ?? null,
+        validationDetail: authoritativeEntry?.validationDetail ?? null,
+        validationDetailId: normalizeOptionalString(authoritativeEntry?.validationDetailId) ?? null
       };
 
       if (
@@ -150,6 +187,28 @@ export function createSpectatorChainSnapshotService({
       );
       if (!acceptedSubmission) {
         throw createEntryNotFoundError(entryIndex);
+      }
+
+      const authoritativeEntry = getAuthoritativeEntries(matchId).find(
+        (entry) => entry.orderIndex === entryIndex
+      );
+      const primaryRecord = authoritativeEntry?.explanationDetail?.supportingRecords.find(
+        (record) => record?.isPrimary === true
+      );
+      const authoritativeTeamName =
+        normalizeOptionalString(primaryRecord?.teamDisplayName) ??
+        normalizeOptionalString(primaryRecord?.teamId) ??
+        normalizeOptionalString(authoritativeEntry?.validationDetail?.teamName);
+      const authoritativeSeason =
+        normalizeOptionalString(primaryRecord?.seasonLabel) ??
+        normalizeOptionalString(authoritativeEntry?.validationDetail?.seasonRange);
+
+      if (authoritativeTeamName || authoritativeSeason) {
+        return {
+          entryIndex,
+          season: authoritativeSeason ?? '',
+          teamName: authoritativeTeamName ?? ''
+        };
       }
 
       if (!acceptedSubmission.evidenceSummary) {
@@ -198,4 +257,3 @@ export function createSpectatorChainSnapshotService({
     listAcceptedSubmissions
   };
 }
-

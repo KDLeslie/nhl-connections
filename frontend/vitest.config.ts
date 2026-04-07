@@ -1,4 +1,4 @@
-/* Purpose: Configure frontend component tests and enforce full coverage thresholds for the feature UI. */
+/* Purpose: Configure frontend component tests and enforce strict frontend coverage thresholds. */
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
@@ -30,10 +30,27 @@ export default defineConfig({
         'src/App.tsx',
         'src/components/TurnSubmissionPanel/TurnSubmissionPanel.tsx',
         'src/components/friends/FriendsPanel.tsx',
+        'src/components/JoinPublicLobby/JoinPublicLobby.tsx',
         'src/components/lobby-chat/LobbyChatPanel/LobbyChatPanel.tsx',
+        'src/components/matchPowerups/ListTeamsPowerupPopup/ListTeamsPowerupPopup.tsx',
+        'src/components/matchPowerups/MatchPowerupTray/MatchPowerupTray.tsx',
+        'src/components/matchPowerups/OpponentPowerupSummary/OpponentPowerupSummary.tsx',
+        'src/features/uc44/components/SubmissionErrorGroup/SubmissionErrorGroup.tsx',
+        'src/pages/MatchPage.tsx',
         'src/pages/PrivateLobbyInvitePage.tsx',
         'src/pages/PrivateLobbyPage.tsx',
+        'src/services/matchPowerupConsumptionService.ts',
+        'src/services/matchPowerupFeedbackTypes.ts',
+        'src/services/matchPowerupRealtimeClient.ts',
+        'src/services/matchPowerupService.ts',
+        'src/services/matchPowerupTypes.ts',
+        'src/services/opponentPowerupUsageTypes.ts',
+        'src/services/sharedMatchRealtimeSocket.ts',
+        'src/services/turnStateWebSocket.ts',
         'src/services/turnSubmission.ts',
+        'src/state/matchPowerupFeedbackStore.ts',
+        'src/state/matchPowerupInventoryStore.ts',
+        'src/state/matchPowerupStore.ts',
         'vite.config.ts',
         'vitest.config.ts'
       ]

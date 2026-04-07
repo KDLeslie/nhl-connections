@@ -1,28 +1,33 @@
 /* Purpose: Coordinate credential login, MFA follow-up, retry notices, and session-success messaging. */
-import React, { startTransition, useState } from 'react';
+import React, { startTransition, useState } from "react";
 import {
   loginPlayer,
   logoutPlayer,
   verifyMfaChallenge,
   type LoginCredentialsPayload,
-  type LoginResult
-} from '../../services/authClient';
-import { ConcurrentSessionNotice } from '../../components/auth/ConcurrentSessionNotice/ConcurrentSessionNotice';
-import { LoginForm } from '../../components/auth/LoginForm/LoginForm';
-import { MfaChallengeForm } from '../../components/auth/MfaChallengeForm/MfaChallengeForm';
-import { ProfileRetryNotice } from '../../components/auth/ProfileRetryNotice/ProfileRetryNotice';
+  type LoginResult,
+} from "../../services/authClient";
+import { ConcurrentSessionNotice } from "../../components/auth/ConcurrentSessionNotice/ConcurrentSessionNotice";
+import { LoginForm } from "../../components/auth/LoginForm/LoginForm";
+import { MfaChallengeForm } from "../../components/auth/MfaChallengeForm/MfaChallengeForm";
+import { ProfileRetryNotice } from "../../components/auth/ProfileRetryNotice/ProfileRetryNotice";
 
 export interface LoginPageProps {
-  login?: (payload: LoginCredentialsPayload | { rememberMeToken: string }) => Promise<LoginResult>;
+  login?: (
+    payload: LoginCredentialsPayload | { rememberMeToken: string },
+  ) => Promise<LoginResult>;
   logout?: (sessionId: string) => Promise<void>;
   onSessionActivated?: (session: {
     accountId: string;
-    playerType: 'registered_user';
+    playerType: "registered_user";
     sessionId: string;
     rememberMeToken?: string;
   }) => void;
   onSessionCleared?: () => void;
-  verifyMfa?: (payload: { mfaChallengeId: string; oneTimeCode: string }) => Promise<LoginResult>;
+  verifyMfa?: (payload: {
+    mfaChallengeId: string;
+    oneTimeCode: string;
+  }) => Promise<LoginResult>;
 }
 
 /**
@@ -33,7 +38,7 @@ export function LoginPage({
   logout = logoutPlayer,
   onSessionActivated,
   onSessionCleared,
-  verifyMfa = verifyMfaChallenge
+  verifyMfa = verifyMfaChallenge,
 }: LoginPageProps) {
   const [concurrentNotice, setConcurrentNotice] = useState<{
     displacedSessionAt: string;
@@ -50,18 +55,22 @@ export function LoginPage({
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [successState, setSuccessState] = useState<{
     accountId: string;
+    username: string;
     sessionId: string;
   } | null>(null);
 
-  function applySuccess(result: Extract<LoginResult, { kind: 'success' }>) {
+  function applySuccess(result: Extract<LoginResult, { kind: "success" }>) {
     setConcurrentNotice(
       result.previousSessionTerminated && result.displacedSessionAt
         ? {
             displacedSessionAt: result.displacedSessionAt,
-            recommendedNextAction: result.recommendedNextAction ?? 're_authenticate_displaced_device',
-            supportReference: result.supportReference ?? 'AUTH-SESSION-REPLACED'
+            recommendedNextAction:
+              result.recommendedNextAction ??
+              "re_authenticate_displaced_device",
+            supportReference:
+              result.supportReference ?? "AUTH-SESSION-REPLACED",
           }
-        : null
+        : null,
     );
     setProfileNotice(null);
     setSubmissionError(null);
@@ -69,13 +78,16 @@ export function LoginPage({
     setMfaError(null);
     setSuccessState({
       accountId: result.accountId,
-      sessionId: result.sessionId
+      username: result.username,
+      sessionId: result.sessionId,
     });
     onSessionActivated?.({
       accountId: result.accountId,
-      playerType: 'registered_user',
+      playerType: "registered_user",
       sessionId: result.sessionId,
-      ...(result.rememberMeToken ? { rememberMeToken: result.rememberMeToken } : {})
+      ...(result.rememberMeToken
+        ? { rememberMeToken: result.rememberMeToken }
+        : {}),
     });
   }
 
@@ -88,21 +100,21 @@ export function LoginPage({
       const result = await login(payload);
 
       startTransition(() => {
-        if (result.kind === 'success') {
+        if (result.kind === "success") {
           applySuccess(result);
           return;
         }
 
-        if (result.kind === 'mfa_required') {
+        if (result.kind === "mfa_required") {
           setMfaChallengeId(result.mfaChallengeId);
           setMfaError(null);
           return;
         }
 
-        if (result.kind === 'profile_unavailable') {
+        if (result.kind === "profile_unavailable") {
           setProfileNotice({
             message: result.message,
-            missingRequiredGroups: result.missingRequiredGroups ?? []
+            missingRequiredGroups: result.missingRequiredGroups ?? [],
           });
           return;
         }
@@ -114,37 +126,40 @@ export function LoginPage({
     }
   }
 
-  async function handleMfaSubmit(activeChallengeId: string, oneTimeCode: string) {
+  async function handleMfaSubmit(
+    activeChallengeId: string,
+    oneTimeCode: string,
+  ) {
     setIsSubmitting(true);
     setMfaError(null);
 
     try {
       const result = await verifyMfa({
         mfaChallengeId: activeChallengeId,
-        oneTimeCode
+        oneTimeCode,
       });
 
       startTransition(() => {
-        if (result.kind === 'success') {
+        if (result.kind === "success") {
           applySuccess(result);
           return;
         }
 
-        if (result.kind === 'profile_unavailable') {
+        if (result.kind === "profile_unavailable") {
           setMfaChallengeId(null);
           setProfileNotice({
             message: result.message,
-            missingRequiredGroups: result.missingRequiredGroups ?? []
+            missingRequiredGroups: result.missingRequiredGroups ?? [],
           });
           return;
         }
 
-        if (result.kind === 'mfa_invalid') {
+        if (result.kind === "mfa_invalid") {
           setMfaError(result.message);
           return;
         }
 
-        if (result.kind === 'mfa_required') {
+        if (result.kind === "mfa_required") {
           setMfaChallengeId(result.mfaChallengeId);
           setMfaError(null);
           return;
@@ -163,7 +178,7 @@ export function LoginPage({
     startTransition(() => {
       setSuccessState(null);
       setConcurrentNotice(null);
-      setSubmissionError('You have been logged out.');
+      setSubmissionError("You have been logged out.");
     });
     onSessionCleared?.();
   }
@@ -171,13 +186,19 @@ export function LoginPage({
   return (
     <section>
       <h1>Secure Login</h1>
-      <p>Sign in to restore your saved progress, rating, and registered-player access.</p>
+      <p>
+        Sign in to restore your saved progress, rating, and registered-player
+        access.
+      </p>
 
       {successState ? (
         <div>
           <h2>Session Active</h2>
-          <p>Account: {successState.accountId}</p>
-          <button onClick={() => void handleLogout(successState.sessionId)} type="button">
+          <p>Signed in as: {successState.username}</p>
+          <button
+            onClick={() => void handleLogout(successState.sessionId)}
+            type="button"
+          >
             Log Out
           </button>
         </div>
@@ -185,7 +206,9 @@ export function LoginPage({
         <MfaChallengeForm
           errorMessage={mfaError}
           isSubmitting={isSubmitting}
-          onSubmit={(oneTimeCode) => handleMfaSubmit(mfaChallengeId, oneTimeCode)}
+          onSubmit={(oneTimeCode) =>
+            handleMfaSubmit(mfaChallengeId, oneTimeCode)
+          }
         />
       ) : (
         <LoginForm

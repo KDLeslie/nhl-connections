@@ -16,7 +16,8 @@ describe('authClient', () => {
             previousSessionTerminated: false,
             role: 'registered_user',
             sessionId: 'session-1',
-            sessionStatus: 'active'
+            sessionStatus: 'active',
+            username: 'registered_user_one'
           }),
           { status: 200 }
         )
@@ -47,7 +48,8 @@ describe('authClient', () => {
       role: 'registered_user',
       sessionId: 'session-1',
       sessionStatus: 'active',
-      supportReference: null
+      supportReference: null,
+      username: 'registered_user_one'
     });
 
     await expect(
@@ -226,7 +228,8 @@ describe('authClient', () => {
       role: 'registered_user',
       sessionId: '',
       sessionStatus: 'active',
-      supportReference: null
+      supportReference: null,
+      username: 'account-fallback'
     });
     await expect(loginPlayer({ rememberMeToken: 'missing-fields' })).resolves.toEqual({
       kind: 'mfa_required',

@@ -6,6 +6,7 @@ import { sanitizeAuthMetadata, createAuthOperationalEventLogger } from '../../sr
 import { createProfileUnavailableDetails, validateLoginRequest, validateMfaVerifyRequest } from '../../src/api/auth/schemas.js';
 import { createProfileLoadResult } from '../../src/models/auth/ProfileLoadResult.js';
 import { createRoleAccessService } from '../../src/services/auth/RoleAccessService.js';
+import { createSessionPresenceService } from '../../src/services/auth/sessionPresenceService.js';
 import { createSessionValidityGuard } from '../../src/services/auth/SessionValidityGuard.js';
 import { createProfileCompletenessService } from '../../src/services/auth/ProfileCompletenessService.js';
 import { ApiError, toErrorResponse } from '../../src/api/error-handler.js';
@@ -225,4 +226,111 @@ test('role access and session validity guard reject missing, invalid, and wrong-
     middleware(request, {}, (error) => (error ? reject(error) : resolve(null)));
   });
   assert.equal(request.authenticatedSession.sessionId, 'good');
+});
+
+test('session presence service covers fallback timestamps, online windows, and heartbeat throttling', () => {
+  let now = new Date('2026-03-15T18:05:00.000Z');
+  const persistedSessions = [];
+  const sessionPresenceService = createSessionPresenceService({
+    authenticatedSessionModel: {
+      update(session) {
+        persistedSessions.push(session);
+        return {
+          ...session,
+          persisted: true
+        };
+      }
+    },
+    clock: {
+      now: () => now
+    },
+    heartbeatThrottleMilliseconds: 30 * 1000,
+    onlineWindowMilliseconds: 5 * 60 * 1000
+  });
+
+  assert.equal(
+    sessionPresenceService.getLastSeenAt({
+      lastAuthenticatedAt: '2026-03-15T18:04:55.000Z',
+      updatedAt: '2026-03-15T18:04:00.000Z'
+    }),
+    '2026-03-15T18:04:55.000Z'
+  );
+  assert.equal(
+    sessionPresenceService.getLastSeenAt({
+      createdAt: '2026-03-15T18:01:00.000Z',
+      updatedAt: '2026-03-15T18:02:00.000Z'
+    }),
+    '2026-03-15T18:02:00.000Z'
+  );
+  assert.equal(
+    sessionPresenceService.getLastSeenAt({
+      createdAt: '2026-03-15T18:00:00.000Z'
+    }),
+    '2026-03-15T18:00:00.000Z'
+  );
+  assert.equal(sessionPresenceService.getLastSeenAt({}), null);
+
+  assert.equal(sessionPresenceService.isOnlineSession(null), false);
+  assert.equal(sessionPresenceService.isOnlineSession({
+    sessionId: 'terminated-session',
+    status: 'terminated'
+  }), false);
+  assert.equal(sessionPresenceService.isOnlineSession({
+    sessionId: 'blank-last-seen',
+    status: 'active',
+    updatedAt: '   '
+  }), true);
+  assert.equal(sessionPresenceService.isOnlineSession({
+    sessionId: 'recent-session',
+    status: 'active',
+    updatedAt: '2026-03-15T18:01:00.000Z'
+  }), true);
+  assert.equal(sessionPresenceService.isOnlineSession({
+    sessionId: 'stale-session',
+    status: 'active',
+    updatedAt: '2026-03-15T17:59:59.000Z'
+  }), false);
+
+  assert.equal(sessionPresenceService.touchSession(null), null);
+  const inactiveSession = {
+    sessionId: 'inactive-session',
+    status: 'terminated'
+  };
+  assert.equal(sessionPresenceService.touchSession(inactiveSession), inactiveSession);
+
+  const missingSessionId = {
+    status: 'active',
+    updatedAt: '2026-03-15T18:04:00.000Z'
+  };
+  assert.equal(sessionPresenceService.touchSession(missingSessionId), missingSessionId);
+
+  const throttledSession = {
+    sessionId: 'throttled-session',
+    status: 'active',
+    lastAuthenticatedAt: '2026-03-15T18:04:45.000Z',
+    updatedAt: '2026-03-15T18:04:45.000Z'
+  };
+  assert.equal(sessionPresenceService.touchSession(throttledSession), throttledSession);
+
+  const staleSession = {
+    createdAt: '2026-03-15T17:55:00.000Z',
+    sessionId: 'stale-session-touch',
+    status: 'active',
+    updatedAt: 'not-a-date'
+  };
+  const refreshedSession = sessionPresenceService.touchSession(staleSession);
+  assert.equal(refreshedSession.persisted, true);
+  assert.equal(refreshedSession.lastAuthenticatedAt, '2026-03-15T18:05:00.000Z');
+  assert.equal(refreshedSession.updatedAt, '2026-03-15T18:05:00.000Z');
+  assert.equal(persistedSessions.length, 1);
+  assert.equal(persistedSessions[0].sessionId, 'stale-session-touch');
+
+  now = new Date('2026-03-15T18:06:00.000Z');
+  const oldHeartbeatSession = {
+    sessionId: 'old-heartbeat-session',
+    status: 'active',
+    lastAuthenticatedAt: '2026-03-15T18:05:00.000Z'
+  };
+  sessionPresenceService.touchSession(oldHeartbeatSession);
+  assert.equal(persistedSessions.length, 2);
 });

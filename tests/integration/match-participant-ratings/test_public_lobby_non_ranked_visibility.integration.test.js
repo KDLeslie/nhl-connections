@@ -1,4 +1,4 @@
-/* Purpose: Verify public-lobby matches inherit non-ranked participant-rating visibility when the live runtime is created. */
+/* Purpose: Verify public-lobby matches expose exact participant ratings when the live runtime is created. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seedRegisteredAccount } from '../../../backend/tests/helpers/auth-fixtures.js';
@@ -8,7 +8,7 @@ import {
 } from '../../../backend/tests/helpers/http.js';
 import { createPublicLobbyHarness } from '../../../backend/tests/helpers/public-lobby-harness.js';
 
-test('public-lobby matches hide exact ratings after the live match runtime is created', async () => {
+test('public-lobby matches show exact ratings after the live match runtime is created', async () => {
   const harness = await createPublicLobbyHarness();
 
   try {
@@ -68,11 +68,12 @@ test('public-lobby matches hide exact ratings after the live match runtime is cr
     );
 
     assert.equal(ratingsResponse.status, 200);
-    assert.equal(ratingsResponse.body.visibilityPolicy, 'restricted_rating_hidden');
+    assert.equal(ratingsResponse.body.visibilityPolicy, 'exact_rating_display');
     assert.equal(
       ratingsResponse.body.participants.every(
         (participant) =>
-          participant.ratingState === 'rating_hidden' && participant.exactEloRating === null
+          participant.ratingState === 'exact_rating' &&
+          typeof participant.exactEloRating === 'number'
       ),
       true
     );

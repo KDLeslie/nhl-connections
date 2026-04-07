@@ -3,6 +3,43 @@
 export const DEFAULT_MATCHMAKING_ELO = 1000;
 export const PROFILE_SUMMARY_RECENT_GAME_LIMIT = 5;
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function sanitizeOpponentLabel(opponentLabel) {
+  if (typeof opponentLabel !== 'string') {
+    return 'Unknown player';
+  }
+
+  const trimmedLabel = opponentLabel.trim();
+  if (!trimmedLabel) {
+    return 'Unknown player';
+  }
+
+  const normalizedLabel = trimmedLabel.toLowerCase();
+  if (
+    UUID_PATTERN.test(trimmedLabel) ||
+    normalizedLabel.startsWith('participant-') ||
+    normalizedLabel.startsWith('account-') ||
+    normalizedLabel.startsWith('account:')
+  ) {
+    return 'Registered player';
+  }
+
+  return trimmedLabel;
+}
+
+function sanitizeGame(game) {
+  return {
+    ...game,
+    opponentLabel: sanitizeOpponentLabel(game?.opponentLabel)
+  };
+}
+
+function sanitizeGames(games) {
+  return Array.isArray(games) ? games.map(sanitizeGame) : [];
+}
+
 /**
  * Count wins and losses from a full game history.
  * @param {Array<{ outcome: string }>} games
@@ -49,7 +86,7 @@ export function createRegisteredSummarySnapshot({
     eloRating,
     losses,
     playerType: 'registered_user',
-    recentGames,
+    recentGames: sanitizeGames(recentGames),
     snapshotCapturedAt,
     wins
   };
@@ -72,7 +109,7 @@ export function createGuestSummarySnapshot({
   snapshotCapturedAt,
   wins = 0
 }) {
-  const normalizedRecentGames = Array.isArray(recentGames) ? recentGames : [];
+  const normalizedRecentGames = sanitizeGames(recentGames);
 
   return {
     autoRefreshEnabled: false,
@@ -100,8 +137,17 @@ export function createPartialProfileSummary({
   missingFields,
   snapshotCapturedAt
 }) {
+  const normalizedAvailableData = {
+    ...availableData,
+    ...(Array.isArray(availableData?.recentGames)
+      ? {
+          recentGames: sanitizeGames(availableData.recentGames)
+        }
+      : {})
+  };
+
   return {
-    availableData,
+    availableData: normalizedAvailableData,
     message,
     missingFields,
     playerType: 'registered_user',
@@ -116,7 +162,7 @@ export function createPartialProfileSummary({
 export function createFullProfileHistoryView({ accountId, games, retrievedAt }) {
   return {
     accountId,
-    games,
+    games: sanitizeGames(games),
     retrievedAt
   };
 }

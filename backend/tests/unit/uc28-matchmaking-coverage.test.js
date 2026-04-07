@@ -146,6 +146,131 @@ test('queue service covers closeRequest and list helper branches', () => {
   assert.equal(rankedMatchmakingQueueService.listRequests().length >= 2, true);
 });
 
+test('queue service processSearchTick refreshes active requests and returns the latest request list', () => {
+  const rankedMatchmakingRepository = createRankedMatchmakingRepository();
+  const rankedMatchmakingEventPublisher = createRankedMatchmakingEventPublisher();
+  const rankedMatchmakingTelemetryService = createRankedMatchmakingTelemetryService();
+  const rankedMatchmakingRecoveryService = createRankedMatchmakingRecoveryService({
+    rankedMatchmakingEventPublisher,
+    rankedMatchmakingRepository,
+    rankedMatchmakingTelemetryService
+  });
+  const rankedMatchmakingSelectionService = createRankedMatchmakingSelectionService({
+    rankedMatchmakingRepository
+  });
+  const rankedMatchmakingQueueService = createRankedMatchmakingQueueService({
+    clock: createClock(),
+    playerCompetitiveProfileModel: {
+      findByAccountId(accountId) {
+        return {
+          accountId,
+          eloRating: 1200
+        };
+      }
+    },
+    rankedMatchmakingEventPublisher,
+    rankedMatchmakingRecoveryService,
+    rankedMatchmakingRepository,
+    rankedMatchmakingSelectionService,
+    rankedMatchmakingTelemetryService
+  });
+
+  rankedMatchmakingQueueService.enterQueue({
+    accountId: 'account-tick-1'
+  });
+  rankedMatchmakingQueueService.enterQueue({
+    accountId: 'account-tick-2'
+  });
+
+  const refreshedRequests = rankedMatchmakingQueueService.processSearchTick();
+
+  assert.equal(Array.isArray(refreshedRequests), true);
+  assert.equal(refreshedRequests.length >= 2, true);
+});
+
+test('queue service processSearchTick returns the request list when no requests are active', () => {
+  const rankedMatchmakingRepository = createRankedMatchmakingRepository();
+  const rankedMatchmakingEventPublisher = createRankedMatchmakingEventPublisher();
+  const rankedMatchmakingTelemetryService = createRankedMatchmakingTelemetryService();
+  const rankedMatchmakingRecoveryService = createRankedMatchmakingRecoveryService({
+    rankedMatchmakingEventPublisher,
+    rankedMatchmakingRepository,
+    rankedMatchmakingTelemetryService
+  });
+  const rankedMatchmakingSelectionService = createRankedMatchmakingSelectionService({
+    rankedMatchmakingRepository
+  });
+  const rankedMatchmakingQueueService = createRankedMatchmakingQueueService({
+    clock: createClock(),
+    playerCompetitiveProfileModel: {
+      findByAccountId(accountId) {
+        return {
+          accountId,
+          eloRating: 1200
+        };
+      }
+    },
+    rankedMatchmakingEventPublisher,
+    rankedMatchmakingRecoveryService,
+    rankedMatchmakingRepository,
+    rankedMatchmakingSelectionService,
+    rankedMatchmakingTelemetryService
+  });
+
+  assert.deepEqual(rankedMatchmakingQueueService.processSearchTick(), []);
+});
+
+test('queue service processSearchTick iterates active requests and re-evaluates selection', () => {
+  const rankedMatchmakingRepository = createRankedMatchmakingRepository();
+  const rankedMatchmakingEventPublisher = createRankedMatchmakingEventPublisher();
+  const rankedMatchmakingTelemetryService = createRankedMatchmakingTelemetryService();
+  const rankedMatchmakingRecoveryService = createRankedMatchmakingRecoveryService({
+    rankedMatchmakingEventPublisher,
+    rankedMatchmakingRepository,
+    rankedMatchmakingTelemetryService
+  });
+  const rankedMatchmakingSelectionService = createRankedMatchmakingSelectionService({
+    rankedMatchmakingRepository
+  });
+
+  let evaluateCallCount = 0;
+  const originalEvaluate = rankedMatchmakingSelectionService.evaluate.bind(
+    rankedMatchmakingSelectionService
+  );
+  rankedMatchmakingSelectionService.evaluate = (args) => {
+    evaluateCallCount += 1;
+    return originalEvaluate(args);
+  };
+
+  const rankedMatchmakingQueueService = createRankedMatchmakingQueueService({
+    clock: createClock(),
+    playerCompetitiveProfileModel: {
+      findByAccountId(accountId) {
+        return {
+          accountId,
+          eloRating: 1200
+        };
+      }
+    },
+    rankedMatchmakingEventPublisher,
+    rankedMatchmakingRecoveryService,
+    rankedMatchmakingRepository,
+    rankedMatchmakingSelectionService,
+    rankedMatchmakingTelemetryService
+  });
+
+  rankedMatchmakingQueueService.enterQueue({
+    accountId: 'account-tick-loop'
+  });
+  const callCountBeforeTick = evaluateCallCount;
+
+  const requestsAfterTick = rankedMatchmakingQueueService.processSearchTick();
+
+  assert.equal(Array.isArray(requestsAfterTick), true);
+  assert.equal(requestsAfterTick.length, 1);
+  assert.equal(evaluateCallCount > callCountBeforeTick, true);
+});
+
 test('queue service assignment resolution returns early when opponent is missing or terminal', () => {
   const missingOpponentRepository = createRankedMatchmakingRepository();
   const missingOpponentEventPublisher = createRankedMatchmakingEventPublisher();

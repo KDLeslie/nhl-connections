@@ -57,6 +57,47 @@ function normalizePathname(pathname) {
   return pathname.replace(/\/+$/u, '');
 }
 
+function isObjectLike(value) {
+  return value !== null && typeof value === 'object';
+}
+
+function includesParticipant(participantIds, participantId) {
+  return Array.isArray(participantIds) && participantIds.includes(participantId);
+}
+
+function shouldDeliverPowerupEventToParticipant(event, participantId) {
+  if (!isObjectLike(event) || typeof event.eventType !== 'string') {
+    return false;
+  }
+
+  const payload = event.payload;
+  if (!isObjectLike(payload)) {
+    return false;
+  }
+
+  if (event.eventType === 'powerup_activation_rejected') {
+    return includesParticipant(payload.recipientParticipantIds, participantId);
+  }
+
+  if (
+    event.eventType === 'powerup_consumed' ||
+    event.eventType === 'powerup_consumption_rolled_back' ||
+    event.eventType === 'powerup_state_applied'
+  ) {
+    return includesParticipant(payload.affectedParticipantIds, participantId);
+  }
+
+  if (event.eventType === 'powerup_feedback' || event.eventType === 'opponent_powerup_usage') {
+    return payload.recipientParticipantId === participantId;
+  }
+
+  if (event.eventType === 'opponent_powerup_reconnect_summary') {
+    return payload.participantId === participantId;
+  }
+
+  return false;
+}
+
 /**
  * Create the real WebSocket bridge for turn-state updates.
  * @param {{
@@ -91,12 +132,50 @@ export function createMatchTurnWebSocketServer({ app }) {
   function subscribeSocket({ matchId, requestLike, socket }) {
     const { matchTurnStateService } = app.locals.validationContext.services;
     const { turnChannel } = app.locals.validationContext.realtime;
+    const matchPowerupRealtime = app.locals.matchPowerupContext?.realtime;
+    const participantId = requestLike.matchParticipant.participantId;
 
-    const unsubscribe = turnChannel.subscribe(matchId, (event) => {
+    function sendEvent(event) {
       if (!socket.destroyed) {
         socket.write(encodeTextFrame(JSON.stringify(event)));
       }
-    });
+    }
+
+    const unsubscribers = [
+      turnChannel.subscribe(matchId, (event) => {
+        sendEvent(event);
+      })
+    ];
+
+    if (matchPowerupRealtime?.matchPowerupGateway) {
+      unsubscribers.push(
+        matchPowerupRealtime.matchPowerupGateway.subscribeMatchUpdates(matchId, (event) => {
+          if (shouldDeliverPowerupEventToParticipant(event, participantId)) {
+            sendEvent(event);
+          }
+        })
+      );
+    }
+
+    if (matchPowerupRealtime?.matchPowerupFeedbackGateway) {
+      unsubscribers.push(
+        matchPowerupRealtime.matchPowerupFeedbackGateway.subscribeMatchUpdates(matchId, (event) => {
+          if (shouldDeliverPowerupEventToParticipant(event, participantId)) {
+            sendEvent(event);
+          }
+        })
+      );
+    }
+
+    if (matchPowerupRealtime?.opponentPowerupUsageGateway) {
+      unsubscribers.push(
+        matchPowerupRealtime.opponentPowerupUsageGateway.subscribeMatchUpdates(matchId, (event) => {
+          if (shouldDeliverPowerupEventToParticipant(event, participantId)) {
+            sendEvent(event);
+          }
+        })
+      );
+    }
 
     try {
       const snapshot = matchTurnStateService.getTurnState({
@@ -110,8 +189,14 @@ export function createMatchTurnWebSocketServer({ app }) {
       // If the initial snapshot fails, the live channel still remains available for future updates.
     }
 
-    socket.on('close', unsubscribe);
-    socket.on('error', unsubscribe);
+    const unsubscribeAll = () => {
+      for (const unsubscribe of unsubscribers) {
+        unsubscribe();
+      }
+    };
+
+    socket.on('close', unsubscribeAll);
+    socket.on('error', unsubscribeAll);
   }
 
   return {

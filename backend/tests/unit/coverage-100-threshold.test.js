@@ -870,7 +870,12 @@ test('join-attempt service skips runtime creation when a match already exists or
   assert.equal(singleParticipantCreateCalls, 0);
 });
 
-function createPrivateLobbyStartDependencies({ lobby, matchRuntimeService, playerRelationshipRepository }) {
+function createPrivateLobbyStartDependencies({
+  lobby,
+  matchRuntimeService,
+  playerRelationshipRepository,
+  randomIntImplementation
+}) {
   const errorCatalog = {
     create(errorCode) {
       const error = new Error(errorCode);
@@ -907,7 +912,8 @@ function createPrivateLobbyStartDependencies({ lobby, matchRuntimeService, playe
       }
     },
     matchRuntimeService,
-    playerRelationshipRepository
+    playerRelationshipRepository,
+    randomIntImplementation
   };
 }
 
@@ -1112,6 +1118,312 @@ test('private-lobby start service maps fallback guest participants and resolves 
   assert.equal(createdPayloadWithInvalidFallback.currentPlayerId, 'player-other');
 });
 
+test('join-attempt and private-lobby start services normalize fallback participant identities and seeded starter selection', () => {
+  const clock = createFakeClock('2026-03-16T01:00:00.000Z');
+  const lobbyRepository = createLobbyRepository();
+  const loadoutSnapshotCalls = [];
+  lobbyRepository.seedLobby(
+    createPublicLobbyRecord({
+      createdAt: clock.now().toISOString(),
+      lobbyId: 'PUBLIC-POWERUPS-FALLBACK',
+      participants: [
+        createPublicLobbyParticipant({
+          displayName: 'Host',
+          joinedAt: clock.now().toISOString(),
+          participantId: 'participant-host',
+          playerId: '   ',
+          ready: true
+        })
+      ],
+      region: 'ca-central',
+      settings: {
+        maxPlayers: 2,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      }
+    })
+  );
+
+  let createdMatchPayload = null;
+  const joinAttemptService = createJoinAttemptService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyRepository,
+    matchRuntimeService: {
+      createMatch(input) {
+        createdMatchPayload = input;
+        return {
+          ...input,
+          matchId: input.matchId
+        };
+      },
+      getMatch() {
+        return null;
+      }
+    },
+    matchmakingService: {
+      confirmLobbySelection() {
+        return {
+          kind: 'ready',
+          lobby: lobbyRepository.getLobby('PUBLIC-POWERUPS-FALLBACK')
+        };
+      },
+      findCompatibleLobby() {
+        return {
+          lobbyId: 'PUBLIC-POWERUPS-FALLBACK'
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      getRandomCanonicalPlayerId() {
+        return '   ';
+      },
+      listRelationships() {
+        return [
+          {
+            playerAId: '8477934',
+            playerBId: '8478402'
+          }
+        ];
+      }
+    },
+    randomIntImplementation() {
+      return 99;
+    },
+    prematchPowerupLoadoutService: {
+      ensureSetupSession({ participantId }) {
+        loadoutSnapshotCalls.push(participantId);
+      },
+      getDebugSnapshot({ participantId }) {
+        loadoutSnapshotCalls.push(participantId);
+        return null;
+      }
+      ,
+      recordMatchStartLoadoutAssignment({ participantId }) {
+        loadoutSnapshotCalls.push(participantId);
+      },
+      setSetupWindowState({ participantId }) {
+        loadoutSnapshotCalls.push(participantId);
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher()
+  });
+
+  const joinResult = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'account-join-fallback',
+      displayName: 'Join Fallback',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences(2)
+  });
+
+  assert.equal(joinResult.result, 'assigned');
+  assert.equal(createdMatchPayload.currentPlayerId, '8477934');
+  assert.equal(createdMatchPayload.participants[0].role, 'guest_user');
+  assert.equal(loadoutSnapshotCalls.includes(''), false);
+  assert.equal(loadoutSnapshotCalls.includes(null), false);
+  assert.equal(loadoutSnapshotCalls.includes('account:account-join-fallback'), true);
+
+  let createdPrivatePayload = null;
+  const privateLobbyService = createPrivateLobbyStartService(
+    createPrivateLobbyStartDependencies({
+      lobby: {
+        connectedAt: '2026-03-16T01:00:00.000Z',
+        hostAccountId: 'host-account',
+        hostParticipantId: 'participant-host',
+        lobbyId: 'private-random-index',
+        matchStartedAt: null,
+        participants: [
+          {
+            accountId: 'host-account',
+            participantId: 'participant-host'
+          },
+          {
+            participantId: 'participant-guest',
+            playerId: 'guest:guest-1'
+          }
+        ],
+        status: 'active',
+        visibility: 'private'
+      },
+      matchRuntimeService: {
+        createMatch(input) {
+          createdPrivatePayload = input;
+          return {
+            ...input,
+            status: 'active'
+          };
+        },
+        getMatch() {
+          return null;
+        }
+      },
+      playerRelationshipRepository: {
+        listRelationships() {
+          return [
+            {
+              playerAId: '8477934',
+              playerBId: '8478402'
+            },
+            {
+              playerAId: '8471214',
+              playerBId: '8474566'
+            }
+          ];
+        }
+      },
+      randomIntImplementation() {
+        return 99;
+      }
+    })
+  );
+
+  privateLobbyService.startMatch({
+    lobbyId: 'private-random-index',
+    sessionAccountId: 'host-account'
+  });
+  assert.equal(createdPrivatePayload.currentPlayerId, '8477934');
+});
+
+test('join-attempt prefers a trimmed random canonical starter and private-lobby start falls back when randomIntImplementation is unavailable', () => {
+  const clock = createFakeClock('2026-03-16T02:00:00.000Z');
+  const lobbyRepository = createLobbyRepository();
+  lobbyRepository.seedLobby(
+    createPublicLobbyRecord({
+      createdAt: clock.now().toISOString(),
+      lobbyId: 'PUBLIC-RANDOM-CANONICAL',
+      participants: [
+        createPublicLobbyParticipant({
+          displayName: 'Host',
+          joinedAt: clock.now().toISOString(),
+          participantId: 'participant-host',
+          playerId: 'account:host-account',
+          ready: true
+        })
+      ],
+      region: 'ca-central',
+      settings: {
+        maxPlayers: 2,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      }
+    })
+  );
+
+  let createdJoinPayload = null;
+  const joinAttemptService = createJoinAttemptService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyRepository,
+    matchRuntimeService: {
+      createMatch(input) {
+        createdJoinPayload = input;
+        return {
+          ...input,
+          matchId: input.matchId
+        };
+      },
+      getMatch() {
+        return null;
+      }
+    },
+    matchmakingService: createMatchmakingService({
+      clock: {
+        now: () => clock.now()
+      },
+      lobbyRepository
+    }),
+    playerRelationshipRepository: {
+      getRandomCanonicalPlayerId() {
+        return ' 8477934 ';
+      },
+      listRelationships() {
+        return [
+          {
+            playerAId: '8478402',
+            playerBId: '8471214'
+          }
+        ];
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher()
+  });
+
+  const joinResult = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'joiner-random-canonical',
+      displayName: 'Joiner Random Canonical',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences(2)
+  });
+
+  assert.equal(joinResult.result, 'assigned');
+  assert.equal(createdJoinPayload.currentPlayerId, '8477934');
+
+  let createdPrivatePayload = null;
+  const privateLobbyService = createPrivateLobbyStartService(
+    createPrivateLobbyStartDependencies({
+      lobby: {
+        connectedAt: '2026-03-16T02:00:00.000Z',
+        hostAccountId: 'host-account',
+        hostParticipantId: 'participant-host',
+        lobbyId: 'private-no-random-int',
+        matchStartedAt: null,
+        participants: [
+          {
+            accountId: 'host-account',
+            participantId: 'participant-host'
+          },
+          {
+            participantId: 'participant-guest',
+            playerId: 'guest:guest-1'
+          }
+        ],
+        status: 'active',
+        visibility: 'private'
+      },
+      matchRuntimeService: {
+        createMatch(input) {
+          createdPrivatePayload = input;
+          return {
+            ...input,
+            status: 'active'
+          };
+        },
+        getMatch() {
+          return null;
+        }
+      },
+      playerRelationshipRepository: {
+        listRelationships() {
+          return [
+            {
+              playerAId: '8478402',
+              playerBId: '8477934'
+            },
+            {
+              playerAId: '8471214',
+              playerBId: '8474566'
+            }
+          ];
+        }
+      },
+      randomIntImplementation: null
+    })
+  );
+
+  privateLobbyService.startMatch({
+    lobbyId: 'private-no-random-int',
+    sessionAccountId: 'host-account'
+  });
+
+  assert.equal(createdPrivatePayload.currentPlayerId, '8478402');
+});
+
 test('refresh-run audit service blocks overlapping run creation and delegates in-progress lookup', () => {
   const activeRun = {
     refreshRunId: 'refresh-active'
@@ -1163,6 +1475,51 @@ test('refresh-run audit service blocks overlapping run creation and delegates in
   );
 
   assert.deepEqual(auditService.findInProgressRun(), activeRun);
+});
+
+test('refresh-run audit service no-change branch uses legacy dataset getter when metadata getter is unavailable', () => {
+  const auditService = createRefreshRunAuditService({
+    clock: {
+      now: () => new Date('2026-03-15T12:30:00.000Z')
+    },
+    datasetVersionRepository: {
+      getCurrentDatasetOrThrow() {
+        return {
+          datasetVersionId: 'dataset-legacy-current'
+        };
+      },
+      markCurrentDatasetAsLastKnownGood() {
+        return {
+          datasetVersionId: 'dataset-legacy-current'
+        };
+      }
+    },
+    refreshRunRepository: {
+      createRun(input) {
+        return input;
+      },
+      findInProgressRun() {
+        return null;
+      },
+      getRun() {
+        return null;
+      },
+      hasOpenAlertForRunId() {
+        return false;
+      },
+      updateRun(refreshRunId, update) {
+        return {
+          refreshRunId,
+          ...update
+        };
+      }
+    }
+  });
+
+  assert.equal(
+    auditService.completeNoChangeRun('refresh-legacy').activeDatasetVersionAfterRun,
+    'dataset-legacy-current'
+  );
 });
 
 test('sqlite-backed dataset-version repository covers missing rows, candidate updates, listing, and current-row failures', () => {

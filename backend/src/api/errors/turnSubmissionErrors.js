@@ -1,30 +1,33 @@
 /* Purpose: Define UC-06 turn-submission rejection categories and helper builders. */
 
 export const TURN_REASON_CATEGORY = Object.freeze({
-  DUPLICATE_SUBMISSION: 'duplicate_submission',
-  INVALID_CONNECTION: 'invalid_connection',
-  POWERUP_BLOCKED: 'powerup_blocked',
-  PLAYER_NOT_FOUND: 'player_not_found',
-  RULE_VIOLATION: 'rule_violation'
+  DUPLICATE_SUBMISSION: "duplicate_submission",
+  INVALID_CONNECTION: "invalid_connection",
+  POWERUP_BLOCKED: "powerup_blocked",
+  PLAYER_NOT_FOUND: "player_not_found",
+  RULE_VIOLATION: "rule_violation",
 });
 
 export const TURN_REASON_CODE = Object.freeze({
-  AMBIGUOUS_PLAYER_NAME: 'ambiguous_player_name',
-  DUPLICATE_PLAYER: 'duplicate_player',
-  INVALID_SUBMITTED_PLAYER_TEXT: 'invalid_submitted_player_text',
-  NO_QUALIFYING_TEAMMATE_OVERLAP: 'no_qualifying_teammate_overlap',
-  NHL_VALIDATION_TEMPORARILY_UNAVAILABLE: 'nhl_validation_temporarily_unavailable',
-  PLAYER_BLOCKED_BY_OPPONENT: 'player_blocked_by_opponent',
-  PLAYER_NOT_RECOGNIZED: 'player_not_recognized',
-  RATE_LIMITED: 'rate_limited',
-  UNSUPPORTED_LEAGUE: 'unsupported_league'
+  AMBIGUOUS_PLAYER_NAME: "ambiguous_player_name",
+  DUPLICATE_PLAYER: "duplicate_player",
+  CONNECTION_USAGE_LIMIT_REACHED: "connection_usage_limit_reached",
+  DUPLICATE_PLAYER_IN_CHAIN: "duplicate_player_in_chain",
+  INVALID_SUBMITTED_PLAYER_TEXT: "invalid_submitted_player_text",
+  NO_QUALIFYING_TEAMMATE_OVERLAP: "no_qualifying_teammate_overlap",
+  NHL_VALIDATION_TEMPORARILY_UNAVAILABLE:
+    "nhl_validation_temporarily_unavailable",
+  PLAYER_BLOCKED_BY_OPPONENT: "player_blocked_by_opponent",
+  PLAYER_NOT_RECOGNIZED: "player_not_recognized",
+  RATE_LIMITED: "rate_limited",
+  UNSUPPORTED_LEAGUE: "unsupported_league",
 });
 
 export const TURN_NEXT_STEP_CLASS = Object.freeze({
-  CHOOSE_DIFFERENT_PLAYER: 'choose_different_player',
-  CORRECT_INPUT: 'correct_input',
-  RETRY_NOW: 'retry_now',
-  WAIT_FOR_RECOVERY: 'wait_for_recovery'
+  CHOOSE_DIFFERENT_PLAYER: "choose_different_player",
+  CORRECT_INPUT: "correct_input",
+  RETRY_NOW: "retry_now",
+  WAIT_FOR_RECOVERY: "wait_for_recovery",
 });
 
 /**
@@ -35,6 +38,8 @@ export const TURN_NEXT_STEP_CLASS = Object.freeze({
  *   message: string,
  *   nextStep: string,
  *   nextStepClass: string,
+ *   blockedCriterionType?: string,
+ *   blockedCriterionValue?: string,
  *   blockedPlayerName?: string,
  *   blockingOpponentDisplayName?: string,
  *   canonicalPlayerId?: string | null,
@@ -44,19 +49,30 @@ export const TURN_NEXT_STEP_CLASS = Object.freeze({
  */
 export function createTurnValidationError(input) {
   return {
+    ...(input.blockedCriterionType
+      ? {
+          blockedCriterionType: input.blockedCriterionType,
+        }
+      : {}),
+    ...(input.blockedCriterionValue
+      ? {
+          blockedCriterionValue: input.blockedCriterionValue,
+        }
+      : {}),
     ...(input.blockedPlayerName
       ? {
-          blockedPlayerName: input.blockedPlayerName
+          blockedPlayerName: input.blockedPlayerName,
         }
       : {}),
     ...(input.blockingOpponentDisplayName
       ? {
-          blockingOpponentDisplayName: input.blockingOpponentDisplayName
+          blockingOpponentDisplayName: input.blockingOpponentDisplayName,
         }
       : {}),
-    ...(typeof input.canonicalPlayerId === 'string' || input.canonicalPlayerId === null
+    ...(typeof input.canonicalPlayerId === "string" ||
+    input.canonicalPlayerId === null
       ? {
-          canonicalPlayerId: input.canonicalPlayerId
+          canonicalPlayerId: input.canonicalPlayerId,
         }
       : {}),
     message: input.message,
@@ -64,16 +80,16 @@ export function createTurnValidationError(input) {
     nextStepClass: input.nextStepClass,
     ...(input.priorChainEntryId
       ? {
-          priorChainEntryId: input.priorChainEntryId
+          priorChainEntryId: input.priorChainEntryId,
         }
       : {}),
     ...(Number.isInteger(input.priorOrderIndex)
       ? {
-          priorOrderIndex: input.priorOrderIndex
+          priorOrderIndex: input.priorOrderIndex,
         }
       : {}),
     reasonCategory: input.reasonCategory,
-    reasonCode: input.reasonCode
+    reasonCode: input.reasonCode,
   };
 }
 
@@ -90,18 +106,18 @@ export function createRejectedTurnResponse({
   errors,
   status = 409,
   submissionId,
-  validationStatus = 'rejected'
+  validationStatus = "rejected",
 }) {
   return {
     body: {
       errors,
       stateChanged: false,
       submissionId,
-      timerBehavior: 'running_unchanged',
+      timerBehavior: "running_unchanged",
       turnAdvanced: false,
-      validationStatus
+      validationStatus,
     },
-    status
+    status,
   };
 }
 
@@ -115,11 +131,11 @@ export function createUnavailableTurnResponse({ retryContext, submissionId }) {
       retryContext,
       stateChanged: false,
       submissionId,
-      timerBehavior: 'running_unchanged',
+      timerBehavior: "running_unchanged",
       turnAdvanced: false,
-      validationStatus: 'validation_unavailable'
+      validationStatus: "validation_unavailable",
     },
-    status: 503
+    status: 503,
   };
 }
 
@@ -144,10 +160,10 @@ export function createRateLimitedTurnResponse({ rateLimit, submissionId }) {
       retryAfterSeconds: rateLimit.retryAfterSeconds,
       stateChanged: false,
       submissionId,
-      timerBehavior: 'running_unchanged',
+      timerBehavior: "running_unchanged",
       turnAdvanced: false,
-      validationStatus: 'rate_limited'
+      validationStatus: "rate_limited",
     },
-    status: 429
+    status: 429,
   };
 }

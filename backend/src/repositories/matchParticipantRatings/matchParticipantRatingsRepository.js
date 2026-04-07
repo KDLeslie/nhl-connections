@@ -1,5 +1,6 @@
 /* Purpose: Read current match-roster participant identities and persist UC-027 request, retry, and panel snapshots. */
 import { ApiError } from '../../api/error-handler.js';
+import { DEFAULT_MATCHMAKING_ELO } from '../../models/profileSummaryModel.js';
 
 function cloneValue(value) {
   return structuredClone(value);
@@ -21,7 +22,7 @@ function toGuestLabel(participant) {
     return `Guest ${participant.guestSessionId.trim()}`;
   }
 
-  return participant.participantId;
+  return 'Guest player';
 }
 
 function toDisplayName({ participant, playerAccountModel }) {
@@ -41,10 +42,22 @@ function toDisplayName({ participant, playerAccountModel }) {
   }
 
   if (participant?.role === 'guest_user') {
+    if (typeof participant?.guestSessionId === 'string' && participant.guestSessionId.trim().length > 0) {
+      return toGuestLabel(participant);
+    }
+
+    if (typeof participant?.participantId === 'string' && participant.participantId.trim().length > 0) {
+      return participant.participantId.trim();
+    }
+
     return toGuestLabel(participant);
   }
 
-  return participant.participantId;
+  if (typeof participant?.participantId === 'string' && participant.participantId.trim().length > 0) {
+    return participant.participantId.trim();
+  }
+
+  return 'Registered player';
 }
 
 function normalizeUnavailableParticipantIds(unavailableByMatchId, matchId) {
@@ -67,10 +80,15 @@ function sleep(milliseconds) {
   });
 }
 
+function normalizeRatingsMatchMode(matchMode) {
+  return matchMode === 'ranked' ? 'ranked' : 'non_ranked';
+}
+
 /**
  * Create one match-participant-ratings repository.
  * @param {{
  *   clock: { now: () => Date },
+ *   guestSessionModel?: ReturnType<import('../../models/guest/guestSessionModel.js').createGuestSessionModel>,
  *   matchRuntimeService: ReturnType<import('../../services/validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   playerAccountModel: ReturnType<import('../../models/player-account.js').createPlayerAccountModel>,
  *   playerCompetitiveProfileModel: ReturnType<import('../../models/player-competitive-profile.js').createPlayerCompetitiveProfileModel>,
@@ -83,6 +101,11 @@ function sleep(milliseconds) {
  */
 export function createMatchParticipantRatingsRepository({
   clock,
+  guestSessionModel = {
+    findById() {
+      return null;
+    }
+  },
   matchRuntimeService,
   playerAccountModel,
   playerCompetitiveProfileModel,
@@ -135,7 +158,7 @@ export function createMatchParticipantRatingsRepository({
       return {
         guestParticipationAllowed: match.guestParticipationAllowed !== false,
         matchId: match.matchId,
-        matchMode: match.matchMode ?? 'ranked',
+        matchMode: normalizeRatingsMatchMode(match.matchMode),
         phase: match.phase ?? (match.status === 'active' ? 'in_match' : 'pre_match'),
         privacyRestricted: Boolean(match.privacyRestricted),
         status: match.status
@@ -173,19 +196,37 @@ export function createMatchParticipantRatingsRepository({
         role: participant.role
       }));
     },
-    loadRatingRecord(accountId) {
-      if (typeof accountId !== 'string' || accountId.trim().length === 0) {
-        return null;
-      }
-
-      const profile = playerCompetitiveProfileModel.findByAccountId(accountId);
-      return profile
-        ? {
+    loadRatingRecord({ accountId = null, guestSessionId = null } = {}) {
+      if (typeof accountId === 'string' && accountId.trim().length > 0) {
+        const profile = playerCompetitiveProfileModel.findByAccountId(accountId);
+        if (profile) {
+          return {
             accountId,
             eloRating: Number(profile.eloRating),
             initializedAt: profile.initializedAt
-          }
-        : null;
+          };
+        }
+      }
+
+      if (typeof guestSessionId === 'string' && guestSessionId.trim().length > 0) {
+        const guestSession = guestSessionModel.findById(guestSessionId);
+        if (!guestSession) {
+          return null;
+        }
+
+        const guestProfile = guestSession.playerState?.sessionCompetitiveProfile;
+
+        return {
+          eloRating:
+            typeof guestProfile?.eloRating === 'number' && Number.isFinite(guestProfile.eloRating)
+              ? Number(guestProfile.eloRating)
+              : DEFAULT_MATCHMAKING_ELO,
+          guestSessionId,
+          initializedAt: guestProfile?.initializedAt ?? guestSession.createdAt ?? null
+        };
+      }
+
+      return null;
     },
     normalizeViewerKey({ matchId, participantId }) {
       return `${matchId}::${participantId}`;

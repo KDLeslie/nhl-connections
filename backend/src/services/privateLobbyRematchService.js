@@ -48,6 +48,7 @@ function toPrematchParticipantRole(participant) {
  *   errorCatalog: ReturnType<import('./lobbyErrorCatalog.js').createLobbyErrorCatalog>,
  *   lobbyConnectionService: ReturnType<import('./lobbyConnectionService.js').createLobbyConnectionService>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   matchPowerupActivationService?: ReturnType<import('./matchPowerups/matchPowerupActivationService.js').createMatchPowerupActivationService> | null,
  *   matchRuntimeService: ReturnType<import('./validation/matchRuntimeService.js').createMatchRuntimeService>,
  *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null
  * }} options
@@ -56,6 +57,7 @@ export function createPrivateLobbyRematchService({
   errorCatalog,
   lobbyConnectionService,
   lobbyRepository,
+  matchPowerupActivationService = null,
   matchRuntimeService,
   prematchPowerupLoadoutService = null
 }) {
@@ -130,6 +132,10 @@ export function createPrivateLobbyRematchService({
           participants: nextParticipants,
           status: LOBBY_STATUS.ACTIVE
         };
+      });
+
+      matchPowerupActivationService?.clearMatch?.({
+        matchId: lobbyId
       });
 
       if (prematchPowerupLoadoutService) {

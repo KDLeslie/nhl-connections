@@ -186,7 +186,10 @@ export function createMatchParticipantRatingsQueryService({
           generatedAt: requestedAt,
           participant,
           policyEvaluation,
-          ratingRecord: repository.loadRatingRecord(participant.accountId),
+          ratingRecord: repository.loadRatingRecord({
+            accountId: participant.accountId,
+            guestSessionId: participant.guestSessionId ?? null
+          }),
           requestId: requestRecord.requestId,
           unavailableAt: unavailableParticipantIds.has(participant.participantId) ? requestedAt : null
         })

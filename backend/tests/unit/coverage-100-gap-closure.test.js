@@ -308,6 +308,86 @@ test('join attempt service falls back to the first relationship candidate when r
   assert.equal(createdMatchPayload.privacyRestricted, false);
 });
 
+test('join attempt service falls back to the first relationship candidate when no random implementation is provided', () => {
+  const clock = createFakeClock('2026-03-15T19:20:00.000Z');
+  const lobbyRepository = createLobbyRepository();
+  lobbyRepository.seedLobby(
+    createPublicLobbyRecord({
+      createdAt: clock.now().toISOString(),
+      lobbyId: 'PUBLIC-NO-RANDOM',
+      participants: [
+        createPublicLobbyParticipant({
+          displayName: 'Existing',
+          joinedAt: clock.now().toISOString(),
+          participantId: 'participant-existing',
+          playerId: 'account:existing-account',
+          ready: true
+        })
+      ],
+      region: 'ca-central',
+      settings: {
+        maxPlayers: 2,
+        ruleVariants: ['captains_pick'],
+        timerRules: 'standard'
+      }
+    })
+  );
+
+  let createdMatchPayload = null;
+  const joinAttemptService = createJoinAttemptService({
+    clock: {
+      now: () => clock.now()
+    },
+    lobbyRepository,
+    matchRuntimeService: {
+      createMatch(input) {
+        createdMatchPayload = input;
+        return {
+          ...input,
+          status: 'active'
+        };
+      },
+      getMatch() {
+        return null;
+      }
+    },
+    matchmakingService: createMatchmakingService({
+      clock: {
+        now: () => clock.now()
+      },
+      lobbyRepository
+    }),
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [
+          {
+            playerAId: 'starter-first',
+            playerBId: 'starter-second'
+          },
+          {
+            playerAId: 'starter-third',
+            playerBId: 'starter-fourth'
+          }
+        ];
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher(),
+    randomIntImplementation: null
+  });
+
+  const result = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'joiner-account',
+      displayName: 'Joiner',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences(2)
+  });
+
+  assert.equal(result.result, 'assigned');
+  assert.equal(createdMatchPayload.currentPlayerId, 'starter-first');
+});
+
 test('private lobby start service falls back to the first relationship candidate when random starter selection is invalid', () => {
   const lobby = {
     connectedAt: '2026-03-16T00:00:00.000Z',
@@ -714,6 +794,80 @@ test('dataset publication service updates canonical players, preserves better na
     replacedRelationshipPayloads[0].relationshipRecords[0].sourceSnapshotId,
     'dataset-refresh-publish'
   );
+});
+
+test('dataset publication service appends scheduled relationships without replacing existing ones', async () => {
+  const upsertedPlayers = [];
+  const upsertedRelationships = [];
+  const committedSnapshots = [];
+  let waitForIdleCalls = 0;
+
+  const datasetPublicationService = createDatasetPublicationService({
+    clock: {
+      now: () => new Date('2026-03-15T12:00:00.000Z')
+    },
+    datasetVersionRepository: {
+      publishCandidate(input) {
+        return {
+          datasetVersionId: input.datasetVersionId,
+          publishedAt: input.publishedAt,
+          relationshipSnapshot: [
+            {
+              playerAId: '8478402',
+              playerADisplayName: 'Connor McDavid',
+              playerBId: '8477934',
+              playerBDisplayName: 'Leon Draisaitl',
+              relationshipId: '8477934::8478402::22::2025-2026::regular_season',
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ]
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer() {
+        return null;
+      },
+      replaceActiveRelationships() {
+        throw new Error('replace should not be used for scheduled publishes');
+      },
+      commitQueryReadySnapshot({ occurredAt }) {
+        committedSnapshots.push(occurredAt);
+      },
+      upsertCanonicalPlayer(record) {
+        upsertedPlayers.push(record);
+      },
+      upsertTeammateRelationship(record) {
+        upsertedRelationships.push(record);
+      },
+      async waitForIdle() {
+        waitForIdleCalls += 1;
+      }
+    },
+    refreshFailureAlertService: {
+      resolveOpenAlerts() {}
+    }
+  });
+
+  const published = await datasetPublicationService.publishCandidate({
+    candidateVersion: {
+      candidateVersionId: 'candidate-scheduled-append',
+      integrityStatus: 'passed'
+    },
+    refreshRunId: 'refresh-scheduled-append',
+    refreshRunTriggerType: 'scheduled_daily',
+    sourceCutoffAt: '2026-03-15T11:59:00.000Z'
+  });
+
+  assert.equal(published.datasetVersionId, 'dataset-refresh-scheduled-append');
+  assert.equal(upsertedPlayers.length, 2);
+  assert.equal(upsertedRelationships.length, 1);
+  assert.equal(upsertedRelationships[0].sourceSnapshotId, 'dataset-refresh-scheduled-append');
+  assert.equal(committedSnapshots.length, 1);
+  assert.equal(waitForIdleCalls, 1);
 });
 
 test('dataset publication service ignores blank canonical ids in relationship snapshots before downstream failures', async () => {

@@ -74,6 +74,7 @@ async function createInviteServiceFixture(options = {}) {
 
   seedSession(context, {
     accountId: onlineFriend.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: `${suffix}-session-online`
   });
 
@@ -211,6 +212,7 @@ test('friend presence service lists online and offline friends and honors failur
   });
   seedSession(context, {
     accountId: onlineFriend.accountId,
+    createdAt: '2026-03-15T18:00:00.000Z',
     sessionId: 'session-presence-online'
   });
 
@@ -350,6 +352,7 @@ test('lobby invite service allows invite-enabled teammates and rejects unauthori
   });
   seedSession(context, {
     accountId: friend.accountId,
+    createdAt: clock.now().toISOString(),
     sessionId: 'session-uc19-unit-friend'
   });
 
@@ -1440,6 +1443,7 @@ test('joined invitees do not consume reservation capacity when a later invite is
   });
   seedSession(fixture.context, {
     accountId: secondFriend.accountId,
+    createdAt: fixture.clock.now().toISOString(),
     sessionId: 'uc19-reservation-filter-second-session'
   });
 

@@ -1,4 +1,4 @@
-/* Purpose: Verify participant-rating status notices cover loading, restricted, temporary, retry, denial, and null-render states. */
+/* Purpose: Verify participant-rating status notices cover loading, temporary, retry, denial, and null-render states. */
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,19 +11,6 @@ describe('ParticipantRatingStatusNotice', () => {
 
     expect(screen.getByTestId('participant-rating-status-loading')).toHaveTextContent(
       'Loading current participant ratings...'
-    );
-  });
-
-  it('renders the restricted notice for hidden-rating views', () => {
-    render(
-      <ParticipantRatingStatusNotice
-        panelState="loaded"
-        visibilityPolicy="restricted_rating_hidden"
-      />
-    );
-
-    expect(screen.getByTestId('participant-rating-status-restricted')).toHaveTextContent(
-      'Exact opponent ELO is hidden in this match mode.'
     );
   });
 
@@ -68,12 +55,7 @@ describe('ParticipantRatingStatusNotice', () => {
   });
 
   it('renders access-denied copy and hides retry controls when they are unavailable', () => {
-    render(
-      <ParticipantRatingStatusNotice
-        panelState="access_denied"
-        visibilityPolicy={null}
-      />
-    );
+    render(<ParticipantRatingStatusNotice panelState="access_denied" />);
 
     expect(screen.getByTestId('participant-rating-status-access-denied')).toHaveTextContent(
       'Participant ratings are unavailable for this match view.'
@@ -82,12 +64,7 @@ describe('ParticipantRatingStatusNotice', () => {
   });
 
   it('returns null when no roster-level notice should be visible', () => {
-    const { container } = render(
-      <ParticipantRatingStatusNotice
-        panelState="loaded"
-        visibilityPolicy="ranked_exact_display"
-      />
-    );
+    const { container } = render(<ParticipantRatingStatusNotice panelState="loaded" />);
 
     expect(container).toBeEmptyDOMElement();
   });

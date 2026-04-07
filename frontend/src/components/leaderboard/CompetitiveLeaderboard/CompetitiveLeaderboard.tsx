@@ -60,8 +60,8 @@ export function CompetitiveLeaderboard({
   }
 
   return (
-    <section data-testid="competitive-leaderboard">
-      <header>
+    <section className="competitive-leaderboard" data-testid="competitive-leaderboard">
+      <header className="competitive-leaderboard__header">
         <h2>Competitive Leaderboard</h2>
         <p>Compare top-ranked competitors across global, regional, and seasonal views.</p>
       </header>
@@ -74,25 +74,35 @@ export function CompetitiveLeaderboard({
         seasonalQualifier={defaultSeasonalQualifier}
       />
 
-      <LeaderboardStatusNotice
-        availableFallbackViews={leaderboardState.availableFallbackViews}
-        manualRetryAvailable={leaderboardState.manualRetryAvailable}
-        message={leaderboardState.message}
-        nextAutoRetrySeconds={leaderboardState.nextAutoRetrySeconds}
-        onManualRetry={() => {
-          void leaderboardStore.retry(sessionContext);
-        }}
-        onSelectFallbackView={selectView}
-        panelState={leaderboardState.panelState}
-        stateMessageKey={leaderboardState.stateMessageKey}
-      />
+      <div className="competitive-leaderboard__status-area">
+        <LeaderboardStatusNotice
+          availableFallbackViews={leaderboardState.availableFallbackViews}
+          manualRetryAvailable={leaderboardState.manualRetryAvailable}
+          message={leaderboardState.message}
+          nextAutoRetrySeconds={leaderboardState.nextAutoRetrySeconds}
+          onManualRetry={() => {
+            void leaderboardStore.retry(sessionContext);
+          }}
+          onSelectFallbackView={selectView}
+          panelState={leaderboardState.panelState}
+          stateMessageKey={leaderboardState.stateMessageKey}
+        />
+      </div>
 
       {leaderboardState.panelState === 'loaded' ? (
-        <ol data-testid="competitive-leaderboard-rows">
-          {leaderboardState.entries.map((entry) => (
-            <LeaderboardEntryRow entry={entry} key={entry.playerId} />
-          ))}
-        </ol>
+        <section className="competitive-leaderboard__table" aria-label="Competitive leaderboard results">
+          <header className="competitive-leaderboard__labels" aria-hidden="true">
+            <span>Rank</span>
+            <span>Player</span>
+            <span>ELO</span>
+            <span>Record</span>
+          </header>
+          <ol className="competitive-leaderboard__rows" data-testid="competitive-leaderboard-rows">
+            {leaderboardState.entries.map((entry) => (
+              <LeaderboardEntryRow entry={entry} key={entry.playerId} />
+            ))}
+          </ol>
+        </section>
       ) : null}
 
       {(leaderboardState.panelState === 'loaded' || leaderboardState.panelState === 'empty') &&
@@ -101,7 +111,10 @@ export function CompetitiveLeaderboard({
       ) : null}
 
       {leaderboardState.panelState === 'access_denied' ? (
-        <article data-testid="competitive-leaderboard-access-denied">
+        <article
+          className="competitive-leaderboard__access-denied"
+          data-testid="competitive-leaderboard-access-denied"
+        >
           <p>{leaderboardState.message}</p>
         </article>
       ) : null}

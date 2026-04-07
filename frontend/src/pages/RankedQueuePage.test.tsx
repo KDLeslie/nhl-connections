@@ -54,7 +54,7 @@ describe('RankedQueuePage', () => {
 
     expect(screen.getByTestId('ranked-queue-page')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Ranked Queue Unavailable' })).toBeDisabled();
+      expect(screen.getByTestId('ranked-queue-account-required')).toBeInTheDocument();
     });
   });
 
@@ -74,11 +74,10 @@ describe('RankedQueuePage', () => {
       expect(resetSpy).toHaveBeenCalled();
     });
     expect(screen.getByTestId('ranked-queue-account-required')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ranked Queue Unavailable' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Leave Queue' })).not.toBeInTheDocument();
   });
 
-  it('enters ranked queue for registered sessions and enables queue controls', async () => {
-    const user = userEvent.setup();
+  it('auto-enters ranked queue for registered sessions and shows leave action', async () => {
     const enterQueueRequest = vi.fn().mockResolvedValue({
       duplicated: false,
       kind: 'accepted',
@@ -100,18 +99,18 @@ describe('RankedQueuePage', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Enter Ranked Queue' }));
-
-    expect(enterQueueRequest).toHaveBeenCalledWith(registeredSession);
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Queue Active' })).toBeInTheDocument();
+      expect(enterQueueRequest).toHaveBeenCalledWith(registeredSession);
     });
     expect(setRealtimeConnectedSpy).toHaveBeenCalledWith(true);
-    expect(screen.getByTestId('ranked-queue-status-active')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId('ranked-queue-status-active')).toBeInTheDocument();
+    });
     expect(screen.getByTestId('ranked-queue-guidance')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Leave Queue' })).toBeInTheDocument();
   });
 
-  it('keeps queue entry disabled for guest sessions', () => {
+  it('does not show queue actions for guest sessions', () => {
     const store = createRankedMatchmakingStore();
 
     render(
@@ -123,11 +122,10 @@ describe('RankedQueuePage', () => {
     );
 
     expect(screen.getByTestId('ranked-queue-account-required')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ranked Queue Unavailable' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Refresh Queue Status' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Leave Queue' })).not.toBeInTheDocument();
   });
 
-  it('supports refresh, reconnect-resync, and leave actions for active requests', async () => {
+  it('leaves queue and triggers home-exit callback', async () => {
     const user = userEvent.setup();
     const enterQueueRequest = vi.fn().mockResolvedValue({
       duplicated: false,
@@ -153,25 +151,22 @@ describe('RankedQueuePage', () => {
     });
 
     await store.enterQueue(registeredSession);
-    const refreshSpy = vi.spyOn(store, 'refreshStatus');
-    const resyncSpy = vi.spyOn(store, 'resync');
     const leaveSpy = vi.spyOn(store, 'leaveQueue');
+    const onLeaveQueue = vi.fn();
 
     render(
       <RankedQueuePage
         connectRealtime={() => createRealtimeConnectionStub()}
+        onLeaveQueue={onLeaveQueue}
         sessionContext={registeredSession}
         store={store}
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Refresh Queue Status' }));
-    await user.click(screen.getByRole('button', { name: 'Reconnect & Resync' }));
     await user.click(screen.getByRole('button', { name: 'Leave Queue' }));
 
-    expect(refreshSpy).toHaveBeenCalledWith(registeredSession);
-    expect(resyncSpy).toHaveBeenCalledWith(registeredSession);
     expect(leaveSpy).toHaveBeenCalledWith(registeredSession);
+    expect(onLeaveQueue).toHaveBeenCalledTimes(1);
     await waitFor(() => {
       expect(screen.getByTestId('match-assignment-notice-idle')).toBeInTheDocument();
     });
@@ -304,7 +299,7 @@ describe('RankedQueuePage', () => {
     });
 
     expect(readStatus.mock.calls.length).toBe(callsDuringActiveSearch);
-    expect(screen.getByRole('button', { name: 'Enter Ranked Queue' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Leave Queue' })).toBeInTheDocument();
   });
 
   it('fires onMatchReady once when a match assignment arrives', async () => {

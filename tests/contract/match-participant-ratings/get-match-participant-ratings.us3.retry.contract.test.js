@@ -89,7 +89,7 @@ test('GET /api/matches/:matchId/participants/ratings returns partial-success pay
     assert.equal(response.body.autoRetryScheduled, true);
     assert.equal(response.body.manualRetryAvailable, true);
     assert.equal(response.body.temporaryNoticeVisible, true);
-    assert.equal(response.body.visibilityPolicy, 'ranked_exact_display');
+    assert.equal(response.body.visibilityPolicy, 'exact_rating_display');
     assert.equal(
       response.body.participants.some(
         (participant) =>

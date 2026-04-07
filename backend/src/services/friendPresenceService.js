@@ -13,6 +13,7 @@ function isActiveRegisteredAccount(account) {
  * @param {{
  *   authenticatedSessionModel: ReturnType<import('../models/auth/AuthenticatedSession.js').createAuthenticatedSessionModel>,
  *   playerAccountModel: ReturnType<import('../models/player-account.js').createPlayerAccountModel>,
+ *   sessionPresenceService?: ReturnType<import('./auth/sessionPresenceService.js').createSessionPresenceService> | null,
  *   testControls?: { lobbyInvitePresenceFailuresRemaining?: number }
  * }} options
  */
@@ -20,6 +21,7 @@ export function createFriendPresenceService({
   authenticatedSessionModel,
   friendshipRepository = null,
   playerAccountModel,
+  sessionPresenceService = null,
   testControls = {}
 }) {
   function maybeFailLookup() {
@@ -35,8 +37,15 @@ export function createFriendPresenceService({
     const session = activeSessionsByAccountId.get(account.accountId) ?? null;
     return createFriendPresence({
       displayName: account.username,
-      lastSeenAt: session?.lastAuthenticatedAt ?? null,
-      onlineStatus: session ? FRIEND_PRESENCE_STATUS.ONLINE : FRIEND_PRESENCE_STATUS.OFFLINE,
+      lastSeenAt: sessionPresenceService
+        ? sessionPresenceService.getLastSeenAt(session)
+        : session?.lastAuthenticatedAt ?? null,
+      onlineStatus:
+        (sessionPresenceService
+          ? sessionPresenceService.isOnlineSession(session)
+          : Boolean(session))
+          ? FRIEND_PRESENCE_STATUS.ONLINE
+          : FRIEND_PRESENCE_STATUS.OFFLINE,
       playerId: account.accountId
     });
   }

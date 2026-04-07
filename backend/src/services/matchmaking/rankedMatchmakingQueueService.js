@@ -543,6 +543,15 @@ export function createRankedMatchmakingQueueService({
       return rankedMatchmakingRepository.listAllRequests();
     },
     processRequest,
+    processSearchTick() {
+      const activeRequests = rankedMatchmakingRepository.listActiveSearchRequests();
+
+      for (const activeRequest of activeRequests) {
+        processRequest(activeRequest.requestId);
+      }
+
+      return rankedMatchmakingRepository.listAllRequests();
+    },
     refreshRequest(requestId) {
       return processRequest(requestId);
     },

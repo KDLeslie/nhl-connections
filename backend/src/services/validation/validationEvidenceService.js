@@ -23,13 +23,14 @@ export { sortEvidenceCandidates };
  */
 export function createValidationEvidenceService({ clock }) {
   const evidenceReferences = new Map();
+  const getTeamDisplayName = (teamId) => getTeamDisplayNameById(teamId);
 
   return {
     findBySubmissionId(submissionId) {
       return cloneReference(evidenceReferences.get(submissionId) ?? null);
     },
     getTeamDisplayName(teamId) {
-      return getTeamDisplayNameById(teamId);
+      return getTeamDisplayName(teamId);
     },
     listEvidenceReferences() {
       return [...evidenceReferences.values()].map(cloneReference);
@@ -50,7 +51,7 @@ export function createValidationEvidenceService({ clock }) {
         recordedAt: clock.now().toISOString(),
         seasonLabel: selectedCandidate.supportingSeasonLabel,
         submissionId,
-        teamDisplayName: this.getTeamDisplayName(selectedCandidate.supportingTeamId),
+        teamDisplayName: getTeamDisplayName(selectedCandidate.supportingTeamId),
         teamId: selectedCandidate.supportingTeamId
       };
 

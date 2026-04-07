@@ -842,17 +842,6 @@ export function SinglePlayerPracticePage({
               void handleOpenFullPath();
             }}
           />
-          <div className="guest-action-row">
-            <button
-              disabled={isExiting}
-              onClick={() => {
-                void handleExitPractice();
-              }}
-              type="button"
-            >
-              {isExiting ? 'Saving...' : 'Keep Results Visible'}
-            </button>
-          </div>
         </>
       ) : null}
 

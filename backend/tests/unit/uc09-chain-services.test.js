@@ -326,6 +326,174 @@ test('chain snapshot service includes all stored UC-39 supporting explanation re
   assert.match(snapshot.entries[1].explanationDetail.transparencyWarning, /incomplete/u);
 });
 
+test('chain snapshot service tolerates missing connection metadata records for accepted submissions', () => {
+  const service = createChainSnapshotService({
+    clock: {
+      now: () => new Date('2026-03-20T18:12:00.000Z')
+    },
+    connectionMetadataService: {
+      getStoredRecord() {
+        return null;
+      }
+    },
+    matchRuntimeService: {
+      authorizeParticipantActor() {},
+      getMatch(matchId) {
+        if (matchId !== 'match-09-metadata-missing') {
+          return null;
+        }
+
+        return {
+          chainPlayerIds: ['8478402', '8477934'],
+          createdAt: '2026-03-20T18:00:00.000Z',
+          submissions: {
+            'submission-without-metadata': {
+              outcome: 'accepted',
+              participantId: 'participant-1',
+              receivedAt: '2026-03-20T18:01:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '8477934',
+                  chainEntryId: 'chain-entry-1'
+                }
+              },
+              submissionId: 'submission-without-metadata'
+            }
+          },
+          turnSequence: 2
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer(canonicalPlayerId) {
+        return {
+          displayName: canonicalPlayerId === '8478402' ? 'Connor McDavid' : 'Leon Draisaitl'
+        };
+      }
+    }
+  });
+
+  const snapshot = service.getSnapshot({
+    actor: {
+      role: 'registered_user'
+    },
+    matchId: 'match-09-metadata-missing',
+    participantId: 'participant-1'
+  });
+
+  assert.equal(snapshot.entries.length, 2);
+  assert.equal(snapshot.entries[1].validationDetail, null);
+});
+
+test('chain snapshot service annotates supporting records with per-match connection strike counts', () => {
+  const metadataRecords = new Map([
+    [
+      'submission-1',
+      {
+        alternateContexts: [],
+        snapshot: {
+          gameType: 'regular_season',
+          seasonLabel: '2025-2026',
+          teamDisplayName: 'Edmonton Oilers',
+          teamId: '22'
+        }
+      }
+    ],
+    [
+      'submission-2',
+      {
+        alternateContexts: [],
+        snapshot: {
+          gameType: 'regular_season',
+          seasonLabel: '2025-2026',
+          teamDisplayName: 'Edmonton Oilers',
+          teamId: '22'
+        }
+      }
+    ]
+  ]);
+
+  const service = createChainSnapshotService({
+    clock: {
+      now: () => new Date('2026-03-20T18:11:00.000Z')
+    },
+    connectionExplanationService: {
+      getStoredRecord(submissionId) {
+        if (submissionId !== 'submission-2') {
+          return null;
+        }
+
+        return {
+          supportingRecords: [
+            {
+              explanationText:
+                'Connection accepted: both players were teammates on Edmonton Oilers during the 2025-2026 regular season.',
+              gameType: 'regular_season',
+              isPrimary: true,
+              seasonLabel: '2025-2026',
+              teamDisplayName: 'Edmonton Oilers',
+              teamId: '22'
+            }
+          ]
+        };
+      }
+    },
+    connectionMetadataService: {
+      getStoredRecord(submissionId) {
+        return metadataRecords.get(submissionId) ?? null;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          chainPlayerIds: ['8478402', '8477934', '8476454'],
+          createdAt: '2026-03-20T18:00:00.000Z',
+          submissions: {
+            'submission-1': {
+              outcome: 'accepted',
+              participantId: 'participant-1',
+              receivedAt: '2026-03-20T18:01:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '8477934',
+                  chainEntryId: 'chain-entry-1'
+                }
+              },
+              submissionId: 'submission-1'
+            },
+            'submission-2': {
+              outcome: 'accepted',
+              participantId: 'participant-1',
+              receivedAt: '2026-03-20T18:02:00.000Z',
+              response: {
+                body: {
+                  canonicalPlayerId: '8476454',
+                  chainEntryId: 'chain-entry-2'
+                }
+              },
+              submissionId: 'submission-2'
+            }
+          },
+          turnSequence: 3
+        };
+      }
+    },
+    playerRelationshipRepository: {
+      findCanonicalPlayer(canonicalPlayerId) {
+        return {
+          displayName: canonicalPlayerId
+        };
+      }
+    }
+  });
+
+  const snapshot = service.getSnapshot({
+    matchId: 'match-09'
+  });
+
+  assert.equal(snapshot.entries[2].explanationDetail.supportingRecords[0].numStrikes, 2);
+});
+
 test('chain snapshot service falls back to live explanation payload plus alternate metadata contexts', () => {
   const service = createChainSnapshotService({
     clock: {

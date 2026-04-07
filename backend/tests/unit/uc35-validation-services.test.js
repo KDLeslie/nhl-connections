@@ -1564,6 +1564,22 @@ test('match runtime and validation service cover replay, forbidden, not-found, a
       }),
     /participants must contain at least one active participant/u
   );
+  assert.throws(
+    () =>
+      runtime.createMatch({
+        currentPlayerId: null,
+        matchId: 'invalid-current-player-id-type',
+        participants: [
+          {
+            accountId: 'account-1',
+            participantId: 'participant-1',
+            role: 'registered_user'
+          }
+        ],
+        turnId: 'turn-1'
+      }),
+    /currentPlayerId must be a string/u
+  );
 
   runtime.createMatch({
     activeTurnParticipantId: 'missing-participant',
@@ -2132,6 +2148,147 @@ test('validation service accepted path covers default metadata no-ops without ch
   assert.equal(responseWithDefaultMetadataService.body.connectionMetadata, null);
 });
 
+test('validation service rejects submissions that would reuse an exhausted team/year connection', () => {
+  const clock = createClock();
+  const runtime = createMatchRuntimeService({ clock });
+  const evidenceService = createValidationEvidenceService({ clock });
+  const metadataRecords = new Map();
+
+  runtime.createMatch({
+    currentPlayerId: '8478402',
+    matchId: 'match-usage-limit',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+
+  const service = createConnectionValidationService({
+    clock,
+    connectionExplanationService: {
+      getStoredRecord() {
+        return null;
+      },
+      recordAcceptedConnectionExplanation({ submissionId }) {
+        return {
+          submissionId
+        };
+      }
+    },
+    connectionMetadataService: {
+      getStoredRecord(submissionId) {
+        return metadataRecords.get(submissionId) ?? null;
+      },
+      recordAcceptedConnectionMetadata({
+        acceptedPlayerId,
+        evidenceReference,
+        qualifyingCandidates,
+        submissionId,
+        matchId,
+        turnId
+      }) {
+        const record = {
+          alternateContexts: [...qualifyingCandidates]
+            .slice(1)
+            .map((candidate) => ({
+              gameType: candidate.supportingGameType,
+              seasonLabel: candidate.supportingSeasonLabel,
+              teamDisplayName: evidenceService.getTeamDisplayName(candidate.supportingTeamId),
+              teamId: candidate.supportingTeamId
+            })),
+          snapshot: {
+            acceptedPlayerId,
+            gameType: evidenceReference.gameType,
+            matchId,
+            seasonLabel: evidenceReference.seasonLabel,
+            submissionId,
+            teamDisplayName: evidenceReference.teamDisplayName,
+            teamId: evidenceReference.teamId,
+            turnId
+          }
+        };
+
+        metadataRecords.set(submissionId, record);
+        return {
+          primaryMetadata: {
+            gameType: evidenceReference.gameType,
+            seasonLabel: evidenceReference.seasonLabel,
+            teamDisplayName: evidenceReference.teamDisplayName,
+            teamId: evidenceReference.teamId
+          },
+          submissionId
+        };
+      }
+    },
+    connectionValidationPublisher: createConnectionValidationPublisher(),
+    matchRuntimeService: runtime,
+    playerIdentityResolutionService: {
+      resolvePlayerIdentity() {
+        return {
+          canonicalPlayerId: '8477934',
+          resolutionStatus: 'resolved'
+        };
+      }
+    },
+    teammateValidationService: {
+      findTeammateEvidence() {
+        return {
+          qualifyingCandidates: [
+            {
+              supportingGameId: '2025021042',
+              supportingGameType: 'regular_season',
+              supportingSeasonLabel: '2025-2026',
+              supportingTeamId: '22'
+            }
+          ],
+          unsupportedLeagueCandidates: []
+        };
+      }
+    },
+    turnDuplicateService: {
+      findDuplicate() {
+        return null;
+      }
+    },
+    validationEvidenceService: evidenceService,
+    validationLatencyMetricsService: createValidationLatencyMetricsService()
+  });
+
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const currentMatch = runtime.getMatch('match-usage-limit');
+    const acceptedResponse = service.submitConnection({
+      matchId: 'match-usage-limit',
+      participantId: 'participant-1',
+      submissionId: `submission-usage-${attempt}`,
+      submittedPlayerText: 'Leon Draisaitl',
+      turnId: currentMatch.turnId
+    });
+
+    assert.equal(acceptedResponse.status, 202);
+  }
+
+  const currentMatch = runtime.getMatch('match-usage-limit');
+  const rejectedResponse = service.submitConnection({
+    matchId: 'match-usage-limit',
+    participantId: 'participant-1',
+    submissionId: 'submission-usage-4',
+    submittedPlayerText: 'Leon Draisaitl',
+    turnId: currentMatch.turnId
+  });
+
+  assert.equal(rejectedResponse.status, 409);
+  assert.equal(
+    rejectedResponse.body.errors[0].reasonCode,
+    TURN_REASON_CODE.CONNECTION_USAGE_LIMIT_REACHED
+  );
+  assert.match(rejectedResponse.body.errors[0].message, /already been used 3 times/i);
+  assert.match(rejectedResponse.body.errors[0].nextStep, /only be used 3 times per match/i);
+});
+
 test('validation service default turn channel tolerates paused accepted outcomes without explicit pause publisher injection', () => {
   const clock = createClock();
   const runtime = createMatchRuntimeService({ clock });
@@ -2624,5 +2781,76 @@ test('match runtime rejects blocked-ambiguity transitions to disallowed outcomes
         submissionId: 'submission-disallowed-transition'
       }),
     /contradictory/u
+  );
+});
+
+test('player relationship repository derives a stable fallback relationship id when callers omit one', () => {
+  const repository = createPlayerRelationshipRepository();
+
+  const stored = repository.upsertTeammateRelationship({
+    batchId: 'batch-fallback-key',
+    lastValidatedFromSourceAt: '2026-03-15T18:00:00.000Z',
+    playerAId: 'player-b',
+    playerBId: 'player-a',
+    sourceSnapshotId: 'snapshot-fallback-key',
+    supportingGameId: '2025000001',
+    supportingGameType: 'regular_season',
+    supportingSeasonLabel: '2025-2026',
+    supportingTeamId: '22'
+  });
+
+  assert.equal(
+    stored.relationshipId,
+    'player-b::player-a::22::2025-2026::2025000001::regular_season'
+  );
+});
+
+test('match runtime advanceTurnWithoutSubmission rejects inactive matches and spectators', () => {
+  const runtime = createMatchRuntimeService({
+    clock: createClock()
+  });
+
+  runtime.createMatch({
+    activeTurnParticipantId: 'participant-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-runtime-inactive-advance',
+    participants: [
+      {
+        accountId: 'account-1',
+        participantId: 'participant-1',
+        role: 'registered_user'
+      }
+    ],
+    status: 'completed',
+    turnId: 'turn-1'
+  });
+  assert.throws(
+    () =>
+      runtime.advanceTurnWithoutSubmission({
+        matchId: 'match-runtime-inactive-advance',
+        participantId: 'participant-1'
+      }),
+    (error) => error instanceof ApiError && error.errorCode === 'match_not_active'
+  );
+
+  runtime.createMatch({
+    activeTurnParticipantId: 'spectator-1',
+    currentPlayerId: '8478402',
+    matchId: 'match-runtime-spectator-advance',
+    participants: [
+      {
+        participantId: 'spectator-1',
+        role: 'spectator'
+      }
+    ],
+    turnId: 'turn-1'
+  });
+  assert.throws(
+    () =>
+      runtime.advanceTurnWithoutSubmission({
+        matchId: 'match-runtime-spectator-advance',
+        participantId: 'spectator-1'
+      }),
+    (error) => error instanceof ApiError && error.errorCode === 'match_submission_forbidden'
   );
 });

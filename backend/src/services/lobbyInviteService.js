@@ -11,6 +11,7 @@ import {
 } from '../models/lobbyInvite.js';
 import { INVITE_CREDENTIAL_STATUS, LOBBY_ERROR_CODES } from '../types/lobby.js';
 import { createLobbyInviteStreamId } from './realtime/lobbyInviteEvents.js';
+import { resolveRegisteredPlayerDisplayName } from './registeredPlayerDisplayName.js';
 
 /**
  * Create the private-lobby invite service.
@@ -23,6 +24,7 @@ import { createLobbyInviteStreamId } from './realtime/lobbyInviteEvents.js';
  *   lobbyEventsPublisher: ReturnType<import('./realtime/lobbyEvents.js').createLobbyEventsPublisher>,
  *   lobbyInviteEventsPublisher?: ReturnType<import('./realtime/lobbyInviteEvents.js').createLobbyInviteEventsPublisher>,
  *   lobbyRepository: ReturnType<import('./lobbyRepository.js').createLobbyRepository>,
+ *   playerAccountModel?: { findById: (accountId: string) => { username?: string | null } | null },
  *   spectateRealtimeJoinService?: ReturnType<import('./spectate/spectateRealtimeJoinService.js').createSpectateRealtimeJoinService> | null,
  *   testControls?: { lobbyInviteRealtimeFailuresRemaining?: number }
  * }} options
@@ -36,6 +38,11 @@ export function createLobbyInviteService({
   lobbyEventsPublisher,
   lobbyInviteEventsPublisher = null,
   lobbyRepository,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  },
   spectateRealtimeJoinService = null,
   testControls = {}
 }) {
@@ -179,9 +186,18 @@ export function createLobbyInviteService({
 
   function resolveDisplayName(accountId) {
     try {
-      return friendPresenceService.getPresence(accountId)?.displayName ?? accountId;
+      const presenceDisplayName = friendPresenceService.getPresence(accountId)?.displayName ?? null;
+      return resolveRegisteredPlayerDisplayName({
+        accountId,
+        fallback: presenceDisplayName ?? accountId,
+        playerAccountModel
+      });
     } catch {
-      return accountId;
+      return resolveRegisteredPlayerDisplayName({
+        accountId,
+        fallback: accountId,
+        playerAccountModel
+      });
     }
   }
 
@@ -406,7 +422,11 @@ export function createLobbyInviteService({
         lobbyId,
         participantId,
         playerId: `account:${sessionAccountId}`,
-        playerLabel: friendPresence?.displayName ?? sessionAccountId,
+        playerLabel: resolveRegisteredPlayerDisplayName({
+          accountId: sessionAccountId,
+          fallback: friendPresence?.displayName ?? sessionAccountId,
+          playerAccountModel
+        }),
         role: 'invited'
       });
 

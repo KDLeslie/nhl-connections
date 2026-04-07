@@ -240,7 +240,18 @@ test('requireLobbyParticipant resolves account and guest participants and reject
   const guard = createRequireLobbyParticipant({
     authenticatedSessionModel: context.models.authenticatedSessionModel,
     guestSessionModel: context.models.guestSessionModel,
-    lobbyRepository
+    lobbyRepository,
+    playerAccountModel: {
+      findById(accountId) {
+        if (accountId === account.accountId) {
+          return {
+            username: 'registered_player'
+          };
+        }
+
+        return null;
+      }
+    }
   });
 
   lobbyRepository.seedLobby(createLobbyRecord({
@@ -277,6 +288,7 @@ test('requireLobbyParticipant resolves account and guest participants and reject
   });
   assert.equal(middlewareError, null);
   assert.equal(registeredRequest.lobbyChatContext.participant.participantId, 'participant-registered');
+  assert.equal(registeredRequest.lobbyChatContext.player.displayName, 'registered_player');
 
   const guestRequest = createMockRequest({
     headers: {
@@ -413,6 +425,54 @@ test('requireLobbyParticipant resolves account and guest participants and reject
     middlewareError = error;
   });
   assert.equal(middlewareError.errorCode, 'CHAT_NOT_FOUND');
+});
+
+test('requireLobbyParticipant uses the default player-account model when none is provided', async () => {
+  const { context } = createTestApp();
+  const lobbyRepository = createLobbyRepository();
+  const account = await seedRegisteredAccount(context, {
+    suffix: 'chat-guard-default-account'
+  });
+  const registeredSession = seedSession(context, {
+    accountId: account.accountId,
+    sessionId: 'session-chat-guard-default-account'
+  });
+
+  const guard = createRequireLobbyParticipant({
+    authenticatedSessionModel: context.models.authenticatedSessionModel,
+    guestSessionModel: context.models.guestSessionModel,
+    lobbyRepository
+  });
+
+  lobbyRepository.seedLobby(createLobbyRecord({
+    participants: [
+      {
+        accountId: account.accountId,
+        participantId: 'participant-default-account',
+        playerId: `account:${account.accountId}`,
+        playerLabel: 'Registered Player',
+        role: ROLES.REGISTERED_USER
+      }
+    ]
+  }));
+
+  const request = createMockRequest({
+    headers: {
+      'x-session-id': registeredSession.sessionId
+    }
+  });
+  request.params = {
+    lobbyId: 'LOBBY-1'
+  };
+
+  let middlewareError = 'unset';
+  guard.requireLobbyParticipant()(request, createMockResponse(), (error) => {
+    middlewareError = error ?? null;
+  });
+
+  assert.equal(middlewareError, null);
+  assert.equal(request.lobbyChatContext.player.accountId, account.accountId);
+  assert.equal(request.lobbyChatContext.player.displayName, 'Registered player');
 });
 
 test('chat send service returns duplicate reconnect results when a message was already delivered', () => {
@@ -568,7 +628,7 @@ test('chat send service falls back to accountId and participantId sender identit
     });
   assert.equal(
     participantDisplayNameFallbackResult.message.senderDisplayName,
-    participantDisplayNameFallbackFixture.participant.participantId
+    'Registered player'
   );
 
   const unknownFailureFixture = createChatSendFixture();
@@ -597,6 +657,35 @@ test('chat send service falls back to accountId and participantId sender identit
     'unknown'
   );
   assert.equal(unknownFailureFixture.chatMetrics.listEvents().at(-1).errorCode, 'unknown');
+});
+
+test('chat send service falls back to Unknown player display labels when participant identity labels are missing', () => {
+  const fixture = createChatSendFixture();
+  fixture.lobbyRepository.updateLobby('LOBBY-1', (lobby) => ({
+    ...lobby,
+    participants: lobby.participants.map((entry) => ({
+      ...entry,
+      accountId: null,
+      displayName: null,
+      playerLabel: null,
+      role: ROLES.GUEST_USER
+    }))
+  }));
+
+  const result = fixture.chatSendService.sendMessage({
+    clientMessageId: 'unknown-display-name-fallback',
+    content: 'fallback sender label',
+    lobbyId: 'LOBBY-1',
+    participant: {
+      ...fixture.participant,
+      accountId: null,
+      displayName: null,
+      playerLabel: null,
+      role: ROLES.GUEST_USER
+    }
+  });
+
+  assert.equal(result.message.senderDisplayName, 'Unknown player');
 });
 
 test('chat send service defaults support disabled-chat rejections and lobby cleanup', () => {

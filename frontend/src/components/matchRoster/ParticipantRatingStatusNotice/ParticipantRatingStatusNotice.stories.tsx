@@ -1,4 +1,4 @@
-/* Purpose: Document restricted, retryable, and access-denied participant-rating notice copy for roster and participant-panel reviews. */
+/* Purpose: Document retryable and access-denied participant-rating notice copy for roster and participant-panel reviews. */
 import type { Meta, StoryObj } from '@storybook/react';
 import { ParticipantRatingStatusNotice } from './ParticipantRatingStatusNotice';
 
@@ -11,20 +11,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const RestrictedMode: Story = {
-  args: {
-    panelState: 'loaded',
-    visibilityPolicy: 'restricted_rating_hidden'
-  }
-};
-
 export const PartialSuccessRetry: Story = {
   args: {
     manualRetryAvailable: true,
     message: 'Some participant ratings are temporarily unavailable. We will keep retrying.',
     nextAutoRetrySeconds: 5,
-    panelState: 'partial_success',
-    visibilityPolicy: 'ranked_exact_display'
+    panelState: 'partial_success'
   }
 };
 
@@ -33,8 +25,7 @@ export const TemporaryUnavailable: Story = {
     manualRetryAvailable: true,
     message: 'Participant ratings are temporarily unavailable. We will keep retrying.',
     nextAutoRetrySeconds: 15,
-    panelState: 'temporary_unavailable',
-    visibilityPolicy: 'ranked_exact_display'
+    panelState: 'temporary_unavailable'
   }
 };
 

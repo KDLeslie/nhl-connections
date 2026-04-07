@@ -1,10 +1,10 @@
-/* Purpose: Verify AT-27-04 restricted display replaces exact values with rating_hidden while keeping names visible. */
+/* Purpose: Verify AT-27-04 non-ranked matches still show exact values when ratings exist and keep names visible. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getMatchParticipantRatings } from '../../../backend/tests/helpers/http.js';
 import { createUc27Harness } from '../../helpers/uc27-test-harness.js';
 
-test('non-ranked and privacy-restricted matches hide exact ratings while preserving participant labels', async () => {
+test('non-ranked and privacy-restricted matches still show exact ratings while preserving participant labels', async () => {
   const harness = await createUc27Harness({
     matchMode: 'non_ranked'
   });
@@ -21,12 +21,12 @@ test('non-ranked and privacy-restricted matches hide exact ratings while preserv
     );
 
     assert.equal(response.status, 200);
-    assert.equal(response.body.visibilityPolicy, 'restricted_rating_hidden');
+    assert.equal(response.body.visibilityPolicy, 'exact_rating_display');
     assert.equal(
       response.body.participants.every(
         (participant) =>
-          participant.ratingState === 'rating_hidden' &&
-          participant.exactEloRating === null &&
+          participant.ratingState === 'exact_rating' &&
+          typeof participant.exactEloRating === 'number' &&
           typeof participant.displayName === 'string'
       ),
       true

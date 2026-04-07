@@ -3,51 +3,51 @@ name: Repository Quality Gate
 on:
   pull_request:
     paths:
-      - 'backend/**'
-      - 'frontend/**'
-      - 'specs/003-secure-login/**'
-      - 'specs/004-view-player-profile/**'
-      - 'specs/017-private-lobby/**'
-      - 'specs/018-join-public-lobby/**'
-      - 'specs/019-invite-friends/**'
-      - 'specs/020-invite-spectate/**'
-      - 'specs/021-friends-list/**'
-      - 'specs/022-spectator-chain-view/**'
-      - 'specs/023-lobby-chat/**'
-      - 'specs/025-maintain-player-elo/**'
-      - 'specs/026-update-match-elo/**'
-      - 'specs/029-competitive-leaderboard/**'
-      - 'specs/030-single-player-practice/**'
-      - 'specs/031-view-solution-steps/**'
-      - 'specs/033-view-connection-path/**'
-      - 'specs/012-select-prematch-powerups/**'
-      - 'specs/039-explain-valid-connection/**'
-      - 'specs/042-synchronize-turn-timers/**'
-      - 'specs/046-graceful-disconnect-handling/**'
-      - 'specs/037-player-relationship-graph/**'
-      - 'specs/005-join-realtime-match/**'
-      - 'specs/006-name-valid-teammate/**'
-      - 'specs/008-show-current-turn/**'
-      - 'specs/009-view-chain-history/**'
-      - 'specs/010-turn-timeout-loss/**'
-      - 'specs/045-prevent-duplicate-submissions/**'
-      - 'tests/contract/uc30/**'
-      - 'tests/contract/uc31_*.test.js'
-      - 'tests/contract/uc33-full-connection-path.contract.test.js'
-      - 'tests/contract/uc45-*.test.js'
-      - 'tests/contract/test_disconnect_handling_contract.js'
-      - 'tests/integration/uc30/**'
-      - 'tests/contract/match-rating-outcomes/**'
-      - 'tests/integration/match-rating-outcomes/**'
-      - 'tests/integration/uc31_*.test.js'
-      - 'tests/integration/uc33-full-connection-path.integration.test.js'
-      - 'tests/integration/uc45-*.test.js'
-      - 'tests/integration/disconnect-handling/**'
-      - 'backend/tests/acceptance/prevent-duplicate-submissions.at-45.acceptance.test.js'
-      - '.github/workflows/ci.yml'
+      - "backend/**"
+      - "frontend/**"
+      - "specs/003-secure-login/**"
+      - "specs/004-view-player-profile/**"
+      - "specs/017-private-lobby/**"
+      - "specs/018-join-public-lobby/**"
+      - "specs/019-invite-friends/**"
+      - "specs/020-invite-spectate/**"
+      - "specs/021-friends-list/**"
+      - "specs/022-spectator-chain-view/**"
+      - "specs/023-lobby-chat/**"
+      - "specs/025-maintain-player-elo/**"
+      - "specs/026-update-match-elo/**"
+      - "specs/029-competitive-leaderboard/**"
+      - "specs/030-single-player-practice/**"
+      - "specs/031-view-solution-steps/**"
+      - "specs/033-view-connection-path/**"
+      - "specs/012-select-prematch-powerups/**"
+      - "specs/039-explain-valid-connection/**"
+      - "specs/042-synchronize-turn-timers/**"
+      - "specs/046-graceful-disconnect-handling/**"
+      - "specs/037-player-relationship-graph/**"
+      - "specs/005-join-realtime-match/**"
+      - "specs/006-name-valid-teammate/**"
+      - "specs/008-show-current-turn/**"
+      - "specs/009-view-chain-history/**"
+      - "specs/010-turn-timeout-loss/**"
+      - "specs/045-prevent-duplicate-submissions/**"
+      - "tests/contract/uc30/**"
+      - "tests/contract/uc31_*.test.js"
+      - "tests/contract/uc33-full-connection-path.contract.test.js"
+      - "tests/contract/uc45-*.test.js"
+      - "tests/contract/test_disconnect_handling_contract.js"
+      - "tests/integration/uc30/**"
+      - "tests/contract/match-rating-outcomes/**"
+      - "tests/integration/match-rating-outcomes/**"
+      - "tests/integration/uc31_*.test.js"
+      - "tests/integration/uc33-full-connection-path.integration.test.js"
+      - "tests/integration/uc45-*.test.js"
+      - "tests/integration/disconnect-handling/**"
+      - "backend/tests/acceptance/prevent-duplicate-submissions.at-45.acceptance.test.js"
+      - ".github/workflows/ci.yml"
   push:
     branches:
-      - '**'
+      - "**"
 
 jobs:
   secure-login-quality-gate:

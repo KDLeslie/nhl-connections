@@ -53,6 +53,7 @@ async function sendInvitesFallback() {
 export interface PrivateLobbyPageProps {
   closeLobby?: typeof closePrivateLobbyRequest;
   connectLobby?: typeof connectPrivateLobbyRequest;
+  initialLobby?: PrivateLobbySummary | null;
   loadInviteFriends?: typeof getLobbyInviteFriends;
   loadPowerupLoadout?: typeof getPrivateLobbyPowerupLoadoutRequest;
   loadLobbyState?: typeof getPrivateLobbyStateRequest;
@@ -207,6 +208,7 @@ function describeOpenSlots({
 export function PrivateLobbyPage({
   closeLobby = closePrivateLobbyRequest,
   connectLobby = connectPrivateLobbyRequest,
+  initialLobby = null,
   loadInviteFriends = loadInviteFriendsFallback,
   loadPowerupLoadout = getPrivateLobbyPowerupLoadoutRequest,
   loadLobbyState = getPrivateLobbyStateRequest,
@@ -241,7 +243,7 @@ export function PrivateLobbyPage({
   const [isSavingPowerupLoadout, setIsSavingPowerupLoadout] = useState(false);
   const [isSendingInvites, setIsSendingInvites] = useState(false);
   const [isStartingMatch, setIsStartingMatch] = useState(false);
-  const [lobby, setLobby] = useState<PrivateLobbySummary | null>(null);
+  const [lobby, setLobby] = useState<PrivateLobbySummary | null>(initialLobby);
   const [powerupLoadout, setPowerupLoadout] = useState<PrivateLobbyLoadoutState | null>(null);
   const [powerupLoadoutErrorMessage, setPowerupLoadoutErrorMessage] = useState<string | null>(null);
   const [removingParticipantId, setRemovingParticipantId] = useState<string | null>(null);
@@ -345,55 +347,66 @@ export function PrivateLobbyPage({
     const participantId = lobby.hostParticipantId;
     const lobbyId = lobby.lobbyId;
     const activeSessionContext = sessionContext;
+    let refreshInFlight = false;
 
     async function refreshLobbyState() {
-      const result = await loadLobbyState({
-        lobbyId,
-        participantId,
-        sessionContext: activeSessionContext
-      });
-      if (cancelled || !isLatestRegisteredSession(activeSessionContext.sessionId)) {
+      if (refreshInFlight) {
         return;
       }
 
-      startTransition(() => {
-        if (result.kind === 'error') {
-          if (result.errorCode === 'LOBBY_EXPIRED' || result.errorCode === 'LOBBY_NOT_FOUND') {
-            setBanner({
-              kind: 'closed',
-              message: 'This private lobby is no longer active. Create another one whenever you are ready.'
-            });
-            setInviteErrorMessage(null);
-            setInviteFriendErrorMessage(null);
-            setInviteFriends([]);
-            setInviteStatuses([]);
-            setLobby(null);
-            return;
-          }
+      refreshInFlight = true;
+      try {
+        const result = await loadLobbyState({
+          lobbyId,
+          participantId,
+          sessionContext: activeSessionContext
+        });
 
-          setBanner({
-            kind: 'recoverable_error',
-            message: result.message,
-            retryAfterSeconds: result.retryAfterSeconds
-          });
+        if (cancelled || !isLatestRegisteredSession(activeSessionContext.sessionId)) {
           return;
         }
 
-        setLobby((currentLobby) => {
-          if (!currentLobby) {
-            return currentLobby;
+        startTransition(() => {
+          if (result.kind === 'error') {
+            if (result.errorCode === 'LOBBY_EXPIRED' || result.errorCode === 'LOBBY_NOT_FOUND') {
+              setBanner({
+                kind: 'closed',
+                message: 'This private lobby is no longer active. Create another one whenever you are ready.'
+              });
+              setInviteErrorMessage(null);
+              setInviteFriendErrorMessage(null);
+              setInviteFriends([]);
+              setInviteStatuses([]);
+              setLobby(null);
+              return;
+            }
+
+            setBanner({
+              kind: 'recoverable_error',
+              message: result.message,
+              retryAfterSeconds: result.retryAfterSeconds
+            });
+            return;
           }
 
-          const nextLobby = {
-            ...currentLobby,
-            matchStartedAt: result.lobby.matchStartedAt,
-            participants: result.lobby.participants,
-            status: result.lobby.status
-          };
+          setLobby((currentLobby) => {
+            if (!currentLobby) {
+              return currentLobby;
+            }
 
-          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
+            const nextLobby = {
+              ...currentLobby,
+              matchStartedAt: result.lobby.matchStartedAt,
+              participants: result.lobby.participants,
+              status: result.lobby.status
+            };
+
+            return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
+          });
         });
-      });
+      } finally {
+        refreshInFlight = false;
+      }
     }
 
     const intervalId = window.setInterval(() => {
@@ -427,6 +440,24 @@ export function PrivateLobbyPage({
     setInviteStatuses([]);
     setLobby(null);
   }, [sessionContext]);
+
+  useEffect(() => {
+    if (!initialLobby) {
+      return;
+    }
+
+    setLobby((currentLobby) => {
+      if (!currentLobby) {
+        return initialLobby;
+      }
+
+      return areLobbiesEquivalent(currentLobby, initialLobby) ? currentLobby : initialLobby;
+    });
+    setBanner({
+      kind: 'connected',
+      message: 'Host connected. Share the invite when ready.'
+    });
+  }, [initialLobby]);
 
   useEffect(() => {
     if (!lobby || !isRegisteredSession(sessionContext)) {

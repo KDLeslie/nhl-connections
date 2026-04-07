@@ -103,6 +103,154 @@ export async function putPrematchPowerupLoadout(baseUrl, matchId, payload, heade
 }
 
 /**
+ * Fetch participant-scoped in-match powerup availability for one active match.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchPowerups(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/powerups`
+  });
+}
+
+/**
+ * Fetch participant-scoped in-match powerup inventory snapshot for one active match.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchPowerupInventory(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/powerups/inventory`
+  });
+}
+
+/**
+ * Submit one in-match powerup activation request.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {{ powerupId: string, target?: Record<string, unknown> }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchPowerupActivation(baseUrl, matchId, payload, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/powerups/activations`
+  });
+}
+
+/**
+ * Request latest-snapshot-only powerup resynchronization for one participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchPowerupResync(baseUrl, matchId, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/powerups/resync`
+  });
+}
+
+/**
+ * Fetch one participant-scoped or admin-review powerup feedback history snapshot.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchPowerupFeedbackHistory(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/feedback/history`
+  });
+}
+
+/**
+ * Fetch reconnect-time powerup feedback summaries for one participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getMatchPowerupFeedbackReconnectSummary(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/feedback/reconnect-summary`
+  });
+}
+
+/**
+ * Fetch non-live opponent usage review records for one participant or approved admin review session.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getOpponentPowerupUsageReviewRecords(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/opponent-usage/review-records`
+  });
+}
+
+/**
+ * Fetch reconnect-time opponent usage summaries for one participant.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getOpponentPowerupReconnectSummary(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/opponent-usage/reconnect-summary`
+  });
+}
+
+/**
+ * Request fallback recovery for one malformed or incomplete feedback payload.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {string} feedbackOutcomeId
+ * @param {{ failureReason: 'malformed_payload' | 'incomplete_payload' }} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMatchPowerupFeedbackRecover(
+  baseUrl,
+  matchId,
+  feedbackOutcomeId,
+  payload,
+  headers = {}
+) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: `/api/matches/${matchId}/feedback/${feedbackOutcomeId}/recover`
+  });
+}
+
+/**
  * Submit a JSON request to the guest-session start endpoint.
  * @param {import('express').Express} baseUrl
  * @param {Record<string, unknown>} payload
@@ -1145,6 +1293,21 @@ export async function getSpectatorChainEvidence(baseUrl, matchId, entryIndex, he
     headers,
     method: 'GET',
     url: `/api/matches/${matchId}/spectator/chain/links/${entryIndex}/evidence`
+  });
+}
+
+/**
+ * Fetch spectator-visible powerup activity for one match.
+ * @param {import('express').Express} baseUrl
+ * @param {string} matchId
+ * @param {Record<string, string>} headers
+ */
+export async function getSpectatorPowerupFeed(baseUrl, matchId, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    headers,
+    method: 'GET',
+    url: `/api/matches/${matchId}/spectator/powerups/feed`
   });
 }
 

@@ -14,7 +14,8 @@ function readHeader(request, headerName) {
  *   authenticatedSessionModel?: { findById: (id: string) => Record<string, unknown> | null },
  *   guestSessionModel?: { findById: (id: string) => Record<string, unknown> | null },
  *   participantLookup?: { isParticipant: (options: { actor: Record<string, unknown>, matchId: string, participantId?: string | null }) => boolean },
- *   reviewLookup?: { canReview: (options: { actor: Record<string, unknown>, matchId: string, participantId?: string | null }) => boolean }
+ *   reviewLookup?: { canReview: (options: { actor: Record<string, unknown>, matchId: string, participantId?: string | null }) => boolean },
+ *   sessionPresenceService?: { touchSession: (session: Record<string, unknown>) => Record<string, unknown> | null } | null
  * }} options
  */
 export function createSyncAccessControl({
@@ -37,7 +38,8 @@ export function createSyncAccessControl({
     canReview({ actor }) {
       return actor.role === ROLES.ADMIN;
     }
-  }
+  },
+  sessionPresenceService = null
 } = {}) {
   function resolveRegisteredActor(request) {
     const sessionId = readHeader(request, 'x-session-id');
@@ -54,10 +56,11 @@ export function createSyncAccessControl({
       });
     }
 
+    const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
-      accountId: session.accountId,
-      role: session.role,
-      sessionId
+      accountId: refreshedSession.accountId,
+      role: refreshedSession.role,
+      sessionId: refreshedSession.sessionId ?? sessionId
     };
   }
 

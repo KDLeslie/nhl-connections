@@ -35,7 +35,7 @@ describe('PreMatchRoomPage', () => {
           displayName: 'Viewer',
           exactEloRating: 1400,
           participantId: 'participant-viewer',
-          policyReason: 'ranked_exact_display' as const,
+          policyReason: 'exact_rating_display' as const,
           ratingState: 'exact_rating' as const,
           stateLabelKey: 'EXACT_RATING' as const
         },
@@ -43,7 +43,7 @@ describe('PreMatchRoomPage', () => {
           displayName: 'Opponent',
           exactEloRating: 1632,
           participantId: 'participant-opponent',
-          policyReason: 'ranked_exact_display' as const,
+          policyReason: 'exact_rating_display' as const,
           ratingState: 'exact_rating' as const,
           stateLabelKey: 'EXACT_RATING' as const
         },
@@ -58,7 +58,7 @@ describe('PreMatchRoomPage', () => {
       ],
       phase: 'pre_match' as const,
       temporaryNoticeVisible: false,
-      visibilityPolicy: 'ranked_exact_display' as const
+      visibilityPolicy: 'exact_rating_display' as const
     });
     const store = createMatchParticipantRatingsStore({ loadView });
 
@@ -109,7 +109,7 @@ describe('PreMatchRoomPage', () => {
           displayName: 'Viewer',
           exactEloRating: 1400,
           participantId: 'participant-viewer',
-          policyReason: 'ranked_exact_display' as const,
+          policyReason: 'exact_rating_display' as const,
           ratingState: 'exact_rating' as const,
           stateLabelKey: 'EXACT_RATING' as const
         },
@@ -117,14 +117,14 @@ describe('PreMatchRoomPage', () => {
           displayName: 'Opponent',
           exactEloRating: 1632,
           participantId: 'participant-opponent',
-          policyReason: 'ranked_exact_display' as const,
+          policyReason: 'exact_rating_display' as const,
           ratingState: 'exact_rating' as const,
           stateLabelKey: 'EXACT_RATING' as const
         }
       ],
       phase: 'pre_match' as const,
       temporaryNoticeVisible: false,
-      visibilityPolicy: 'ranked_exact_display' as const
+      visibilityPolicy: 'exact_rating_display' as const
     });
     const store = createMatchParticipantRatingsStore({ loadView });
     const { rerender } = render(
@@ -192,7 +192,7 @@ describe('PreMatchRoomPage', () => {
             displayName: 'Viewer',
             exactEloRating: 1400,
             participantId: 'participant-viewer',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           },
@@ -200,14 +200,14 @@ describe('PreMatchRoomPage', () => {
             displayName: 'Late Joiner',
             exactEloRating: 1588,
             participantId: 'participant-late',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           }
         ],
         phase: 'pre_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       });
     const store = createMatchParticipantRatingsStore({ loadView });
     const { rerender } = render(
@@ -270,7 +270,7 @@ describe('PreMatchRoomPage', () => {
           displayName: 'Viewer',
           exactEloRating: 1400,
           participantId: 'participant-viewer',
-          policyReason: 'ranked_exact_display',
+          policyReason: 'exact_rating_display',
           ratingState: 'exact_rating',
           stateLabelKey: 'EXACT_RATING'
         },
@@ -278,14 +278,14 @@ describe('PreMatchRoomPage', () => {
           displayName: 'Opponent',
           exactEloRating: 1632,
           participantId: 'participant-opponent',
-          policyReason: 'ranked_exact_display',
+          policyReason: 'exact_rating_display',
           ratingState: 'exact_rating',
           stateLabelKey: 'EXACT_RATING'
         }
       ],
       phase: 'pre_match',
       temporaryNoticeVisible: false,
-      visibilityPolicy: 'ranked_exact_display'
+      visibilityPolicy: 'exact_rating_display'
     });
 
     await waitFor(() => {
@@ -307,11 +307,11 @@ describe('PreMatchRoomPage', () => {
         participants: [
           {
             displayName: 'Viewer',
-            exactEloRating: null,
+            exactEloRating: 1400,
             participantId: 'participant-viewer',
-            policyReason: 'privacy_restriction' as const,
-            ratingState: 'rating_hidden' as const,
-            stateLabelKey: 'RATING_HIDDEN' as const
+            policyReason: 'exact_rating_display' as const,
+            ratingState: 'exact_rating' as const,
+            stateLabelKey: 'EXACT_RATING' as const
           },
           {
             displayName: 'Opponent',
@@ -324,7 +324,7 @@ describe('PreMatchRoomPage', () => {
         ],
         phase: 'pre_match' as const,
         temporaryNoticeVisible: true,
-        visibilityPolicy: 'restricted_rating_hidden' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
       .mockResolvedValueOnce({
         autoRetryScheduled: false,
@@ -336,32 +336,32 @@ describe('PreMatchRoomPage', () => {
         participants: [
           {
             displayName: 'Viewer',
-            exactEloRating: null,
+            exactEloRating: 1400,
             participantId: 'participant-viewer',
-            policyReason: 'privacy_restriction' as const,
-            ratingState: 'rating_hidden' as const,
-            stateLabelKey: 'RATING_HIDDEN' as const
+            policyReason: 'exact_rating_display' as const,
+            ratingState: 'exact_rating' as const,
+            stateLabelKey: 'EXACT_RATING' as const
           },
           {
             displayName: 'Opponent',
-            exactEloRating: null,
+            exactEloRating: 1632,
             participantId: 'participant-opponent',
-            policyReason: 'privacy_restriction' as const,
-            ratingState: 'rating_hidden' as const,
-            stateLabelKey: 'RATING_HIDDEN' as const
+            policyReason: 'exact_rating_display' as const,
+            ratingState: 'exact_rating' as const,
+            stateLabelKey: 'EXACT_RATING' as const
           },
           {
             displayName: 'Prospect',
             exactEloRating: null,
             participantId: 'participant-provisional',
-            policyReason: 'privacy_restriction' as const,
-            ratingState: 'rating_hidden' as const,
-            stateLabelKey: 'RATING_HIDDEN' as const
+            policyReason: 'no_established_rating' as const,
+            ratingState: 'provisional_unrated' as const,
+            stateLabelKey: 'PROVISIONAL_OR_UNRATED' as const
           }
         ],
         phase: 'pre_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'restricted_rating_hidden' as const
+        visibilityPolicy: 'exact_rating_display' as const
       });
     const store = createMatchParticipantRatingsStore({ loadView });
 
@@ -379,13 +379,13 @@ describe('PreMatchRoomPage', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId('participant-rating-status-restricted')).toBeInTheDocument();
+      expect(screen.getByTestId('participant-rating-status-temporary')).toBeInTheDocument();
     });
 
     expect(screen.getByTestId('participant-rating-status-temporary')).toHaveTextContent(
       'temporarily unavailable'
     );
-    expect(screen.getByText('Rating hidden')).toBeInTheDocument();
+    expect(screen.getByText('1400')).toBeInTheDocument();
     expect(screen.getByText('Rating temporarily unavailable')).toBeInTheDocument();
 
     await userEvent.click(screen.getByTestId('participant-rating-status-manual-retry'));
@@ -399,8 +399,9 @@ describe('PreMatchRoomPage', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getAllByText('Rating hidden')).toHaveLength(3);
+      expect(screen.getByText('1632')).toBeInTheDocument();
     });
+    expect(screen.getByText('Provisional or unrated')).toBeInTheDocument();
   });
 
   it('renders a guest-session fallback roster from returned participant ratings when no local roster is available', async () => {
@@ -425,14 +426,14 @@ describe('PreMatchRoomPage', () => {
             displayName: 'Registered Opponent',
             exactEloRating: 1610,
             participantId: 'participant-registered-opponent',
-            policyReason: 'ranked_exact_display' as const,
+            policyReason: 'exact_rating_display' as const,
             ratingState: 'exact_rating' as const,
             stateLabelKey: 'EXACT_RATING' as const
           }
         ],
         phase: 'pre_match' as const,
         temporaryNoticeVisible: false,
-        visibilityPolicy: 'ranked_exact_display' as const
+        visibilityPolicy: 'exact_rating_display' as const
       })
     });
 

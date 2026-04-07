@@ -1,6 +1,6 @@
 /* Purpose: Verify MatchResultsPage renders finalized rating outcomes. */
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { MatchResultsPage } from './MatchResultsPage';
 import type { ProfileSessionContext } from '../services/profileApiClient';
@@ -209,14 +209,20 @@ describe('MatchResultsPage', () => {
 
     expect(await screen.findByTestId('match-results-loading')).toBeInTheDocument();
 
-    resolveLoad?.({
-      kind: 'pending',
-      matchId: 'match-loading',
-      messageCode: 'RATING_PENDING',
-      outcomeStatus: 'pending',
-      pendingReason: 'processing_not_started',
-      policyLabel: 'none',
-      visibleScope: 'self_only'
+    await act(async () => {
+      resolveLoad?.({
+        kind: 'pending',
+        matchId: 'match-loading',
+        messageCode: 'RATING_PENDING',
+        outcomeStatus: 'pending',
+        pendingReason: 'processing_not_started',
+        policyLabel: 'none',
+        visibleScope: 'self_only'
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('rating-pending-status')).toBeInTheDocument();
     });
   });
 });
