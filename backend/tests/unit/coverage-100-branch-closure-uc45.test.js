@@ -79,6 +79,25 @@ test('conflict precedence winner fallback uses else branch and reports tieBreak 
   assert.equal(winner.tieBreakApplied, false);
 });
 
+test('conflict precedence selectWinner takes right branch when left comparison loses', () => {
+  const policy = createConflictPrecedencePolicy();
+  const result = policy.selectWinner(
+    {
+      serverAcceptedAt: '2026-03-27T18:00:05.000Z',
+      submissionId: 'later-submission'
+    },
+    {
+      serverAcceptedAt: '2026-03-27T18:00:00.000Z',
+      submissionId: 'earlier-submission'
+    }
+  );
+
+  assert.equal(result.winner.submissionId, 'earlier-submission');
+  assert.equal(result.loser.submissionId, 'later-submission');
+  assert.equal(result.tieBreakApplied, false);
+  assert.equal(result.comparison > 0, true);
+});
+
 test('conflict precedence comparison uses fallback when timestamps fail to parse', () => {
   const policy = createConflictPrecedencePolicy();
   const comparison = policy.compare(
@@ -331,6 +350,32 @@ test('join attempt service clamps negative timer remaining to zero', () => {
 
   const realtimeCall = realtimeMatchCalls[0];
   assert.equal(realtimeCall.timerRemainingMs, 0);
+});
+
+test('join attempt service defaults timer when override supplies null', () => {
+  const { realtimeMatchCalls } = createPublicLobbySyncService({
+    matchOverride: {
+      participants: [{ participantId: 'realtime-owner' }],
+      turnTimerSeconds: null,
+      activeTurnParticipantId: undefined
+    }
+  });
+
+  const realtimeCall = realtimeMatchCalls[0];
+  assert.equal(realtimeCall.timerRemainingMs, Math.max(0, Math.round(30 * 1000)));
+  assert.equal(realtimeCall.turnOwnerParticipantId, 'realtime-owner');
+});
+
+test('join attempt service falls back to lobby participant id when realtime participant id is undefined', () => {
+  const { realtimeMatchCalls } = createPublicLobbySyncService({
+    matchOverride: {
+      participants: [{}],
+      activeTurnParticipantId: undefined
+    }
+  });
+
+  const realtimeCall = realtimeMatchCalls[0];
+  assert.equal(realtimeCall.turnOwnerParticipantId, 'participant-1');
 });
 
 test('submission validation service normalizes non-string input and falls back to submitted canonical ids', () => {
@@ -692,6 +737,104 @@ test('submission validation service handles duplicate reservations without a blo
   assert.equal(response.body.errors[0].priorChainEntryId, undefined);
   assert.equal(response.body.errors[0].priorOrderIndex, undefined);
   assert.equal(response.body.errors.length, 1);
+});
+
+test('submission validation service adds blocked-powerup error for participant-specific policies', () => {
+  const service = createSubmissionValidationService({
+    clock: createClock(),
+    canonicalPlayerResolver: {
+      resolve() {
+        return {
+          canonicalPlayerId: 'player-1',
+          resolutionStatus: 'resolved'
+        };
+      },
+      getDisplayName() {
+        return 'Player One';
+      }
+    },
+    connectionValidationService: {
+      submitConnection() {
+        throw new Error('should-not-submit');
+      }
+    },
+    dependencyPolicyService: {
+      evaluate() {
+        return { fallbackApplied: false };
+      }
+    },
+    matchRuntimeService: {
+      getSubmission() {
+        return null;
+      },
+      getMatch() {
+        return {
+          matchId: 'match-blocked',
+          blockedPlayerPolicies: [
+            {
+              blockedCanonicalPlayerId: 'player-1',
+              participantId: 'participant-1',
+              blockedPlayerName: 'Blocked Player',
+              blockingOpponentDisplayName: 'the-blocker'
+            }
+          ]
+        };
+      },
+      registerSubmission() {},
+      finalizeSubmission() {}
+    },
+    submissionFeedbackPublisher: {
+      publish() {}
+    },
+    submissionLatencyMetricsService: {
+      recordDuplicateLatency() {}
+    },
+    turnInputService: {
+      validateSubmittedPlayerText() {
+        return {
+          error: null,
+          isValid: true,
+          normalizedText: 'blocked'
+        };
+      }
+    },
+    unavailableGuidanceService: {
+      buildGuidance() {
+        return {
+          guidanceMessage: 'retry later',
+          reasonCode: 'maintenance',
+          retryMode: 'manual',
+          stateExpectationCode: 'unchanged'
+        };
+      }
+    },
+    usedPlayerReservationStore: {
+      seedFromChain() {},
+      beginReservation() {
+        return {
+          status: 'duplicate',
+          conflict: null
+        };
+      },
+      confirmReservation() {},
+      releaseReservation() {}
+    }
+  });
+
+  const response = service.submitSubmission({
+    matchId: 'match-blocked',
+    participantId: 'participant-1',
+    submissionId: 'submission-blocked',
+    submittedCanonicalPlayerId: 'player-1',
+    submittedPlayerText: 'blocked',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(
+    response.body.errors.some((error) => error.reasonCode === 'player_blocked_by_opponent'),
+    true
+  );
+  assert.equal(response.body.errors[0].reasonCode, 'duplicate_player');
 });
 
 test('submission validation service appends powerup blocked errors and prior chain context', () => {
@@ -2161,6 +2304,175 @@ test('private lobby start clears timers when the existing match is completed', (
   assert.equal(timeoutCleared, true);
 });
 
+test('private lobby start keeps runtime owner when active turn missing but participants have ids', () => {
+  const realtimeCalls = [];
+  const lobby = {
+    lobbyId: 'private-match-owner',
+    visibility: 'private',
+    status: LOBBY_STATUS.ACTIVE,
+    hostParticipantId: 'participant-host',
+    hostAccountId: 'account-host',
+    connectedAt: '2026-03-27T17:00:00.000Z',
+    participants: [
+      { participantId: 'participant-host', accountId: 'account-host' },
+      { participantId: 'participant-guest' }
+    ],
+    readyStatus: {},
+    stateVersion: 5,
+    settings: {},
+    matchStartedAt: '2026-03-27T17:05:00.000Z'
+  };
+
+  const service = createPrivateLobbyStartService({
+    clock: createClock(),
+    errorCatalog: {
+      create(details) {
+        throw new Error(details?.errorCode ?? 'unexpected');
+      }
+    },
+    lobbyConnectionService: {
+      assertLobbyIsRecoverable() {}
+    },
+    lobbyEventsPublisher: {
+      publish() {}
+    },
+    lobbyRepository: {
+      getLobby() {
+        return lobby;
+      },
+      updateLobby(lobbyId, updater) {
+        const updated = updater(lobby);
+        Object.assign(lobby, updated);
+        return lobby;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          matchId: lobby.lobbyId,
+          status: 'active',
+          participants: [
+            { participantId: 'match-1' },
+            { participantId: 'match-2' }
+          ],
+          turnTimerSeconds: 20
+        };
+      },
+      createMatch() {
+        throw new Error('runtime should already exist');
+      }
+    },
+    prematchPowerupLoadoutService: {
+      setSetupWindowState() {},
+      recordMatchStartLoadoutAssignment() {}
+    },
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [];
+      }
+    },
+    realtimeMatchService: {
+      getMatch() {
+        throw new Error('realtime missing');
+      },
+      createMatch(payload) {
+        realtimeCalls.push(payload);
+        return payload;
+      }
+    }
+  });
+
+  service.startMatch({
+    lobbyId: lobby.lobbyId,
+    sessionAccountId: 'account-host'
+  });
+
+  assert.equal(realtimeCalls[0].turnOwnerParticipantId, 'match-1');
+});
+
+test('private lobby start falls back to host turn owner when match participants lack ids', () => {
+  const realtimeCalls = [];
+  const lobby = {
+    lobbyId: 'private-host-fallback',
+    visibility: 'private',
+    status: LOBBY_STATUS.ACTIVE,
+    hostParticipantId: 'participant-host',
+    hostAccountId: 'account-host',
+    connectedAt: '2026-03-27T17:00:00.000Z',
+    participants: [
+      { participantId: undefined, accountId: 'account-host' },
+      { participantId: 'participant-guest' }
+    ],
+    readyStatus: {},
+    stateVersion: 2,
+    settings: {},
+    matchStartedAt: '2026-03-27T17:05:00.000Z'
+  };
+
+  const service = createPrivateLobbyStartService({
+    clock: createClock(),
+    errorCatalog: {
+      create(details) {
+        throw new Error(details?.errorCode ?? 'unexpected');
+      }
+    },
+    lobbyConnectionService: {
+      assertLobbyIsRecoverable() {}
+    },
+    lobbyEventsPublisher: {
+      publish() {}
+    },
+    lobbyRepository: {
+      getLobby() {
+        return lobby;
+      },
+      updateLobby(lobbyId, updater) {
+        const updated = updater(lobby);
+        Object.assign(lobby, updated);
+        return lobby;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          matchId: lobby.lobbyId,
+          status: 'active',
+          participants: [{ participantId: undefined }],
+          turnTimerSeconds: 25
+        };
+      },
+      createMatch() {
+        throw new Error('runtime should already exist');
+      }
+    },
+    prematchPowerupLoadoutService: {
+      setSetupWindowState() {},
+      recordMatchStartLoadoutAssignment() {}
+    },
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [];
+      }
+    },
+    realtimeMatchService: {
+      getMatch() {
+        throw new Error('realtime missing');
+      },
+      createMatch(payload) {
+        realtimeCalls.push(payload);
+        return payload;
+      }
+    }
+  });
+
+  service.startMatch({
+    lobbyId: lobby.lobbyId,
+    sessionAccountId: 'account-host'
+  });
+
+  assert.equal(realtimeCalls[0].turnOwnerParticipantId, 'participant-host');
+});
+
 test('turn timer authority retains owner when participants list absent', () => {
   const service = createTurnTimerAuthorityService();
   const match = {
@@ -2220,4 +2532,48 @@ test('turn timer authority retains owner when participants list is empty', () =>
 
   assert.equal(result.turnOwnerParticipantId, 'owner-empty');
   assert.equal(result.turnLostParticipantId, 'owner-empty');
+});
+
+test('turn timer authority selects first participant when turn owner no longer exists', () => {
+  const service = createTurnTimerAuthorityService();
+  const match = {
+    participants: [
+      { participantId: 'owner-1' },
+      { participantId: 'owner-2' }
+    ],
+    state: {
+      timerRemainingMs: 45,
+      turnOwnerParticipantId: 'missing-owner'
+    }
+  };
+
+  const result = service.applyTimerTick({
+    match,
+    elapsedMs: 60
+  });
+
+  assert.equal(result.turnOwnerParticipantId, 'owner-1');
+  assert.equal(result.turnLostParticipantId, 'missing-owner');
+});
+
+test('turn timer authority retains owner when next participant id is missing', () => {
+  const service = createTurnTimerAuthorityService();
+  const match = {
+    participants: [
+      { participantId: 'owner-1' },
+      {}
+    ],
+    state: {
+      timerRemainingMs: 25,
+      turnOwnerParticipantId: 'owner-1'
+    }
+  };
+
+  const result = service.applyTimerTick({
+    match,
+    elapsedMs: 30
+  });
+
+  assert.equal(result.turnOwnerParticipantId, 'owner-1');
+  assert.equal(result.turnLostParticipantId, 'owner-1');
 });
