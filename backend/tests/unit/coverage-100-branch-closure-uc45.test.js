@@ -16,7 +16,7 @@ import { createTimeoutOutcomeResolver } from '../../src/services/match/timeoutOu
 import { createTimeoutResultDeliveryService } from '../../src/services/match/timeoutResultDeliveryService.js';
 import { createMatchRuntimeService } from '../../src/services/validation/matchRuntimeService.js';
 import { PUBLIC_LOBBY_STATUS } from '../../src/models/publicLobby.js';
-import { LOBBY_STATUS, LOBBY_ERROR_CODES } from '../../src/types/lobby.js';
+import { LOBBY_STATUS } from '../../src/types/lobby.js';
 
 function createClock(nowIso = '2026-03-27T18:00:00.000Z') {
   return {
