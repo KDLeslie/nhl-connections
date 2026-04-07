@@ -10,6 +10,7 @@ const EXACT_INVENTORY_DISCLOSURE_PATTERN = /remaining(?:\s+\w+){0,3}\s*(?:uses?|
  *   createdAt: string,
  *   effectSummary: string,
  *   initiatingParticipantId: string,
+ *   initiatingParticipantDisplayName?: string,
  *   matchId: string,
  *   powerupId: string,
  *   sequenceNumber: number,
@@ -35,6 +36,10 @@ export function createOpponentPowerupUsageOutcome(input) {
     createdAt: input.createdAt,
     effectSummary: input.effectSummary,
     initiatingParticipantId: input.initiatingParticipantId,
+    ...(typeof input.initiatingParticipantDisplayName === 'string' &&
+    input.initiatingParticipantDisplayName.trim().length > 0
+      ? { initiatingParticipantDisplayName: input.initiatingParticipantDisplayName.trim() }
+      : {}),
     matchId: input.matchId,
     powerupId: input.powerupId,
     sequenceNumber: input.sequenceNumber,

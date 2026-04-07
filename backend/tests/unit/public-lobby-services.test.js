@@ -1646,6 +1646,97 @@ test('join-attempt service creates runtime snapshots with empty settings payload
   assert.equal(createdRuntimePayload.settingsSnapshot.powerupSlotsPerPlayer, 3);
 });
 
+test('join-attempt service creates ranked runtime matches for ranked-tagged public lobbies', () => {
+  const clock = {
+    now() {
+      return new Date('2026-03-15T19:10:00.000Z');
+    }
+  };
+  const lobby = {
+    autoStartCountdownExpiresAt: null,
+    autoStartCountdownStartedAt: null,
+    createdAt: '2026-03-15T19:10:00.000Z',
+    currentPlayers: 1,
+    lobbyId: 'PUBLIC-RANKED-RUNTIME',
+    matchMode: 'ranked',
+    maxPlayers: 2,
+    participants: [
+      createPublicLobbyParticipant({
+        displayName: 'Existing',
+        joinedAt: '2026-03-15T19:10:00.000Z',
+        participantId: 'participant-existing',
+        playerId: 'account:existing',
+        ready: true
+      })
+    ],
+    readyStatus: {
+      'participant-existing': true
+    },
+    region: 'ca-central',
+    settings: null,
+    stateVersion: 1,
+    status: 'open',
+    updatedAt: '2026-03-15T19:10:00.000Z',
+    visibility: 'public'
+  };
+  const lobbyRepository = {
+    getLobby(lobbyId) {
+      return lobbyId === lobby.lobbyId ? structuredClone(lobby) : null;
+    },
+    updateLobby(lobbyId, updater) {
+      if (lobbyId !== lobby.lobbyId) {
+        return null;
+      }
+      const updatedLobby = updater(structuredClone(lobby));
+      if (!updatedLobby) {
+        return null;
+      }
+      Object.assign(lobby, updatedLobby);
+      return structuredClone(lobby);
+    }
+  };
+  let createdRuntimePayload = null;
+  const joinAttemptService = createJoinAttemptService({
+    clock,
+    lobbyRepository,
+    matchRuntimeService: {
+      createMatch(payload) {
+        createdRuntimePayload = payload;
+        return payload;
+      },
+      getMatch() {
+        return null;
+      }
+    },
+    matchmakingService: {
+      confirmLobbySelection() {
+        return {
+          kind: 'assigned',
+          lobby: structuredClone(lobby)
+        };
+      },
+      findCompatibleLobby() {
+        return {
+          lobbyId: lobby.lobbyId
+        };
+      }
+    },
+    publicLobbyEventsPublisher: createPublicLobbyEventsPublisher()
+  });
+
+  const result = joinAttemptService.joinPublicLobby({
+    player: {
+      accountId: 'account-ranked-runtime',
+      displayName: 'Ranked Runtime',
+      role: ROLES.REGISTERED_USER
+    },
+    preferences: createPreferences()
+  });
+
+  assert.equal(result.result, 'assigned');
+  assert.equal(createdRuntimePayload.matchMode, 'ranked');
+});
+
 test('join-attempt lifecycle synchronization covers missing maxPlayers fallback and random join without explicit preferences', () => {
   const clock = createFakeClock('2026-03-15T18:00:00.000Z');
   const publisher = createPublicLobbyEventsPublisher();

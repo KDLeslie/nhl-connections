@@ -15,6 +15,10 @@ import { PowerupHistoryPanel } from '../../matchPowerups/PowerupHistoryPanel/Pow
 const DEFAULT_POLL_INTERVAL_MS = 1000;
 
 function formatPowerupName(powerupId: string) {
+  if (powerupId === 'skip') {
+    return 'Skip';
+  }
+
   if (powerupId === 'double_down') {
     return 'Double Down';
   }
@@ -29,6 +33,14 @@ function formatPowerupName(powerupId: string) {
 
   if (powerupId === 'block') {
     return 'Block';
+  }
+
+  if (powerupId === 'speed_up') {
+    return 'Speed Up';
+  }
+
+  if (powerupId === 'add_time') {
+    return 'Add Time';
   }
 
   return powerupId;
@@ -61,6 +73,18 @@ function latestOpponentReviewRecord(entries: OpponentPowerupUsageReviewRecord[])
   }).at(-1) ?? null;
 }
 
+function resolveActorLabel(actorDisplayName: string | null | undefined, actorId: string | null | undefined) {
+  if (typeof actorDisplayName === 'string' && actorDisplayName.trim().length > 0) {
+    return actorDisplayName.trim();
+  }
+
+  if (typeof actorId === 'string' && actorId.length > 0) {
+    return actorId;
+  }
+
+  return 'Unknown player';
+}
+
 function buildAlertFromFeed(feed: SpectatorPowerupFeed) {
   const feedbackEntry = latestFeedbackEntry(feed.feedbackHistory);
   const opponentRecord = latestOpponentReviewRecord(feed.opponentUsageReviewRecords);
@@ -70,12 +94,12 @@ function buildAlertFromFeed(feed: SpectatorPowerupFeed) {
       ? {
           body: feedbackEntry.historySummary,
           id: `feedback:${feedbackEntry.feedbackOutcomeId}`,
-          title: `Powerup used: ${formatPowerupName(feedbackEntry.powerupId)}`
+          title: `${resolveActorLabel(feedbackEntry.initiatingParticipantDisplayName, feedbackEntry.initiatingParticipantId)} used ${formatPowerupName(feedbackEntry.powerupId)}`
         }
       : {
           body: opponentRecord.reviewSummary,
           id: `opponent:${opponentRecord.usageOutcomeId}`,
-          title: `Opponent used ${formatPowerupName(opponentRecord.powerupId)}`
+          title: `${resolveActorLabel(opponentRecord.initiatingParticipantDisplayName, opponentRecord.initiatingParticipantId)} used ${formatPowerupName(opponentRecord.powerupId)}`
         };
   }
 
@@ -83,7 +107,7 @@ function buildAlertFromFeed(feed: SpectatorPowerupFeed) {
     return {
       body: feedbackEntry.historySummary,
       id: `feedback:${feedbackEntry.feedbackOutcomeId}`,
-      title: `Powerup used: ${formatPowerupName(feedbackEntry.powerupId)}`
+      title: `${resolveActorLabel(feedbackEntry.initiatingParticipantDisplayName, feedbackEntry.initiatingParticipantId)} used ${formatPowerupName(feedbackEntry.powerupId)}`
     };
   }
 
@@ -91,7 +115,7 @@ function buildAlertFromFeed(feed: SpectatorPowerupFeed) {
     return {
       body: opponentRecord.reviewSummary,
       id: `opponent:${opponentRecord.usageOutcomeId}`,
-      title: `Opponent used ${formatPowerupName(opponentRecord.powerupId)}`
+      title: `${resolveActorLabel(opponentRecord.initiatingParticipantDisplayName, opponentRecord.initiatingParticipantId)} used ${formatPowerupName(opponentRecord.powerupId)}`
     };
   }
 

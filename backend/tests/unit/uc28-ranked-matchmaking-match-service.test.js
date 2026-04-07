@@ -47,6 +47,7 @@ test('ranked matchmaking match service creates and updates public lobbies', () =
   assert.equal(Boolean(created.participantIdByPlayerId['account:alpha']), true);
 
   const createdLobby = lobbyRepository.getLobby('match-1');
+  assert.equal(createdLobby.matchMode, 'ranked');
   assert.equal(createdLobby.participants.length, 2);
   assert.equal(
     createdLobby.participants.some((participant) => participant.displayName === 'Player'),
@@ -87,6 +88,7 @@ test('ranked matchmaking match service creates and updates public lobbies', () =
   assert.equal(updated.lobbyId, 'match-2');
 
   const updatedLobby = lobbyRepository.getLobby('match-2');
+  assert.equal(updatedLobby.matchMode, 'ranked');
   assert.equal(updatedLobby.participants.length, 3);
   assert.equal(updatedLobby.currentPlayers, 3);
 

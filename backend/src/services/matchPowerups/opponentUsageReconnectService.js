@@ -42,15 +42,22 @@ export function createOpponentUsageReconnectService() {
           continue;
         }
 
+        const actorLabel =
+          typeof outcome.initiatingParticipantDisplayName === 'string' &&
+          outcome.initiatingParticipantDisplayName.trim().length > 0
+            ? outcome.initiatingParticipantDisplayName.trim()
+            : outcome.initiatingParticipantId;
+
         const summary = createReconnectOpponentUsageSummary({
           authoritativeStateVersion: outcome.authoritativeStateVersion,
           initiatingParticipantId: outcome.initiatingParticipantId,
+          ...(actorLabel.length > 0 ? { initiatingParticipantDisplayName: actorLabel } : {}),
           participantId,
           powerupId: outcome.powerupId,
           publishedAt,
           reconnectSummaryId: `opponent-usage-reconnect-${randomUUID()}`,
           sequenceNumber: outcome.sequenceNumber,
-          summaryMessage: `${outcome.initiatingParticipantId} used ${outcome.powerupId}. ${outcome.effectSummary}`.trim(),
+          summaryMessage: `${actorLabel} used ${outcome.powerupId}. ${outcome.effectSummary}`.trim(),
           usageOutcomeId: outcome.usageOutcomeId
         });
 

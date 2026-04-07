@@ -241,6 +241,7 @@ export function createDirectMessageRepository({
       AND visibility.player_id = @recipientId
     WHERE message.recipient_id = @recipientId
       AND COALESCE(visibility.is_hidden_locally, 0) = 0
+      AND message.delivery_state = 'pending_offline_delivery'
       AND message.message_sequence = (
         SELECT MAX(latest_message.message_sequence)
         FROM direct_message_messages AS latest_message

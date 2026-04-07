@@ -72,6 +72,10 @@ export function createMatchPowerupFeedbackStore({
   }
 
   function formatPowerupLabel(powerupId: string) {
+    if (powerupId === 'skip') {
+      return 'Skip';
+    }
+
     if (powerupId === 'double_down') {
       return 'Double Down';
     }
@@ -86,6 +90,14 @@ export function createMatchPowerupFeedbackStore({
 
     if (powerupId === 'block') {
       return 'Block';
+    }
+
+    if (powerupId === 'speed_up') {
+      return 'Speed Up';
+    }
+
+    if (powerupId === 'add_time') {
+      return 'Add Time';
     }
 
     return powerupId;

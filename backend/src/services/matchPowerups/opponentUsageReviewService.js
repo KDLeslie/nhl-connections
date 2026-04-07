@@ -13,6 +13,7 @@ export function createOpponentUsageReviewService() {
      * @param {{
      *   authoritativeStateVersion: number,
      *   initiatingParticipantId: string,
+     *   initiatingParticipantDisplayName?: string,
      *   matchId: string,
      *   powerupDisplayName: string,
      *   powerupId: string,
@@ -25,6 +26,7 @@ export function createOpponentUsageReviewService() {
     createRecord({
       authoritativeStateVersion,
       initiatingParticipantId,
+      initiatingParticipantDisplayName = '',
       matchId,
       powerupDisplayName,
       powerupId,
@@ -33,14 +35,21 @@ export function createOpponentUsageReviewService() {
       usageOutcomeId,
       usageSummary
     }) {
+      const actorLabel =
+        typeof initiatingParticipantDisplayName === 'string' &&
+        initiatingParticipantDisplayName.trim().length > 0
+          ? initiatingParticipantDisplayName.trim()
+          : initiatingParticipantId;
+
       return createOpponentUsageReviewRecord({
         authoritativeStateVersion,
         initiatingParticipantId,
+        ...(actorLabel.length > 0 ? { initiatingParticipantDisplayName: actorLabel } : {}),
         matchId,
         powerupId,
         recordedAt,
         reviewRecordId: `opponent-usage-review-${randomUUID()}`,
-        reviewSummary: `${initiatingParticipantId} used ${powerupDisplayName}. ${usageSummary}`.trim(),
+        reviewSummary: `${actorLabel} used ${powerupDisplayName}. ${usageSummary}`.trim(),
         sequenceNumber,
         usageOutcomeId
       });

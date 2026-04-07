@@ -25,6 +25,7 @@ function hashSubmission(content) {
  *   directMessageRetentionService: ReturnType<import('./directMessageRetentionService.js').createDirectMessageRetentionService>,
  *   notificationPublisher?: any,
  *   policy: ReturnType<import('../../models/directMessages/DirectMessageRetentionPolicy.js').createDirectMessageRetentionPolicy>,
+ *   sessionPresenceService?: ReturnType<import('../auth/sessionPresenceService.js').createSessionPresenceService> | null,
  *   sendIdempotencyRepository: ReturnType<import('./sendIdempotencyRepository.js').createSendIdempotencyRepository>
  * }} options
  */
@@ -40,6 +41,7 @@ export function createDirectMessageService({
   directMessageRetentionService,
   notificationPublisher = null,
   policy,
+  sessionPresenceService = null,
   sendIdempotencyRepository
 }) {
   function loadOrCreateThread({ friendId, requesterId }) {
@@ -187,7 +189,10 @@ export function createDirectMessageService({
       });
     }
 
-    const recipientOnline = Boolean(authenticatedSessionModel.findActiveByAccountId(friendId));
+    const recipientSession = authenticatedSessionModel.findActiveByAccountId(friendId);
+    const recipientOnline = sessionPresenceService
+      ? sessionPresenceService.isOnlineSession(recipientSession)
+      : Boolean(recipientSession);
     const acceptedMessage = createDirectMessage({
       clientMessageId: normalizedSubmission.clientMessageId,
       content: normalizedSubmission.content,

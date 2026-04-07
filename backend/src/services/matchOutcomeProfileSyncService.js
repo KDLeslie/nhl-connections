@@ -203,6 +203,7 @@ export function createMatchOutcomeProfileSyncService({
     applyCompletedMatchOutcome({ match, resolvedAt, winnerParticipantId }) {
       const activeParticipants = (Array.isArray(match?.participants) ? match.participants : [])
         .filter((participant) => participant.role !== 'spectator');
+      const isRankedMatch = match?.matchMode === 'ranked';
 
       if (activeParticipants.length === 0) {
         return {
@@ -278,6 +279,10 @@ export function createMatchOutcomeProfileSyncService({
           beforeRating: ratingsByParticipantId.get(participant.participantId) ?? DEFAULT_MATCHMAKING_ELO,
           delta: 0
         };
+        const shouldApplyEloUpdate = isRankedMatch && Boolean(participant.accountId);
+        const effectiveRating = shouldApplyEloUpdate
+          ? ratingUpdate.afterRating
+          : ratingUpdate.beforeRating;
 
         if (participant.accountId) {
           const profile = ensureRegisteredProfile(participant.accountId, playedAt);
@@ -285,11 +290,13 @@ export function createMatchOutcomeProfileSyncService({
             return;
           }
 
-          playerCompetitiveProfileModel.updateByAccountId({
-            accountId: participant.accountId,
-            eloRating: ratingUpdate.afterRating,
-            matchHistoryEnabled: profile.matchHistoryEnabled
-          });
+          if (shouldApplyEloUpdate) {
+            playerCompetitiveProfileModel.updateByAccountId({
+              accountId: participant.accountId,
+              eloRating: effectiveRating,
+              matchHistoryEnabled: profile.matchHistoryEnabled
+            });
+          }
 
           if (profile.matchHistoryEnabled) {
             playerMatchHistoryModel.create({
@@ -307,7 +314,7 @@ export function createMatchOutcomeProfileSyncService({
 
         if (participant.guestSessionId) {
           appendGuestMatchResult({
-            afterRating: ratingUpdate.afterRating,
+            afterRating: effectiveRating,
             guestSessionId: participant.guestSessionId,
             matchId: match.matchId,
             opponentLabel,

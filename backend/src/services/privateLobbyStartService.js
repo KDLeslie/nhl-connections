@@ -34,12 +34,22 @@ function toMatchParticipant(participant) {
         .map((value) => value.trim())
     : [];
 
+  const participantNameFields = {
+    ...(typeof participant.displayName === 'string' && participant.displayName.trim().length > 0
+      ? { displayName: participant.displayName.trim() }
+      : {}),
+    ...(typeof participant.playerLabel === 'string' && participant.playerLabel.trim().length > 0
+      ? { playerLabel: participant.playerLabel.trim() }
+      : {})
+  };
+
   if (participant.accountId) {
     return {
       accountId: participant.accountId,
       participantId: participant.participantId,
       role: 'registered_user',
-      selectedPowerupIds
+      selectedPowerupIds,
+      ...participantNameFields
     };
   }
 
@@ -48,14 +58,16 @@ function toMatchParticipant(participant) {
       guestSessionId: participant.playerId.slice(GUEST_PLAYER_ID_PREFIX.length),
       participantId: participant.participantId,
       role: 'guest_user',
-      selectedPowerupIds
+      selectedPowerupIds,
+      ...participantNameFields
     };
   }
 
   return {
     participantId: participant.participantId,
     role: 'guest_user',
-    selectedPowerupIds
+    selectedPowerupIds,
+    ...participantNameFields
   };
 }
 

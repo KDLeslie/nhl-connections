@@ -191,6 +191,10 @@ function createSessionSignature(sessionContext: MatchSessionContext | null) {
 }
 
 function formatPowerupName(powerupId: string) {
+  if (powerupId === 'skip') {
+    return 'Skip';
+  }
+
   if (powerupId === 'double_down') {
     return 'Double Down';
   }
@@ -207,7 +211,47 @@ function formatPowerupName(powerupId: string) {
     return 'Block';
   }
 
+  if (powerupId === 'speed_up') {
+    return 'Speed Up';
+  }
+
+  if (powerupId === 'add_time') {
+    return 'Add Time';
+  }
+
   return powerupId;
+}
+
+function resolveActorLabel({
+  actorDisplayName,
+  actorId,
+  currentParticipantId,
+  participantNameById,
+  unknownLabel
+}: {
+  actorDisplayName?: string | null;
+  actorId: string | null;
+  currentParticipantId: string | null;
+  participantNameById: Map<string, string>;
+  unknownLabel: string;
+}) {
+  if (typeof actorDisplayName === 'string' && actorDisplayName.trim().length > 0) {
+    if (currentParticipantId && actorId && actorId === currentParticipantId) {
+      return 'You';
+    }
+
+    return actorDisplayName.trim();
+  }
+
+  if (!actorId) {
+    return unknownLabel;
+  }
+
+  if (currentParticipantId && actorId === currentParticipantId) {
+    return 'You';
+  }
+
+  return participantNameById.get(actorId) ?? actorId;
 }
 
 function loadParticipantRatingsForPhase(
@@ -486,9 +530,18 @@ export function MatchPage({
     stableParticipantRoster,
     participantRatingsState
   );
+  const participantNameLookupSource =
+    stableParticipantRoster.length > 0
+      ? stableParticipantRoster
+      : Array.isArray(participantRatingsState.participants)
+        ? participantRatingsState.participants
+        : [];
   const participantNameById = useMemo(
-    () => new Map(stableParticipantRoster.map((participant) => [participant.participantId, participant.displayName])),
-    [stableParticipantRoster]
+    () =>
+      new Map(
+        participantNameLookupSource.map((participant) => [participant.participantId, participant.displayName])
+      ),
+    [participantNameLookupSource]
   );
   const powerupTargets = stableParticipantRoster
     .filter((participant) => participant.participantId !== matchPowerupState.participantId)
@@ -535,17 +588,29 @@ export function MatchPage({
     }
 
     const powerupName = formatPowerupName(usageNotice.powerupId);
+    const actorLabel = resolveActorLabel({
+      actorDisplayName: usageNotice.initiatingParticipantDisplayName,
+      actorId: usageNotice.initiatingParticipantId,
+      currentParticipantId: stableParticipantSessionContext?.participantId ?? null,
+      participantNameById,
+      unknownLabel: 'Opponent'
+    });
     setPowerupAlert({
       body: `Outcome: ${usageNotice.effectSummary}`,
       id: usageNotice.usageOutcomeId,
-      title: `Opponent used ${powerupName}`
+      title: `${actorLabel} used ${powerupName}`
     });
 
     powerupAlertTimeoutRef.current = window.setTimeout(() => {
       setPowerupAlert(null);
       powerupAlertTimeoutRef.current = null;
     }, powerupAlertDismissMs);
-  }, [opponentPowerupUsageState.latestNotice, powerupAlertDismissMs]);
+  }, [
+    opponentPowerupUsageState.latestNotice,
+    participantNameById,
+    powerupAlertDismissMs,
+    stableParticipantSessionContext?.participantId
+  ]);
 
   useEffect(() => {
     const latestFeedbackEntry =
@@ -570,10 +635,16 @@ export function MatchPage({
     const actorId = isSameFeedbackAsHistory
       ? explicitFeedback?.initiatingParticipantId ?? latestFeedbackEntry.initiatingParticipantId
       : latestFeedbackEntry.initiatingParticipantId;
-    const actorLabel =
-      actorId === stableParticipantSessionContext?.participantId
-        ? 'You'
-        : (participantNameById.get(actorId) ?? 'A player');
+    const actorLabel = resolveActorLabel({
+      actorDisplayName: isSameFeedbackAsHistory
+        ? explicitFeedback?.initiatingParticipantDisplayName ??
+          latestFeedbackEntry.initiatingParticipantDisplayName
+        : latestFeedbackEntry.initiatingParticipantDisplayName,
+      actorId,
+      currentParticipantId: stableParticipantSessionContext?.participantId ?? null,
+      participantNameById,
+      unknownLabel: 'Unknown player'
+    });
     const title = `${actorLabel} used ${powerupName}`;
     const body = isSameFeedbackAsHistory
       ? (explicitFeedback?.effectSummary
@@ -594,8 +665,8 @@ export function MatchPage({
   }, [
     matchPowerupFeedbackState.feedbackHistory,
     matchPowerupFeedbackState.latestExplicitFeedback,
-    powerupAlertDismissMs,
     participantNameById,
+    powerupAlertDismissMs,
     stableParticipantSessionContext?.participantId
   ]);
 

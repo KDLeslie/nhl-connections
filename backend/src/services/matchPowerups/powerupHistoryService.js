@@ -15,6 +15,7 @@ export function createPowerupHistoryService({ clock }) {
      *   feedbackOutcomeId: string,
      *   historySummary: string,
      *   initiatingParticipantId: string,
+     *   initiatingParticipantDisplayName?: string,
      *   matchId: string,
      *   outcomeType: 'full_effect' | 'partial_effect' | 'fallback_recovered',
      *   powerupId: string

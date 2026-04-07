@@ -1216,6 +1216,7 @@ export function createApp(options = {}) {
     directMessageRetentionService,
     notificationPublisher,
     policy: directMessagePolicy,
+    sessionPresenceService,
     sendIdempotencyRepository
   });
   const directMessageChannel = createDirectMessageChannel({

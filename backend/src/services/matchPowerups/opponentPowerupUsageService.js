@@ -86,6 +86,10 @@ export function createOpponentPowerupUsageService({
       effectSummary: presentation.effectText,
       headlineText: presentation.headlineText,
       initiatingParticipantId: outcome.initiatingParticipantId,
+      ...(typeof outcome.initiatingParticipantDisplayName === 'string' &&
+      outcome.initiatingParticipantDisplayName.length > 0
+        ? { initiatingParticipantDisplayName: outcome.initiatingParticipantDisplayName }
+        : {}),
       matchId: outcome.matchId,
       powerupId: outcome.powerupId,
       presentationMode: presentation.variantType,
@@ -151,6 +155,7 @@ export function createOpponentPowerupUsageService({
      *   activationRequestId: string,
      *   authoritativeStateVersion: number,
      *   effectSummary: string,
+     *   initiatingParticipantDisplayName?: string,
      *   initiatingParticipantId: string,
      *   matchId: string,
      *   participantConnectionStates?: Record<string, string>,
@@ -170,6 +175,7 @@ export function createOpponentPowerupUsageService({
       activationRequestId,
       authoritativeStateVersion,
       effectSummary,
+      initiatingParticipantDisplayName,
       initiatingParticipantId,
       matchId,
       participantConnectionStates = {},
@@ -196,6 +202,7 @@ export function createOpponentPowerupUsageService({
         createdAt: nowIso,
         effectSummary: sanitizedEffectSummary,
         initiatingParticipantId,
+        initiatingParticipantDisplayName,
         matchId,
         powerupId,
         sequenceNumber: runtime.sequenceNumber,
@@ -212,6 +219,7 @@ export function createOpponentPowerupUsageService({
       const reviewRecord = opponentUsageReviewService.createRecord({
         authoritativeStateVersion,
         initiatingParticipantId,
+        initiatingParticipantDisplayName,
         matchId,
         powerupDisplayName,
         powerupId,
@@ -238,6 +246,7 @@ export function createOpponentPowerupUsageService({
         const presentation = opponentUsagePresentationService.buildPresentation({
           effectSummary: usageOutcome.effectSummary,
           initiatingParticipantId: usageOutcome.initiatingParticipantId,
+          initiatingParticipantDisplayName: usageOutcome.initiatingParticipantDisplayName,
           powerupDisplayName,
           preferredMode,
           publishedAt: nowIso,

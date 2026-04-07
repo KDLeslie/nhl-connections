@@ -1029,6 +1029,7 @@ test('match outcome profile sync service covers profile-create fallback and stal
 
   const result = service.applyCompletedMatchOutcome({
     match: {
+      matchMode: 'ranked',
       matchId: 'match-dynamic-id',
       participants: [
         dynamicParticipant,

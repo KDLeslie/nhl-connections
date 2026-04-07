@@ -106,6 +106,7 @@ export async function createUc13Harness({
   const registeredParticipantId =
     registeredMatchParticipantId ?? `account:${registeredParticipant.accountId}`;
   const guestParticipantId = guestMatchParticipantId ?? `guest:${guestSession.guestSessionId}`;
+  const guestDisplayName = `Guest-${guestSession.guestSessionId.slice(-6)}`;
 
   const fixture = createUc13MatchFixture({
     guestParticipantId,
@@ -123,13 +124,17 @@ export async function createUc13Harness({
     participants: [
       {
         accountId: registeredParticipant.accountId,
+        displayName: registeredParticipant.username,
         participantId: registeredParticipantId,
+        playerLabel: registeredParticipant.username,
         selectedPowerupIds: runtimeSelectedPowerupIdsByParticipant[registeredParticipantId] ?? [],
         role: 'registered_user'
       },
       {
+        displayName: guestDisplayName,
         guestSessionId: guestSession.guestSessionId,
         participantId: guestParticipantId,
+        playerLabel: guestDisplayName,
         selectedPowerupIds: runtimeSelectedPowerupIdsByParticipant[guestParticipantId] ?? [],
         role: 'guest_user'
       }

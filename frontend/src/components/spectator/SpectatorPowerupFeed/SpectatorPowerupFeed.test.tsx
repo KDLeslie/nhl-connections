@@ -87,6 +87,7 @@ describe('SpectatorPowerupFeed', () => {
                 feedbackOutcomeId: 'feedback-2',
                 historyEntryId: 'history-2',
                 historySummary: 'List Teams applied successfully.',
+                initiatingParticipantDisplayName: 'HostUser',
                 initiatingParticipantId: 'participant-1',
                 matchId: 'match-1',
                 outcomeType: 'full_effect',
@@ -119,7 +120,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: List Teams'
+        'HostUser used List Teams'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'List Teams applied successfully.'
@@ -190,7 +191,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: Double Down'
+        'participant-1 used Double Down'
       );
 
       await act(async () => {
@@ -200,7 +201,7 @@ describe('SpectatorPowerupFeed', () => {
 
       expect(clearTimeoutSpy).toHaveBeenCalled();
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: Block'
+        'participant-1 used Block'
       );
 
       await act(async () => {
@@ -277,6 +278,7 @@ describe('SpectatorPowerupFeed', () => {
             opponentUsageReviewRecords: [
               {
                 authoritativeStateVersion: 3,
+                initiatingParticipantDisplayName: 'RivalUser',
                 initiatingParticipantId: 'participant-2',
                 powerupId: 'steal',
                 recordedAt: '2026-04-04T10:05:01.000Z',
@@ -309,7 +311,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Steal'
+        'RivalUser used Steal'
       );
 
       await act(async () => {
@@ -318,7 +320,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Steal'
+        'RivalUser used Steal'
       );
 
       await act(async () => {
@@ -415,7 +417,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: List Teams'
+        'participant-1 used List Teams'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Feedback newer item.'
@@ -427,7 +429,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Block'
+        'participant-2 used Block'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Opponent newer item.'
@@ -632,7 +634,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: mystery_powerup'
+        'participant-1 used mystery_powerup'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Newer feedback entry.'
@@ -644,7 +646,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used mystery_opp'
+        'participant-2 used mystery_opp'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Opponent tie record Z.'
@@ -707,7 +709,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Block'
+        'participant-2 used Block'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Newer opponent record.'
@@ -770,7 +772,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Block'
+        'participant-2 used Block'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Valid newer record.'

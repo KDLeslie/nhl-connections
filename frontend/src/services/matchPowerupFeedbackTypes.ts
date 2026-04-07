@@ -35,6 +35,7 @@ export interface MatchPowerupFeedbackEventPayload {
   feedbackOutcomeId: string;
   headlineMessage: string | null;
   historyEntryId: string;
+  initiatingParticipantDisplayName?: string;
   initiatingParticipantId: string;
   matchId: string;
   outcomeType: MatchPowerupFeedbackOutcomeType;
@@ -54,6 +55,7 @@ export interface MatchPowerupFeedbackHistoryEntry {
   feedbackOutcomeId: string;
   historyEntryId: string;
   historySummary: string;
+  initiatingParticipantDisplayName?: string;
   initiatingParticipantId: string;
   matchId: string;
   outcomeType: MatchPowerupFeedbackOutcomeType;

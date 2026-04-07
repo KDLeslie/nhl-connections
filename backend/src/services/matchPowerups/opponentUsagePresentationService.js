@@ -30,6 +30,7 @@ export function createOpponentUsagePresentationService() {
      * @param {{
      *   effectSummary: string,
      *   initiatingParticipantId: string,
+     *   initiatingParticipantDisplayName?: string,
      *   powerupDisplayName: string,
      *   preferredMode?: 'rich_notice' | 'text_fallback' | null,
      *   publishedAt: string,
@@ -40,6 +41,7 @@ export function createOpponentUsagePresentationService() {
     buildPresentation({
       effectSummary,
       initiatingParticipantId,
+      initiatingParticipantDisplayName = '',
       powerupDisplayName,
       preferredMode = null,
       publishedAt,
@@ -47,7 +49,11 @@ export function createOpponentUsagePresentationService() {
       usageOutcomeId
     }) {
       const variantType = preferredMode === 'text_fallback' ? 'text_fallback' : 'rich_notice';
-      const actorLabel = initiatingParticipantId;
+      const actorLabel =
+        typeof initiatingParticipantDisplayName === 'string' &&
+        initiatingParticipantDisplayName.trim().length > 0
+          ? initiatingParticipantDisplayName.trim()
+          : initiatingParticipantId;
       const headlineText = variantType === 'text_fallback'
         ? `${actorLabel} used ${powerupDisplayName}.`
         : `${actorLabel} activated ${powerupDisplayName}.`;

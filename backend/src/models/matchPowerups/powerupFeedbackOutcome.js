@@ -13,6 +13,7 @@ const VALID_OUTCOME_TYPES = new Set(['full_effect', 'partial_effect', 'fallback_
  *   hasPartialEffect?: boolean,
  *   headlineMessage: string,
  *   initiatingParticipantId: string,
+ *   initiatingParticipantDisplayName?: string,
  *   matchId: string,
  *   outcomeType: 'full_effect' | 'partial_effect' | 'fallback_recovered',
  *   powerupId: string
@@ -39,6 +40,10 @@ export function createPowerupFeedbackOutcome(input) {
     feedbackOutcomeId: input.feedbackOutcomeId,
     headlineMessage: input.headlineMessage,
     initiatingParticipantId: input.initiatingParticipantId,
+    ...(typeof input.initiatingParticipantDisplayName === 'string' &&
+    input.initiatingParticipantDisplayName.trim().length > 0
+      ? { initiatingParticipantDisplayName: input.initiatingParticipantDisplayName.trim() }
+      : {}),
     matchId: input.matchId,
     outcomeType: input.outcomeType,
     powerupId: input.powerupId
