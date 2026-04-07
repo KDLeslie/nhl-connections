@@ -1533,11 +1533,6 @@ export function createApp(options = {}) {
   const reconnectController = createReconnectController({
     reconnectService,
   });
-  const turnAdvanceService = createTurnAdvanceService();
-  const matchRuntimeService = createMatchRuntimeService({
-    clock,
-    turnAdvanceService,
-  });
   const currentMatchController = createCurrentMatchController({
     matchRuntimeService,
   });
@@ -2354,11 +2349,10 @@ export function createApp(options = {}) {
     sessionPresenceService,
     spectatorInputGuard,
   });
-  const uc44SubmissionAuthGuard = createUc44SubmissionAuthGuard({
+  const submissionSessionAuth = createSubmissionSessionAuth({
     authenticatedSessionModel,
     guestSessionModel,
     matchRuntimeService,
-    sessionPresenceService,
   });
   const uc44SubmissionAuthGuard = createUc44SubmissionAuthGuard({
     authenticatedSessionModel,
