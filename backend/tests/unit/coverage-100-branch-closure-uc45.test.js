@@ -11,11 +11,12 @@ import { createJoinAttemptService } from '../../src/services/joinAttemptService.
 import { createMatchProgressSnapshotService } from '../../src/services/matchProgressSnapshotService.js';
 import { createPrivateLobbyStartService } from '../../src/services/privateLobbyStartService.js';
 import { createSubmissionValidationService } from '../../src/services/submissionValidationService.js';
+import { createTurnTimerAuthorityService } from '../../src/services/match/turnTimerAuthorityService.js';
 import { createTimeoutOutcomeResolver } from '../../src/services/match/timeoutOutcomeResolver.js';
 import { createTimeoutResultDeliveryService } from '../../src/services/match/timeoutResultDeliveryService.js';
 import { createMatchRuntimeService } from '../../src/services/validation/matchRuntimeService.js';
 import { PUBLIC_LOBBY_STATUS } from '../../src/models/publicLobby.js';
-import { LOBBY_STATUS } from '../../src/types/lobby.js';
+import { LOBBY_STATUS, LOBBY_ERROR_CODES } from '../../src/types/lobby.js';
 
 function createClock(nowIso = '2026-03-27T18:00:00.000Z') {
   return {
@@ -43,6 +44,50 @@ test('conflict precedence policy handles nullish timestamps and tie-breakers', (
   assert.equal(rightWins.tieBreakApplied, true);
 });
 
+test('conflict precedence policy orders by timestamp when available', () => {
+  const policy = createConflictPrecedencePolicy();
+  const result = policy.selectWinner(
+    { serverAcceptedAt: '2026-03-27T18:00:00.000Z', submissionId: 'early' },
+    { serverAcceptedAt: '2026-03-27T18:00:02.000Z', submissionId: 'late' }
+  );
+  assert.equal(result.winner.submissionId, 'early');
+  assert.equal(result.tieBreakApplied, false);
+});
+
+test('conflict precedence comparison handles both timestamps parsing correctly', () => {
+  const policy = createConflictPrecedencePolicy();
+  const comparison = policy.compare(
+    { serverAcceptedAt: '2026-03-27T18:00:02.000Z', submissionId: 'later' },
+    { serverAcceptedAt: '2026-03-27T18:00:00.000Z', submissionId: 'earlier' }
+  );
+  assert.equal(comparison > 0, true);
+});
+
+test('conflict precedence winner fallback uses else branch and reports tieBreak false', () => {
+  const policy = createConflictPrecedencePolicy();
+  const winner = policy.selectWinner(
+    {
+      serverAcceptedAt: '2026-03-27T18:00:03.000Z',
+      submissionId: 'submission-late'
+    },
+    {
+      serverAcceptedAt: '2026-03-27T18:00:01.000Z',
+      submissionId: 'submission-early'
+    }
+  );
+  assert.equal(winner.winner.submissionId, 'submission-early');
+  assert.equal(winner.tieBreakApplied, false);
+});
+
+test('conflict precedence comparison uses fallback when timestamps fail to parse', () => {
+  const policy = createConflictPrecedencePolicy();
+  const comparison = policy.compare(
+    { serverAcceptedAt: 'abc', submissionId: 'left' },
+    { serverAcceptedAt: 'zzz', submissionId: 'right' }
+  );
+  assert.equal(comparison < 0, true);
+});
+
 test('match progress snapshot service hashes undefined chains and guards null snapshots', () => {
   const service = createMatchProgressSnapshotService();
   const snapshot = service.capture(
@@ -59,6 +104,233 @@ test('match progress snapshot service hashes undefined chains and guards null sn
   assert.equal(snapshot.chainStateHash, '');
   assert.equal(snapshot.currentPlayerContext, null);
   assert.equal(service.isUnchanged(null, snapshot), false);
+});
+
+test('match progress snapshot service recognizes identical captures and detects differences', () => {
+  const service = createMatchProgressSnapshotService();
+  const before = service.capture(
+    {
+      chainPlayerIds: ['p1'],
+      currentPlayerId: 'p1',
+      matchId: 'match-x',
+      scoreStateHash: 'score-1',
+      turnId: 'turn-1'
+    },
+    '2026-03-27T18:00:00.000Z'
+  );
+  const same = service.capture(
+    {
+      chainPlayerIds: ['p1'],
+      currentPlayerId: 'p1',
+      matchId: 'match-x',
+      scoreStateHash: 'score-1',
+      turnId: 'turn-1'
+    },
+    '2026-03-27T18:00:00.000Z'
+  );
+  const updated = {
+    ...same,
+    currentPlayerContext: 'p2',
+    turnId: 'turn-2'
+  };
+
+  assert.equal(service.isUnchanged(before, same), true);
+  assert.equal(service.isUnchanged(before, updated), false);
+});
+
+test('match progress snapshot service returns false when after snapshot is missing', () => {
+  const service = createMatchProgressSnapshotService();
+  const before = service.capture(
+    {
+      chainPlayerIds: ['p1'],
+      currentPlayerId: 'p1',
+      matchId: 'match-null',
+      scoreStateHash: 'score-1',
+      turnId: 'turn-1'
+    },
+    '2026-03-27T18:00:00.000Z'
+  );
+
+  assert.equal(service.isUnchanged(before, null), false);
+});
+
+test('match progress snapshot service returns false when both snapshots are missing', () => {
+  const service = createMatchProgressSnapshotService();
+  assert.equal(service.isUnchanged(null, null), false);
+});
+
+function createPublicLobbySyncService({ matchOverride = {} } = {}) {
+  const nowIso = '2026-03-27T18:00:00.000Z';
+  const baseLobby = {
+    lobbyId: 'public-lobby-1',
+    visibility: 'public',
+    status: PUBLIC_LOBBY_STATUS.FILLING,
+    settings: {
+      maxPlayers: 2,
+      powerupSlotsPerPlayer: 1
+    },
+    participants: [
+      {
+        participantId: 'participant-1',
+        playerId: 'account:p1',
+        ready: true
+      },
+      {
+        participantId: 'participant-2',
+        playerId: 'account:p2',
+        ready: true
+      }
+    ],
+    readyStatus: {},
+    stateVersion: 1,
+    autoStartCountdownDurationSeconds: 5,
+    autoStartCountdownStartedAt: nowIso,
+    autoStartCountdownExpiresAt: '2026-03-27T18:00:05.000Z'
+  };
+
+  let storedLobby = structuredClone(baseLobby);
+  const lobbyRepository = {
+    getLobby() {
+      return structuredClone(storedLobby);
+    },
+    updateLobby(lobbyId, updater) {
+      const current = structuredClone(storedLobby);
+      const updated = updater(current);
+      if (!updated) {
+        return null;
+      }
+      storedLobby = {
+        ...storedLobby,
+        ...updated
+      };
+      return updated;
+    }
+  };
+
+  const realtimeMatchCalls = [];
+  const realtimeMatchService = {
+    getMatch() {
+      throw new Error('not found');
+    },
+    createMatch(payload) {
+      realtimeMatchCalls.push(payload);
+      return payload;
+    }
+  };
+
+  const matchRuntimeService = {
+    getMatch() {
+      return null;
+    },
+    createMatch(details) {
+      return {
+        ...details,
+        participants: matchOverride.participants ?? details.participants,
+        activeTurnParticipantId: matchOverride.activeTurnParticipantId,
+        turnTimerSeconds: matchOverride.turnTimerSeconds
+      };
+    }
+  };
+
+  const service = createJoinAttemptService({
+    clock: { now: () => new Date(nowIso) },
+    lobbyRepository,
+    matchRuntimeService,
+    matchmakingService: {
+      findCompatibleLobby() {
+        return null;
+      },
+      findJoinableLobby() {
+        return null;
+      },
+      confirmLobbySelection() {
+        return { kind: 'no_lobby' };
+      }
+    },
+    publicLobbyEventsPublisher: {
+      publish() {}
+    },
+    playerRelationshipRepository: {
+      listRelationships: () => []
+    },
+    randomIntImplementation: () => 0,
+    realtimeMatchService,
+    publicLobbyConfig: {
+      autoStart: {
+        minimumPlayers: 2,
+        countdownSeconds: 5
+      },
+      defaultPreferences: {
+        settings: {
+          powerupSlotsPerPlayer: 1
+        }
+      }
+    }
+  });
+
+  service.synchronizePublicLobbyLifecycle({
+    lobbyId: baseLobby.lobbyId
+  });
+
+  return {
+    realtimeMatchCalls
+  };
+}
+
+test('join attempt service uses realtime participant owner when active turn missing', () => {
+  const { realtimeMatchCalls } = createPublicLobbySyncService({
+    matchOverride: {
+      turnTimerSeconds: 15,
+      participants: [
+        { participantId: 'realtime-1' },
+        { participantId: 'realtime-2' }
+      ],
+      activeTurnParticipantId: undefined
+    }
+  });
+
+  const realtimeCall = realtimeMatchCalls[0];
+  assert.equal(realtimeCall.timerRemainingMs, Math.max(0, Math.round(15 * 1000)));
+  assert.equal(realtimeCall.turnOwnerParticipantId, 'realtime-1');
+});
+
+test('join attempt service falls back to lobby participant owner when realtime participant id missing', () => {
+  const { realtimeMatchCalls } = createPublicLobbySyncService({
+    matchOverride: {
+      participants: [{}, {}],
+      activeTurnParticipantId: undefined
+    }
+  });
+
+  const realtimeCall = realtimeMatchCalls[0];
+  assert.equal(realtimeCall.timerRemainingMs, Math.max(0, Math.round(30 * 1000)));
+  assert.equal(realtimeCall.turnOwnerParticipantId, 'participant-1');
+});
+
+test('join attempt service honors match active turn participant id when provided', () => {
+  const { realtimeMatchCalls } = createPublicLobbySyncService({
+    matchOverride: {
+      participants: [{ participantId: 'realtime-1' }],
+      activeTurnParticipantId: 'active-owner',
+      turnTimerSeconds: 10
+    }
+  });
+
+  const realtimeCall = realtimeMatchCalls[0];
+  assert.equal(realtimeCall.turnOwnerParticipantId, 'active-owner');
+});
+
+test('join attempt service clamps negative timer remaining to zero', () => {
+  const { realtimeMatchCalls } = createPublicLobbySyncService({
+    matchOverride: {
+      participants: [{ participantId: 'realtime-1' }],
+      turnTimerSeconds: -1,
+      activeTurnParticipantId: undefined
+    }
+  });
+
+  const realtimeCall = realtimeMatchCalls[0];
+  assert.equal(realtimeCall.timerRemainingMs, 0);
 });
 
 test('submission validation service normalizes non-string input and falls back to submitted canonical ids', () => {
@@ -605,6 +877,469 @@ test('submission validation service publishes unavailable events with default me
   assert.equal(published[0].retryContext, null);
   assert.equal(published[0].timerBehavior, 'running_unchanged');
   assert.equal(published[0].validationStatus, 'validation_unavailable');
+});
+
+test('submission validation service honors canonical resolver unavailable outcomes', () => {
+  const service = createSubmissionValidationService({
+    clock: createClock(),
+    canonicalPlayerResolver: {
+      resolve() {
+        return {
+          resolutionStatus: 'unavailable'
+        };
+      },
+      getDisplayName() {
+        return null;
+      }
+    },
+    connectionValidationService: {
+      submitConnection() {
+        throw new Error('should-not-submit');
+      }
+    },
+    dependencyPolicyService: {
+      evaluate() {
+        return { fallbackApplied: false };
+      }
+    },
+    matchRuntimeService: {
+      getSubmission() {
+        return null;
+      },
+      getMatch() {
+        return {};
+      }
+    },
+    submissionFeedbackPublisher: {
+      publish() {}
+    },
+    submissionLatencyMetricsService: {
+      recordDuplicateLatency() {}
+    },
+    unavailableGuidanceService: {
+      buildGuidance() {
+        return {
+          guidanceMessage: 'retry later',
+          reasonCode: 'maintenance',
+          retryMode: 'manual',
+          stateExpectationCode: 'unchanged'
+        };
+      }
+    },
+    usedPlayerReservationStore: {
+      seedFromChain() {},
+      beginReservation() {
+        return { status: 'pending' };
+      },
+      confirmReservation() {},
+      releaseReservation() {}
+    }
+  });
+
+  const response = service.submitSubmission({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-resolver-unavailable',
+    submittedCanonicalPlayerId: 'canonical-1',
+    submittedPlayerText: 'text',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.body.validationStatus, 'validation_unavailable');
+});
+
+test('submission validation service releases reservation when validation throws', () => {
+  let released = false;
+  const service = createSubmissionValidationService({
+    clock: createClock(),
+    canonicalPlayerResolver: {
+      resolve() {
+        return {
+          canonicalPlayerId: 'canonical-target',
+          resolutionStatus: 'resolved'
+        };
+      },
+      getDisplayName() {
+        return null;
+      }
+    },
+    connectionValidationService: {
+      submitConnection() {
+        throw new Error('network-error');
+      }
+    },
+    dependencyPolicyService: {
+      evaluate() {
+        return { fallbackApplied: false };
+      }
+    },
+    matchRuntimeService: {
+      getSubmission() {
+        return null;
+      },
+      getMatch() {
+        return { chainPlayerIds: [] };
+      }
+    },
+    submissionFeedbackPublisher: {
+      publish() {}
+    },
+    submissionLatencyMetricsService: {
+      recordDuplicateLatency() {}
+    },
+    unavailableGuidanceService: {
+      buildGuidance() {
+        return {
+          guidanceMessage: 'retry later',
+          reasonCode: 'maintenance',
+          retryMode: 'manual',
+          stateExpectationCode: 'unchanged'
+        };
+      }
+    },
+    usedPlayerReservationStore: {
+      seedFromChain() {},
+      beginReservation() {
+        return { status: 'pending' };
+      },
+      confirmReservation() {},
+      releaseReservation() {
+        released = true;
+      }
+    }
+  });
+
+  assert.throws(
+    () =>
+      service.submitSubmission({
+        matchId: 'match-1',
+        participantId: 'participant-1',
+        submissionId: 'submission-throws',
+        submittedCanonicalPlayerId: 'canonical-1',
+        submittedPlayerText: 'text',
+        turnId: 'turn-1'
+      }),
+    (error) => error?.message === 'network-error'
+  );
+  assert.equal(released, true);
+});
+
+test('submission validation service returns unavailable when reservation cannot be obtained', () => {
+  const released = [];
+  const service = createSubmissionValidationService({
+    clock: createClock(),
+    canonicalPlayerResolver: {
+      resolve() {
+        return {
+          canonicalPlayerId: 'canonical-failed',
+          resolutionStatus: 'resolved'
+        };
+      },
+      getDisplayName() {
+        return null;
+      }
+    },
+    connectionValidationService: {
+      submitConnection() {
+        throw new Error('should-not-submit');
+      }
+    },
+    dependencyPolicyService: {
+      evaluate() {
+        return { fallbackApplied: false };
+      }
+    },
+    matchRuntimeService: {
+      getSubmission() {
+        return null;
+      },
+      getMatch() {
+        return { chainPlayerIds: [] };
+      }
+    },
+    submissionFeedbackPublisher: {
+      publish() {}
+    },
+    submissionLatencyMetricsService: {
+      recordDuplicateLatency() {}
+    },
+    unavailableGuidanceService: {
+      buildGuidance() {
+        return {
+          guidanceMessage: 'retry later',
+          reasonCode: 'maintenance',
+          retryMode: 'manual',
+          stateExpectationCode: 'unchanged'
+        };
+      }
+    },
+    usedPlayerReservationStore: {
+      seedFromChain() {},
+      beginReservation() {
+        return { status: 'unavailable' };
+      },
+      confirmReservation() {},
+      releaseReservation() {
+        released.push(true);
+      }
+    }
+  });
+
+  const response = service.submitSubmission({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-unavailable-reservation',
+    submittedCanonicalPlayerId: 'canonical-1',
+    submittedPlayerText: 'text',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.body.validationStatus, 'validation_unavailable');
+  assert.equal(released.length, 0);
+});
+
+test('submission validation service releases reservation when connection returns non-accepted status', () => {
+  let released = false;
+  const service = createSubmissionValidationService({
+    clock: createClock(),
+    canonicalPlayerResolver: {
+      resolve() {
+        return {
+          canonicalPlayerId: 'canonical-success',
+          resolutionStatus: 'resolved'
+        };
+      },
+      getDisplayName() {
+        return null;
+      }
+    },
+    connectionValidationService: {
+      submitConnection() {
+        return {
+          status: 400,
+          body: {
+            submissionId: 'submission-400',
+            validationStatus: 'rejected'
+          }
+        };
+      }
+    },
+    dependencyPolicyService: {
+      evaluate() {
+        return { fallbackApplied: false };
+      }
+    },
+    matchRuntimeService: {
+      getSubmission() {
+        return null;
+      },
+      getMatch() {
+        return { chainPlayerIds: [] };
+      }
+    },
+    submissionFeedbackPublisher: {
+      publish() {}
+    },
+    submissionLatencyMetricsService: {
+      recordDuplicateLatency() {}
+    },
+    unavailableGuidanceService: {
+      buildGuidance() {
+        return {
+          guidanceMessage: 'retry later',
+          reasonCode: 'maintenance',
+          retryMode: 'manual',
+          stateExpectationCode: 'unchanged'
+        };
+      }
+    },
+    usedPlayerReservationStore: {
+      seedFromChain() {},
+      beginReservation() {
+        return { status: 'pending' };
+      },
+      confirmReservation() {},
+      releaseReservation() {
+        released = true;
+      }
+    }
+  });
+
+  const response = service.submitSubmission({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-bad-status',
+    submittedCanonicalPlayerId: 'canonical-1',
+    submittedPlayerText: 'text',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(released, true);
+});
+
+test('submission validation service reuses stored responses and sets serverAcceptedAt when missing', () => {
+  const storedResponse = {
+    status: 200,
+    body: {
+      submissionId: 'submission-existing',
+      serverAcceptedAt: null,
+      validationStatus: 'accepted'
+    }
+  };
+  const storedSubmission = {
+    response: storedResponse,
+    outcome: 'accepted',
+    receivedAt: '2026-03-27T18:05:00.000Z'
+  };
+  const service = createSubmissionValidationService({
+    clock: createClock(),
+    canonicalPlayerResolver: {
+      resolve() {
+        return {
+          canonicalPlayerId: 'canonical-existing',
+          resolutionStatus: 'resolved'
+        };
+      },
+      getDisplayName() {
+        return null;
+      }
+    },
+    connectionValidationService: {
+      submitConnection() {
+        throw new Error('should-not-submit');
+      }
+    },
+    dependencyPolicyService: {
+      evaluate() {
+        return { fallbackApplied: false };
+      }
+    },
+    matchRuntimeService: {
+      getSubmission() {
+        return structuredClone(storedSubmission);
+      },
+      getMatch() {
+        return null;
+      }
+    },
+    submissionFeedbackPublisher: {
+      publish() {}
+    },
+    submissionLatencyMetricsService: {
+      recordDuplicateLatency() {}
+    },
+    unavailableGuidanceService: {
+      buildGuidance() {
+        return {
+          guidanceMessage: 'retry later',
+          reasonCode: 'maintenance',
+          retryMode: 'manual',
+          stateExpectationCode: 'unchanged'
+        };
+      }
+    },
+    usedPlayerReservationStore: {
+      seedFromChain() {},
+      beginReservation() {
+        return { status: 'pending' };
+      },
+      confirmReservation() {},
+      releaseReservation() {}
+    }
+  });
+
+  const response = service.submitSubmission({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-existing',
+    submittedCanonicalPlayerId: 'canonical-existing',
+    submittedPlayerText: 'text',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.body.serverAcceptedAt, storedSubmission.receivedAt);
+});
+
+test('submission validation service populates serverAcceptedAt for new accepted results', () => {
+  let confirmed = false;
+  const service = createSubmissionValidationService({
+    clock: createClock(),
+    canonicalPlayerResolver: {
+      resolve() {
+        return {
+          canonicalPlayerId: 'canonical-new',
+          resolutionStatus: 'resolved'
+        };
+      },
+      getDisplayName() {
+        return null;
+      }
+    },
+    connectionValidationService: {
+      submitConnection() {
+        return {
+          status: 202,
+          body: {
+            submissionId: 'submission-accepted',
+            validationStatus: 'accepted',
+            serverAcceptedAt: null
+          }
+        };
+      }
+    },
+    dependencyPolicyService: {
+      evaluate() {
+        return { fallbackApplied: false };
+      }
+    },
+    matchRuntimeService: {
+      getSubmission() {
+        return null;
+      },
+      getMatch() {
+        return { chainPlayerIds: [] };
+      }
+    },
+    submissionFeedbackPublisher: {
+      publish() {}
+    },
+    submissionLatencyMetricsService: {
+      recordDuplicateLatency() {}
+    },
+    unavailableGuidanceService: {
+      buildGuidance() {
+        return {
+          guidanceMessage: 'retry later',
+          reasonCode: 'maintenance',
+          retryMode: 'manual',
+          stateExpectationCode: 'unchanged'
+        };
+      }
+    },
+    usedPlayerReservationStore: {
+      seedFromChain() {},
+      beginReservation() {
+        return { status: 'pending' };
+      },
+      confirmReservation() {
+        confirmed = true;
+      },
+      releaseReservation() {}
+    }
+  });
+
+  const response = service.submitSubmission({
+    matchId: 'match-1',
+    participantId: 'participant-1',
+    submissionId: 'submission-accepted',
+    submittedCanonicalPlayerId: 'canonical-new',
+    submittedPlayerText: 'text',
+    turnId: 'turn-1'
+  });
+
+  assert.equal(response.body.serverAcceptedAt, '2026-03-27T18:00:00.000Z');
+  assert.equal(confirmed, true);
 });
 
 test('connection state policy keeps timeout loss eligibility when marking unresponsive', () => {
@@ -1259,4 +1994,230 @@ test('private lobby start creates new runtime and realtime match when none exist
 
   assert.equal(matchRuntimeCreated, true);
   assert.equal(realtimeCreated, true);
+});
+
+test('private lobby start skips realtime sync when realtime service is unavailable', () => {
+  let matchRuntimeCreated = false;
+  const lobby = {
+    lobbyId: 'private-no-realtime',
+    visibility: 'private',
+    status: LOBBY_STATUS.ACTIVE,
+    hostParticipantId: 'participant-host',
+    hostAccountId: 'account-host',
+    connectedAt: '2026-03-27T17:00:00.000Z',
+    participants: [
+      { participantId: 'participant-host', accountId: 'account-host' },
+      { participantId: 'participant-guest' }
+    ],
+    readyStatus: {},
+    stateVersion: 0,
+    settings: {},
+    matchStartedAt: null
+  };
+
+  const service = createPrivateLobbyStartService({
+    clock: createClock(),
+    errorCatalog: {
+      create(details) {
+        throw new Error(details?.errorCode ?? 'unexpected');
+      }
+    },
+    lobbyConnectionService: {
+      assertLobbyIsRecoverable() {}
+    },
+    lobbyEventsPublisher: {
+      publish() {}
+    },
+    lobbyRepository: {
+      getLobby() {
+        return lobby;
+      },
+      updateLobby(lobbyId, updater) {
+        const updated = updater(lobby);
+        Object.assign(lobby, updated);
+        return lobby;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return null;
+      },
+      createMatch() {
+        matchRuntimeCreated = true;
+        return {
+          matchId: lobby.lobbyId,
+          status: 'active',
+          participants: lobby.participants,
+          turnTimerSeconds: 30
+        };
+      }
+    },
+    prematchPowerupLoadoutService: null,
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [];
+      }
+    },
+    realtimeMatchService: null
+  });
+
+  const result = service.startMatch({
+    lobbyId: lobby.lobbyId,
+    sessionAccountId: 'account-host'
+  });
+
+  assert.equal(result.hostAccountId, 'account-host');
+  assert.equal(matchRuntimeCreated, true);
+});
+
+test('private lobby start clears timers when the existing match is completed', () => {
+  let timerCleared = false;
+  let timeoutCleared = false;
+  const lobby = {
+    lobbyId: 'private-completed',
+    visibility: 'private',
+    status: LOBBY_STATUS.ACTIVE,
+    hostParticipantId: 'participant-host',
+    hostAccountId: 'account-host',
+    connectedAt: '2026-03-27T17:00:00.000Z',
+    participants: [
+      { participantId: 'participant-host', accountId: 'account-host' },
+      { participantId: 'participant-guest' }
+    ],
+    readyStatus: {},
+    stateVersion: 0,
+    settings: {},
+    matchStartedAt: '2026-03-27T17:05:00.000Z'
+  };
+
+  const service = createPrivateLobbyStartService({
+    clock: createClock(),
+    errorCatalog: {
+      create(details) {
+        throw new Error(details?.errorCode ?? 'unexpected');
+      }
+    },
+    lobbyConnectionService: {
+      assertLobbyIsRecoverable() {}
+    },
+    lobbyEventsPublisher: {
+      publish() {}
+    },
+    lobbyRepository: {
+      getLobby() {
+        return lobby;
+      },
+      updateLobby(lobbyId, updater) {
+        const updated = updater(lobby);
+        Object.assign(lobby, updated);
+        return lobby;
+      }
+    },
+    matchRuntimeService: {
+      getMatch() {
+        return {
+          matchId: lobby.lobbyId,
+          status: 'completed',
+          participants: lobby.participants,
+          turnTimerSeconds: 30
+        };
+      },
+      createMatch() {
+        return null;
+      }
+    },
+    timerService: {
+      clearTimersForMatch() {
+        timerCleared = true;
+        return 1;
+      }
+    },
+    timeoutResolutionService: {
+      clearForMatch() {
+        timeoutCleared = true;
+        return 1;
+      }
+    },
+    playerRelationshipRepository: {
+      listRelationships() {
+        return [];
+      }
+    },
+    realtimeMatchService: {
+      getMatch() {
+        return { matchId: lobby.lobbyId };
+      },
+      createMatch() {}
+    }
+  });
+
+  const result = service.startMatch({
+    lobbyId: lobby.lobbyId,
+    sessionAccountId: 'account-host'
+  });
+
+  assert.equal(result.hostAccountId, 'account-host');
+  assert.equal(timerCleared, true);
+  assert.equal(timeoutCleared, true);
+});
+
+test('turn timer authority retains owner when participants list absent', () => {
+  const service = createTurnTimerAuthorityService();
+  const match = {
+    state: {
+      timerRemainingMs: 100,
+      turnOwnerParticipantId: 'owner-1'
+    }
+  };
+
+  const result = service.applyTimerTick({
+    match,
+    elapsedMs: 200
+  });
+
+  assert.equal(result.turnExpired, true);
+  assert.equal(result.turnLostParticipantId, 'owner-1');
+  assert.equal(result.turnOwnerParticipantId, 'owner-1');
+});
+
+test('turn timer authority cycles owner when timer expires and participants available', () => {
+  const service = createTurnTimerAuthorityService();
+  const match = {
+    participants: [
+      { participantId: 'owner-1' },
+      { participantId: 'owner-2' }
+    ],
+    state: {
+      timerRemainingMs: 50,
+      turnOwnerParticipantId: 'owner-1'
+    }
+  };
+
+  const result = service.applyTimerTick({
+    match,
+    elapsedMs: 60
+  });
+
+  assert.equal(result.turnExpired, true);
+  assert.equal(result.turnLostParticipantId, 'owner-1');
+  assert.equal(result.turnOwnerParticipantId, 'owner-2');
+});
+
+test('turn timer authority retains owner when participants list is empty', () => {
+  const service = createTurnTimerAuthorityService();
+  const match = {
+    participants: [],
+    state: {
+      timerRemainingMs: 20,
+      turnOwnerParticipantId: 'owner-empty'
+    }
+  };
+
+  const result = service.applyTimerTick({
+    match,
+    elapsedMs: 30
+  });
+
+  assert.equal(result.turnOwnerParticipantId, 'owner-empty');
+  assert.equal(result.turnLostParticipantId, 'owner-empty');
 });
