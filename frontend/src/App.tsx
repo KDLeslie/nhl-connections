@@ -81,6 +81,37 @@ interface AppRouteState {
 
 const guestModeSet: ReadonlySet<GuestMode> = new Set(['casual', 'practice', 'private_lobby', 'ranked']);
 
+function readNotificationFriendUserId(notification: AppNotificationItem) {
+  return 'friendUserId' in notification ? notification.friendUserId : null;
+}
+
+function areNotificationListsEqual(
+  left: AppNotificationItem[],
+  right: AppNotificationItem[]
+) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  return left.every((notification, index) => {
+    const otherNotification = right[index];
+    return (
+      notification.actionLabel === otherNotification.actionLabel &&
+      notification.createdAt === otherNotification.createdAt &&
+      readNotificationFriendUserId(notification) ===
+        readNotificationFriendUserId(otherNotification) &&
+      notification.id === otherNotification.id &&
+      notification.kind === otherNotification.kind &&
+      notification.message === otherNotification.message &&
+      notification.title === otherNotification.title
+    );
+  });
+}
+
 function readCurrentLocation() {
   if (typeof window === 'undefined') {
     return {
@@ -583,27 +614,42 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
+    let refreshTimeoutId: number | null = null;
 
     async function loadNotifications() {
-      const feed = await getAppNotificationFeed({
-        sessionContext: profileSessionContext
-      });
-      if (cancelled) {
-        return;
-      }
+      try {
+        const feed = await getAppNotificationFeed({
+          sessionContext: profileSessionContext
+        });
+        if (cancelled) {
+          return;
+        }
 
-      setNotifications(feed.items);
+        setNotifications((currentNotifications) =>
+          areNotificationListsEqual(currentNotifications, feed.items)
+            ? currentNotifications
+            : feed.items
+        );
+      } catch {
+        if (cancelled) {
+          return;
+        }
+      } finally {
+        if (!cancelled) {
+          refreshTimeoutId = window.setTimeout(() => {
+            void loadNotifications();
+          }, 10000);
+        }
+      }
     }
 
     void loadNotifications();
 
-    const intervalId = window.setInterval(() => {
-      void loadNotifications();
-    }, 10000);
-
     return () => {
       cancelled = true;
-      window.clearInterval(intervalId);
+      if (refreshTimeoutId !== null) {
+        window.clearTimeout(refreshTimeoutId);
+      }
     };
   }, [profileSessionContext]);
 
@@ -630,27 +676,31 @@ export function App() {
   useEffect(() => {
     hasHydratedNotificationsRef.current = false;
     knownNotificationIdsRef.current = new Set();
-    setToastNotifications([]);
+    setToastNotifications((currentToasts) =>
+      currentToasts.length === 0 ? currentToasts : []
+    );
   }, [profileSessionContext]);
 
   useEffect(() => {
-    setDismissedNotificationIds((currentIds) =>
-      currentIds.filter((notificationId) =>
+    setDismissedNotificationIds((currentIds) => {
+      const nextIds = currentIds.filter((notificationId) =>
         notifications.some((notification) => notification.id === notificationId)
-      )
-    );
+      );
+      return nextIds.length === currentIds.length ? currentIds : nextIds;
+    });
   }, [notifications]);
 
   useEffect(() => {
     const activeNotificationIds = new Set(notifications.map((notification) => notification.id));
 
-    setToastNotifications((currentToasts) =>
-      currentToasts.filter(
+    setToastNotifications((currentToasts) => {
+      const nextToasts = currentToasts.filter(
         (notification) =>
           activeNotificationIds.has(notification.id) &&
           !dismissedNotificationIds.includes(notification.id)
-      )
-    );
+      );
+      return nextToasts.length === currentToasts.length ? currentToasts : nextToasts;
+    });
 
     if (!hasHydratedNotificationsRef.current) {
       notifications.forEach((notification) => {

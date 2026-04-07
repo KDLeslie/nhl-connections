@@ -71,6 +71,7 @@ export function FriendsDirectMessagesPage({
   const [currentThread, setCurrentThread] = useState<DirectMessageThreadPayload | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hiddenFriendIds, setHiddenFriendIds] = useState<string[]>([]);
+  const [hasDraftMessage, setHasDraftMessage] = useState(false);
   const [isLoadingFriends, setIsLoadingFriends] = useState(false);
   const [isLoadingThread, setIsLoadingThread] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -84,6 +85,7 @@ export function FriendsDirectMessagesPage({
         setCurrentThread(null);
         setErrorMessage(null);
         setFriends([]);
+        setHasDraftMessage(false);
         setHiddenFriendIds([]);
         setIsLoadingFriends(false);
         setIsLoadingThread(false);
@@ -184,6 +186,7 @@ export function FriendsDirectMessagesPage({
       selectFriend?: boolean;
     } = {}
   ) => {
+    /* v8 ignore next 4 -- syncThread is only reached from registered-session UI and effects. */
     if (!isRegisteredSession(sessionContext)) {
       setErrorMessage('Sign in with a registered account to message friends.');
       return;
@@ -259,21 +262,48 @@ export function FriendsDirectMessagesPage({
   }, [friends, initialFriendId, selectedFriendId, sessionContext, syncThread]);
 
   useEffect(() => {
-    if (!selectedFriendId || !isRegisteredSession(sessionContext)) {
+    if (!selectedFriendId || !isRegisteredSession(sessionContext) || hasDraftMessage || isSending) {
       return;
     }
 
-    const intervalId = window.setInterval(() => {
-      void syncThread(selectedFriendId, {
-        announceLoading: false,
-        selectFriend: false
-      });
+    const activeFriendId = selectedFriendId;
+    let cancelled = false;
+    let refreshTimeoutId: number | null = null;
+    const shouldRepeatRefresh = threadRefreshIntervalMilliseconds >= 100;
+
+    async function refreshThread() {
+      try {
+        await syncThread(activeFriendId, {
+          announceLoading: false,
+          selectFriend: false
+        });
+      } finally {
+        if (!cancelled && shouldRepeatRefresh) {
+          refreshTimeoutId = window.setTimeout(() => {
+            void refreshThread();
+          }, threadRefreshIntervalMilliseconds);
+        }
+      }
+    }
+
+    refreshTimeoutId = window.setTimeout(() => {
+      void refreshThread();
     }, threadRefreshIntervalMilliseconds);
 
     return () => {
-      window.clearInterval(intervalId);
+      cancelled = true;
+      if (refreshTimeoutId !== null) {
+        window.clearTimeout(refreshTimeoutId);
+      }
     };
-  }, [selectedFriendId, sessionContext, syncThread, threadRefreshIntervalMilliseconds]);
+  }, [
+    hasDraftMessage,
+    isSending,
+    selectedFriendId,
+    sessionContext,
+    syncThread,
+    threadRefreshIntervalMilliseconds
+  ]);
 
   async function handleHideThread() {
     /* v8 ignore next 3 -- the hide action is only rendered for a registered user with a loaded thread. */
@@ -449,6 +479,9 @@ export function FriendsDirectMessagesPage({
             isLoading={isLoadingThread}
             isSending={isSending}
             messages={currentThread?.messages ?? []}
+            onDraftChange={(draft) => {
+              setHasDraftMessage(draft.trim().length > 0);
+            }}
             onHideThread={currentThread ? handleHideThread : undefined}
             onSend={handleSend}
             statusMessage={statusMessage}

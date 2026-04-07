@@ -11,6 +11,7 @@ export interface DirectMessageThreadPanelProps {
   isLoading?: boolean;
   isSending?: boolean;
   messages: DirectMessage[];
+  onDraftChange?: (draft: string) => void;
   onHideThread?: () => void | Promise<void>;
   onSend: (payload: {
     clientMessageId: string;
@@ -30,6 +31,7 @@ export function DirectMessageThreadPanel({
   isLoading = false,
   isSending = false,
   messages,
+  onDraftChange,
   onHideThread,
   onSend,
   statusMessage = null
@@ -89,9 +91,9 @@ export function DirectMessageThreadPanel({
       <DirectMessageComposer
         disabled={composerDisabled}
         isSending={isSending}
+        onDraftChange={onDraftChange}
         onSend={onSend}
       />
     </section>
   );
 }
-

@@ -16,6 +16,11 @@ export interface RegistrationFormProps {
   } | null;
 }
 
+type RegistrationFormValues = Omit<RegistrationPayload, 'mfaCode' | 'mfaEnabled'> & {
+  mfaCode: string;
+  mfaEnabled: boolean;
+};
+
 /**
  * Render the registration form while preserving player-entered values across retries.
  */
@@ -27,7 +32,7 @@ export function RegistrationForm({
   submissionError = null,
   throttleState = null
 }: RegistrationFormProps) {
-  const [values, setValues] = useState<RegistrationPayload>({
+  const [values, setValues] = useState<RegistrationFormValues>({
     email: '',
     mfaCode: '',
     mfaEnabled: false,
@@ -109,7 +114,7 @@ export function RegistrationForm({
                 mfaCode: event.target.value
               }));
             }}
-            value={values.mfaCode ?? ''}
+            value={values.mfaCode}
           />
           {fieldErrorMap.has('mfaCode') ? <p role="alert">{fieldErrorMap.get('mfaCode')}</p> : null}
         </div>

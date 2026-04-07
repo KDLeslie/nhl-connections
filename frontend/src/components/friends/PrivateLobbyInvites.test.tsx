@@ -140,4 +140,28 @@ describe('PrivateLobbyInvites', () => {
       })
     );
   });
+
+  it('shows an in-progress label while one invite is being opened', () => {
+    render(
+      <PrivateLobbyInvites
+        acceptingInviteId="invite-loading"
+        invites={[
+          {
+            expiresAt: '2026-03-16T18:00:00.000Z',
+            inviteCode: 'INVITE-LOADING',
+            inviteId: 'invite-loading',
+            inviteLink: 'https://example.test/lobbies/join/INVITE-LOADING',
+            inviterDisplayName: 'friend_loading',
+            lobbyId: 'LOBBY-LOADING',
+            message: null,
+            reservationExpiresAt: null,
+            sentAt: '2026-03-15T18:00:00.000Z',
+            status: 'delivered'
+          }
+        ]}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /opening/i })).toBeDisabled();
+  });
 });

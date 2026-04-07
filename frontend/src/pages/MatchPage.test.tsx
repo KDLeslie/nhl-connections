@@ -34,6 +34,7 @@ function createStaticParticipantRatingsStore(state: MatchParticipantRatingsState
     loadParticipantRatings: vi.fn().mockResolvedValue(state),
     loadForPhase: vi.fn().mockResolvedValue(state),
     reloadAfterReconnect: vi.fn().mockResolvedValue(state),
+    retry: vi.fn().mockResolvedValue(state),
     subscribe: () => () => undefined
   } as ReturnType<typeof createMatchParticipantRatingsStore>;
 }
@@ -1019,11 +1020,19 @@ describe('MatchPage', () => {
       participants: [
         {
           displayName: 'HostUser',
-          participantId: 'participant-host'
+          exactEloRating: 1542,
+          participantId: 'participant-host',
+          policyReason: 'exact_rating_display',
+          ratingState: 'exact_rating',
+          stateLabelKey: 'EXACT_RATING'
         },
         {
           displayName: 'Viewer',
-          participantId: 'participant-viewer'
+          exactEloRating: 1500,
+          participantId: 'participant-viewer',
+          policyReason: 'exact_rating_display',
+          ratingState: 'exact_rating',
+          stateLabelKey: 'EXACT_RATING'
         }
       ],
       requestVersion: 1,

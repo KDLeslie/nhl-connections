@@ -19,6 +19,8 @@ describe('RegistrationForm', () => {
 
     expect(onSubmit).toHaveBeenCalledWith({
       email: 'demo@example.com',
+      mfaCode: '',
+      mfaEnabled: false,
       password: 'StrongPass1',
       username: 'demo_user'
     });
@@ -64,5 +66,67 @@ describe('RegistrationForm', () => {
     expect(screen.getByText(/temporarily throttled/i)).toBeInTheDocument();
     expect(screen.getByText('Account creation failed.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /creating account/i })).toBeDisabled();
+  });
+
+  it('supports optional MFA entry and clears the code when MFA is disabled', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <RegistrationForm
+        fieldErrors={[
+          {
+            field: 'mfaCode',
+            message: 'Enter the current one-time code.',
+            reason: 'invalid_mfa_code'
+          }
+        ]}
+        onSubmit={onSubmit}
+      />
+    );
+
+    await user.click(screen.getByLabelText(/enable mfa on this account/i));
+    expect(screen.getByLabelText(/mfa one-time code/i)).toBeInTheDocument();
+    expect(screen.getByText('Enter the current one-time code.')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/mfa one-time code/i), '123456');
+    await user.click(screen.getByRole('button', { name: /create account/i }));
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      email: '',
+      mfaCode: '123456',
+      mfaEnabled: true,
+      password: '',
+      username: ''
+    });
+
+    await user.click(screen.getByLabelText(/enable mfa on this account/i));
+    expect(screen.queryByLabelText(/mfa one-time code/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(/enable mfa on this account/i));
+    expect(screen.getByLabelText(/mfa one-time code/i)).toHaveValue('');
+    expect(screen.getByText('Enter the current one-time code.')).toBeInTheDocument();
+  });
+
+  it('does not render an MFA error when the field is enabled without one', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <RegistrationForm
+        fieldErrors={[
+          {
+            field: 'username',
+            message: 'Username is already taken.',
+            reason: 'duplicate_username'
+          }
+        ]}
+        onSubmit={() => undefined}
+      />
+    );
+
+    await user.click(screen.getByLabelText(/enable mfa on this account/i));
+
+    expect(screen.getByLabelText(/mfa one-time code/i)).toBeInTheDocument();
+    expect(screen.queryByText('Enter the current one-time code.')).not.toBeInTheDocument();
   });
 });

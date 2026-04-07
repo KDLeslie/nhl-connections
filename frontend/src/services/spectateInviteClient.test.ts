@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   acceptSpectateInvite,
   createSpectateInvites,
+  getReceivedSpectateInvites,
   getSpectateInviteFriends
 } from './spectateInviteClient';
 
@@ -58,6 +59,93 @@ describe('spectateInviteClient', () => {
       kind: 'success',
       matchId: 'match-1'
     });
+  });
+
+  it('maps received spectate invites and their error branches', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            invites: [
+              {
+                deliveryChannel: 'mixed',
+                deliveryStatus: 'queued',
+                expiresAt: '2026-03-25T18:00:00.000Z',
+                inviteId: 'spectate-1',
+                matchId: 'match-1',
+                senderDisplayName: 'HostUser',
+                senderUserId: 'account-host',
+                sentAt: '2026-03-25T17:55:00.000Z',
+                status: 'queued'
+              }
+            ]
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'SPECTATE_INVITES_UNAVAILABLE',
+            message: 'Received invites are unavailable right now.',
+            retryable: true
+          }),
+          {
+            status: 503
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'UNKNOWN',
+            message: 'Unexpected failure.'
+          }),
+          {
+            status: 500
+          }
+        )
+      );
+
+    await expect(
+      getReceivedSpectateInvites({
+        sessionId: 'session-friend'
+      })
+    ).resolves.toEqual({
+      invites: [
+        {
+          deliveryChannel: 'mixed',
+          deliveryStatus: 'queued',
+          expiresAt: '2026-03-25T18:00:00.000Z',
+          inviteId: 'spectate-1',
+          matchId: 'match-1',
+          senderDisplayName: 'HostUser',
+          senderUserId: 'account-host',
+          sentAt: '2026-03-25T17:55:00.000Z',
+          status: 'queued'
+        }
+      ],
+      kind: 'success'
+    });
+
+    await expect(
+      getReceivedSpectateInvites({
+        sessionId: 'session-friend'
+      })
+    ).resolves.toEqual({
+      errorCode: 'SPECTATE_INVITES_UNAVAILABLE',
+      kind: 'error',
+      message: 'Received invites are unavailable right now.',
+      retryable: true
+    });
+
+    await expect(
+      getReceivedSpectateInvites({
+        sessionId: 'session-friend'
+      })
+    ).rejects.toThrow(/unexpected received spectate invites response/i);
   });
 
   it('maps create and accept success responses', async () => {

@@ -530,18 +530,20 @@ export function MatchPage({
     stableParticipantRoster,
     participantRatingsState
   );
-  const participantNameLookupSource =
-    stableParticipantRoster.length > 0
-      ? stableParticipantRoster
-      : Array.isArray(participantRatingsState.participants)
-        ? participantRatingsState.participants
-        : [];
   const participantNameById = useMemo(
-    () =>
-      new Map(
+    () => {
+      const participantNameLookupSource =
+        stableParticipantRoster.length > 0
+          ? stableParticipantRoster
+          : Array.isArray(participantRatingsState.participants)
+            ? participantRatingsState.participants
+            : [];
+
+      return new Map(
         participantNameLookupSource.map((participant) => [participant.participantId, participant.displayName])
-      ),
-    [participantNameLookupSource]
+      );
+    },
+    [stableParticipantRoster, participantRatingsState.participants]
   );
   const powerupTargets = stableParticipantRoster
     .filter((participant) => participant.participantId !== matchPowerupState.participantId)

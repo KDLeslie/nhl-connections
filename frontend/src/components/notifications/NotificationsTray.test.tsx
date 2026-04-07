@@ -8,11 +8,17 @@ import { NotificationsTray } from './NotificationsTray';
 describe('NotificationsTray', () => {
   it('renders an empty panel when opened without notifications', async () => {
     const user = userEvent.setup();
+    const onToggle = vi.fn();
 
-    render(<NotificationsTray isOpen={false} items={[]} onToggle={vi.fn()} />);
+    const { rerender } = render(<NotificationsTray isOpen={false} items={[]} onToggle={onToggle} />);
 
     expect(screen.queryByRole('dialog', { name: /notifications panel/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /notifications/i }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    rerender(<NotificationsTray isOpen items={[]} onToggle={onToggle} />);
+    expect(screen.getByRole('dialog', { name: /notifications panel/i })).toBeInTheDocument();
+    expect(screen.getByText(/no notifications right now/i)).toBeInTheDocument();
   });
 
   it('renders notification items and forwards their action callbacks', async () => {

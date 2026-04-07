@@ -130,6 +130,59 @@ describe('SpectatorPowerupFeed', () => {
     }
   });
 
+  it('formats skip powerup alerts with the spectator-facing label', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const loadPowerupFeed = vi
+        .fn()
+        .mockResolvedValueOnce(buildFeed())
+        .mockResolvedValueOnce(
+          buildFeed({
+            feedbackHistory: [
+              {
+                feedbackOutcomeId: 'feedback-skip',
+                historyEntryId: 'history-skip',
+                historySummary: 'Skip applied successfully.',
+                initiatingParticipantId: 'participant-1',
+                matchId: 'match-1',
+                outcomeType: 'full_effect',
+                powerupId: 'skip',
+                recordedAt: '2026-04-04T10:05:00.000Z'
+              }
+            ]
+          })
+        );
+
+      render(
+        <SpectatorPowerupFeed
+          loadPowerupFeed={loadPowerupFeed}
+          matchId="match-1"
+          pollIntervalMilliseconds={25}
+          sessionContext={registeredSession}
+        />
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(25);
+        await Promise.resolve();
+      });
+
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'participant-1 used Skip'
+      );
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Skip applied successfully.'
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('replaces a pending transient alert and clears it after the timeout expires', async () => {
     vi.useFakeTimers();
 
@@ -212,6 +265,115 @@ describe('SpectatorPowerupFeed', () => {
       expect(screen.queryByTestId('spectator-powerup-transient-alert')).not.toBeInTheDocument();
 
       clearTimeoutSpy.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prefers the newest opponent review alert and falls back to unknown-player labels and additional powerup names', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const loadPowerupFeed = vi
+        .fn()
+        .mockResolvedValueOnce(buildFeed())
+        .mockResolvedValueOnce(
+          buildFeed({
+            feedbackHistory: [
+              {
+                feedbackOutcomeId: 'feedback-older',
+                historyEntryId: 'history-older',
+                historySummary: 'Add Time restored the full timer.',
+                initiatingParticipantDisplayName: '   ',
+                initiatingParticipantId: '',
+                matchId: 'match-1',
+                outcomeType: 'full_effect',
+                powerupId: 'add_time',
+                recordedAt: '2026-04-04T10:05:00.000Z'
+              }
+            ],
+            opponentUsageReviewRecords: [
+              {
+                authoritativeStateVersion: 3,
+                initiatingParticipantDisplayName: '',
+                initiatingParticipantId: '',
+                powerupId: 'speed_up',
+                recordedAt: '2026-04-04T10:05:01.000Z',
+                reviewRecordId: 'review-newer',
+                reviewSummary: 'Opponent accelerated the turn timer.',
+                sequenceNumber: 2,
+                usageOutcomeId: 'usage-newer'
+              }
+            ]
+          })
+        )
+        .mockResolvedValueOnce(
+          buildFeed({
+            feedbackHistory: [
+              {
+                feedbackOutcomeId: 'feedback-add-time',
+                historyEntryId: 'history-add-time',
+                historySummary: 'Add Time restored the full timer.',
+                initiatingParticipantDisplayName: '   ',
+                initiatingParticipantId: '',
+                matchId: 'match-1',
+                outcomeType: 'full_effect',
+                powerupId: 'add_time',
+                recordedAt: '2026-04-04T10:05:02.000Z'
+              }
+            ],
+            opponentUsageReviewRecords: [
+              {
+                authoritativeStateVersion: 3,
+                initiatingParticipantDisplayName: '',
+                initiatingParticipantId: '',
+                powerupId: 'speed_up',
+                recordedAt: '2026-04-04T10:05:01.000Z',
+                reviewRecordId: 'review-newer',
+                reviewSummary: 'Opponent accelerated the turn timer.',
+                sequenceNumber: 2,
+                usageOutcomeId: 'usage-newer'
+              }
+            ]
+          })
+        );
+
+      render(
+        <SpectatorPowerupFeed
+          loadPowerupFeed={loadPowerupFeed}
+          matchId="match-1"
+          pollIntervalMilliseconds={25}
+          sessionContext={registeredSession}
+        />
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(25);
+        await Promise.resolve();
+      });
+
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Unknown player used Speed Up'
+      );
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Opponent accelerated the turn timer.'
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(25);
+        await Promise.resolve();
+      });
+
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Unknown player used Add Time'
+      );
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Add Time restored the full timer.'
+      );
     } finally {
       vi.useRealTimers();
     }

@@ -1,6 +1,7 @@
 /* Purpose: Verify the UC-24 direct-message client maps thread, send, hide, and access responses into stable unions. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  getDirectMessageInbox,
   getDirectMessageThread,
   hideDirectMessageThread,
   sendDirectMessage
@@ -375,5 +376,130 @@ describe('directMessageClient', () => {
         }
       })
     ).rejects.toThrow(/unexpected direct-message send response/i);
+  });
+
+  it('maps inbox loads, inbox errors, local access errors, and unexpected inbox responses', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                friendUserId: 'friend-1',
+                message: {
+                  clientMessageId: 'dm-inbox-1',
+                  content: 'hello from inbox',
+                  createdAt: '2026-03-16T21:00:00.000Z',
+                  deliveryState: 'presented_after_reconnect',
+                  messageId: 'message-inbox-1',
+                  recipientId: 'account-1',
+                  senderId: 'friend-1',
+                  threadId: 'thread-1'
+                }
+              }
+            ]
+          }),
+          {
+            status: 200
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            errorCode: 'DIRECT_MESSAGE_HISTORY_UNAVAILABLE',
+            message: 'Inbox is unavailable right now.',
+            retryable: true
+          }),
+          {
+            status: 503
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            unexpected: true
+          }),
+          {
+            status: 418
+          }
+        )
+      ));
+
+    await expect(
+      getDirectMessageInbox({
+        limit: 5,
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      items: [
+        {
+          friendUserId: 'friend-1',
+          message: {
+            clientMessageId: 'dm-inbox-1',
+            content: 'hello from inbox',
+            createdAt: '2026-03-16T21:00:00.000Z',
+            deliveryState: 'presented_after_reconnect',
+            messageId: 'message-inbox-1',
+            recipientId: 'account-1',
+            senderId: 'friend-1',
+            threadId: 'thread-1'
+          }
+        }
+      ],
+      kind: 'success'
+    });
+
+    await expect(
+      getDirectMessageInbox({
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).resolves.toEqual({
+      errorCode: 'DIRECT_MESSAGE_HISTORY_UNAVAILABLE',
+      kind: 'error',
+      message: 'Inbox is unavailable right now.',
+      retryable: true
+    });
+
+    await expect(
+      getDirectMessageInbox({
+        sessionContext: null
+      })
+    ).resolves.toEqual({
+      errorCode: 'DIRECT_MESSAGE_UNAUTHENTICATED',
+      kind: 'error',
+      message: 'Sign in with a registered account to use direct messages.',
+      retryable: false
+    });
+
+    await expect(
+      getDirectMessageInbox({
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      })
+    ).resolves.toEqual({
+      errorCode: 'DIRECT_MESSAGE_FORBIDDEN',
+      kind: 'error',
+      message: 'Direct messages are only available to registered players.',
+      retryable: false
+    });
+
+    await expect(
+      getDirectMessageInbox({
+        sessionContext: {
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      })
+    ).rejects.toThrow(/unexpected direct-message inbox response/i);
   });
 });

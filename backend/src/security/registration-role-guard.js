@@ -10,5 +10,9 @@ export function resolveRegistrationRole({ currentRole = ROLES.GUEST_USER, succee
     return ROLES.GUEST_USER;
   }
 
+  if (currentRole === ROLES.REGISTERED_USER) {
+    return ROLES.REGISTERED_USER;
+  }
+
   return promoteGuestToRegistered(currentRole);
 }
