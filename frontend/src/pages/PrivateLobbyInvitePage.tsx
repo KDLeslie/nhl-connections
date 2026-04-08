@@ -161,6 +161,8 @@ export function PrivateLobbyInvitePage({
   const sessionKey = sessionKeyForContext(sessionContext);
   const isHostView =
     Boolean(joinedLobby) && joinedLobby?.participantId === joinedLobby?.hostParticipantId;
+  const hasStartedMatch = Boolean(joinedLobby?.matchStartedAt);
+  const canViewLobbyOptions = Boolean(joinedLobby) && (!hasStartedMatch || isHostView);
   const activeParticipantCount = joinedLobby
     ? countActiveParticipants(joinedLobby.participants)
     : 0;
@@ -592,7 +594,7 @@ export function PrivateLobbyInvitePage({
           ) : null}
           <section className="private-lobby-card">
             {joinMatchMessage ? <p role="status">{joinMatchMessage}</p> : null}
-            {!joinedLobby.matchStartedAt ? (
+            {!hasStartedMatch ? (
               <p role="status">Waiting for the host to start the match.</p>
             ) : (
               <p role="status">
@@ -601,35 +603,44 @@ export function PrivateLobbyInvitePage({
             )}
             {isJoiningMatch ? <p role="status">Joining Match</p> : null}
           </section>
-          <section className="private-lobby-card">
-            <h2>Lobby Status</h2>
-            <p>
-              {isHostView
-                ? 'You are hosting this private lobby.'
-                : 'You joined as an invited participant.'}
-            </p>
-            <p>
-              Players in lobby: {activeParticipantCount}/{joinedLobby.settings.maxPlayers}
-            </p>
-            <p>{openSlotSummary}</p>
-          </section>
-          <PrivateLobbyPowerupLoadoutPanel
-            errorMessage={powerupLoadoutErrorMessage}
-            initialSelectionLimit={joinedLobby.settings.powerupSlotsPerPlayer ?? 2}
-            isLoading={isLoadingPowerupLoadout}
-            isSaving={isSavingPowerupLoadout}
-            loadoutState={powerupLoadout}
-            onRefresh={handleLoadPowerupLoadout}
-            onSave={handleSavePowerupLoadout}
-          />
-          <section className="private-lobby-card">
-            <h2>Lobby Details</h2>
-            <p>Lobby ID: {joinedLobby.lobbyId}</p>
-            <p>Status: {joinedLobby.status}</p>
-            <p>Maximum Players: {joinedLobby.settings.maxPlayers}</p>
-            <p>Turn Timer: {joinedLobby.settings.turnTimerSeconds} seconds</p>
-            <p>Powerup Slots Per Player: {joinedLobby.settings.powerupSlotsPerPlayer}</p>
-          </section>
+          {canViewLobbyOptions ? (
+            <>
+              <section className="private-lobby-card">
+                <h2>Lobby Status</h2>
+                <p>
+                  {isHostView
+                    ? 'You are hosting this private lobby.'
+                    : 'You joined as an invited participant.'}
+                </p>
+                <p>
+                  Players in lobby: {activeParticipantCount}/{joinedLobby.settings.maxPlayers}
+                </p>
+                <p>{openSlotSummary}</p>
+              </section>
+              <PrivateLobbyPowerupLoadoutPanel
+                errorMessage={powerupLoadoutErrorMessage}
+                initialSelectionLimit={joinedLobby.settings.powerupSlotsPerPlayer ?? 2}
+                isLoading={isLoadingPowerupLoadout}
+                isSaving={isSavingPowerupLoadout}
+                loadoutState={powerupLoadout}
+                onRefresh={handleLoadPowerupLoadout}
+                onSave={handleSavePowerupLoadout}
+              />
+              <section className="private-lobby-card">
+                <h2>Lobby Details</h2>
+                <p>Lobby ID: {joinedLobby.lobbyId}</p>
+                <p>Status: {joinedLobby.status}</p>
+                <p>Maximum Players: {joinedLobby.settings.maxPlayers}</p>
+                <p>Turn Timer: {joinedLobby.settings.turnTimerSeconds} seconds</p>
+                <p>Powerup Slots Per Player: {joinedLobby.settings.powerupSlotsPerPlayer}</p>
+              </section>
+            </>
+          ) : (
+            <section className="private-lobby-card">
+              <h2>Lobby Options</h2>
+              <p>Only the host can view and manage lobby options during an active match.</p>
+            </section>
+          )}
           <PrivateLobbyParticipants
             hostParticipantId={joinedLobby.hostParticipantId}
             participants={joinedLobby.participants}

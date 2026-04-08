@@ -44,14 +44,14 @@ describe('PrivateLobbyInvitePage', () => {
     expect(screen.getByText(/preparing to join.*guest session will be started automatically/i)).toBeInTheDocument();
   });
 
-  it('auto-joins once a session is available and renders the joined lobby details', async () => {
+  it('auto-joins once a session is available and renders joined lobby details before match start', async () => {
     const joinLobby = vi.fn().mockResolvedValue({
       kind: 'success',
       lobby: {
         connectedAt: '2026-03-15T18:00:05.000Z',
         hostParticipantId: 'participant-host',
         lobbyId: 'LOBBY123',
-        matchStartedAt: '2026-03-15T18:02:00.000Z',
+        matchStartedAt: null,
         participantId: 'participant-guest',
         participants: [
           {
@@ -141,6 +141,65 @@ describe('PrivateLobbyInvitePage', () => {
     expect(screen.getByText(/2 open slots remaining\./i)).toBeInTheDocument();
     expect(screen.getByText(/maximum players: 4/i)).toBeInTheDocument();
     expect(screen.getByText(/powerup slots per player: 2/i)).toBeInTheDocument();
+    expect(screen.getByText('Guest-join')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /lobby chat/i })).toBeInTheDocument();
+  });
+
+  it('hides lobby options for non-host participants once the match has started', async () => {
+    const joinLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: {
+        connectedAt: '2026-03-15T18:00:05.000Z',
+        hostParticipantId: 'participant-host',
+        lobbyId: 'LOBBY123',
+        matchStartedAt: '2026-03-15T18:02:00.000Z',
+        participantId: 'participant-guest',
+        participants: [
+          {
+            joinedAt: '2026-03-15T18:00:00.000Z',
+            participantId: 'participant-host',
+            playerLabel: 'Host',
+            removedAt: null,
+            role: 'host'
+          },
+          {
+            joinedAt: '2026-03-15T18:00:05.000Z',
+            participantId: 'participant-guest',
+            playerLabel: 'Guest-join',
+            removedAt: null,
+            role: 'invited'
+          }
+        ],
+        settings: {
+          maxPlayers: 4,
+          powerupSlotsPerPlayer: 2,
+          turnTimerSeconds: 45
+        },
+        status: 'active',
+        visibility: 'private'
+      }
+    });
+
+    render(
+      <PrivateLobbyInvitePage
+        inviteCode="INVITE123"
+        joinLobby={joinLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/joined private lobby LOBBY123/i)).toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByText(/only the host can view and manage lobby options during an active match\./i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/lobby details/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /powerup loadout/i })).not.toBeInTheDocument();
     expect(screen.getByText('Guest-join')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /lobby chat/i })).toBeInTheDocument();
   });
