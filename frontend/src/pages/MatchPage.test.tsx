@@ -9,7 +9,10 @@ import {
 } from '../state/competitiveRating/competitiveRatingState';
 import { createMatchPowerupFeedbackStore } from '../state/matchPowerupFeedbackStore';
 import { createMatchPowerupStore } from '../state/matchPowerupStore';
-import { createMatchParticipantRatingsStore } from '../state/matchParticipantRatings/matchParticipantRatingsState';
+import {
+  createMatchParticipantRatingsStore,
+  type MatchParticipantRatingsState
+} from '../state/matchParticipantRatings/matchParticipantRatingsState';
 import { createOpponentPowerupUsageStore } from '../state/opponentPowerupUsageStore';
 import * as matchPowerupRealtimeClient from '../services/matchPowerupRealtimeClient';
 import type { TurnStateRealtimeEvent } from '../services/turnStateEvents';
@@ -22,6 +25,18 @@ function createStaticStore(state: CompetitiveRatingState) {
     loadForContext: async () => state,
     subscribe: () => () => undefined
   } as ReturnType<typeof createCompetitiveRatingStore>;
+}
+
+function createStaticParticipantRatingsStore(state: MatchParticipantRatingsState) {
+  return {
+    dispose: vi.fn(),
+    getState: () => state,
+    loadParticipantRatings: vi.fn().mockResolvedValue(state),
+    loadForPhase: vi.fn().mockResolvedValue(state),
+    reloadAfterReconnect: vi.fn().mockResolvedValue(state),
+    retry: vi.fn().mockResolvedValue(state),
+    subscribe: () => () => undefined
+  } as ReturnType<typeof createMatchParticipantRatingsStore>;
 }
 
 const participantRoster = [
@@ -923,6 +938,7 @@ describe('MatchPage', () => {
           authoritativeStateVersion: 3,
           effectSummary: 'Opponent blocked team Edmonton Oilers.',
           headlineText: 'Opponent used Block',
+          initiatingParticipantDisplayName: 'RivalUser',
           initiatingParticipantId: 'participant-opponent',
           matchId: 'match-uc16',
           powerupId: 'block',
@@ -964,6 +980,9 @@ describe('MatchPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('match-powerup-transient-alert')).toBeInTheDocument();
     });
+    expect(screen.getByTestId('match-powerup-transient-alert')).toHaveTextContent(
+      'RivalUser used Block'
+    );
 
     await act(async () => {
       await new Promise((resolve) => {
@@ -974,6 +993,113 @@ describe('MatchPage', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('match-powerup-transient-alert')).not.toBeInTheDocument();
     });
+  });
+
+  it('uses loaded participant ratings to resolve popup usernames when no roster prop is passed', async () => {
+    const competitiveRatingStore = createStaticStore({
+      context: 'ranked_match',
+      contextAccessAllowed: true,
+      eloRating: 1500,
+      ensureStatus: null,
+      initializedAt: '2026-03-16T00:00:00.000Z',
+      lastRetrievedAt: '2026-03-16T00:00:01.000Z',
+      message: null,
+      messageCode: 'NONE',
+      rankedEntryBlocked: false,
+      reason: null,
+      status: 'available'
+    });
+    const participantRatingsStore = createStaticParticipantRatingsStore({
+      autoRetryScheduled: false,
+      lastUpdatedAt: '2026-03-31T20:00:00.000Z',
+      manualRetryAvailable: false,
+      matchId: 'match-uc16',
+      message: null,
+      nextAutoRetrySeconds: null,
+      panelState: 'loaded',
+      participants: [
+        {
+          displayName: 'HostUser',
+          exactEloRating: 1542,
+          participantId: 'participant-host',
+          policyReason: 'exact_rating_display',
+          ratingState: 'exact_rating',
+          stateLabelKey: 'EXACT_RATING'
+        },
+        {
+          displayName: 'Viewer',
+          exactEloRating: 1500,
+          participantId: 'participant-viewer',
+          policyReason: 'exact_rating_display',
+          ratingState: 'exact_rating',
+          stateLabelKey: 'EXACT_RATING'
+        }
+      ],
+      requestVersion: 1,
+      temporaryNoticeVisible: false,
+      visibilityPolicy: null
+    });
+    const opponentPowerupUsageStore = {
+      applyRealtimeEvent: vi.fn(),
+      dispose: vi.fn(),
+      getState: () => ({
+        fallbackNotice: null,
+        latestNotice: {
+          activationRequestId: 'activation-1',
+          affectedView: {
+            availableActionsChanged: true,
+            chainStateChanged: true,
+            timerStateChanged: false,
+            turnStateChanged: false
+          },
+          authoritativeStateVersion: 3,
+          effectSummary: 'Host blocked team Edmonton Oilers.',
+          headlineText: 'Opponent used Block',
+          initiatingParticipantId: 'participant-host',
+          matchId: 'match-uc16',
+          powerupId: 'block',
+          presentationMode: 'rich_notice',
+          publishedAt: '2026-03-31T20:00:00.000Z',
+          recipientParticipantId: 'participant-viewer',
+          sequenceNumber: 3,
+          usageOutcomeId: 'usage-1'
+        },
+        loadState: 'loaded',
+        matchId: 'match-uc16',
+        orderedNotices: [],
+        participantId: 'participant-viewer',
+        reconnectSummaries: [],
+        reviewRecords: [],
+        sequenceNumber: 3,
+        staleSequenceDrops: 0
+      }),
+      loadReconnectSummary: vi.fn().mockResolvedValue({}),
+      loadReviewRecords: vi.fn().mockResolvedValue({}),
+      subscribe: () => () => undefined
+    } as ReturnType<typeof createOpponentPowerupUsageStore>;
+
+    render(
+      <MatchPage
+        matchId="match-uc16"
+        opponentPowerupUsageStore={opponentPowerupUsageStore}
+        participantRatingsStore={participantRatingsStore}
+        participantSessionContext={{
+          participantId: 'participant-viewer',
+          playerType: 'registered_user',
+          sessionId: 'session-uc16'
+        }}
+        powerupAlertDismissMs={20}
+        sessionContext={null}
+        store={competitiveRatingStore}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('match-powerup-transient-alert')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('match-powerup-transient-alert')).toHaveTextContent(
+      'HostUser used Block'
+    );
   });
 
   it('renders a toggleable popup for the List Teams powerup when data is available', async () => {

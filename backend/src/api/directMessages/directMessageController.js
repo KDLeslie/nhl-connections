@@ -12,6 +12,23 @@ export function createDirectMessageController({
   directMessageService
 }) {
   return {
+    getInbox(request, response, next) {
+      try {
+        const parsedLimit = Number.parseInt(String(request.query.limit ?? '10'), 10);
+        const limit = Number.isFinite(parsedLimit) && parsedLimit > 0
+          ? Math.min(parsedLimit, 20)
+          : 10;
+
+        response.status(200).json({
+          items: directMessageService.listInbox({
+            limit,
+            requesterId: request.directMessageAccess.session.accountId
+          })
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
     getModerationEvent(request, response, next) {
       try {
         response.status(200).json(
@@ -60,4 +77,3 @@ export function createDirectMessageController({
     }
   };
 }
-

@@ -1045,17 +1045,18 @@ export function createMatchPowerupActivationService({
         resolvedAt
       });
 
+      const activatingParticipantDisplayName =
+        authoritativeMatch
+          ? resolveParticipantDisplayName({
+              authoritativeMatch,
+              participantId
+            })
+          : participantId;
       const stateChange = createAuthoritativePowerupStateChange({
         affectedParticipantIds,
         createdAt: resolvedAt,
         effectSummary: buildEffectSummary({
-          activatingParticipantDisplayName:
-            authoritativeMatch
-              ? resolveParticipantDisplayName({
-                  authoritativeMatch,
-                  participantId
-                })
-              : participantId,
+          activatingParticipantDisplayName,
           selectedPowerup,
           target
         }),
@@ -1162,6 +1163,7 @@ export function createMatchPowerupActivationService({
           authoritativeStateVersion: nextVersion,
           directlyAffectedParticipantIds,
           effectSummary: stateChange.effectSummary,
+          initiatingParticipantDisplayName: activatingParticipantDisplayName,
           initiatingParticipantId: participantId,
           matchId,
           participantConnectionStates,
@@ -1192,6 +1194,7 @@ export function createMatchPowerupActivationService({
           activationRequestId: activationRequest.activationRequestId,
           authoritativeStateVersion: nextVersion,
           effectSummary: stateChange.effectSummary,
+          initiatingParticipantDisplayName: activatingParticipantDisplayName,
           initiatingParticipantId: participantId,
           matchId,
           participantConnectionStates,

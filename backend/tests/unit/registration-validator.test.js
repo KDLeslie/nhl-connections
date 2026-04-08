@@ -17,6 +17,8 @@ test('normalizeRegistrationInput trims values and canonicalizes email', () => {
     {
       email: 'Player@Example.com',
       emailCanonical: 'player@example.com',
+      mfaCode: '',
+      mfaEnabled: false,
       password: 'StrongPass1',
       username: 'demo'
     }

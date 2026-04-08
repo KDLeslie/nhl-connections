@@ -23,7 +23,9 @@ function hashSubmission(content) {
  *   directMessageRateLimitService: ReturnType<import('./directMessageRateLimitService.js').createDirectMessageRateLimitService>,
  *   directMessageRepository: ReturnType<import('./directMessageRepository.js').createDirectMessageRepository>,
  *   directMessageRetentionService: ReturnType<import('./directMessageRetentionService.js').createDirectMessageRetentionService>,
+ *   notificationPublisher?: any,
  *   policy: ReturnType<import('../../models/directMessages/DirectMessageRetentionPolicy.js').createDirectMessageRetentionPolicy>,
+ *   sessionPresenceService?: ReturnType<import('../auth/sessionPresenceService.js').createSessionPresenceService> | null,
  *   sendIdempotencyRepository: ReturnType<import('./sendIdempotencyRepository.js').createSendIdempotencyRepository>
  * }} options
  */
@@ -37,7 +39,9 @@ export function createDirectMessageService({
   directMessageRateLimitService,
   directMessageRepository,
   directMessageRetentionService,
+  notificationPublisher = null,
   policy,
+  sessionPresenceService = null,
   sendIdempotencyRepository
 }) {
   function loadOrCreateThread({ friendId, requesterId }) {
@@ -74,6 +78,21 @@ export function createDirectMessageService({
         },
         threadId: message.threadId,
         userId: message.senderId
+      });
+    }
+
+    // Publish real-time notification to recipient
+    if (recipientOnline) {
+      notificationPublisher?.publish({
+        userId: message.recipientId,
+        eventType: 'notification.direct_message.received',
+        payload: {
+          messageId: message.messageId,
+          senderId: message.senderId,
+          threadId: message.threadId,
+          content: message.content,
+          createdAt: message.createdAt
+        }
       });
     }
   }
@@ -170,7 +189,10 @@ export function createDirectMessageService({
       });
     }
 
-    const recipientOnline = Boolean(authenticatedSessionModel.findActiveByAccountId(friendId));
+    const recipientSession = authenticatedSessionModel.findActiveByAccountId(friendId);
+    const recipientOnline = sessionPresenceService
+      ? sessionPresenceService.isOnlineSession(recipientSession)
+      : Boolean(recipientSession);
     const acceptedMessage = createDirectMessage({
       clientMessageId: normalizedSubmission.clientMessageId,
       content: normalizedSubmission.content,
@@ -257,6 +279,12 @@ export function createDirectMessageService({
 
         throw error;
       }
+    },
+    listInbox({ limit = 10, requesterId }) {
+      return directMessageRepository.listIncomingInboxEntries({
+        limit,
+        recipientId: requesterId
+      });
     },
     hideThread({ friendId, requesterId }) {
       const thread = loadOrCreateThread({

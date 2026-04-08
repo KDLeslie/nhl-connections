@@ -26,6 +26,20 @@ function toInviteResponse(invite) {
   };
 }
 
+function toReceivedInviteResponse(invite) {
+  return {
+    deliveryChannel: invite.deliveryChannel,
+    deliveryStatus: invite.deliveryStatus,
+    expiresAt: invite.expiresAt,
+    inviteId: invite.inviteId,
+    matchId: invite.matchId,
+    senderDisplayName: invite.senderDisplayName,
+    senderUserId: invite.senderUserId,
+    sentAt: invite.sentAt,
+    status: invite.status
+  };
+}
+
 /**
  * Create the spectate invite router.
  * @param {{
@@ -57,6 +71,23 @@ export function createSpectateInviteRouter({
         response.status(200).json({
           friends: friends.map(toFriendResponse),
           matchId: request.params.matchId
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.get(
+    '/spectate-invites',
+    requireRegisteredUser,
+    (request, response, next) => {
+      try {
+        const invites = spectateInviteService.listReceivedInvites({
+          sessionAccountId: request.authenticatedSession.accountId
+        });
+        response.status(200).json({
+          invites: invites.map(toReceivedInviteResponse)
         });
       } catch (error) {
         next(error);

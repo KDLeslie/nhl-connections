@@ -4,6 +4,7 @@ import type {
   SpectateInviteAcceptPayload,
   SpectateInviteableFriend,
   SpectateInviteErrorResult,
+  ReceivedSpectateInvite,
   SpectateInviteStatus
 } from '../types/spectate';
 
@@ -28,6 +29,11 @@ export interface SpectateInviteCreateSuccessResult {
 
 export interface SpectateInviteAcceptSuccessResult {
   invite: SpectateInviteAcceptPayload;
+  kind: 'success';
+}
+
+export interface ReceivedSpectateInvitesSuccessResult {
+  invites: ReceivedSpectateInvite[];
   kind: 'success';
 }
 
@@ -87,6 +93,36 @@ export async function getSpectateInviteFriends({
   }
 
   throw new Error('Unexpected spectate invite friend-list response received from the server.');
+}
+
+/**
+ * Load the current user's received spectate invites.
+ */
+export async function getReceivedSpectateInvites({
+  sessionId
+}: {
+  sessionId: string;
+}): Promise<ReceivedSpectateInvitesSuccessResult | SpectateInviteErrorResult> {
+  const response = await getJson<
+    { invites: ReceivedSpectateInvite[] } | SpectateInviteErrorPayload
+  >(
+    '/api/spectate-invites',
+    createSessionHeaders(sessionId)
+  );
+
+  if (response.status === 200) {
+    return {
+      invites: (response.data as { invites: ReceivedSpectateInvite[] }).invites,
+      kind: 'success'
+    };
+  }
+
+  const error = mapError(response.status, response.data as SpectateInviteErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected received spectate invites response received from the server.');
 }
 
 /**

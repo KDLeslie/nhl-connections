@@ -22,6 +22,13 @@ export function createDirectMessagesRouter({
   });
 
   router.get(
+    '/direct-messages/inbox',
+    directMessageAccessGuard.requireRegisteredUser(),
+    (request, response, next) => {
+      controller.getInbox(request, response, next);
+    }
+  );
+  router.get(
     '/friends/:friendId/dm-thread',
     directMessageAccessGuard.requireRegisteredUser(),
     (request, response, next) => {

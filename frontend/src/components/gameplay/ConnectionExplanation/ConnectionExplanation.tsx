@@ -140,8 +140,12 @@ export function ConnectionExplanation({
       {supportingRecordsState?.supportingRecords &&
       supportingRecordsState.supportingRecords.length > 0 ? (
         <ul data-testid="connection-explanation-supporting-list">
+          <li className="connection-supporting-record connection-supporting-record--primary">
+            Primary supporting record shown above.
+          </li>
           {supportingRecordsState.supportingRecords.map((supportingRecord, index) => (
             <li
+              className="connection-supporting-record connection-supporting-record--secondary"
               key={`${supportingRecord.teamId ?? 'none'}-${supportingRecord.seasonLabel ?? 'none'}-${
                 supportingRecord.gameType ?? 'none'
               }-${index}`}

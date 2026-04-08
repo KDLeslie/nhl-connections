@@ -64,12 +64,14 @@ describe('FriendsDirectMessagesPage', () => {
       hidden: true,
       kind: 'success'
     });
+    const onThreadOpened = vi.fn();
 
     render(
       <FriendsDirectMessagesPage
         hideThread={hideThread}
         loadFriends={loadFriends}
         loadThread={loadThread}
+        onThreadOpened={onThreadOpened}
         sessionContext={{
           playerType: 'registered_user',
           sessionId: 'session-1'
@@ -85,6 +87,7 @@ describe('FriendsDirectMessagesPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent(/no messages yet/i);
     });
+    expect(onThreadOpened).toHaveBeenCalledWith('friend-1');
 
     await user.click(screen.getByRole('button', { name: /hide conversation/i }));
     await waitFor(() => {

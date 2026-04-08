@@ -7,6 +7,7 @@
  *   historyEntryId: string,
  *   historySummary: string,
  *   initiatingParticipantId: string,
+ *   initiatingParticipantDisplayName?: string,
  *   matchId: string,
  *   outcomeType: 'full_effect' | 'partial_effect' | 'fallback_recovered',
  *   powerupId: string,
@@ -19,6 +20,10 @@ export function createPowerupHistoryEntry(input) {
     historyEntryId: input.historyEntryId,
     historySummary: input.historySummary,
     initiatingParticipantId: input.initiatingParticipantId,
+    ...(typeof input.initiatingParticipantDisplayName === 'string' &&
+    input.initiatingParticipantDisplayName.trim().length > 0
+      ? { initiatingParticipantDisplayName: input.initiatingParticipantDisplayName.trim() }
+      : {}),
     matchId: input.matchId,
     outcomeType: input.outcomeType,
     powerupId: input.powerupId,

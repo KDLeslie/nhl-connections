@@ -18,9 +18,10 @@ function resolveDeliveryChannel(presence) {
 
 /**
  * Create the in-process spectate invite notification adapter.
- * @param {{ testControls?: { spectateInviteDeliveryFailuresRemaining?: number } }} [options]
+ * @param {{ notificationPublisher?: any, testControls?: { spectateInviteDeliveryFailuresRemaining?: number } }} [options]
  */
 export function createSpectateInviteNotifier(options = {}) {
+  const { notificationPublisher } = options;
   const notificationsByUserId = new Map();
   const testControls = options.testControls ?? {};
 
@@ -69,6 +70,18 @@ export function createSpectateInviteNotifier(options = {}) {
       });
       appendNotification(invite.friendUserId, notification);
 
+      notificationPublisher?.publish({
+        userId: invite.friendUserId,
+        eventType: 'notification.spectate_invite.received',
+        payload: {
+          inviteId: invite.inviteId,
+          senderUserId: invite.senderUserId,
+          senderDisplayName,
+          matchId: invite.matchId,
+          expiresAt: invite.expiresAt
+        }
+      });
+
       return {
         deliveryChannel: notification.deliveryChannel,
         deliveryStatus: notification.status
@@ -94,6 +107,18 @@ export function createSpectateInviteNotifier(options = {}) {
             : 'spectate_invite.received'
       });
       appendNotification(invite.friendUserId, notification);
+
+      notificationPublisher?.publish({
+        userId: invite.friendUserId,
+        eventType: 'notification.spectate_invite.received',
+        payload: {
+          inviteId: invite.inviteId,
+          senderUserId: invite.senderUserId,
+          senderDisplayName,
+          matchId: invite.matchId,
+          expiresAt: invite.expiresAt
+        }
+      });
 
       return {
         deliveryChannel: notification.deliveryChannel,

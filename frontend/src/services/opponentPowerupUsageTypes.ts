@@ -15,6 +15,7 @@ export interface OpponentPowerupUsageEventPayload {
   authoritativeStateVersion: number;
   effectSummary: string;
   headlineText: string;
+  initiatingParticipantDisplayName?: string;
   initiatingParticipantId: string;
   matchId: string;
   powerupId: string;
@@ -32,6 +33,7 @@ export interface OpponentPowerupUsageRealtimeEvent {
 
 export interface OpponentPowerupUsageReviewRecord {
   authoritativeStateVersion: number;
+  initiatingParticipantDisplayName?: string;
   initiatingParticipantId: string;
   powerupId: string;
   recordedAt: string;
@@ -48,6 +50,7 @@ export interface OpponentPowerupUsageReviewRecordsResponse {
 
 export interface OpponentPowerupReconnectSummaryItem {
   authoritativeStateVersion: number;
+  initiatingParticipantDisplayName?: string;
   initiatingParticipantId: string;
   participantId: string;
   powerupId: string;

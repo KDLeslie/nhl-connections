@@ -25,10 +25,8 @@ export interface LoginPageProps {
     username: string;
   }) => void;
   onSessionCleared?: () => void;
-  verifyMfa?: (payload: {
-    mfaChallengeId: string;
-    oneTimeCode: string;
-  }) => Promise<LoginResult>;
+  onStatusNotice?: (message: string) => void;
+  verifyMfa?: (payload: { mfaChallengeId: string; oneTimeCode: string }) => Promise<LoginResult>;
 }
 
 /**
@@ -37,6 +35,7 @@ export interface LoginPageProps {
 export function LoginPage({
   login = loginPlayer,
   logout = logoutPlayer,
+  onStatusNotice,
   onSessionActivated,
   onSessionCleared,
   verifyMfa = verifyMfaChallenge,
@@ -114,6 +113,7 @@ export function LoginPage({
         }
 
         if (result.kind === "profile_unavailable") {
+          onStatusNotice?.(result.message);
           setProfileNotice({
             message: result.message,
             missingRequiredGroups: result.missingRequiredGroups ?? [],
@@ -148,6 +148,7 @@ export function LoginPage({
         }
 
         if (result.kind === "profile_unavailable") {
+          onStatusNotice?.(result.message);
           setMfaChallengeId(null);
           setProfileNotice({
             message: result.message,

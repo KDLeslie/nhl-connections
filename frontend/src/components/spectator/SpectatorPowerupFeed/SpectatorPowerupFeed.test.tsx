@@ -87,6 +87,7 @@ describe('SpectatorPowerupFeed', () => {
                 feedbackOutcomeId: 'feedback-2',
                 historyEntryId: 'history-2',
                 historySummary: 'List Teams applied successfully.',
+                initiatingParticipantDisplayName: 'HostUser',
                 initiatingParticipantId: 'participant-1',
                 matchId: 'match-1',
                 outcomeType: 'full_effect',
@@ -119,10 +120,63 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: List Teams'
+        'HostUser used List Teams'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'List Teams applied successfully.'
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('formats skip powerup alerts with the spectator-facing label', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const loadPowerupFeed = vi
+        .fn()
+        .mockResolvedValueOnce(buildFeed())
+        .mockResolvedValueOnce(
+          buildFeed({
+            feedbackHistory: [
+              {
+                feedbackOutcomeId: 'feedback-skip',
+                historyEntryId: 'history-skip',
+                historySummary: 'Skip applied successfully.',
+                initiatingParticipantId: 'participant-1',
+                matchId: 'match-1',
+                outcomeType: 'full_effect',
+                powerupId: 'skip',
+                recordedAt: '2026-04-04T10:05:00.000Z'
+              }
+            ]
+          })
+        );
+
+      render(
+        <SpectatorPowerupFeed
+          loadPowerupFeed={loadPowerupFeed}
+          matchId="match-1"
+          pollIntervalMilliseconds={25}
+          sessionContext={registeredSession}
+        />
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(25);
+        await Promise.resolve();
+      });
+
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'participant-1 used Skip'
+      );
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Skip applied successfully.'
       );
     } finally {
       vi.useRealTimers();
@@ -190,7 +244,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: Double Down'
+        'participant-1 used Double Down'
       );
 
       await act(async () => {
@@ -200,7 +254,7 @@ describe('SpectatorPowerupFeed', () => {
 
       expect(clearTimeoutSpy).toHaveBeenCalled();
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: Block'
+        'participant-1 used Block'
       );
 
       await act(async () => {
@@ -211,6 +265,115 @@ describe('SpectatorPowerupFeed', () => {
       expect(screen.queryByTestId('spectator-powerup-transient-alert')).not.toBeInTheDocument();
 
       clearTimeoutSpy.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('prefers the newest opponent review alert and falls back to unknown-player labels and additional powerup names', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const loadPowerupFeed = vi
+        .fn()
+        .mockResolvedValueOnce(buildFeed())
+        .mockResolvedValueOnce(
+          buildFeed({
+            feedbackHistory: [
+              {
+                feedbackOutcomeId: 'feedback-older',
+                historyEntryId: 'history-older',
+                historySummary: 'Add Time restored the full timer.',
+                initiatingParticipantDisplayName: '   ',
+                initiatingParticipantId: '',
+                matchId: 'match-1',
+                outcomeType: 'full_effect',
+                powerupId: 'add_time',
+                recordedAt: '2026-04-04T10:05:00.000Z'
+              }
+            ],
+            opponentUsageReviewRecords: [
+              {
+                authoritativeStateVersion: 3,
+                initiatingParticipantDisplayName: '',
+                initiatingParticipantId: '',
+                powerupId: 'speed_up',
+                recordedAt: '2026-04-04T10:05:01.000Z',
+                reviewRecordId: 'review-newer',
+                reviewSummary: 'Opponent accelerated the turn timer.',
+                sequenceNumber: 2,
+                usageOutcomeId: 'usage-newer'
+              }
+            ]
+          })
+        )
+        .mockResolvedValueOnce(
+          buildFeed({
+            feedbackHistory: [
+              {
+                feedbackOutcomeId: 'feedback-add-time',
+                historyEntryId: 'history-add-time',
+                historySummary: 'Add Time restored the full timer.',
+                initiatingParticipantDisplayName: '   ',
+                initiatingParticipantId: '',
+                matchId: 'match-1',
+                outcomeType: 'full_effect',
+                powerupId: 'add_time',
+                recordedAt: '2026-04-04T10:05:02.000Z'
+              }
+            ],
+            opponentUsageReviewRecords: [
+              {
+                authoritativeStateVersion: 3,
+                initiatingParticipantDisplayName: '',
+                initiatingParticipantId: '',
+                powerupId: 'speed_up',
+                recordedAt: '2026-04-04T10:05:01.000Z',
+                reviewRecordId: 'review-newer',
+                reviewSummary: 'Opponent accelerated the turn timer.',
+                sequenceNumber: 2,
+                usageOutcomeId: 'usage-newer'
+              }
+            ]
+          })
+        );
+
+      render(
+        <SpectatorPowerupFeed
+          loadPowerupFeed={loadPowerupFeed}
+          matchId="match-1"
+          pollIntervalMilliseconds={25}
+          sessionContext={registeredSession}
+        />
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(25);
+        await Promise.resolve();
+      });
+
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Unknown player used Speed Up'
+      );
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Opponent accelerated the turn timer.'
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(25);
+        await Promise.resolve();
+      });
+
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Unknown player used Add Time'
+      );
+      expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
+        'Add Time restored the full timer.'
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -277,6 +440,7 @@ describe('SpectatorPowerupFeed', () => {
             opponentUsageReviewRecords: [
               {
                 authoritativeStateVersion: 3,
+                initiatingParticipantDisplayName: 'RivalUser',
                 initiatingParticipantId: 'participant-2',
                 powerupId: 'steal',
                 recordedAt: '2026-04-04T10:05:01.000Z',
@@ -309,7 +473,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Steal'
+        'RivalUser used Steal'
       );
 
       await act(async () => {
@@ -318,7 +482,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Steal'
+        'RivalUser used Steal'
       );
 
       await act(async () => {
@@ -415,7 +579,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: List Teams'
+        'participant-1 used List Teams'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Feedback newer item.'
@@ -427,7 +591,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Block'
+        'participant-2 used Block'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Opponent newer item.'
@@ -632,7 +796,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Powerup used: mystery_powerup'
+        'participant-1 used mystery_powerup'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Newer feedback entry.'
@@ -644,7 +808,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used mystery_opp'
+        'participant-2 used mystery_opp'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Opponent tie record Z.'
@@ -707,7 +871,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Block'
+        'participant-2 used Block'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Newer opponent record.'
@@ -770,7 +934,7 @@ describe('SpectatorPowerupFeed', () => {
       });
 
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
-        'Opponent used Block'
+        'participant-2 used Block'
       );
       expect(screen.getByTestId('spectator-powerup-transient-alert')).toHaveTextContent(
         'Valid newer record.'

@@ -117,7 +117,10 @@ export function createRankedMatchmakingMatchService({
       matchMode: 'ranked'
     };
 
-    return lobbyRepository.createLobby(lobby);
+    return lobbyRepository.createLobby({
+      ...lobby,
+      matchMode: 'ranked'
+    });
   }
 
   return {

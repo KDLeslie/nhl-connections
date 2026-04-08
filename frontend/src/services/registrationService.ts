@@ -9,6 +9,8 @@ export interface FieldError {
 
 export interface RegistrationPayload {
   email: string;
+  mfaCode?: string;
+  mfaEnabled?: boolean;
   password: string;
   username: string;
 }

@@ -25,6 +25,8 @@ import { GuestEntryPage } from "./pages/guest/GuestEntryPage";
 import { SinglePlayerPracticePage } from "./pages/practice/SinglePlayerPracticePage";
 import { TurnSubmissionPanel } from "./components/TurnSubmissionPanel/TurnSubmissionPanel";
 import { ResumedMatchTerminalPanel } from "./components/gameplay/ResumedMatchTerminalPanel";
+import { NotificationToasts } from './components/notifications/NotificationToasts';
+import { NotificationsTray } from './components/notifications/NotificationsTray';
 import {
   acceptLobbyInvite,
   createLobbyInvites,
@@ -32,6 +34,11 @@ import {
   getReceivedLobbyInvites,
 } from "./services/lobbyInviteApi";
 import {
+  acceptSpectateInvite,
+  getReceivedSpectateInvites,
+} from "./services/spectateInviteClient";
+import {
+  getPrivateLobbyState,
   leavePrivateLobby,
   requestPrivateLobbyRematch,
 } from "./services/privateLobbyService";
@@ -41,6 +48,14 @@ import {
   reconnectToCurrentMatch,
   type CurrentMatchSummary,
 } from "./services/currentMatchApi";
+import {
+  getAppNotificationFeed,
+  type AppNotificationItem,
+} from "./services/notificationsClient";
+import {
+  connectNotificationWebSocket,
+  type AppNotificationRealtimeEvent,
+} from "./services/notificationWebSocket";
 import type { ProfileSessionContext } from "./services/profileApiClient";
 import type { GuestMode } from "./services/guest/guestSessionApiClient";
 import {
@@ -72,6 +87,7 @@ type AppRouteKind =
 interface AppRouteState {
   autoCreatePrivateLobby: boolean;
   currentPlayerId?: string | null;
+  friendId?: string | null;
   guestMode: GuestMode;
   inviteCode: string | null;
   kind: AppRouteKind;
@@ -93,6 +109,37 @@ const guestModeSet: ReadonlySet<GuestMode> = new Set([
   "private_lobby",
   "ranked",
 ]);
+
+function readNotificationFriendUserId(notification: AppNotificationItem) {
+  return 'friendUserId' in notification ? notification.friendUserId : null;
+}
+
+function areNotificationListsEqual(
+  left: AppNotificationItem[],
+  right: AppNotificationItem[]
+) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  return left.every((notification, index) => {
+    const otherNotification = right[index];
+    return (
+      notification.actionLabel === otherNotification.actionLabel &&
+      notification.createdAt === otherNotification.createdAt &&
+      readNotificationFriendUserId(notification) ===
+        readNotificationFriendUserId(otherNotification) &&
+      notification.id === otherNotification.id &&
+      notification.kind === otherNotification.kind &&
+      notification.message === otherNotification.message &&
+      notification.title === otherNotification.title
+    );
+  });
+}
 
 function readCurrentLocation() {
   if (typeof window === "undefined") {
@@ -323,6 +370,7 @@ function readMatchRouteState(
     autoCreatePrivateLobby: false,
     currentPlayerId: params.get("currentPlayerId"),
     guestMode: "ranked",
+    friendId: null,
     inviteCode: null,
     kind: "match",
     matchId,
@@ -386,6 +434,7 @@ function readRouteState(): AppRouteState {
       kind: "public_lobby",
       message: params.get("message"),
       redirectTo: null,
+      friendId: null,
     };
   }
 
@@ -397,6 +446,7 @@ function readRouteState(): AppRouteState {
       kind: "private_lobby",
       message: params.get("message"),
       redirectTo: null,
+      friendId: null,
     };
   }
 
@@ -408,6 +458,7 @@ function readRouteState(): AppRouteState {
       kind: "ranked_queue",
       message: params.get("message"),
       redirectTo: null,
+      friendId: null,
     };
   }
 
@@ -419,6 +470,7 @@ function readRouteState(): AppRouteState {
       kind: "leaderboard",
       message: params.get("message"),
       redirectTo: null,
+      friendId: null,
     };
   }
 
@@ -431,6 +483,7 @@ function readRouteState(): AppRouteState {
       message: params.get("message"),
       practiceAttemptId: params.get("attempt"),
       redirectTo: null,
+      friendId: null,
     };
   }
 
@@ -442,6 +495,7 @@ function readRouteState(): AppRouteState {
       kind: "profile",
       message: params.get("message"),
       redirectTo: null,
+      friendId: null,
     };
   }
 
@@ -453,13 +507,15 @@ function readRouteState(): AppRouteState {
       kind: "friends",
       message: params.get("message"),
       redirectTo: null,
+      friendId: null,
     };
   }
 
   if (/^\/chats$/i.test(normalizedPathname)) {
     return {
       autoCreatePrivateLobby: false,
-      guestMode: "ranked",
+    guestMode: "ranked",
+      friendId: params.get('friend'),
       inviteCode: null,
       kind: "chats",
       message: params.get("message"),
@@ -476,12 +532,14 @@ function readRouteState(): AppRouteState {
       kind: "private_invite",
       message: params.get("message"),
       redirectTo: null,
+      friendId: null,
     };
   }
 
   return {
     autoCreatePrivateLobby: false,
     guestMode: "ranked",
+    friendId: null,
     inviteCode: null,
     kind: "home",
     message: params.get("message"),
@@ -499,6 +557,10 @@ export function App() {
     readRouteState(),
   );
   const [dashboardNotice, setDashboardNotice] = useState<string | null>(null);
+  const [dismissedNotificationIds, setDismissedNotificationIds] = useState<string[]>([]);
+  const [notifications, setNotifications] = useState<AppNotificationItem[]>([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [toastNotifications, setToastNotifications] = useState<AppNotificationItem[]>([]);
   const [privateCodeInput, setPrivateCodeInput] = useState("");
   const [isJoiningPrivateMatch, setIsJoiningPrivateMatch] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -515,9 +577,15 @@ export function App() {
     participantId: string;
     turnId: string;
   } | null>(null);
+  const [resumedPrivateLobby, setResumedPrivateLobby] =
+    useState<PrivateLobbySummary | null>(null);
+  const [supportLobbyState, setSupportLobbyState] =
+    useState<PrivateLobbySummary | null>(null);
   const [privateMatchJoinResult, setPrivateMatchJoinResult] =
     useState<MatchJoinResult | null>(null);
   const lastResumeSessionSignatureRef = useRef("none");
+  const hasHydratedNotificationsRef = useRef(false);
+  const knownNotificationIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (profileSessionContext?.playerType === "registered_user") {
@@ -542,6 +610,7 @@ export function App() {
           startTransition(() => {
             setDashboardNotice(null);
             setProfileSessionContext({
+              accountId: result.accountId,
               playerType: "registered_user",
               sessionId: result.sessionId,
             });
@@ -567,6 +636,253 @@ export function App() {
   const isRegisteredSession =
     profileSessionContext?.playerType === "registered_user";
   const currentNoticeMessage = routeState.message ?? dashboardNotice;
+  const visibleNotifications = useMemo(
+    () =>
+      notifications.filter((notification) => !dismissedNotificationIds.includes(notification.id)),
+    [dismissedNotificationIds, notifications]
+  );
+
+  const dismissNotification = useCallback((notificationId: string) => {
+    setDismissedNotificationIds((currentIds) =>
+      currentIds.includes(notificationId) ? currentIds : [...currentIds, notificationId]
+    );
+  }, []);
+
+  const closeToastNotification = useCallback((notificationId: string) => {
+    setToastNotifications((currentToasts) =>
+      currentToasts.filter((notification) => notification.id !== notificationId)
+    );
+  }, []);
+
+  const dismissDirectMessageNotificationsForFriend = useCallback((friendUserId: string) => {
+    setDismissedNotificationIds((currentIds) => {
+      const nextIds = new Set(currentIds);
+      notifications
+        .filter(
+          (notification) =>
+            notification.kind === 'direct_message' &&
+            notification.friendUserId === friendUserId
+        )
+        .forEach((notification) => {
+          nextIds.add(notification.id);
+        });
+      return [...nextIds];
+    });
+  }, [notifications]);
+
+  const handleNotificationAction = useCallback((item: AppNotificationItem) => {
+    dismissNotification(item.id);
+    closeToastNotification(item.id);
+    setNotificationsOpen(false);
+
+    if (item.kind === 'direct_message') {
+      navigateTo(`/chats?friend=${encodeURIComponent(item.friendUserId)}`);
+      return;
+    }
+
+    navigateTo('/friends');
+  }, [closeToastNotification, dismissNotification]);
+
+  const handleNotificationDismiss = useCallback((item: AppNotificationItem) => {
+    dismissNotification(item.id);
+    closeToastNotification(item.id);
+  }, [closeToastNotification, dismissNotification]);
+
+  const handleToastDismiss = useCallback((item: AppNotificationItem) => {
+    closeToastNotification(item.id);
+  }, [closeToastNotification]);
+
+  const handleRealtimeNotificationEvent = useCallback((event: AppNotificationRealtimeEvent): void => {
+    // Convert real-time notification events to AppNotificationItems
+    let notificationItem: AppNotificationItem | null = null;
+
+    if (event.eventType === 'notification.friend_request.received') {
+      const payload = event.payload as {
+        requestId?: string;
+        requesterUserId?: string;
+        requesterUsername?: string;
+        expiresAt?: string;
+      };
+      if (payload.requestId && payload.requesterUserId && payload.requesterUsername) {
+        notificationItem = {
+          actionLabel: 'Open friends' as const,
+          createdAt: event.publishedAt,
+          id: `friend-request:${payload.requestId}`,
+          kind: 'friend_request' as const,
+          message: `${payload.requesterUsername} sent you a friend request.`,
+          title: 'Friend request'
+        };
+      }
+    } else if (event.eventType === 'notification.direct_message.received') {
+      const payload = event.payload as {
+        messageId?: string;
+        senderId?: string;
+        threadId?: string;
+        content?: string;
+        createdAt?: string;
+      };
+      if (payload.messageId && payload.senderId && payload.content) {
+        notificationItem = {
+          actionLabel: 'Open chat' as const,
+          createdAt: event.publishedAt,
+          friendUserId: payload.senderId,
+          id: `direct-message:${payload.messageId}`,
+          kind: 'direct_message' as const,
+          message: payload.content.length > 72
+            ? `${payload.content.slice(0, 69)}...`
+            : payload.content,
+          title: 'New message'
+        };
+      }
+    } else if (event.eventType === 'notification.spectate_invite.received') {
+      const payload = event.payload as {
+        inviteId?: string;
+        senderDisplayName?: string;
+      };
+      if (payload.inviteId && payload.senderDisplayName) {
+        notificationItem = {
+          actionLabel: 'Open friends' as const,
+          createdAt: event.publishedAt,
+          id: `spectate-invite:${payload.inviteId}`,
+          kind: 'spectate_invite' as const,
+          message: `${payload.senderDisplayName} invited you to spectate a live match.`,
+          title: 'Spectate invite'
+        };
+      }
+    }
+
+    if (notificationItem) {
+      // Add the new notification to the list
+      setNotifications((current) => {
+        // Check if this notification already exists in the list
+        if (current.some((n) => n.id === notificationItem!.id)) {
+          return current;
+        }
+        return [notificationItem!, ...current];
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let refreshTimeoutId: number | null = null;
+
+    async function loadNotifications() {
+      try {
+        const feed = await getAppNotificationFeed({
+          sessionContext: profileSessionContext
+        });
+        if (cancelled) {
+          return;
+        }
+
+        setNotifications((currentNotifications) =>
+          areNotificationListsEqual(currentNotifications, feed.items)
+            ? currentNotifications
+            : feed.items
+        );
+      } catch {
+        if (cancelled) {
+          return;
+        }
+      } finally {
+        if (!cancelled) {
+          refreshTimeoutId = window.setTimeout(() => {
+            void loadNotifications();
+          }, 10000);
+        }
+      }
+    }
+
+    void loadNotifications();
+
+    return () => {
+      cancelled = true;
+      if (refreshTimeoutId !== null) {
+        window.clearTimeout(refreshTimeoutId);
+      }
+    };
+  }, [profileSessionContext]);
+
+  // Connect to real-time notification WebSocket
+  useEffect(() => {
+    if (!profileSessionContext || profileSessionContext.playerType !== 'registered_user') {
+      return;
+    }
+
+    const client = connectNotificationWebSocket({
+      sessionContext: profileSessionContext,
+      onEvent: handleRealtimeNotificationEvent,
+      onError: () => {
+        // Log or handle connection errors silently
+        // The WebSocket will auto-reconnect
+      }
+    });
+
+    return () => {
+      client.close();
+    };
+  }, [profileSessionContext, handleRealtimeNotificationEvent]);
+
+  useEffect(() => {
+    hasHydratedNotificationsRef.current = false;
+    knownNotificationIdsRef.current = new Set();
+    setToastNotifications((currentToasts) =>
+      currentToasts.length === 0 ? currentToasts : []
+    );
+  }, [profileSessionContext]);
+
+  useEffect(() => {
+    setDismissedNotificationIds((currentIds) => {
+      const nextIds = currentIds.filter((notificationId) =>
+        notifications.some((notification) => notification.id === notificationId)
+      );
+      return nextIds.length === currentIds.length ? currentIds : nextIds;
+    });
+  }, [notifications]);
+
+  useEffect(() => {
+    const activeNotificationIds = new Set(notifications.map((notification) => notification.id));
+
+    setToastNotifications((currentToasts) => {
+      const nextToasts = currentToasts.filter(
+        (notification) =>
+          activeNotificationIds.has(notification.id) &&
+          !dismissedNotificationIds.includes(notification.id)
+      );
+      return nextToasts.length === currentToasts.length ? currentToasts : nextToasts;
+    });
+
+    if (!hasHydratedNotificationsRef.current) {
+      notifications.forEach((notification) => {
+        knownNotificationIdsRef.current.add(notification.id);
+      });
+      hasHydratedNotificationsRef.current = true;
+      return;
+    }
+
+    const newNotifications = notifications.filter(
+      (notification) =>
+        !knownNotificationIdsRef.current.has(notification.id) &&
+        !dismissedNotificationIds.includes(notification.id)
+    );
+
+    notifications.forEach((notification) => {
+      knownNotificationIdsRef.current.add(notification.id);
+    });
+
+    if (newNotifications.length === 0) {
+      return;
+    }
+
+    setToastNotifications((currentToasts) => {
+      const currentToastIds = new Set(currentToasts.map((notification) => notification.id));
+      return [
+        ...newNotifications.filter((notification) => !currentToastIds.has(notification.id)),
+        ...currentToasts
+      ];
+    });
+  }, [dismissedNotificationIds, notifications]);
 
   const toMatchSessionContext = useCallback(
     (
@@ -910,7 +1226,7 @@ export function App() {
     const inviteCodeToOpen = routeState.inviteCode ?? lastPrivateInviteCode;
 
     if (profileSessionContext.playerType === "registered_user") {
-      //   setResumedPrivateLobby(rematchResult.lobby);
+      setResumedPrivateLobby(rematchResult.lobby);
       setDashboardNotice(
         rematchResult.ownerTransferred
           ? "Rematch accepted. You are now the lobby owner. Set lobby options and create the next lobby."
@@ -982,6 +1298,7 @@ export function App() {
     }
 
     setResumedMatch(null);
+    setResumedPrivateLobby(rematchResult.lobby);
     setDashboardNotice("Rematch accepted. Returning you to the private lobby.");
     navigateTo("/lobbies/private");
   }
@@ -991,6 +1308,13 @@ export function App() {
     setResumedMatch(null);
     setActivePublicMatch({
       matchId: assignment.lobbyId,
+      participantId: assignment.participantId,
+      turnId: "turn-1",
+    });
+    navigateToMatchRoute({
+      matchId: assignment.lobbyId,
+      matchMode: "public",
+      matchStatus: "active",
       participantId: assignment.participantId,
       turnId: "turn-1",
     });
@@ -1007,6 +1331,13 @@ export function App() {
     setResumedMatch(null);
     setActivePublicMatch({
       matchId,
+      participantId,
+      turnId: "turn-1",
+    });
+    navigateToMatchRoute({
+      matchId,
+      matchMode: "public",
+      matchStatus: "active",
       participantId,
       turnId: "turn-1",
     });
@@ -1206,6 +1537,52 @@ export function App() {
     };
   }, [profileSessionContext, routeState.inviteCode, routeState.kind]);
 
+  useEffect(() => {
+    if (
+      routeState.kind !== 'match' ||
+      routeState.matchMode !== 'private' ||
+      typeof routeState.matchId !== 'string' ||
+      typeof routeState.participantId !== 'string' ||
+      !profileSessionContext
+    ) {
+      setSupportLobbyState(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadSupportLobby() {
+      const result = await getPrivateLobbyState({
+        lobbyId: routeState.matchId as string,
+        participantId: routeState.participantId as string,
+        sessionContext: profileSessionContext
+      });
+
+      if (cancelled) {
+        return;
+      }
+
+      if (result.kind === 'error') {
+        setSupportLobbyState(null);
+        return;
+      }
+
+      setSupportLobbyState(result.lobby);
+    }
+
+    void loadSupportLobby();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    profileSessionContext,
+    routeState.kind,
+    routeState.matchId,
+    routeState.matchMode,
+    routeState.participantId
+  ]);
+
   function handleOpenPublicLobbyForGuest() {
     setDashboardNotice(null);
     openGuestRoute({
@@ -1234,11 +1611,25 @@ export function App() {
       return;
     }
 
+    setDashboardNotice(
+      'Ranked matchmaking, full rating tracking, and competitive visibility require a registered account. Please log in to continue.'
+    );
     openLoginRoute({
       message: "Log in to enter ranked matchmaking.",
       redirectTo: "/matchmaking/ranked",
     });
   }
+
+  useEffect(() => {
+    if (
+      profileSessionContext?.playerType === 'guest_user' &&
+      (routeState.kind === 'leaderboard' || routeState.kind === 'profile')
+    ) {
+      setDashboardNotice(
+        'You are viewing this page as a guest. Competitive rank history, persistent ELO tracking, and ranked progression are only available after creating and logging into a registered account.'
+      );
+    }
+  }, [profileSessionContext?.playerType, routeState.kind]);
 
   function handleOpenPracticeAsGuest() {
     setDashboardNotice(null);
@@ -1473,7 +1864,18 @@ export function App() {
                     displayMode="participant_panel_only"
                     matchId={routeState.matchId ?? ""}
                     participantSessionContext={matchSessionContext}
+                    sessionContext={profileSessionContext}
                   />
+                  {isPrivateMatch && profileSessionContext?.playerType === 'registered_user' ? (
+                    <LobbyPage
+                      initialLobby={supportLobbyState}
+                      onStatusNotice={(message) => {
+                        setDashboardNotice(message);
+                      }}
+                      supportOnlyMode
+                      sessionContext={profileSessionContext}
+                    />
+                  ) : null}
                 </div>
               )}
             </section>
@@ -1490,10 +1892,14 @@ export function App() {
           >
             {renderPageToolbar()}
             <LoginPage
+              onStatusNotice={(message) => {
+                setDashboardNotice(message);
+              }}
               onSessionActivated={(session) => {
                 startTransition(() => {
                   setDashboardNotice(null);
                   setProfileSessionContext({
+                    accountId: session.accountId,
                     playerType: "registered_user",
                     sessionId: session.sessionId,
                   });
@@ -1542,6 +1948,10 @@ export function App() {
             {renderPageToolbar()}
             <GuestEntryPage
               initialMode={routeState.guestMode}
+              onGameStartFailed={(message) => {
+                setDashboardNotice(`${message} Returning to the main menu.`);
+                navigateHome();
+              }}
               onSessionActivated={(session) => {
                 startTransition(() => {
                   setDashboardNotice(null);
@@ -1579,9 +1989,12 @@ export function App() {
           >
             {renderPageToolbar()}
             <LobbyPage
-              //   initialLobby={resumedPrivateLobby}
+              initialLobby={resumedPrivateLobby}
               joinMatchMessage={privateMatchJoinMessage}
               loadInviteFriends={getLobbyInviteFriends}
+              onStatusNotice={(message) => {
+                setDashboardNotice(message);
+              }}
               onJoinMatch={handleJoinPrivateMatch}
               supportOnlyMode={false}
               sendInvites={createLobbyInvites}
@@ -1679,8 +2092,13 @@ export function App() {
             {renderPageToolbar()}
             <FriendsPanel
               acceptLobbyInvite={acceptLobbyInvite}
+              acceptSpectateInvite={acceptSpectateInvite}
               loadLobbyInvites={getReceivedLobbyInvites}
+              loadSpectateInvites={getReceivedSpectateInvites}
               onLobbyInviteOpened={navigateToInvite}
+              onStatusNotice={(message) => {
+                setDashboardNotice(message);
+              }}
               sessionContext={profileSessionContext}
             />
           </section>
@@ -1692,7 +2110,16 @@ export function App() {
             data-testid="chats-page-shell"
           >
             {renderPageToolbar()}
-            <FriendsDirectMessagesPage sessionContext={profileSessionContext} />
+            <FriendsDirectMessagesPage
+              initialFriendId={routeState.friendId}
+              onStatusNotice={(message) => {
+                setDashboardNotice(message);
+              }}
+              onThreadOpened={(friendId) => {
+                dismissDirectMessageNotificationsForFriend(friendId);
+              }}
+              sessionContext={profileSessionContext}
+            />
           </section>
         );
       case "home":
@@ -1703,6 +2130,11 @@ export function App() {
 
   return (
     <main className="app-shell app-shell--routed">
+      <NotificationToasts
+        items={toastNotifications}
+        onAction={handleNotificationAction}
+        onDismiss={handleToastDismiss}
+      />
       <div className="auth-corner" aria-label="Authentication controls">
         {isRegisteredSession ? (
           <div className="auth-controls auth-controls--logged-in">
@@ -1751,6 +2183,15 @@ export function App() {
       </div>
 
       <nav aria-label="Quick pages" className="corner-tab-nav">
+        <NotificationsTray
+          isOpen={notificationsOpen}
+          items={visibleNotifications}
+          onAction={handleNotificationAction}
+          onDismiss={handleNotificationDismiss}
+          onToggle={() => {
+            setNotificationsOpen((currentValue) => !currentValue);
+          }}
+        />
         <button
           className={`corner-tab${navTabState.profile ? " corner-tab--active" : ""}`}
           onClick={() => {
@@ -1991,104 +2432,6 @@ export function App() {
 
       {renderRouteContent()}
 
-      {activePrivateMatch &&
-      activeMatchSessionContext &&
-      !shouldUseMatchPrimaryStage ? (
-        <section
-          className="panel-card match-shell match-shell--performance"
-          data-testid="active-private-match-shell"
-        >
-          <section
-            className="private-lobby-card"
-            aria-label="Active private match"
-          >
-            <h2>Active Private Match</h2>
-            <p>
-              Match ID: <strong>{activePrivateMatch.matchId}</strong>
-            </p>
-            <p>Status: {activePrivateMatch.matchStatus}</p>
-            <p>Participant slot: {activePrivateMatch.playerSlotId}</p>
-            <p>Turn token: {activePrivateMatch.turnId ?? "turn-1"}</p>
-            {activePrivateMatch.matchStatus === "active" ? (
-              <>
-                <TurnSubmissionPanel
-                  enableTimeoutEndgameFeedback
-                  initialCurrentPlayerId={
-                    activePrivateMatch.currentPlayerId ?? undefined
-                  }
-                  initialTurnId={activePrivateMatch.turnId ?? "turn-1"}
-                  lobbyIdForRematchAndChat={activePrivateMatch.matchId}
-                  matchId={activePrivateMatch.matchId}
-                  onLeaveAfterMatchEnd={() => {
-                    void handleLeavePrivateMatchAfterTimeout();
-                  }}
-                  onRequestRematch={() => {
-                    void handleRequestPrivateMatchRematch();
-                  }}
-                  profileSessionContext={profileSessionContext}
-                  sessionContext={activeMatchSessionContext}
-                />
-                <MatchPage
-                  displayMode="participant_panel_only"
-                  matchId={activePrivateMatch.matchId}
-                  participantSessionContext={activeMatchSessionContext}
-                />
-              </>
-            ) : (
-              <>
-                <p role="status">
-                  This match is currently {activePrivateMatch.matchStatus}. Turn
-                  submissions will unlock once the match becomes active.
-                </p>
-                <PrematchPowerupLoadoutPage
-                  matchId={activePrivateMatch.matchId}
-                  sessionContext={activeMatchSessionContext}
-                />
-              </>
-            )}
-          </section>
-        </section>
-      ) : null}
-
-      {activePublicMatch &&
-      activePublicMatchSessionContext &&
-      !shouldUsePublicMatchPrimaryStage ? (
-        <section
-          className="panel-card match-shell match-shell--performance"
-          data-testid="active-public-match-shell"
-        >
-          <section
-            className="private-lobby-card"
-            aria-label="Active public match"
-          >
-            <h2>Active Public Match</h2>
-            <p>
-              Match ID: <strong>{activePublicMatch.matchId}</strong>
-            </p>
-            <p>Status: active</p>
-            <p>Participant slot: {activePublicMatch.participantId}</p>
-            <p>Turn token: {activePublicMatch.turnId}</p>
-            <>
-              <TurnSubmissionPanel
-                enableTimeoutEndgameFeedback
-                initialTurnId={activePublicMatch.turnId}
-                matchId={activePublicMatch.matchId}
-                onLeaveAfterMatchEnd={() => {
-                  setActivePublicMatch(null);
-                  navigateHome();
-                }}
-                profileSessionContext={profileSessionContext}
-                sessionContext={activePublicMatchSessionContext}
-              />
-              <MatchPage
-                displayMode="participant_panel_only"
-                matchId={activePublicMatch.matchId}
-                participantSessionContext={activePublicMatchSessionContext}
-              />
-            </>
-          </section>
-        </section>
-      ) : null}
     </main>
   );
 }

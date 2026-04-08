@@ -35,6 +35,18 @@ export interface SpectateInviteStatus {
   status: 'accepted' | 'delivered' | 'expired' | 'failed' | 'queued' | 'rejected';
 }
 
+export interface ReceivedSpectateInvite {
+  deliveryChannel?: 'in_app' | 'mixed' | 'push';
+  deliveryStatus?: 'delivered' | 'failed' | 'queued';
+  expiresAt: string;
+  inviteId: string;
+  matchId: string;
+  senderDisplayName: string;
+  senderUserId: string;
+  sentAt: string;
+  status: 'accepted' | 'delivered' | 'expired' | 'failed' | 'queued' | 'rejected';
+}
+
 export interface SpectatorMatchState {
   activeTurnParticipantId: string;
   chainPlayerIds: string[];

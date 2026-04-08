@@ -108,6 +108,10 @@ export function createPowerupFeedbackService({
       headlineMessage: explicit ? outcome.headlineMessage : null,
       historyEntryId: historyEntry.historyEntryId,
       initiatingParticipantId: outcome.initiatingParticipantId,
+      ...(typeof outcome.initiatingParticipantDisplayName === 'string' &&
+      outcome.initiatingParticipantDisplayName.length > 0
+        ? { initiatingParticipantDisplayName: outcome.initiatingParticipantDisplayName }
+        : {}),
       matchId: outcome.matchId,
       outcomeType: outcome.outcomeType,
       partialEffect: explicit && partialEffectDetail
@@ -168,6 +172,7 @@ export function createPowerupFeedbackService({
      *   authoritativeStateVersion: number,
      *   directlyAffectedParticipantIds?: string[],
      *   effectSummary: string,
+     *   initiatingParticipantDisplayName?: string,
      *   initiatingParticipantId: string,
      *   matchId: string,
      *   participantConnectionStates?: Record<string, string>,
@@ -195,6 +200,7 @@ export function createPowerupFeedbackService({
       authoritativeStateVersion,
       directlyAffectedParticipantIds = [],
       effectSummary,
+      initiatingParticipantDisplayName,
       initiatingParticipantId,
       matchId,
       participantConnectionStates = {},
@@ -244,6 +250,7 @@ export function createPowerupFeedbackService({
         hasPartialEffect: partialEffectDetail != null,
         headlineMessage,
         initiatingParticipantId,
+        initiatingParticipantDisplayName,
         matchId,
         outcomeType,
         powerupId
@@ -265,6 +272,7 @@ export function createPowerupFeedbackService({
           partialEffectDetail
         }),
         initiatingParticipantId,
+        initiatingParticipantDisplayName,
         matchId,
         outcomeType,
         powerupId

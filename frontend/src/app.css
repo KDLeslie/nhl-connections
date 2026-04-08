@@ -113,6 +113,157 @@ textarea {
   text-align: left;
 }
 
+.notifications-tray {
+  position: relative;
+}
+
+.notification-toasts {
+  pointer-events: none;
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  width: min(22rem, calc(100vw - 2rem));
+  z-index: 40;
+}
+
+.notification-toasts__list {
+  display: grid;
+  gap: 0.7rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notification-toast {
+  align-items: start;
+  backdrop-filter: blur(12px);
+  background: rgba(10, 21, 33, 0.96);
+  border: 1px solid rgba(243, 200, 106, 0.28);
+  border-radius: 1rem;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.28);
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: 1fr auto;
+  padding: 0.75rem;
+  pointer-events: auto;
+}
+
+.notification-toast__action {
+  background: transparent;
+  border: none;
+  color: rgba(245, 242, 232, 0.9);
+  cursor: pointer;
+  display: grid;
+  gap: 0.28rem;
+  justify-items: start;
+  padding: 0;
+  text-align: left;
+}
+
+.notification-toast__title {
+  color: #ffe1a1;
+  font-weight: 700;
+}
+
+.notification-toast__label {
+  color: rgba(243, 200, 106, 0.88);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.notification-toast__dismiss {
+  align-self: start;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(245, 242, 232, 0.18);
+  color: rgba(245, 242, 232, 0.78);
+}
+
+.notifications-tray__toggle {
+  align-items: center;
+  background: rgba(12, 27, 42, 0.92);
+  border: 1px solid rgba(243, 200, 106, 0.38);
+  border-radius: 0.8rem;
+  color: rgba(245, 242, 232, 0.9);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.78rem;
+  font-weight: 700;
+  gap: 0.45rem;
+  padding: 0.42rem 0.66rem;
+}
+
+.notifications-tray__count {
+  background: linear-gradient(135deg, #f3c86a 0%, #ff9b54 100%);
+  border-radius: 999px;
+  color: #132434;
+  min-width: 1.4rem;
+  padding: 0.02rem 0.35rem;
+  text-align: center;
+}
+
+.notifications-tray__panel {
+  backdrop-filter: blur(10px);
+  background: rgba(8, 17, 27, 0.96);
+  border: 1px solid rgba(243, 200, 106, 0.26);
+  border-radius: 1rem;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+  margin-top: 0.45rem;
+  padding: 0.85rem;
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: min(24rem, calc(100vw - 2rem));
+}
+
+.notifications-tray__panel h2 {
+  margin: 0 0 0.6rem;
+}
+
+.notifications-tray__list {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notifications-tray__item {
+  align-items: start;
+  background: rgba(26, 40, 57, 0.82);
+  border: 1px solid rgba(243, 200, 106, 0.14);
+  border-radius: 0.8rem;
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: 1fr auto;
+  padding: 0.75rem;
+}
+
+.notifications-tray__actions {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.notifications-tray__item p {
+  margin: 0;
+}
+
+.notifications-tray__title {
+  color: #ffe1a1;
+  font-weight: 700;
+}
+
+.notifications-tray__time {
+  color: rgba(245, 242, 232, 0.62);
+  font-size: 0.8rem;
+  margin-top: 0.28rem;
+}
+
+.notifications-tray__dismiss {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(245, 242, 232, 0.18);
+  color: rgba(245, 242, 232, 0.78);
+}
+
 .corner-tab--active {
   background: linear-gradient(135deg, rgba(243, 200, 106, 0.95), rgba(255, 155, 84, 0.9));
   color: #142535;
@@ -209,6 +360,17 @@ textarea {
 }
 
 @media (max-width: 56rem) {
+  .notification-toasts {
+    left: 1rem;
+    bottom: 1rem;
+    right: 1rem;
+    width: auto;
+  }
+
+  .notification-toast {
+    grid-template-columns: 1fr;
+  }
+
   .corner-tab-nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-top: 0.2rem;
@@ -2688,6 +2850,15 @@ textarea {
   width: 100%;
 }
 
+.team-connections-container--primary {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45);
+}
+
+.team-connections-container--secondary {
+  opacity: 0.72;
+}
+
 .team-connections-container .link-icon {
   display: flex;
   font-size: 0.72rem;
@@ -2747,6 +2918,19 @@ textarea {
   color: rgba(245, 242, 232, 0.72);
   font-size: 0.72rem;
   margin: 0;
+}
+
+.connection-supporting-record {
+  margin: 0.2rem 0;
+}
+
+.connection-supporting-record--primary {
+  color: #f5f2e8;
+  font-weight: 700;
+}
+
+.connection-supporting-record--secondary {
+  color: rgba(245, 242, 232, 0.72);
 }
 
 .turn-submission-panel h3 {

@@ -68,6 +68,10 @@ const PUBLIC_LOBBY_PREMATCH_POWERUP_OPTION_BLUEPRINTS = Object.freeze(
 const JOIN_ANY_PUBLIC_LOBBY_FINGERPRINT = "join-any-public-lobby";
 
 function toMatchParticipant(participant) {
+  const displayNameField = typeof participant.displayName === 'string' && participant.displayName.trim().length > 0
+    ? { displayName: participant.displayName.trim() }
+    : {};
+
   if (
     typeof participant.playerId === "string" &&
     participant.playerId.startsWith(ACCOUNT_PLAYER_ID_PREFIX)
@@ -76,6 +80,7 @@ function toMatchParticipant(participant) {
       accountId: participant.playerId.slice(ACCOUNT_PLAYER_ID_PREFIX.length),
       participantId: participant.participantId,
       role: "registered_user",
+      ...displayNameField
     };
   }
 
@@ -87,12 +92,14 @@ function toMatchParticipant(participant) {
       guestSessionId: participant.playerId.slice(GUEST_PLAYER_ID_PREFIX.length),
       participantId: participant.participantId,
       role: "guest_user",
+      ...displayNameField
     };
   }
 
   return {
     participantId: participant.participantId,
     role: "guest_user",
+    ...displayNameField
   };
 }
 

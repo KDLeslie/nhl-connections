@@ -1,5 +1,5 @@
 /* Purpose: Coordinate UC-24 friend selection, thread loading, local hide, and realtime DM updates for registered sessions. */
-import React, { startTransition, useEffect, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useState } from 'react';
 import { getFriendsSummary as getFriendsSummaryRequest } from '../services/friendsClient';
 import {
   getDirectMessageThread as getDirectMessageThreadRequest,
@@ -42,10 +42,14 @@ function mergeMessage(messages: DirectMessage[], nextMessage: DirectMessage) {
 export interface FriendsDirectMessagesPageProps {
   eventClient?: ReturnType<typeof createDirectMessageRealtimeClient>;
   hideThread?: typeof hideDirectMessageThreadRequest;
+  initialFriendId?: string | null;
   loadFriends?: typeof getFriendsSummaryRequest;
   loadThread?: typeof getDirectMessageThreadRequest;
+  onStatusNotice?: (message: string) => void;
+  onThreadOpened?: (friendId: string) => void;
   sendMessage?: typeof sendDirectMessageRequest;
   sessionContext?: ProfileSessionContext | null;
+  threadRefreshIntervalMilliseconds?: number;
 }
 
 /**
@@ -54,15 +58,20 @@ export interface FriendsDirectMessagesPageProps {
 export function FriendsDirectMessagesPage({
   eventClient,
   hideThread = hideDirectMessageThreadRequest,
+  initialFriendId = null,
   loadFriends = getFriendsSummaryRequest,
   loadThread = getDirectMessageThreadRequest,
+  onStatusNotice,
+  onThreadOpened,
   sendMessage = sendDirectMessageRequest,
-  sessionContext = null
+  sessionContext = null,
+  threadRefreshIntervalMilliseconds = 5000
 }: FriendsDirectMessagesPageProps) {
   const [friends, setFriends] = useState<FriendSummary[]>([]);
   const [currentThread, setCurrentThread] = useState<DirectMessageThreadPayload | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hiddenFriendIds, setHiddenFriendIds] = useState<string[]>([]);
+  const [hasDraftMessage, setHasDraftMessage] = useState(false);
   const [isLoadingFriends, setIsLoadingFriends] = useState(false);
   const [isLoadingThread, setIsLoadingThread] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -76,6 +85,7 @@ export function FriendsDirectMessagesPage({
         setCurrentThread(null);
         setErrorMessage(null);
         setFriends([]);
+        setHasDraftMessage(false);
         setHiddenFriendIds([]);
         setIsLoadingFriends(false);
         setIsLoadingThread(false);
@@ -169,17 +179,27 @@ export function FriendsDirectMessagesPage({
     });
   }, [activeEventClient, currentThread, selectedFriendId]);
 
-  async function openThread(friendId: string) {
-    /* v8 ignore next 4 -- openThread is only invoked from the registered-session thread list UI. */
+  const syncThread = useCallback(async (
+    friendId: string,
+    options: {
+      announceLoading?: boolean;
+      selectFriend?: boolean;
+    } = {}
+  ) => {
+    /* v8 ignore next 4 -- syncThread is only reached from registered-session UI and effects. */
     if (!isRegisteredSession(sessionContext)) {
       setErrorMessage('Sign in with a registered account to message friends.');
       return;
     }
 
-    setSelectedFriendId(friendId);
-    setIsLoadingThread(true);
+    if (options.selectFriend !== false) {
+      setSelectedFriendId(friendId);
+    }
+    if (options.announceLoading !== false) {
+      setIsLoadingThread(true);
+      setStatusMessage('Loading conversation...');
+    }
     setErrorMessage(null);
-    setStatusMessage('Loading conversation...');
 
     try {
       const result = await loadThread({
@@ -203,6 +223,7 @@ export function FriendsDirectMessagesPage({
           ...result.thread,
           messages: sortMessages(result.thread.messages)
         });
+        onThreadOpened?.(friendId);
         setHiddenFriendIds((currentHiddenFriendIds) =>
           currentHiddenFriendIds.filter((hiddenFriendId) => hiddenFriendId !== friendId)
         );
@@ -212,12 +233,77 @@ export function FriendsDirectMessagesPage({
       startTransition(() => {
         setCurrentThread(null);
         setErrorMessage('Direct messages are unavailable right now.');
-        setStatusMessage(null);
+        if (options.announceLoading !== false) {
+          setStatusMessage(null);
+        }
       });
     } finally {
-      setIsLoadingThread(false);
+      if (options.announceLoading !== false) {
+        setIsLoadingThread(false);
+      }
     }
+  }, [loadThread, onThreadOpened, sessionContext]);
+
+  async function openThread(friendId: string) {
+    /* v8 ignore next 4 -- openThread is only invoked from the registered-session thread list UI. */
+    await syncThread(friendId);
   }
+
+  useEffect(() => {
+    if (!initialFriendId || selectedFriendId || !isRegisteredSession(sessionContext) || friends.length === 0) {
+      return;
+    }
+
+    if (!friends.some((friend) => friend.userId === initialFriendId)) {
+      return;
+    }
+
+    void syncThread(initialFriendId);
+  }, [friends, initialFriendId, selectedFriendId, sessionContext, syncThread]);
+
+  useEffect(() => {
+    if (!selectedFriendId || !isRegisteredSession(sessionContext) || hasDraftMessage || isSending) {
+      return;
+    }
+
+    const activeFriendId = selectedFriendId;
+    let cancelled = false;
+    let refreshTimeoutId: number | null = null;
+    const shouldRepeatRefresh = threadRefreshIntervalMilliseconds >= 100;
+
+    async function refreshThread() {
+      try {
+        await syncThread(activeFriendId, {
+          announceLoading: false,
+          selectFriend: false
+        });
+      } finally {
+        if (!cancelled && shouldRepeatRefresh) {
+          refreshTimeoutId = window.setTimeout(() => {
+            void refreshThread();
+          }, threadRefreshIntervalMilliseconds);
+        }
+      }
+    }
+
+    refreshTimeoutId = window.setTimeout(() => {
+      void refreshThread();
+    }, threadRefreshIntervalMilliseconds);
+
+    return () => {
+      cancelled = true;
+      if (refreshTimeoutId !== null) {
+        window.clearTimeout(refreshTimeoutId);
+      }
+    };
+  }, [
+    hasDraftMessage,
+    isSending,
+    selectedFriendId,
+    sessionContext,
+    syncThread,
+    threadRefreshIntervalMilliseconds
+  ]);
 
   async function handleHideThread() {
     /* v8 ignore next 3 -- the hide action is only rendered for a registered user with a loaded thread. */
@@ -277,6 +363,11 @@ export function FriendsDirectMessagesPage({
             ? 'Message stored and pending delivery.'
             : null
         );
+        onStatusNotice?.(
+          result.message.deliveryState === 'pending_offline_delivery'
+            ? 'Message stored and pending delivery.'
+            : 'Message sent.'
+        );
         activeEventClient.publish({
           message: result.message,
           threadId: result.message.threadId,
@@ -298,6 +389,7 @@ export function FriendsDirectMessagesPage({
 
       if (result.kind === 'duplicate') {
         setStatusMessage('Previous send already delivered. No duplicate was posted.');
+        onStatusNotice?.('Previous send already delivered. No duplicate was posted.');
         setIsSending(false);
         return {
           clearComposer: false
@@ -305,12 +397,14 @@ export function FriendsDirectMessagesPage({
       }
 
       setErrorMessage(result.message);
+      onStatusNotice?.(result.message);
       setIsSending(false);
       return {
         clearComposer: false
       };
     } catch {
       setErrorMessage('Direct messages are unavailable right now.');
+      onStatusNotice?.('Direct messages are unavailable right now.');
       setIsSending(false);
       return {
         clearComposer: false
@@ -385,6 +479,9 @@ export function FriendsDirectMessagesPage({
             isLoading={isLoadingThread}
             isSending={isSending}
             messages={currentThread?.messages ?? []}
+            onDraftChange={(draft) => {
+              setHasDraftMessage(draft.trim().length > 0);
+            }}
             onHideThread={currentThread ? handleHideThread : undefined}
             onSend={handleSend}
             statusMessage={statusMessage}

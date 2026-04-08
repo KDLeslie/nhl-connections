@@ -62,6 +62,7 @@ describe('LoginPage', () => {
 
   it('handles MFA retry, expiry, and profile retry branches', async () => {
     const user = userEvent.setup();
+    const onStatusNotice = vi.fn();
     const login = vi
       .fn()
       .mockResolvedValueOnce({
@@ -96,7 +97,7 @@ describe('LoginPage', () => {
         message: 'Profile data is incomplete.'
       });
 
-    render(<LoginPage login={login} verifyMfa={verifyMfa} />);
+    render(<LoginPage login={login} onStatusNotice={onStatusNotice} verifyMfa={verifyMfa} />);
 
     await user.type(screen.getByLabelText(/^email$/i), 'player@example.com');
     await user.type(screen.getByLabelText(/^password$/i), 'StrongPass1');
@@ -130,6 +131,7 @@ describe('LoginPage', () => {
       expect(screen.getByText(/profile access delayed/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/missing groups: none/i)).toBeInTheDocument();
+    expect(onStatusNotice).toHaveBeenCalledWith('Profile data is incomplete.');
   });
 
   it('transitions from MFA verification into the success state', async () => {
@@ -222,6 +224,7 @@ describe('LoginPage', () => {
 
   it('renders direct login errors and profile notices without entering MFA', async () => {
     const user = userEvent.setup();
+    const onStatusNotice = vi.fn();
     const login = vi
       .fn()
       .mockResolvedValueOnce({
@@ -236,7 +239,7 @@ describe('LoginPage', () => {
         message: 'Profile data is incomplete.'
       });
 
-    render(<LoginPage login={login} />);
+    render(<LoginPage login={login} onStatusNotice={onStatusNotice} />);
 
     await user.type(screen.getByLabelText(/^email$/i), 'player@example.com');
     await user.type(screen.getByLabelText(/^password$/i), 'StrongPass1');
@@ -249,5 +252,6 @@ describe('LoginPage', () => {
     await waitFor(() => {
       expect(screen.getByText(/profile access delayed/i)).toBeInTheDocument();
     });
+    expect(onStatusNotice).toHaveBeenCalledWith('Profile data is incomplete.');
   });
 });

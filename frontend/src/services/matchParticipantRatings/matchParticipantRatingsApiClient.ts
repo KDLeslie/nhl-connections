@@ -15,7 +15,10 @@ export type MatchParticipantRatingState =
   | 'provisional_unrated'
   | 'rating_hidden'
   | 'temporarily_unavailable';
-export type MatchParticipantRatingsVisibilityPolicy = 'exact_rating_display';
+export type MatchParticipantRatingsVisibilityPolicy =
+  | 'exact_rating_display'
+  | 'non_ranked_rating_hidden'
+  | 'privacy_restricted_rating_hidden';
 
 export interface MatchParticipantRatingItem {
   displayName: string;

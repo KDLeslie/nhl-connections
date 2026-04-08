@@ -6,7 +6,13 @@ import {
   createMatchParticipantRatingView
 } from '../../models/matchParticipantRatings/matchParticipantRatingViewModel.js';
 
-function toVisibilityPolicyLabel() {
+function toVisibilityPolicyLabel(policyEvaluation) {
+  if (policyEvaluation.allowedDisplay === 'rating_hidden') {
+    return policyEvaluation.privacyRestricted
+      ? 'privacy_restricted_rating_hidden'
+      : 'non_ranked_rating_hidden';
+  }
+
   return 'exact_rating_display';
 }
 
@@ -51,6 +57,7 @@ export function createMatchParticipantRatingsResponseMapper() {
     mapParticipantView({
       generatedAt,
       participant,
+      policyEvaluation,
       ratingRecord,
       requestId,
       unavailableAt
@@ -73,6 +80,19 @@ export function createMatchParticipantRatingsResponseMapper() {
           participantId: participant.participantId,
           policyReason: 'no_established_rating',
           ratingState: 'provisional_unrated',
+          requestId
+        });
+      }
+
+      if (policyEvaluation.allowedDisplay === 'rating_hidden') {
+        return createMatchParticipantRatingView({
+          displayName: participant.displayName,
+          generatedAt,
+          participantId: participant.participantId,
+          policyReason: policyEvaluation.privacyRestricted
+            ? 'privacy_restriction'
+            : 'non_ranked_restriction',
+          ratingState: 'rating_hidden',
           requestId
         });
       }

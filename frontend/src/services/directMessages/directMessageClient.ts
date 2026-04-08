@@ -22,6 +22,11 @@ export interface DirectMessageThreadPayload {
   threadId: string;
 }
 
+export interface DirectMessageInboxEntry {
+  friendUserId: string;
+  message: DirectMessage;
+}
+
 export interface DirectMessageErrorPayload {
   clientMessageId?: string;
   dedupeWindowSeconds?: number;
@@ -69,6 +74,12 @@ export type DirectMessageSendResult =
   | DirectMessageErrorResult
   | DirectMessageSendSuccessResult;
 export type DirectMessageThreadResult = DirectMessageErrorResult | DirectMessageThreadSuccessResult;
+export type DirectMessageInboxResult =
+  | DirectMessageErrorResult
+  | {
+      items: DirectMessageInboxEntry[];
+      kind: 'success';
+    };
 
 const directMessageErrorStatuses = new Set([400, 401, 403, 404, 409, 429, 503]);
 
@@ -170,6 +181,46 @@ export async function getDirectMessageThread({
 }
 
 /**
+ * Load the latest incoming direct-message notifications for the current player.
+ */
+export async function getDirectMessageInbox({
+  limit = 10,
+  sessionContext
+}: {
+  limit?: number;
+  sessionContext: ProfileSessionContext | null;
+}): Promise<DirectMessageInboxResult> {
+  const registeredSession = requireRegisteredSession(sessionContext);
+  if ('kind' in registeredSession) {
+    return registeredSession;
+  }
+
+  const params = new URLSearchParams({
+    limit: String(limit)
+  });
+  const response = await getJson<
+    DirectMessageErrorPayload | { items: DirectMessageInboxEntry[] }
+  >(
+    `/api/direct-messages/inbox?${params.toString()}`,
+    createRegisteredHeaders(registeredSession)
+  );
+
+  if (response.status === 200) {
+    return {
+      items: (response.data as { items: DirectMessageInboxEntry[] }).items,
+      kind: 'success'
+    };
+  }
+
+  const error = mapDirectMessageError(response.status, response.data as DirectMessageErrorPayload);
+  if (error) {
+    return error;
+  }
+
+  throw new Error('Unexpected direct-message inbox response received from the server.');
+}
+
+/**
  * Hide one direct-message thread locally for the requester.
  */
 export async function hideDirectMessageThread({
@@ -257,4 +308,3 @@ export async function sendDirectMessage({
 
   throw new Error('Unexpected direct-message send response received from the server.');
 }
-

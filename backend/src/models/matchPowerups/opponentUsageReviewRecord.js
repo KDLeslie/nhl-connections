@@ -7,6 +7,7 @@ const EXACT_INVENTORY_DISCLOSURE_PATTERN = /remaining(?:\s+\w+){0,3}\s*(?:uses?|
  * @param {{
  *   authoritativeStateVersion: number,
  *   initiatingParticipantId: string,
+ *   initiatingParticipantDisplayName?: string,
  *   matchId: string,
  *   powerupId: string,
  *   recordedAt: string,
@@ -32,6 +33,10 @@ export function createOpponentUsageReviewRecord(input) {
   return {
     authoritativeStateVersion: input.authoritativeStateVersion,
     initiatingParticipantId: input.initiatingParticipantId,
+    ...(typeof input.initiatingParticipantDisplayName === 'string' &&
+    input.initiatingParticipantDisplayName.trim().length > 0
+      ? { initiatingParticipantDisplayName: input.initiatingParticipantDisplayName.trim() }
+      : {}),
     matchId: input.matchId,
     powerupId: input.powerupId,
     recordedAt: input.recordedAt,

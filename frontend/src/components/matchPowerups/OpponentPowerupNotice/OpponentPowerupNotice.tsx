@@ -22,6 +22,9 @@ export function OpponentPowerupNotice({
   return (
     <section aria-live="polite" data-testid="opponent-powerup-notice">
       <h3 data-testid="opponent-powerup-notice-headline">{notice.headlineText}</h3>
+      <p data-testid="opponent-powerup-notice-actor">
+        Triggered by opponent {notice.initiatingParticipantId}
+      </p>
       <p data-testid="opponent-powerup-notice-summary">{notice.effectSummary}</p>
       <p data-testid="opponent-powerup-notice-sequence">Sequence {notice.sequenceNumber}</p>
       {orderedNotices.length > 1 ? (

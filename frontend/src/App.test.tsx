@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const {
   getCurrentMatchMock,
+  getPrivateLobbyStateMock,
   joinMatchMock,
   leavePrivateLobbyMock,
+  notificationsFeedMock,
   logoutPlayerMock,
   reconnectToCurrentMatchMock,
   requestPrivateLobbyRematchMock,
@@ -15,9 +17,16 @@ const {
 } =
   vi.hoisted(() => ({
     getCurrentMatchMock: vi.fn().mockResolvedValue(null),
+    getPrivateLobbyStateMock: vi.fn().mockResolvedValue({
+      kind: 'error',
+      message: 'not available'
+    }),
     joinMatchMock: vi.fn(),
     leavePrivateLobbyMock: vi.fn().mockResolvedValue({
       kind: 'success'
+    }),
+    notificationsFeedMock: vi.fn().mockResolvedValue({
+      items: []
     }),
     logoutPlayerMock: vi.fn().mockResolvedValue(undefined),
     reconnectToCurrentMatchMock: vi.fn().mockResolvedValue({
@@ -65,8 +74,13 @@ vi.mock('./services/currentMatchApi', () => ({
 }));
 
 vi.mock('./services/privateLobbyService', () => ({
+  getPrivateLobbyState: (...args: unknown[]) => getPrivateLobbyStateMock(...args),
   leavePrivateLobby: (...args: unknown[]) => leavePrivateLobbyMock(...args),
   requestPrivateLobbyRematch: (...args: unknown[]) => requestPrivateLobbyRematchMock(...args)
+}));
+
+vi.mock('./services/notificationsClient', () => ({
+  getAppNotificationFeed: (...args: unknown[]) => notificationsFeedMock(...args)
 }));
 
 vi.mock('./components/TurnSubmissionPanel/TurnSubmissionPanel', () => ({
@@ -563,10 +577,27 @@ vi.mock('./components/friends/FriendsPanel', () => ({
 }));
 
 vi.mock('./pages/FriendsDirectMessagesPage', () => ({
-  FriendsDirectMessagesPage() {
+  FriendsDirectMessagesPage({
+    initialFriendId,
+    onThreadOpened
+  }: {
+    initialFriendId?: string | null;
+    onThreadOpened?: (friendId: string) => void;
+  }) {
     return (
       <section data-testid="chats-page">
         <h1>Chats Page</h1>
+        <p data-testid="chats-initial-friend">{initialFriendId ?? 'none'}</p>
+        <button
+          onClick={() => {
+            if (initialFriendId) {
+              onThreadOpened?.(initialFriendId);
+            }
+          }}
+          type="button"
+        >
+          Simulate Thread Open
+        </button>
       </section>
     );
   }
@@ -578,10 +609,16 @@ describe('App', () => {
   afterEach(() => {
     getCurrentMatchMock.mockReset();
     getCurrentMatchMock.mockResolvedValue(null);
+    vi.clearAllTimers();
+    vi.useRealTimers();
     joinMatchMock.mockReset();
     leavePrivateLobbyMock.mockReset();
     leavePrivateLobbyMock.mockResolvedValue({
       kind: 'success'
+    });
+    notificationsFeedMock.mockReset();
+    notificationsFeedMock.mockResolvedValue({
+      items: []
     });
     logoutPlayerMock.mockClear();
     reconnectToCurrentMatchMock.mockReset();
@@ -793,6 +830,79 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^chats$/i }));
     expect(screen.getByTestId('chats-page')).toBeInTheDocument();
+  });
+
+  it('dismisses chat notifications when opened from the tray', async () => {
+    notificationsFeedMock.mockResolvedValue({
+      items: [
+        {
+          actionLabel: 'Open chat',
+          createdAt: '2026-04-06T20:00:00.000Z',
+          friendUserId: 'friend-42',
+          id: 'direct-message:42',
+          kind: 'direct_message',
+          message: 'Taylor: queue up?',
+          title: 'New message'
+        }
+      ]
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('notifications-count')).toHaveTextContent('1');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /notifications/i }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /notifications panel/i })).getByRole('button', {
+        name: /open chat/i
+      })
+    );
+
+    expect(screen.getByTestId('chats-page')).toBeInTheDocument();
+    expect(screen.getByTestId('chats-initial-friend')).toHaveTextContent('friend-42');
+    expect(screen.queryByTestId('notifications-count')).not.toBeInTheDocument();
+  });
+
+  it('shows a toast for newly received lobby invites and routes clicks to friends', async () => {
+    vi.useFakeTimers();
+    notificationsFeedMock
+      .mockResolvedValueOnce({
+        items: []
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            actionLabel: 'Open friends',
+            createdAt: '2026-04-06T21:30:00.000Z',
+            id: 'private-lobby-invite:invite-42',
+            kind: 'private_lobby_invite',
+            message: 'Morgan invited you to join a private lobby.',
+            title: 'Private lobby invite'
+          }
+        ]
+      });
+
+    render(<App />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(10000);
+      await Promise.resolve();
+    });
+
+    expect(notificationsFeedMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('notification-toast-private-lobby-invite:invite-42')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('notification-toast-action-private-lobby-invite:invite-42'));
+
+    expect(screen.getByTestId('friends-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('notification-toast-private-lobby-invite:invite-42')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('notifications-count')).not.toBeInTheDocument();
   });
 
   it('uses guest flow redirects from home cards into the intended destination', () => {

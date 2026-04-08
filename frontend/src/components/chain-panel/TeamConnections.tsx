@@ -3,6 +3,7 @@ import React from 'react';
 import { DEFAULT_TEAM_LOGO_URL } from './teamLogo';
 
 export interface TeamConnectionsProps {
+  isPrimaryRecord?: boolean;
   numStrikes?: number;
   teamLogoURL?: string;
   teamName: string;
@@ -12,6 +13,7 @@ export interface TeamConnectionsProps {
  * Render one compact team connection row (link icon, team-season label, and logo).
  */
 export function TeamConnections({
+  isPrimaryRecord = false,
   numStrikes = 0,
   teamLogoURL = DEFAULT_TEAM_LOGO_URL,
   teamName
@@ -21,7 +23,14 @@ export function TeamConnections({
   const nonStrikeCount = Math.max(0, 3 - clampedStrikes);
 
   return (
-    <div className="team-connections-container" data-testid="chain-entry-connection-item">
+    <div
+      className={`team-connections-container ${
+        isPrimaryRecord
+          ? 'team-connections-container--primary'
+          : 'team-connections-container--secondary'
+      }`}
+      data-testid="chain-entry-connection-item"
+    >
       <div aria-hidden={true} className="link-icon">
         🔗
       </div>

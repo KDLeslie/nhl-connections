@@ -7,6 +7,7 @@ import { TransientMatchAlert } from '../components/matchAlerts/TransientMatchAle
 import { MatchPowerupTray } from '../components/matchPowerups/MatchPowerupTray/MatchPowerupTray';
 import { ListTeamsPowerupPopup } from '../components/matchPowerups/ListTeamsPowerupPopup/ListTeamsPowerupPopup';
 import { OpponentPowerupFallbackNotice } from '../components/matchPowerups/OpponentPowerupFallbackNotice/OpponentPowerupFallbackNotice';
+import { OpponentPowerupNotice } from '../components/matchPowerups/OpponentPowerupNotice/OpponentPowerupNotice';
 import { OpponentPowerupSummary } from '../components/matchPowerups/OpponentPowerupSummary/OpponentPowerupSummary';
 import { PowerupActivationBanner } from '../components/matchPowerups/PowerupActivationBanner/PowerupActivationBanner';
 import { PowerupFallbackNotice } from '../components/matchPowerups/PowerupFallbackNotice/PowerupFallbackNotice';
@@ -66,6 +67,20 @@ export interface MatchPageProps {
   participantSessionContext?: MatchSessionContext | null;
   sessionContext?: ProfileSessionContext | null;
   store?: ReturnType<typeof createCompetitiveRatingStore>;
+}
+
+function toVisibilityPolicyMessage(
+  visibilityPolicy: MatchParticipantRatingsState['visibilityPolicy']
+): string | null {
+  if (visibilityPolicy === 'non_ranked_rating_hidden') {
+    return 'This is a non-ranked match, so exact ELO values are hidden for all participants.';
+  }
+
+  if (visibilityPolicy === 'privacy_restricted_rating_hidden') {
+    return 'Rating visibility is restricted for this match, so exact ELO values are hidden.';
+  }
+
+  return null;
 }
 
 function createUnavailableParticipantRating(
@@ -176,6 +191,10 @@ function createSessionSignature(sessionContext: MatchSessionContext | null) {
 }
 
 function formatPowerupName(powerupId: string) {
+  if (powerupId === 'skip') {
+    return 'Skip';
+  }
+
   if (powerupId === 'double_down') {
     return 'Double Down';
   }
@@ -192,7 +211,47 @@ function formatPowerupName(powerupId: string) {
     return 'Block';
   }
 
+  if (powerupId === 'speed_up') {
+    return 'Speed Up';
+  }
+
+  if (powerupId === 'add_time') {
+    return 'Add Time';
+  }
+
   return powerupId;
+}
+
+function resolveActorLabel({
+  actorDisplayName,
+  actorId,
+  currentParticipantId,
+  participantNameById,
+  unknownLabel
+}: {
+  actorDisplayName?: string | null;
+  actorId: string | null;
+  currentParticipantId: string | null;
+  participantNameById: Map<string, string>;
+  unknownLabel: string;
+}) {
+  if (typeof actorDisplayName === 'string' && actorDisplayName.trim().length > 0) {
+    if (currentParticipantId && actorId && actorId === currentParticipantId) {
+      return 'You';
+    }
+
+    return actorDisplayName.trim();
+  }
+
+  if (!actorId) {
+    return unknownLabel;
+  }
+
+  if (currentParticipantId && actorId === currentParticipantId) {
+    return 'You';
+  }
+
+  return participantNameById.get(actorId) ?? actorId;
 }
 
 function loadParticipantRatingsForPhase(
@@ -472,8 +531,19 @@ export function MatchPage({
     participantRatingsState
   );
   const participantNameById = useMemo(
-    () => new Map(stableParticipantRoster.map((participant) => [participant.participantId, participant.displayName])),
-    [stableParticipantRoster]
+    () => {
+      const participantNameLookupSource =
+        stableParticipantRoster.length > 0
+          ? stableParticipantRoster
+          : Array.isArray(participantRatingsState.participants)
+            ? participantRatingsState.participants
+            : [];
+
+      return new Map(
+        participantNameLookupSource.map((participant) => [participant.participantId, participant.displayName])
+      );
+    },
+    [stableParticipantRoster, participantRatingsState.participants]
   );
   const powerupTargets = stableParticipantRoster
     .filter((participant) => participant.participantId !== matchPowerupState.participantId)
@@ -520,17 +590,29 @@ export function MatchPage({
     }
 
     const powerupName = formatPowerupName(usageNotice.powerupId);
+    const actorLabel = resolveActorLabel({
+      actorDisplayName: usageNotice.initiatingParticipantDisplayName,
+      actorId: usageNotice.initiatingParticipantId,
+      currentParticipantId: stableParticipantSessionContext?.participantId ?? null,
+      participantNameById,
+      unknownLabel: 'Opponent'
+    });
     setPowerupAlert({
       body: `Outcome: ${usageNotice.effectSummary}`,
       id: usageNotice.usageOutcomeId,
-      title: `Opponent used ${powerupName}`
+      title: `${actorLabel} used ${powerupName}`
     });
 
     powerupAlertTimeoutRef.current = window.setTimeout(() => {
       setPowerupAlert(null);
       powerupAlertTimeoutRef.current = null;
     }, powerupAlertDismissMs);
-  }, [opponentPowerupUsageState.latestNotice, powerupAlertDismissMs]);
+  }, [
+    opponentPowerupUsageState.latestNotice,
+    participantNameById,
+    powerupAlertDismissMs,
+    stableParticipantSessionContext?.participantId
+  ]);
 
   useEffect(() => {
     const latestFeedbackEntry =
@@ -555,10 +637,16 @@ export function MatchPage({
     const actorId = isSameFeedbackAsHistory
       ? explicitFeedback?.initiatingParticipantId ?? latestFeedbackEntry.initiatingParticipantId
       : latestFeedbackEntry.initiatingParticipantId;
-    const actorLabel =
-      actorId === stableParticipantSessionContext?.participantId
-        ? 'You'
-        : (participantNameById.get(actorId) ?? 'A player');
+    const actorLabel = resolveActorLabel({
+      actorDisplayName: isSameFeedbackAsHistory
+        ? explicitFeedback?.initiatingParticipantDisplayName ??
+          latestFeedbackEntry.initiatingParticipantDisplayName
+        : latestFeedbackEntry.initiatingParticipantDisplayName,
+      actorId,
+      currentParticipantId: stableParticipantSessionContext?.participantId ?? null,
+      participantNameById,
+      unknownLabel: 'Unknown player'
+    });
     const title = `${actorLabel} used ${powerupName}`;
     const body = isSameFeedbackAsHistory
       ? (explicitFeedback?.effectSummary
@@ -579,8 +667,8 @@ export function MatchPage({
   }, [
     matchPowerupFeedbackState.feedbackHistory,
     matchPowerupFeedbackState.latestExplicitFeedback,
-    powerupAlertDismissMs,
     participantNameById,
+    powerupAlertDismissMs,
     stableParticipantSessionContext?.participantId
   ]);
 
@@ -724,6 +812,10 @@ export function MatchPage({
               />
               <PowerupFallbackNotice notice={matchPowerupFeedbackState.fallbackNotice} />
               {!listTeamsPopupTarget ? listTeamsPopup : null}
+              <OpponentPowerupNotice
+                notice={opponentPowerupUsageState.latestNotice}
+                orderedNotices={opponentPowerupUsageState.orderedNotices}
+              />
               <OpponentPowerupSummary
                 reviewRecords={opponentPowerupUsageState.reviewRecords}
                 summaries={opponentPowerupUsageState.reconnectSummaries}
@@ -771,6 +863,11 @@ export function MatchPage({
                 an established rating may appear as provisional or unrated, and temporary refresh
                 issues may briefly mark ratings unavailable.
               </p>
+              {toVisibilityPolicyMessage(participantRatingsState.visibilityPolicy) ? (
+                <p data-testid="match-participant-ratings-visibility-policy-message">
+                  {toVisibilityPolicyMessage(participantRatingsState.visibilityPolicy)}
+                </p>
+              ) : null}
             </header>
 
             <ParticipantRatingStatusNotice

@@ -161,6 +161,30 @@ export function createSpectateInviteService({
     };
   }
 
+  function resolveReceivedInviteSenderDisplayName(senderUserId, sessionAccountId) {
+    try {
+      const matchedFriend = friendsPresenceService
+        .listFriends(sessionAccountId)
+        .find((friendPresence) => friendPresence.userId === senderUserId);
+      if (matchedFriend?.displayName) {
+        return matchedFriend.displayName;
+      }
+    } catch {
+      // fall through
+    }
+
+    try {
+      const presenceDisplayName = friendsPresenceService.getPresence(senderUserId)?.displayName;
+      if (typeof presenceDisplayName === 'string' && presenceDisplayName.trim().length > 0) {
+        return presenceDisplayName.trim();
+      }
+    } catch {
+      // fall through
+    }
+
+    return 'Registered player';
+  }
+
   function validateInviteTarget({ friendPresence, friendUserId, latestInvite, matchId }) {
     if (!friendPresence) {
       throw createSpectateInviteError(SPECTATE_INVITE_ERROR_CODES.INVALID_REQUEST, {
@@ -339,6 +363,35 @@ export function createSpectateInviteService({
         invites,
         matchId
       };
+    },
+    listReceivedInvites({ sessionAccountId }) {
+      return spectateInviteRepository
+        .listInvitesForFriend(sessionAccountId)
+        .map((invite) => maybeExpireInvite(invite))
+        .filter(Boolean)
+        .filter((invite) =>
+          invite.status === SPECTATE_INVITE_STATUS.DELIVERED ||
+          invite.status === SPECTATE_INVITE_STATUS.QUEUED
+        )
+        .sort(
+          (left, right) =>
+            Date.parse(right.updatedAt ?? right.createdAt) -
+            Date.parse(left.updatedAt ?? left.createdAt)
+        )
+        .map((invite) => ({
+          deliveryChannel: invite.deliveryChannel,
+          deliveryStatus: invite.deliveryStatus,
+          expiresAt: invite.expiresAt,
+          inviteId: invite.inviteId,
+          matchId: invite.matchId,
+          senderDisplayName: resolveReceivedInviteSenderDisplayName(
+            invite.senderUserId,
+            sessionAccountId
+          ),
+          senderUserId: invite.senderUserId,
+          sentAt: invite.createdAt,
+          status: invite.status
+        }));
     },
     listInviteableFriends({ matchId, sessionAccountId }) {
       rbacGuard.assertCanInviteToSpectate({

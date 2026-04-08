@@ -58,6 +58,7 @@ describe('GuestEntryPage', () => {
 
   it('handles retry failure and termination states gracefully', async () => {
     const user = userEvent.setup();
+    const onGameStartFailed = vi.fn();
     const startSession = vi
       .fn()
       .mockResolvedValueOnce({
@@ -115,7 +116,13 @@ describe('GuestEntryPage', () => {
       })
       .mockRejectedValueOnce(new Error('unexpected'));
 
-    render(<GuestEntryPage retrySession={retrySession} startSession={startSession} />);
+    render(
+      <GuestEntryPage
+        onGameStartFailed={onGameStartFailed}
+        retrySession={retrySession}
+        startSession={startSession}
+      />
+    );
 
     await user.click(screen.getByRole('button', { name: /play as guest/i }));
     await waitFor(() => {
@@ -126,6 +133,7 @@ describe('GuestEntryPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Retry failed.')).toBeInTheDocument();
     });
+    expect(onGameStartFailed).toHaveBeenCalledWith('Retry failed.');
 
     await user.click(screen.getByRole('button', { name: /play as guest/i }));
     await waitFor(() => {
@@ -136,6 +144,7 @@ describe('GuestEntryPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Start a new guest session.')).toBeInTheDocument();
     });
+    expect(onGameStartFailed).toHaveBeenCalledWith('Start a new guest session.');
 
     await user.click(screen.getByRole('button', { name: /play as guest/i }));
     await waitFor(() => {
@@ -148,6 +157,9 @@ describe('GuestEntryPage', () => {
         screen.getByText('The guest retry could not be completed. Start a new guest session.')
       ).toBeInTheDocument();
     });
+    expect(onGameStartFailed).toHaveBeenCalledWith(
+      'The guest retry could not be completed. Start a new guest session.'
+    );
   });
 
   it('activates the guest session after a successful retry', async () => {

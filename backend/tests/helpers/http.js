@@ -1,29 +1,112 @@
-/* Purpose: Send in-process HTTP requests against the Express app without opening sockets. */
+/* Purpose: Support in-process backend HTTP tests, including direct fetch() calls, without opening sockets. */
 import { createMockRequest, createMockResponse } from './mock-http.js';
 
-/**
- * Create a request target for integration and contract tests.
- * @param {import('express').Express} app
- */
-export async function startTestServer(app) {
+const TEST_SERVER_APP = Symbol('test-server-app');
+const TEST_SERVER_PREFIX = '/__test_server__';
+const TEST_SERVER_REGISTRY = new Map();
+let nextTestServerId = 1;
+let fetchPatched = false;
+
+function isTestServerBaseUrl(value) {
+  return Boolean(value && typeof value === 'object' && TEST_SERVER_APP in value);
+}
+
+function normalizeFetchHeaders(headers = {}) {
+  if (headers instanceof Headers) {
+    return Object.fromEntries(headers.entries());
+  }
+
+  if (Array.isArray(headers)) {
+    return Object.fromEntries(headers);
+  }
+
+  return { ...headers };
+}
+
+async function readFetchBody(body) {
+  if (body == null || body === '') {
+    return {};
+  }
+
+  if (typeof body === 'string') {
+    return JSON.parse(body);
+  }
+
+  if (body instanceof URLSearchParams) {
+    return Object.fromEntries(body.entries());
+  }
+
+  if (body instanceof Uint8Array || body instanceof ArrayBuffer) {
+    return JSON.parse(Buffer.from(body).toString('utf8'));
+  }
+
+  return body;
+}
+
+function resolveTestServerRequest(urlString) {
+  const url = new URL(urlString);
+  if (url.hostname !== 'test-server.invalid') {
+    return null;
+  }
+
+  const match = url.pathname.match(/^\/__test_server__\/(\d+)(\/.*)?$/u);
+  if (!match) {
+    return null;
+  }
+
   return {
-    baseUrl: app,
-    async close() {}
+    app: TEST_SERVER_REGISTRY.get(match[1]) ?? null,
+    path: `${match[2] ?? '/'}${url.search}`
   };
 }
 
-/**
- * Submit an in-process request and parse the JSON response body when present.
- * @param {{
- *   baseUrl: import('express').Express,
- *   body?: Record<string, unknown>,
- *   headers?: Record<string, string>,
- *   method: string,
- *   url: string
- * }} options
- */
-async function sendJsonRequest({
-  baseUrl,
+function installFetchPatch() {
+  if (fetchPatched || typeof globalThis.fetch !== 'function') {
+    return;
+  }
+
+  const originalFetch = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = async (input, init = {}) => {
+    const urlString =
+      input instanceof Request ? input.url : input instanceof URL ? input.toString() : String(input);
+    const testServerRequest = resolveTestServerRequest(urlString);
+
+    if (!testServerRequest) {
+      return originalFetch(input, init);
+    }
+
+    if (!testServerRequest.app) {
+      throw new TypeError(`No in-process test server is registered for ${urlString}`);
+    }
+
+    const method = input instanceof Request ? input.method : init.method ?? 'GET';
+    const headers =
+      input instanceof Request
+        ? Object.fromEntries(input.headers.entries())
+        : normalizeFetchHeaders(init.headers);
+    const body =
+      input instanceof Request
+        ? await readFetchBody(await input.text())
+        : await readFetchBody(init.body);
+
+    const response = await sendInProcessRequest({
+      app: testServerRequest.app,
+      body,
+      headers,
+      method,
+      url: testServerRequest.path
+    });
+
+    return new Response(response.rawBody, {
+      headers: response.headers,
+      status: response.status
+    });
+  };
+  fetchPatched = true;
+}
+
+async function sendInProcessRequest({
+  app,
   body = {},
   headers = {},
   method,
@@ -45,14 +128,108 @@ async function sendJsonRequest({
   await new Promise((resolve, reject) => {
     response.on('finish', resolve);
     response.on('error', reject);
-    baseUrl.handle(request, response, reject);
+    app.handle(request, response, reject);
   });
 
   return {
     body: response._isJSON() ? response._getJSONData() : {},
     headers: response.getHeaders(),
+    rawBody: response._getData(),
     status: response.statusCode
   };
+}
+
+/**
+ * Create a request target for integration and contract tests.
+ * @param {import('express').Express} app
+ */
+export async function startTestServer(app) {
+  installFetchPatch();
+  const serverId = String(nextTestServerId);
+  nextTestServerId += 1;
+  TEST_SERVER_REGISTRY.set(serverId, app);
+
+  const baseUrl = {
+    [TEST_SERVER_APP]: app,
+    [Symbol.toPrimitive]() {
+      return this.toString();
+    },
+    toString() {
+      return `http://test-server.invalid${TEST_SERVER_PREFIX}/${serverId}`;
+    },
+    valueOf() {
+      return this.toString();
+    }
+  };
+
+  return {
+    app,
+    baseUrl,
+    async close() {
+      TEST_SERVER_REGISTRY.delete(serverId);
+    }
+  };
+}
+
+/**
+ * Submit an in-process request and parse the JSON response body when present.
+ * @param {{
+ *   baseUrl: import('express').Express,
+ *   body?: Record<string, unknown>,
+ *   headers?: Record<string, string>,
+ *   method: string,
+ *   url: string
+ * }} options
+ */
+async function sendJsonRequest({
+  baseUrl,
+  body = {},
+  headers = {},
+  method,
+  url
+}) {
+  if (isTestServerBaseUrl(baseUrl)) {
+    return sendInProcessRequest({
+      app: baseUrl[TEST_SERVER_APP],
+      body,
+      headers,
+      method,
+      url
+    });
+  }
+
+  if (typeof baseUrl === 'string') {
+    const requestHeaders = {
+      ...headers,
+      ...((method === 'POST' || method === 'PUT') ? { 'content-type': 'application/json' } : {})
+    };
+    const response = await fetch(new URL(url, baseUrl), {
+      body:
+        method === 'POST' || method === 'PUT'
+          ? JSON.stringify(body)
+          : undefined,
+      headers: requestHeaders,
+      method
+    });
+    const contentType = response.headers.get('content-type') ?? '';
+    const responseBody = contentType.includes('application/json')
+      ? await response.json()
+      : {};
+
+    return {
+      body: responseBody,
+      headers: Object.fromEntries(response.headers.entries()),
+      status: response.status
+    };
+  }
+
+  return sendInProcessRequest({
+    app: baseUrl,
+    body,
+    headers,
+    method,
+    url
+  });
 }
 
 /**

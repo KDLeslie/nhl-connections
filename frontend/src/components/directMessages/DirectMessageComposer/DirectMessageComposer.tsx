@@ -8,6 +8,7 @@ function createClientMessageId() {
 export interface DirectMessageComposerProps {
   disabled?: boolean;
   isSending?: boolean;
+  onDraftChange?: (draft: string) => void;
   onSend: (payload: {
     clientMessageId: string;
     content: string;
@@ -20,6 +21,7 @@ export interface DirectMessageComposerProps {
 export function DirectMessageComposer({
   disabled = false,
   isSending = false,
+  onDraftChange,
   onSend
 }: DirectMessageComposerProps) {
   const [draft, setDraft] = useState('');
@@ -47,6 +49,7 @@ export function DirectMessageComposer({
       setValidationMessage(null);
       if (result?.clearComposer !== false) {
         setDraft('');
+        onDraftChange?.('');
       }
     } catch {
       setValidationMessage('Direct messages are unavailable right now.');
@@ -64,6 +67,7 @@ export function DirectMessageComposer({
           id="direct-message-draft"
           onChange={(event) => {
             setDraft(event.target.value);
+            onDraftChange?.(event.target.value);
           }}
           rows={4}
           value={draft}
@@ -79,4 +83,3 @@ export function DirectMessageComposer({
     </section>
   );
 }
-
