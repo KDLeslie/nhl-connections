@@ -1271,6 +1271,75 @@ describe('App', () => {
     expect(screen.getByText('INVITE-REMATCH')).toBeInTheDocument();
   });
 
+  it('returns registered non-host players to the private invite lobby after rematch is accepted', async () => {
+    const rematchLobby = {
+      graceWindowSeconds: 600,
+      hostParticipantId: 'participant-host',
+      idempotencyWindowSeconds: 30,
+      inviteCode: 'INVITE-REMATCH-NONHOST',
+      inviteExpiresAt: '2026-03-16T18:00:00.000Z',
+      inviteLink: 'https://example.test/lobbies/join/INVITE-REMATCH-NONHOST',
+      lobbyId: 'LOBBY-REMATCH-NONHOST',
+      participants: [
+        {
+          joinedAt: '2026-03-15T18:00:00.000Z',
+          participantId: 'participant-host',
+          playerLabel: 'Host',
+          removedAt: null,
+          role: 'host' as const
+        },
+        {
+          joinedAt: '2026-03-15T18:01:00.000Z',
+          participantId: 'participant-friend',
+          playerLabel: 'Friend',
+          removedAt: null,
+          role: 'invited' as const
+        }
+      ],
+      settings: {
+        maxPlayers: 4,
+        powerupSlotsPerPlayer: 2,
+        turnTimerSeconds: 45
+      },
+      status: 'pending' as const,
+      visibility: 'private' as const
+    };
+
+    requestPrivateLobbyRematchMock.mockResolvedValue({
+      kind: 'success',
+      lobby: rematchLobby,
+      ownerTransferred: false
+    });
+
+    render(<App />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^login$/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+
+    act(() => {
+      window.history.pushState(
+        {},
+        '',
+        '/matches/private/PRIVATE-MATCH-1?participantId=participant-friend&currentPlayerId=participant-host&status=active&turnId=turn-private-1'
+      );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('match-page-shell')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /request rematch/i }));
+
+    await waitFor(() => {
+      expect(requestPrivateLobbyRematchMock).toHaveBeenCalledTimes(1);
+      expect(window.location.pathname).toBe('/lobbies/join/INVITE-REMATCH-NONHOST');
+    });
+
+    expect(screen.getByTestId('private-invite-page')).toBeInTheDocument();
+    expect(screen.getByTestId('private-invite-code')).toHaveTextContent('INVITE-REMATCH-NONHOST');
+  });
+
   it('renders the ranked queue route from browser location', () => {
     window.history.pushState({}, '', '/matchmaking/ranked');
 

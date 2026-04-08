@@ -99,6 +99,12 @@ test('startMatch clears stale timeout and timer state before creating a new runt
         clearCalls.push(`timeout:${matchId}`);
         return 1;
       }
+    },
+    usedPlayerReservationStore: {
+      clearMatchReservations({ matchId }) {
+        clearCalls.push(`used-players:${matchId}`);
+        return 0;
+      }
     }
   });
 
@@ -108,6 +114,10 @@ test('startMatch clears stale timeout and timer state before creating a new runt
   });
 
   assert.equal(startedLobby.matchStartedAt, '2026-03-24T20:00:00.000Z');
-  assert.deepEqual(clearCalls, ['timer:LOBBY-RESET', 'timeout:LOBBY-RESET']);
+  assert.deepEqual(clearCalls, [
+    'timer:LOBBY-RESET',
+    'timeout:LOBBY-RESET',
+    'used-players:LOBBY-RESET'
+  ]);
   assert.equal(createMatchCalls, 1);
 });

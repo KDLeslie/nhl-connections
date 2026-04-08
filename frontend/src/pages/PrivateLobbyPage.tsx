@@ -58,6 +58,57 @@ async function sendInvitesFallback() {
   };
 }
 
+const PRIVATE_LOBBY_HOST_STORAGE_PREFIX = 'private-lobby-host-state/v1';
+
+function createStoredLobbyStateKey(sessionId: string) {
+  return `${PRIVATE_LOBBY_HOST_STORAGE_PREFIX}:${sessionId}`;
+}
+
+function readStoredLobbyState(sessionId: string): PrivateLobbySummary | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  try {
+    const rawValue = window.localStorage.getItem(createStoredLobbyStateKey(sessionId));
+    if (!rawValue) {
+      return null;
+    }
+
+    const parsedValue = JSON.parse(rawValue) as PrivateLobbySummary;
+    if (
+      typeof parsedValue?.lobbyId !== 'string' ||
+      parsedValue.lobbyId.trim().length === 0 ||
+      typeof parsedValue?.hostParticipantId !== 'string' ||
+      parsedValue.hostParticipantId.trim().length === 0
+    ) {
+      return null;
+    }
+
+    return parsedValue;
+  } catch {
+    return null;
+  }
+}
+
+function persistLobbyState(sessionId: string, lobby: PrivateLobbySummary | null) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  try {
+    const storageKey = createStoredLobbyStateKey(sessionId);
+    if (!lobby) {
+      window.localStorage.removeItem(storageKey);
+      return;
+    }
+
+    window.localStorage.setItem(storageKey, JSON.stringify(lobby));
+  } catch {
+    // best effort persistence only
+  }
+}
+
 export interface PrivateLobbyPageProps {
   closeLobby?: typeof closePrivateLobbyRequest;
   connectLobby?: typeof connectPrivateLobbyRequest;
@@ -301,8 +352,12 @@ export function PrivateLobbyPage({
   const [removingParticipantId, setRemovingParticipantId] = useState<string | null>(null);
   const registeredSessionId = isRegisteredSession(sessionContext) ? sessionContext.sessionId : null;
   const autoJoinStartedMatchKeyRef = useRef<string | null>(null);
+  const autoReconnectAttemptKeyRef = useRef<string | null>(null);
+  const hasAttemptedStoredRestoreRef = useRef(false);
+  const shouldAutoReconnectRestoredLobbyRef = useRef(false);
   const activeEventClient = useState(() => eventClient ?? createLobbyEventsClient())[0];
   const latestRegisteredSessionIdRef = useRef<string | null>(registeredSessionId);
+  const lastKnownRegisteredSessionIdRef = useRef<string | null>(registeredSessionId);
   const activeParticipantCount = lobby ? countActiveParticipants(lobby.participants) : 0;
   const hasStartedMatch = Boolean(lobby?.matchStartedAt);
   const shouldShowSupportOnlyPanels = hasStartedMatch && supportOnlyMode;
@@ -362,6 +417,51 @@ export function PrivateLobbyPage({
   useEffect(() => {
     latestRegisteredSessionIdRef.current = registeredSessionId;
   }, [registeredSessionId]);
+
+  useEffect(() => {
+    if (registeredSessionId) {
+      lastKnownRegisteredSessionIdRef.current = registeredSessionId;
+    }
+  }, [registeredSessionId]);
+
+  useEffect(() => {
+    hasAttemptedStoredRestoreRef.current = false;
+  }, [registeredSessionId]);
+
+  useEffect(() => {
+    if (!registeredSessionId) {
+      return;
+    }
+
+    if (hasAttemptedStoredRestoreRef.current) {
+      return;
+    }
+    hasAttemptedStoredRestoreRef.current = true;
+
+    if (initialLobby || lobby) {
+      return;
+    }
+
+    const storedLobby = readStoredLobbyState(registeredSessionId);
+    if (!storedLobby) {
+      return;
+    }
+
+    setLobby(storedLobby);
+    shouldAutoReconnectRestoredLobbyRef.current = true;
+    setBanner({
+      kind: 'creating',
+      message: 'Restoring your private lobby and reconnecting host...'
+    });
+  }, [initialLobby, lobby, registeredSessionId]);
+
+  useEffect(() => {
+    if (!registeredSessionId) {
+      return;
+    }
+
+    persistLobbyState(registeredSessionId, lobby);
+  }, [lobby, registeredSessionId]);
 
   useEffect(() => {
     setPowerupLoadout(null);
@@ -491,6 +591,10 @@ export function PrivateLobbyPage({
     setInviteFriends([]);
     setInviteStatuses([]);
     setLobby(null);
+    const previousRegisteredSessionId = lastKnownRegisteredSessionIdRef.current;
+    if (previousRegisteredSessionId) {
+      persistLobbyState(previousRegisteredSessionId, null);
+    }
   }, [sessionContext]);
 
   useEffect(() => {
@@ -510,6 +614,32 @@ export function PrivateLobbyPage({
       message: 'Host connected. Share the invite when ready.'
     });
   }, [initialLobby]);
+
+  useEffect(() => {
+    if (!lobby || !isRegisteredSession(sessionContext)) {
+      return;
+    }
+
+    if (!shouldAutoReconnectRestoredLobbyRef.current) {
+      return;
+    }
+
+    const reconnectKey = `${sessionContext.sessionId}:${lobby.lobbyId}:${lobby.matchStartedAt ?? 'prematch'}`;
+    if (autoReconnectAttemptKeyRef.current === reconnectKey) {
+      return;
+    }
+    autoReconnectAttemptKeyRef.current = reconnectKey;
+    shouldAutoReconnectRestoredLobbyRef.current = false;
+
+    if (!lobby.connectedAt || lobby.status !== 'active') {
+      setBanner({
+        kind: 'creating',
+        message: 'Reconnecting host to the private lobby...'
+      });
+    }
+
+    void connectExistingLobby(lobby);
+  }, [lobby, sessionContext]);
 
   useEffect(() => {
     if (!lobby || !isRegisteredSession(sessionContext)) {

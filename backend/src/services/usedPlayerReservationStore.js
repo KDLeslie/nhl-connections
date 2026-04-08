@@ -62,6 +62,29 @@ export function createUsedPlayerReservationStore({
     listReservations(matchId) {
       return [...readMatchReservations(matchId).values()].map(cloneValue);
     },
+    clearMatchReservations({ matchId }) {
+      const normalizedMatchId = typeof matchId === 'string' ? matchId.trim() : '';
+      if (!normalizedMatchId) {
+        return 0;
+      }
+
+      const reservations = reservationsByMatchId.get(normalizedMatchId);
+      if (!reservations) {
+        return 0;
+      }
+
+      const submissionIds = new Set(
+        [...reservations.values()].map((reservation) => reservation.reservedBySubmissionId)
+      );
+      for (const submissionId of pendingBySubmissionId.keys()) {
+        if (submissionIds.has(submissionId)) {
+          pendingBySubmissionId.delete(submissionId);
+        }
+      }
+
+      reservationsByMatchId.delete(normalizedMatchId);
+      return reservations.size;
+    },
     seedFromChain({ matchId, chainPlayerIds = [] }) {
       const reservations = readMatchReservations(matchId);
       chainPlayerIds.forEach((playerId, index) => {

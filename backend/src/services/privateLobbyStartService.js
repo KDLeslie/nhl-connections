@@ -125,6 +125,7 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
  *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
  *   timerService?: { clearTimersForMatch: (options: { matchId: string }) => number },
  *   timeoutResolutionService?: { clearForMatch: (options: { matchId: string }) => number },
+ *   usedPlayerReservationStore?: { clearMatchReservations: (options: { matchId: string }) => number },
  *   randomIntImplementation?: (maxExclusive: number) => number
  * }} options
  */
@@ -146,6 +147,11 @@ export function createPrivateLobbyStartService({
   },
   timeoutResolutionService = {
     clearForMatch() {
+      return 0;
+    }
+  },
+  usedPlayerReservationStore = {
+    clearMatchReservations() {
       return 0;
     }
   },
@@ -215,6 +221,9 @@ export function createPrivateLobbyStartService({
         matchId: lobby.lobbyId
       });
       timeoutResolutionService.clearForMatch({
+        matchId: lobby.lobbyId
+      });
+      usedPlayerReservationStore.clearMatchReservations({
         matchId: lobby.lobbyId
       });
       matchPowerupActivationService?.clearMatch?.({

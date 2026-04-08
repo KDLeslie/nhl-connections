@@ -41,6 +41,8 @@ type SendInvitesResult = Awaited<
   ReturnType<NonNullable<PrivateLobbyPageProps['sendInvites']>>
 >;
 
+const STORED_PRIVATE_LOBBY_KEY_PREFIX = 'private-lobby-host-state/v1';
+
 function createLobbySummary() {
   return {
     graceWindowSeconds: 600,
@@ -111,6 +113,41 @@ function createInviteableFriends(): InviteableLobbyFriend[] {
 describe('PrivateLobbyPage', () => {
   afterEach(() => {
     vi.useRealTimers();
+    window.localStorage.clear();
+  });
+
+  it('restores a stored host lobby and reconnects automatically after refresh', async () => {
+    const connectLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: createConnectedLobby()
+    });
+
+    window.localStorage.setItem(
+      `${STORED_PRIVATE_LOBBY_KEY_PREFIX}:session-1`,
+      JSON.stringify(createLobbySummary())
+    );
+
+    render(
+      <PrivateLobbyPage
+        connectLobby={connectLobby}
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(connectLobby).toHaveBeenCalledWith({
+        lobbyId: 'LOBBY123',
+        sessionId: 'session-1'
+      });
+    });
+
+    expect(screen.getByRole('heading', { level: 2, name: /lobby options locked/i })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/host connected\. share the invite when ready\./i)).toBeInTheDocument();
+    });
   });
 
   it('prompts for a registered session before showing private-lobby creation', () => {

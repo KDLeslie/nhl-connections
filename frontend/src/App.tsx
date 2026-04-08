@@ -1324,9 +1324,14 @@ export function App() {
 
     setPrivateMatchJoinResult(null);
     setResumedMatch(null);
-    const inviteCodeToOpen = routeState.inviteCode ?? lastPrivateInviteCode;
+    const inviteCodeToOpen =
+      rematchResult.lobby.inviteCode ?? routeState.inviteCode ?? lastPrivateInviteCode;
+    const requesterParticipantId =
+      typeof routeState.participantId === "string" ? routeState.participantId : null;
+    const requesterIsHostAfterRematch =
+      requesterParticipantId === rematchResult.lobby.hostParticipantId;
 
-    if (profileSessionContext.playerType === "registered_user") {
+    if (profileSessionContext.playerType === "registered_user" && requesterIsHostAfterRematch) {
       setResumedPrivateLobby(rematchResult.lobby);
       setDashboardNotice(
         rematchResult.ownerTransferred
@@ -1399,9 +1404,29 @@ export function App() {
     }
 
     setResumedMatch(null);
-    setResumedPrivateLobby(rematchResult.lobby);
-    setDashboardNotice("Rematch accepted. Returning you to the private lobby.");
-    navigateTo("/lobbies/private");
+    const inviteCodeToOpen = rematchResult.lobby.inviteCode ?? lastPrivateInviteCode;
+    const requesterIsHostAfterRematch =
+      resumedMatch.participantId === rematchResult.lobby.hostParticipantId;
+
+    if (requesterIsHostAfterRematch) {
+      setResumedPrivateLobby(rematchResult.lobby);
+      setDashboardNotice("Rematch accepted. Returning you to the private lobby.");
+      navigateTo("/lobbies/private");
+      return;
+    }
+
+    if (inviteCodeToOpen) {
+      setDashboardNotice(
+        "Rematch accepted. Returning you to the lobby while the host starts the next match.",
+      );
+      navigateToInvite(inviteCodeToOpen);
+      return;
+    }
+
+    setDashboardNotice(
+      "Rematch accepted, but no lobby invite code is available in this session. Ask the host for a fresh invite.",
+    );
+    navigateHome();
   }
 
   function handleJoinPublicMatch(assignment: PublicLobbyAssignment) {

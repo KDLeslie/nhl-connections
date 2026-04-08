@@ -2350,6 +2350,7 @@ export function createApp(options = {}) {
     playerRelationshipRepository,
     timerService,
     timeoutResolutionService,
+    usedPlayerReservationStore,
   });
   const matchSubmissionAuthGuard = createMatchSubmissionAuthGuard({
     authenticatedSessionModel,
