@@ -971,22 +971,18 @@ describe('MatchPage', () => {
           playerType: 'registered_user',
           sessionId: 'session-uc16'
         }}
-        powerupAlertDismissMs={20}
+        powerupAlertDismissMs={200}
         sessionContext={null}
         store={competitiveRatingStore}
       />
     );
 
-    await waitFor(() => {
-      expect(screen.getByTestId('match-powerup-transient-alert')).toBeInTheDocument();
-    });
-    expect(screen.getByTestId('match-powerup-transient-alert')).toHaveTextContent(
-      'RivalUser used Block'
-    );
+    const transientAlert = await screen.findByTestId('match-powerup-transient-alert');
+    expect(transientAlert).toHaveTextContent('RivalUser used Block');
 
     await act(async () => {
       await new Promise((resolve) => {
-        window.setTimeout(resolve, 40);
+        window.setTimeout(resolve, 250);
       });
     });
 
