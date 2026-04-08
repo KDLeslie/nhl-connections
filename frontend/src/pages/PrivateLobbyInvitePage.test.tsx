@@ -261,9 +261,11 @@ describe('PrivateLobbyInvitePage', () => {
       });
     });
 
-    expect(
-      screen.getAllByText(/this invite appears to resolve to a different lobby/i).length
-    ).toBeGreaterThan(0);
+    await waitFor(() => {
+      expect(
+        screen.getAllByText(/this invite appears to resolve to a different lobby/i).length
+      ).toBeGreaterThan(0);
+    });
     expect(screen.queryByText(/lobby details/i)).not.toBeInTheDocument();
   });
 
