@@ -223,6 +223,38 @@ test('used player reservation store preserves confirmed reservations when releas
   assert.deepEqual(store.listReservations('match-empty'), []);
 });
 
+test('used player reservation store clears match reservations and removes related pending entries', () => {
+  const clock = createClock();
+  const store = createUsedPlayerReservationStore({
+    clock,
+    conflictPrecedencePolicy: createConflictPrecedencePolicy(),
+    conflictResolutionStore: createConflictResolutionStore()
+  });
+
+  assert.equal(store.clearMatchReservations({ matchId: null }), 0);
+  assert.equal(store.clearMatchReservations({ matchId: '   ' }), 0);
+
+  store.beginReservation({
+    canonicalPlayerId: 'player-clear-1',
+    matchId: 'match-clear',
+    participantId: 'participant-clear',
+    serverAcceptedAt: '2026-03-27T18:00:00.000Z',
+    submissionId: 'submission-clear-1'
+  });
+  store.beginReservation({
+    canonicalPlayerId: 'player-clear-2',
+    matchId: 'match-clear',
+    participantId: 'participant-clear',
+    serverAcceptedAt: '2026-03-27T18:00:00.000Z',
+    submissionId: 'submission-clear-2'
+  });
+
+  assert.equal(store.clearMatchReservations({ matchId: 'match-clear' }), 2);
+  assert.equal(store.releaseReservation({ submissionId: 'submission-clear-1' }), false);
+  assert.equal(store.releaseReservation({ submissionId: 'submission-clear-2' }), false);
+  assert.deepEqual(store.listReservations('match-clear'), []);
+});
+
 test('dependency policy evaluator reports fallback decisions', () => {
   const clock = createClock();
   const dependencyPolicy = createDependencyPolicyService({

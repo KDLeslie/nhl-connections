@@ -132,4 +132,37 @@ describe('rankedMatchmakingWebSocket', () => {
       vi.stubGlobal('WebSocket', originalWebSocket);
     }
   });
+
+  it('maps localhost:5173 to backend port 3100 for local development', () => {
+    const originalWindow = window;
+
+    vi.stubGlobal(
+      'window',
+      {
+        location: {
+          host: 'localhost:5173',
+          hostname: 'localhost',
+          port: '5173',
+          protocol: 'http:'
+        }
+      } as unknown as Window & typeof globalThis
+    );
+
+    try {
+      let socketUrl = '';
+      connectRankedMatchmakingWebSocket({
+        onEvent: vi.fn(),
+        sessionId: 'session-local-queue',
+        webSocketFactory(url) {
+          socketUrl = url;
+          return new FakeWebSocket(url) as unknown as WebSocket;
+        }
+      });
+
+      expect(socketUrl.startsWith('ws://localhost:3100/ws/matchmaking/ranked/events')).toBe(true);
+      expect(socketUrl).toContain('sessionId=session-local-queue');
+    } finally {
+      vi.stubGlobal('window', originalWindow);
+    }
+  });
 });

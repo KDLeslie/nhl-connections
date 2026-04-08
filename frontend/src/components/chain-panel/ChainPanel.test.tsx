@@ -400,4 +400,118 @@ describe('ChainPanel', () => {
       expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(2);
     });
   }, 10000);
+
+  it('applies stale refreshes when snapshot metadata matches but entry ids differ', async () => {
+    vi.useFakeTimers();
+
+    const initialSnapshot = createSnapshot(1, 1);
+    const mismatchedEntrySnapshot = {
+      ...createSnapshot(1, 1),
+      entries: [
+        {
+          ...createSnapshot(1, 1).entries[0],
+          displayName: 'Replacement Player',
+          entryId: 'chain-entry-replacement'
+        }
+      ]
+    };
+
+    const snapshotLoader = vi.fn()
+      .mockResolvedValueOnce({
+        chain: initialSnapshot,
+        kind: 'success' as const
+      })
+      .mockResolvedValueOnce({
+        chain: mismatchedEntrySnapshot,
+        kind: 'success' as const
+      });
+
+    render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Player 0')).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(snapshotLoader).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Replacement Player')).toBeInTheDocument();
+  });
+
+  it('skips overlapping stale refreshes and ignores non-success stale refresh results', async () => {
+    vi.useFakeTimers();
+    let resolveStaleRefresh: ((value: unknown) => void) | null = null;
+
+    const snapshotLoader = vi.fn()
+      .mockResolvedValueOnce({
+        chain: createSnapshot(1, 1),
+        kind: 'success' as const
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveStaleRefresh = resolve;
+          })
+      )
+      .mockResolvedValue({
+        chain: createSnapshot(2, 2),
+        kind: 'success' as const
+      });
+
+    render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(snapshotLoader).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(snapshotLoader).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolveStaleRefresh?.({
+        errorCode: 'chain_snapshot_not_found',
+        kind: 'not_found',
+        message: 'No chain snapshot exists for this match.'
+      });
+      await Promise.resolve();
+    });
+
+    expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(1);
+    expect(screen.queryByTestId('chain-panel-error')).not.toBeInTheDocument();
+  });
 });

@@ -368,4 +368,35 @@ describe('notificationWebSocket', () => {
 
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
+
+  it('maps localhost:5173 origins to the backend websocket host on port 3100', async () => {
+    vi.stubGlobal(
+      'window',
+      {
+        clearTimeout: globalThis.clearTimeout,
+        location: {
+          origin: 'http://localhost:5173'
+        },
+        setTimeout: globalThis.setTimeout
+      } as unknown as Window & typeof globalThis
+    );
+    vi.stubGlobal('WebSocket', FakeWebSocket as unknown as typeof WebSocket);
+
+    const { connectNotificationWebSocket } = await import('./notificationWebSocket');
+
+    const client = connectNotificationWebSocket({
+      onEvent: vi.fn(),
+      sessionContext: {
+        playerType: 'registered_user',
+        sessionId: 'session-local-dev'
+      }
+    });
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(FakeWebSocket.instances[0].url).toBe(
+      'ws://localhost:3100/ws/notifications?sessionId=session-local-dev'
+    );
+
+    client.close();
+  });
 });

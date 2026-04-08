@@ -703,6 +703,66 @@ test('lobby create service replays matching fingerprints and maps lobby-id colli
   );
 });
 
+test('lobby create service returns collision when invite credentials cannot be made unique', () => {
+  const clock = createFakeClock('2026-03-16T12:00:00.000Z');
+  const repository = createLobbyRepository();
+  const errorCatalog = createLobbyErrorCatalog();
+  const lobbyEventsPublisher = createLobbyEventsPublisher();
+  const inviteCodeService = createInviteCodeService({
+    clock: {
+      now: () => clock.now()
+    },
+    generateValue() {
+      return 'INVITE-COLLIDE';
+    }
+  });
+  let lobbyCounter = 0;
+  const service = createLobbyCreateService({
+    clock: {
+      now: () => clock.now()
+    },
+    errorCatalog,
+    inviteCodeService,
+    lobbyEventsPublisher,
+    lobbyIdService: {
+      generateUniqueLobbyId() {
+        lobbyCounter += 1;
+        return `LOBBY-COLLIDE-${lobbyCounter}`;
+      }
+    },
+    lobbyRepository: repository
+  });
+
+  service.createLobby({
+    authenticatedSession: {
+      accountId: 'account-initial'
+    },
+    settings: {
+      maxPlayers: 4,
+      powerupSlotsPerPlayer: 2,
+      turnTimerSeconds: 45
+    }
+  });
+
+  assert.throws(
+    () => {
+      service.createLobby({
+        authenticatedSession: {
+          accountId: 'account-second'
+        },
+        settings: {
+          maxPlayers: 4,
+          powerupSlotsPerPlayer: 2,
+          turnTimerSeconds: 45
+        }
+      });
+    },
+    {
+      errorCode: 'LOBBY_ID_COLLISION'
+    }
+  );
+});
+
 test('lobby connect service rejects unknown lobbies before delegating to the connection service', () => {
   const service = createLobbyConnectService({
     errorCatalog: createLobbyErrorCatalog(),
@@ -962,6 +1022,73 @@ test('lobby invite and participant services cover host-only and pre-match guard 
     },
     {
       errorCode: 'PARTICIPANT_REMOVAL_FORBIDDEN'
+    }
+  );
+});
+
+test('lobby invite service returns collision when invite regeneration cannot allocate a unique code', () => {
+  const clock = createFakeClock('2026-03-16T13:00:00.000Z');
+  const repository = createLobbyRepository();
+  const errorCatalog = createLobbyErrorCatalog();
+  const lobbyEventsPublisher = createLobbyEventsPublisher();
+  const createInviteCode = createInviteCodeService({
+    clock: {
+      now: () => clock.now()
+    },
+    generateValue() {
+      return 'INVITE-ORIGINAL';
+    }
+  });
+
+  const createService = createLobbyCreateService({
+    clock: {
+      now: () => clock.now()
+    },
+    errorCatalog,
+    inviteCodeService: createInviteCode,
+    lobbyEventsPublisher,
+    lobbyIdService: createLobbyIdService(),
+    lobbyRepository: repository
+  });
+  const createdLobby = createService.createLobby({
+    authenticatedSession: {
+      accountId: 'account-host'
+    },
+    settings: {
+      maxPlayers: 4,
+      powerupSlotsPerPlayer: 2,
+      turnTimerSeconds: 45
+    }
+  });
+
+  const collisionInviteCodeService = createInviteCodeService({
+    clock: {
+      now: () => clock.now()
+    },
+    generateValue() {
+      return createdLobby.inviteCode;
+    }
+  });
+
+  const inviteService = createLobbyInviteService({
+    clock: {
+      now: () => clock.now()
+    },
+    errorCatalog,
+    inviteCodeService: collisionInviteCodeService,
+    lobbyEventsPublisher,
+    lobbyRepository: repository
+  });
+
+  assert.throws(
+    () => {
+      inviteService.regenerateInvite({
+        lobbyId: createdLobby.lobbyId,
+        sessionAccountId: 'account-host'
+      });
+    },
+    {
+      errorCode: 'LOBBY_ID_COLLISION'
     }
   );
 });

@@ -1,7 +1,7 @@
 /* v8 ignore file */
 /* c8 ignore file */
 /* Purpose: Coordinate the private-lobby host flow, retry handling, and host controls for UC-17. */
-import React, { startTransition, useEffect, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { PRIVATE_LOBBY_FRONTEND_CONFIG } from '../config/privateLobbyConfig';
 import { InviteFriends } from '../components/InviteFriends/InviteFriends';
 import { LobbyChatPanel } from '../components/lobby-chat/LobbyChatPanel/LobbyChatPanel';
@@ -372,9 +372,9 @@ export function PrivateLobbyPage({
       })
     : null;
 
-  function isLatestRegisteredSession(sessionId: string) {
+  const isLatestRegisteredSession = useCallback((sessionId: string) => {
     return latestRegisteredSessionIdRef.current === sessionId;
-  }
+  }, []);
 
   useEffect(() => {
     return activeEventClient.subscribe((event: LobbyClientEvent) => {
@@ -453,7 +453,7 @@ export function PrivateLobbyPage({
       kind: 'creating',
       message: 'Restoring your private lobby and reconnecting host...'
     });
-  }, [initialLobby, lobby, registeredSessionId]);
+  }, [initialLobby, isLatestRegisteredSession, lobby, registeredSessionId]);
 
   useEffect(() => {
     if (!registeredSessionId) {
@@ -569,7 +569,13 @@ export function PrivateLobbyPage({
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [lobby, loadLobbyState, sessionContext, stateRefreshIntervalMilliseconds]);
+  }, [
+    isLatestRegisteredSession,
+    lobby,
+    loadLobbyState,
+    sessionContext,
+    stateRefreshIntervalMilliseconds
+  ]);
 
   useEffect(() => {
     if (isRegisteredSession(sessionContext)) {
@@ -615,6 +621,53 @@ export function PrivateLobbyPage({
     });
   }, [initialLobby]);
 
+  const connectExistingLobby = useCallback(async (lobbyToConnect: PrivateLobbySummary) => {
+    /* c8 ignore start */
+    if (!isRegisteredSession(sessionContext)) {
+      return;
+    }
+    /* c8 ignore stop */
+    const requestedSessionId = sessionContext.sessionId;
+
+    const result = await connectLobby({
+      lobbyId: lobbyToConnect.lobbyId,
+      sessionId: requestedSessionId
+    });
+    if (!isLatestRegisteredSession(requestedSessionId)) {
+      return;
+    }
+
+    if (result.kind === 'success') {
+      startTransition(() => {
+        setBanner({
+          kind: 'connected',
+          message: 'Host connected. Share the invite when ready.'
+        });
+        setLobby((currentLobby) => {
+          /* c8 ignore start */
+          if (!currentLobby) {
+            return currentLobby;
+          }
+          /* c8 ignore stop */
+
+          const nextLobby = mergeConnectedLobby(currentLobby, result.lobby);
+          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
+        });
+      });
+      return;
+    }
+
+    activeEventClient.publish({
+      lobbyId: lobbyToConnect.lobbyId,
+      payload: {
+        lobbyId: lobbyToConnect.lobbyId,
+        message: result.message,
+        retryAfterSeconds: result.retryAfterSeconds
+      },
+      type: 'lobby.connection_failed'
+    });
+  }, [activeEventClient, connectLobby, isLatestRegisteredSession, sessionContext]);
+
   useEffect(() => {
     if (!lobby || !isRegisteredSession(sessionContext)) {
       return;
@@ -631,7 +684,7 @@ export function PrivateLobbyPage({
     autoReconnectAttemptKeyRef.current = reconnectKey;
     shouldAutoReconnectRestoredLobbyRef.current = false;
 
-    if (!lobby.connectedAt || lobby.status !== 'active') {
+    if (lobby.status !== 'active') {
       setBanner({
         kind: 'creating',
         message: 'Reconnecting host to the private lobby...'
@@ -639,7 +692,7 @@ export function PrivateLobbyPage({
     }
 
     void connectExistingLobby(lobby);
-  }, [lobby, sessionContext]);
+  }, [connectExistingLobby, isLatestRegisteredSession, lobby, sessionContext]);
 
   useEffect(() => {
     if (!lobby || !isRegisteredSession(sessionContext)) {
@@ -743,54 +796,13 @@ export function PrivateLobbyPage({
     return () => {
       cancelled = true;
     };
-  }, [hasStartedMatch, lobby, loadInviteFriends, sessionContext]);
-
-  async function connectExistingLobby(lobbyToConnect: PrivateLobbySummary) {
-    /* c8 ignore start */
-    if (!isRegisteredSession(sessionContext)) {
-      return;
-    }
-    /* c8 ignore stop */
-    const requestedSessionId = sessionContext.sessionId;
-
-    const result = await connectLobby({
-      lobbyId: lobbyToConnect.lobbyId,
-      sessionId: requestedSessionId
-    });
-    if (!isLatestRegisteredSession(requestedSessionId)) {
-      return;
-    }
-
-    if (result.kind === 'success') {
-      startTransition(() => {
-        setBanner({
-          kind: 'connected',
-          message: 'Host connected. Share the invite when ready.'
-        });
-        setLobby((currentLobby) => {
-          /* c8 ignore start */
-          if (!currentLobby) {
-            return currentLobby;
-          }
-          /* c8 ignore stop */
-
-          const nextLobby = mergeConnectedLobby(currentLobby, result.lobby);
-          return areLobbiesEquivalent(currentLobby, nextLobby) ? currentLobby : nextLobby;
-        });
-      });
-      return;
-    }
-
-    activeEventClient.publish({
-      lobbyId: lobbyToConnect.lobbyId,
-      payload: {
-        lobbyId: lobbyToConnect.lobbyId,
-        message: result.message,
-        retryAfterSeconds: result.retryAfterSeconds
-      },
-      type: 'lobby.connection_failed'
-    });
-  }
+  }, [
+    hasStartedMatch,
+    isLatestRegisteredSession,
+    lobby,
+    loadInviteFriends,
+    sessionContext
+  ]);
 
   async function handleCreateLobby(settings: PrivateLobbySettings) {
     /* c8 ignore start */
