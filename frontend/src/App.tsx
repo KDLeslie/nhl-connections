@@ -1547,8 +1547,31 @@ export function App() {
         setActivePublicMatch(null);
 
         if (nextMatch.matchStatus === "completed") {
-          setResumedMatch(nextMatch);
-          setDashboardNotice(`Restored completed match ${nextMatch.matchId}.`);
+          let shouldRestoreCompletedMatch = false;
+
+          if (nextMatch.matchMode === "private_lobby") {
+            try {
+              const lobbyState = await getPrivateLobbyState({
+                lobbyId: nextMatch.matchId,
+                participantId: nextMatch.participantId,
+                sessionContext: profileSessionContext,
+              });
+
+              shouldRestoreCompletedMatch =
+                lobbyState.kind === "success" &&
+                lobbyState.lobby.status === "active";
+            } catch {
+              shouldRestoreCompletedMatch = false;
+            }
+          }
+
+          if (shouldRestoreCompletedMatch) {
+            setResumedMatch(nextMatch);
+            setDashboardNotice(`Restored completed match ${nextMatch.matchId}.`);
+          } else {
+            setResumedMatch(null);
+            setDashboardNotice(null);
+          }
           return;
         }
 

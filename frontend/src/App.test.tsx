@@ -802,7 +802,7 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/matches/public/resume-guest-1');
   });
 
-  it('restores a completed match shell after login when the latest match already ended', async () => {
+  it('does not restore a completed match shell after login when no live lobby exists', async () => {
     getCurrentMatchMock.mockResolvedValue({
       currentPlayerId: 'participant-private-2',
       matchId: 'resume-complete-1',
@@ -818,11 +818,48 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
 
     await waitFor(() => {
+      expect(getPrivateLobbyStateMock).toHaveBeenCalledWith({
+        lobbyId: 'resume-complete-1',
+        participantId: 'participant-private-1',
+        sessionContext: {
+          accountId: 'account-1',
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }
+      });
+    });
+
+    expect(reconnectToCurrentMatchMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('resumed-terminal-match-shell')).not.toBeInTheDocument();
+  });
+
+  it('restores a completed private match shell after login only when the private lobby is still active', async () => {
+    getCurrentMatchMock.mockResolvedValue({
+      currentPlayerId: 'participant-private-2',
+      matchId: 'resume-complete-live-1',
+      matchMode: 'private_lobby',
+      matchStatus: 'completed',
+      participantId: 'participant-private-live-1',
+      turnId: 'turn-9'
+    });
+    getPrivateLobbyStateMock.mockResolvedValue({
+      kind: 'success',
+      lobby: {
+        status: 'active'
+      }
+    });
+
+    render(<App />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^login$/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+
+    await waitFor(() => {
       expect(screen.getByTestId('resumed-terminal-match-shell')).toBeInTheDocument();
     });
 
     expect(reconnectToCurrentMatchMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('resumed-terminal-match-id')).toHaveTextContent('resume-complete-1');
+    expect(screen.getByTestId('resumed-terminal-match-id')).toHaveTextContent('resume-complete-live-1');
     expect(screen.getByTestId('resumed-terminal-match-mode')).toHaveTextContent('private_lobby');
   });
 
