@@ -221,6 +221,13 @@ function sanitizeRedirectTarget(rawRedirect: string | null) {
 }
 
 const REMEMBER_ME_TOKEN_STORAGE_KEY = "remember-me-token";
+const PROFILE_SESSION_STORAGE_KEY = "profile-session-context";
+
+interface StoredProfileSessionPayload {
+  registeredGreetingName: string | null;
+  sessionContext: ProfileSessionContext;
+  version: 1;
+}
 
 function readRememberMeTokenFromStorage(): string | null {
   if (typeof window === "undefined") {
@@ -246,6 +253,84 @@ function persistRememberMeTokenToStorage(token: string | null) {
     } else {
       window.localStorage.removeItem(REMEMBER_ME_TOKEN_STORAGE_KEY);
     }
+  } catch {
+    // best effort, ignore storage failures
+  }
+}
+
+function readStoredProfileSessionPayload(): StoredProfileSessionPayload | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const rawPayload = window.localStorage.getItem(PROFILE_SESSION_STORAGE_KEY);
+    if (!rawPayload) {
+      return null;
+    }
+
+    const parsedPayload = JSON.parse(rawPayload) as Partial<StoredProfileSessionPayload>;
+    if (parsedPayload.version !== 1 || !parsedPayload.sessionContext) {
+      return null;
+    }
+
+    if (parsedPayload.sessionContext.playerType === "registered_user") {
+      if (
+        typeof parsedPayload.sessionContext.sessionId !== "string" ||
+        parsedPayload.sessionContext.sessionId.trim().length === 0
+      ) {
+        return null;
+      }
+    } else if (parsedPayload.sessionContext.playerType === "guest_user") {
+      if (
+        typeof parsedPayload.sessionContext.guestSessionId !== "string" ||
+        parsedPayload.sessionContext.guestSessionId.trim().length === 0
+      ) {
+        return null;
+      }
+    } else {
+      return null;
+    }
+
+    return {
+      registeredGreetingName:
+        typeof parsedPayload.registeredGreetingName === "string"
+          ? parsedPayload.registeredGreetingName
+          : null,
+      sessionContext: parsedPayload.sessionContext,
+      version: 1,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function persistProfileSessionToStorage(
+  sessionContext: ProfileSessionContext | null,
+  registeredGreetingName: string | null,
+) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    if (!sessionContext) {
+      window.localStorage.removeItem(PROFILE_SESSION_STORAGE_KEY);
+      return;
+    }
+
+    const payload: StoredProfileSessionPayload = {
+      registeredGreetingName:
+        sessionContext.playerType === "registered_user"
+          ? registeredGreetingName
+          : null,
+      sessionContext,
+      version: 1,
+    };
+    window.localStorage.setItem(
+      PROFILE_SESSION_STORAGE_KEY,
+      JSON.stringify(payload),
+    );
   } catch {
     // best effort, ignore storage failures
   }
@@ -549,10 +634,12 @@ function readRouteState(): AppRouteState {
 
 export function App() {
   const [profileSessionContext, setProfileSessionContext] =
-    useState<ProfileSessionContext | null>(null);
+    useState<ProfileSessionContext | null>(
+      () => readStoredProfileSessionPayload()?.sessionContext ?? null,
+    );
   const [registeredGreetingName, setRegisteredGreetingName] = useState<
     string | null
-  >(null);
+  >(() => readStoredProfileSessionPayload()?.registeredGreetingName ?? null);
   const [routeState, setRouteState] = useState<AppRouteState>(() =>
     readRouteState(),
   );
@@ -588,7 +675,14 @@ export function App() {
   const knownNotificationIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (profileSessionContext?.playerType === "registered_user") {
+    // If opening an invite link on this initial load and have a stored guest session,
+    // clear it so a fresh one gets created. Registered sessions persist across navigations.
+    if (routeState.kind === "private_invite" && profileSessionContext?.playerType === "guest_user") {
+      setProfileSessionContext(null);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (profileSessionContext) {
       return;
     }
 
@@ -632,6 +726,13 @@ export function App() {
       cancelled = true;
     };
   }, [profileSessionContext]);
+
+  useEffect(() => {
+    persistProfileSessionToStorage(
+      profileSessionContext,
+      registeredGreetingName,
+    );
+  }, [profileSessionContext, registeredGreetingName]);
 
   const isRegisteredSession =
     profileSessionContext?.playerType === "registered_user";
@@ -1360,6 +1461,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (routeState.kind === "private_invite") {
+      return;
+    }
+
     const sessionSignature = createProfileSessionSignature(
       profileSessionContext,
     );
@@ -1415,16 +1520,25 @@ export function App() {
 
         setPrivateMatchJoinResult(null);
         setActivePublicMatch(null);
-        setResumedMatch(nextMatch);
-        setDashboardNotice(
-          nextMatch.matchStatus === "completed"
-            ? `Restored completed match ${nextMatch.matchId}.`
-            : `Rejoined match ${nextMatch.matchId}.`,
-        );
+
+        if (nextMatch.matchStatus === "completed") {
+          setResumedMatch(nextMatch);
+          setDashboardNotice(`Restored completed match ${nextMatch.matchId}.`);
+          return;
+        }
+
+        setResumedMatch(null);
+        setDashboardNotice(`Rejoined match ${nextMatch.matchId}.`);
         navigateTo(
-          nextMatch.matchMode === "private_lobby"
-            ? "/lobbies/private"
-            : "/lobbies/public",
+          buildMatchRoutePath({
+            currentPlayerId: nextMatch.currentPlayerId,
+            matchId: nextMatch.matchId,
+            matchMode:
+              nextMatch.matchMode === "private_lobby" ? "private" : "public",
+            matchStatus: nextMatch.matchStatus,
+            participantId: nextMatch.participantId,
+            turnId: nextMatch.turnId,
+          }),
           {
             replace: true,
           },
@@ -1456,14 +1570,18 @@ export function App() {
         clearTimeout(retryHandle);
       }
     };
-  }, [profileSessionContext]);
+  }, [profileSessionContext, routeState.kind]);
 
   useEffect(() => {
-    if (routeState.kind !== "private_invite" || profileSessionContext) {
+    if (routeState.kind !== "private_invite") {
       return;
     }
 
     let cancelled = false;
+    if (profileSessionContext) {
+      return;
+    }
+
     setDashboardNotice(
       "Starting a guest session so you can join this private lobby invite...",
     );

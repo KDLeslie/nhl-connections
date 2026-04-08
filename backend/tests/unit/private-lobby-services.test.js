@@ -532,12 +532,14 @@ test('create-app falls back to generated lobby ids after the seeded sequence is 
 test('lobby create service replays matching fingerprints and maps lobby-id collisions', () => {
   const clock = createFakeClock('2026-03-15T18:00:00.000Z');
   const errorCatalog = createLobbyErrorCatalog();
+  let fingerprintInviteCounter = 0;
   const inviteCodeService = createInviteCodeService({
     clock: {
       now: () => clock.now()
     },
     generateValue() {
-      return 'INVITE-FP';
+      fingerprintInviteCounter += 1;
+      return `INVITE-FP-${fingerprintInviteCounter}`;
     }
   });
   const lobbyEventsPublisher = createLobbyEventsPublisher();
@@ -732,12 +734,14 @@ test('lobby connect service rejects unknown lobbies before delegating to the con
 test('lobby invite and participant services cover host-only and pre-match guard branches', () => {
   const clock = createFakeClock('2026-03-15T18:00:00.000Z');
   const errorCatalog = createLobbyErrorCatalog();
+  let regeneratedInviteCounter = 0;
   const inviteCodeService = createInviteCodeService({
     clock: {
       now: () => clock.now()
     },
     generateValue() {
-      return 'INVITE-NEXT';
+      regeneratedInviteCounter += 1;
+      return `INVITE-NEXT-${regeneratedInviteCounter}`;
     }
   });
   const lobbyEventsPublisher = createLobbyEventsPublisher();
@@ -808,7 +812,7 @@ test('lobby invite and participant services cover host-only and pre-match guard 
     lobbyId: 'LOBBY-INVITE',
     sessionAccountId: 'account-1'
   });
-  assert.equal(regeneratedLobby.inviteCode, 'INVITE-NEXT');
+  assert.equal(regeneratedLobby.inviteCode, 'INVITE-NEXT-1');
   assert.equal(
     regeneratedLobby.inviteCredentials.some((credential) => credential.status === 'invalidated'),
     true

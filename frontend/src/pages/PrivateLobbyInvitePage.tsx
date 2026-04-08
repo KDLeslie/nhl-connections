@@ -61,6 +61,10 @@ function countActiveParticipants(participants: PrivateLobbyParticipant[]) {
   return participants.filter((participant) => participant.removedAt === null).length;
 }
 
+function normalizeInviteCode(inviteCode: string) {
+  return inviteCode.trim().toUpperCase();
+}
+
 function areParticipantsEquivalent(left: PrivateLobbyParticipant[], right: PrivateLobbyParticipant[]) {
   if (left === right) {
     return true;
@@ -174,9 +178,9 @@ export function PrivateLobbyInvitePage({
 
     if (!sessionContext) {
       setBanner({
-        kind: 'needs_auth',
+        kind: 'idle',
         message:
-          'Start a guest session in Private Lobby mode or sign in to use this invite link.'
+          'Preparing to join. If you are not logged in, a guest session will be started automatically.'
       });
       setErrorMessage(null);
       return;
@@ -210,6 +214,21 @@ export function PrivateLobbyInvitePage({
             retryAfterSeconds: result.retryAfterSeconds
           });
           setErrorMessage(result.message);
+          return;
+        }
+
+        const expectedInviteCode = normalizeInviteCode(inviteCode);
+        const resolvedInviteCode = normalizeInviteCode(
+          result.lobby.inviteCode ?? inviteCode
+        );
+        if (resolvedInviteCode !== expectedInviteCode) {
+          const mismatchMessage =
+            'This invite appears to resolve to a different lobby. Please request and use a fresh invite link.';
+          setBanner({
+            kind: 'recoverable_error',
+            message: mismatchMessage
+          });
+          setErrorMessage(mismatchMessage);
           return;
         }
 

@@ -111,6 +111,24 @@ export function createLobbyCreateService({
     }
   }
 
+  function createUniqueInviteCredential(lobbyId) {
+    const maximumAttempts = 32;
+
+    for (let attempt = 0; attempt < maximumAttempts; attempt += 1) {
+      const inviteCredential = inviteCodeService.createInviteCredential({
+        lobbyId
+      });
+
+      if (!lobbyRepository.findInviteCredential(inviteCredential.inviteCode)) {
+        return inviteCredential;
+      }
+    }
+
+    throw errorCatalog.create(LOBBY_ERROR_CODES.LOBBY_ID_COLLISION, {
+      message: 'Unable to allocate a unique private lobby invite code.'
+    });
+  }
+
   return {
     buildFingerprint,
     createLobby({ authenticatedSession, idempotencyKey = null, settings: requestedSettings }) {
@@ -169,9 +187,7 @@ export function createLobbyCreateService({
         playerId: `account:${authenticatedSession.accountId}`,
         role: LOBBY_PARTICIPANT_ROLES.HOST
       });
-      const inviteCredential = inviteCodeService.createInviteCredential({
-        lobbyId
-      });
+      const inviteCredential = createUniqueInviteCredential(lobbyId);
       const lobby = createPrivateLobbyRecord({
         createdAt: now.toISOString(),
         hostAccountId: authenticatedSession.accountId,

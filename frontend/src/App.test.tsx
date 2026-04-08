@@ -648,6 +648,8 @@ describe('App', () => {
       modeAccess: ['private_lobby'],
       role: 'guest_user'
     });
+    window.localStorage.removeItem('profile-session-context');
+    window.localStorage.removeItem('remember-me-token');
     window.history.pushState({}, '', '/');
   });
 
@@ -729,9 +731,75 @@ describe('App', () => {
       });
     });
 
-    expect(screen.getByTestId('resumed-public-match-shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('resumed-public-match-shell')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /active public match/i })).toBeInTheDocument();
     expect(screen.getByText(/rejoined match resume-active-1/i)).toBeInTheDocument();
     expect(screen.getByTestId('match-page-match-id')).toHaveTextContent('resume-active-1');
+    expect(window.location.pathname).toBe('/matches/public/resume-active-1');
+  });
+
+  it('restores a registered session from storage after refresh', async () => {
+    const { unmount } = render(<App />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^login$/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /activate registered/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/hello registered_user_one/i)).toBeInTheDocument();
+    });
+
+    unmount();
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/hello registered_user_one/i)).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /^logout$/i })).toBeInTheDocument();
+  });
+
+  it('restores a guest session after refresh and reconnects to an active match', async () => {
+    getCurrentMatchMock.mockResolvedValue({
+      currentPlayerId: 'participant-public-2',
+      matchId: 'resume-guest-1',
+      matchMode: 'ranked',
+      matchStatus: 'active',
+      participantId: 'participant-public-1',
+      turnId: 'turn-2'
+    });
+
+    const { unmount } = render(<App />);
+
+    const publicCard = screen.getByTestId('public-lobby-card');
+    fireEvent.click(within(publicCard).getByRole('button', { name: /play as guest/i }));
+    fireEvent.click(screen.getByRole('button', { name: /activate guest/i }));
+
+    await waitFor(() => {
+      expect(reconnectToCurrentMatchMock).toHaveBeenCalledWith({
+        matchId: 'resume-guest-1',
+        participantId: 'participant-public-1',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      });
+    });
+
+    reconnectToCurrentMatchMock.mockClear();
+
+    unmount();
+    render(<App />);
+
+    await waitFor(() => {
+      expect(reconnectToCurrentMatchMock).toHaveBeenCalledWith({
+        matchId: 'resume-guest-1',
+        participantId: 'participant-public-1',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      });
+    });
+    expect(window.location.pathname).toBe('/matches/public/resume-guest-1');
   });
 
   it('restores a completed match shell after login when the latest match already ended', async () => {
@@ -794,6 +862,30 @@ describe('App', () => {
     expect(screen.getByTestId('private-invite-context')).toHaveTextContent(
       '"guestSessionId":"guest-auto-1"'
     );
+  });
+
+  it('does not override private invite routes with auto-resume reconnect', async () => {
+    getCurrentMatchMock.mockResolvedValue({
+      currentPlayerId: 'participant-private-2',
+      matchId: 'resume-active-invite-blocked',
+      matchMode: 'private_lobby',
+      matchStatus: 'active',
+      participantId: 'participant-private-1',
+      turnId: 'turn-3'
+    });
+
+    window.history.pushState({}, '', '/lobbies/join/INVITE555');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(startGuestSessionMock).toHaveBeenCalledWith({
+        mode: 'private_lobby'
+      });
+    });
+
+    expect(screen.getByTestId('private-invite-page')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/lobbies/join/INVITE555');
+    expect(reconnectToCurrentMatchMock).not.toHaveBeenCalled();
   });
 
   it('routes through private-lobby login intent and lands on private lobby setup', () => {

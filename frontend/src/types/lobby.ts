@@ -79,6 +79,7 @@ export interface PrivateLobbyConnectPayload {
 export interface PrivateLobbyJoinPayload {
   connectedAt: string | null;
   hostParticipantId: string;
+  inviteCode?: string;
   lobbyId: string;
   matchStartedAt?: string | null;
   participantId: string;

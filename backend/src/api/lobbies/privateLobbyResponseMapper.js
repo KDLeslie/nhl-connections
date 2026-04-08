@@ -85,6 +85,7 @@ export function toPrivateLobbyJoinResponse(lobby, { participantId }) {
   return {
     connectedAt: lobby.connectedAt,
     hostParticipantId: lobby.hostParticipantId,
+    inviteCode: lobby.inviteCode,
     lobbyId: lobby.lobbyId,
     matchStartedAt: lobby.matchStartedAt,
     participantId,

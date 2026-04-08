@@ -5,7 +5,13 @@ import type {
 
 function toWebSocketUrl(sessionId: string) {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const url = new URL('/ws/matchmaking/ranked/events', `${protocol}//${window.location.host}`);
+  const isLocalFrontendDev =
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    window.location.port === '5173';
+  const origin = isLocalFrontendDev
+    ? `${protocol}//${window.location.hostname}:3100`
+    : `${protocol}//${window.location.host}`;
+  const url = new URL('/ws/matchmaking/ranked/events', origin);
   url.searchParams.set('sessionId', sessionId);
   return url.toString();
 }

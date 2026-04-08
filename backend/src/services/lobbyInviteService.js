@@ -118,6 +118,26 @@ export function createLobbyInviteService({
     return invite;
   }
 
+  function createUniqueInviteCredential(lobbyId) {
+    const maximumAttempts = 32;
+
+    for (let attempt = 0; attempt < maximumAttempts; attempt += 1) {
+      const inviteCredential = createInviteCredentialRecord(
+        inviteCodeService.createInviteCredential({
+          lobbyId
+        })
+      );
+
+      if (!lobbyRepository.findInviteCredential(inviteCredential.inviteCode)) {
+        return inviteCredential;
+      }
+    }
+
+    throw errorCatalog.create(LOBBY_ERROR_CODES.LOBBY_ID_COLLISION, {
+      message: 'Unable to regenerate a unique private lobby invite code.'
+    });
+  }
+
   function maybeExpireInvite(invite) {
     if (!isInviteExpired(invite, clock.now())) {
       return invite;
@@ -608,11 +628,7 @@ export function createLobbyInviteService({
         regeneratedAt: clock.now().toISOString(),
         regeneratedByParticipantId: lobby.hostParticipantId
       });
-      const replacementInvite = createInviteCredentialRecord(
-        inviteCodeService.createInviteCredential({
-          lobbyId
-        })
-      );
+      const replacementInvite = createUniqueInviteCredential(lobbyId);
 
       const updatedLobby = lobbyRepository.updateLobby(lobbyId, (currentLobby) => ({
         ...currentLobby,

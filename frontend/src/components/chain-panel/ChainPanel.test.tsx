@@ -356,4 +356,48 @@ describe('ChainPanel', () => {
 
     expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(4);
   });
+
+  it('updates chain entries through stale polling when realtime events are not delivered', async () => {
+    vi.useRealTimers();
+    const snapshotLoader = vi.fn()
+      .mockResolvedValueOnce({
+        chain: createSnapshot(1, 1),
+        kind: 'success' as const
+      })
+      .mockResolvedValueOnce({
+        chain: createSnapshot(1, 1),
+        kind: 'success' as const
+      })
+      .mockResolvedValue({
+        chain: createSnapshot(2, 2),
+        kind: 'success' as const
+      });
+
+    render(
+      <ChainPanel
+        matchId="match-09"
+        participantId="participant-1"
+        sessionContext={{
+          playerType: 'registered_user',
+          sessionId: 'session-1'
+        }}
+        snapshotLoader={snapshotLoader}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(1);
+    });
+
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 3300);
+      });
+    });
+
+    await waitFor(() => {
+      expect(snapshotLoader).toHaveBeenCalledTimes(3);
+      expect(screen.getAllByTestId('chain-entry-row')).toHaveLength(2);
+    });
+  }, 10000);
 });

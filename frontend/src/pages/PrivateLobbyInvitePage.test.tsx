@@ -41,7 +41,7 @@ describe('PrivateLobbyInvitePage', () => {
 
     expect(screen.getByRole('heading', { name: /private lobby invite/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /join private lobby/i })).toBeDisabled();
-    expect(screen.getByText(/start a guest session in private lobby mode or sign in/i)).toBeInTheDocument();
+    expect(screen.getByText(/preparing to join.*guest session will be started automatically/i)).toBeInTheDocument();
   });
 
   it('auto-joins once a session is available and renders the joined lobby details', async () => {
@@ -143,6 +143,69 @@ describe('PrivateLobbyInvitePage', () => {
     expect(screen.getByText(/powerup slots per player: 2/i)).toBeInTheDocument();
     expect(screen.getByText('Guest-join')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /lobby chat/i })).toBeInTheDocument();
+  });
+
+  it('shows a recoverable error when the resolved lobby invite code mismatches the requested invite code', async () => {
+    const joinLobby = vi.fn().mockResolvedValue({
+      kind: 'success',
+      lobby: {
+        connectedAt: '2026-03-15T18:00:05.000Z',
+        hostParticipantId: 'participant-host',
+        inviteCode: 'OTHER999',
+        lobbyId: 'LOBBY123',
+        matchStartedAt: null,
+        participantId: 'participant-guest',
+        participants: [
+          {
+            joinedAt: '2026-03-15T18:00:00.000Z',
+            participantId: 'participant-host',
+            playerLabel: 'Host',
+            removedAt: null,
+            role: 'host'
+          },
+          {
+            joinedAt: '2026-03-15T18:00:05.000Z',
+            participantId: 'participant-guest',
+            playerLabel: 'Guest-join',
+            removedAt: null,
+            role: 'invited'
+          }
+        ],
+        settings: {
+          maxPlayers: 4,
+          powerupSlotsPerPlayer: 2,
+          turnTimerSeconds: 45
+        },
+        status: 'active',
+        visibility: 'private'
+      }
+    });
+
+    render(
+      <PrivateLobbyInvitePage
+        inviteCode="INVITE123"
+        joinLobby={joinLobby}
+        sessionContext={{
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(joinLobby).toHaveBeenCalledWith({
+        inviteCode: 'INVITE123',
+        sessionContext: {
+          guestSessionId: 'guest-1',
+          playerType: 'guest_user'
+        }
+      });
+    });
+
+    expect(
+      screen.getAllByText(/this invite appears to resolve to a different lobby/i).length
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/lobby details/i)).not.toBeInTheDocument();
   });
 
   it('auto-joins the match from the joined invite lobby view after host start', async () => {

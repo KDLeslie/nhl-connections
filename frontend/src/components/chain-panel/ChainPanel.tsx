@@ -20,6 +20,30 @@ import {
 } from '../../services/chain/chainViewState';
 import { ChainEntryList } from './ChainEntryList';
 
+const CHAIN_STALE_REFRESH_INTERVAL_MS = 1500;
+
+function areSnapshotsEquivalent(
+  left: ChainViewState['chain'],
+  right: ChainViewState['chain']
+) {
+  if (
+    left.matchId !== right.matchId ||
+    left.version !== right.version ||
+    left.lastUpdatedAt !== right.lastUpdatedAt ||
+    left.entries.length !== right.entries.length
+  ) {
+    return false;
+  }
+
+  for (let index = 0; index < left.entries.length; index += 1) {
+    if (left.entries[index].entryId !== right.entries[index].entryId) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export interface ChainPanelProps {
   collapseThreshold?: number;
   initialState?: ChainViewState;
@@ -129,6 +153,56 @@ export function ChainPanel({
       isCancelled = true;
     };
   }, [matchId, participantId, refreshToken, sessionContext, snapshotLoader]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let refreshInFlight = false;
+
+    async function refreshSnapshot() {
+      if (refreshInFlight) {
+        return;
+      }
+
+      refreshInFlight = true;
+      try {
+        const response = await snapshotLoader({
+          matchId,
+          participantId,
+          reason: 'stale',
+          requestContext: 'snapshot',
+          sessionContext
+        });
+
+        if (cancelled || response.kind !== 'success') {
+          return;
+        }
+
+        setViewState((current) => {
+          if (areSnapshotsEquivalent(current.chain, response.chain)) {
+            return current;
+          }
+
+          return {
+            ...current,
+            chain: response.chain,
+            errorMessage: null,
+            resyncStatus: 'idle'
+          };
+        });
+      } finally {
+        refreshInFlight = false;
+      }
+    }
+
+    const intervalId = window.setInterval(() => {
+      void refreshSnapshot();
+    }, CHAIN_STALE_REFRESH_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [matchId, participantId, sessionContext, snapshotLoader]);
 
   useEffect(() => {
     return activeRealtimeClient.subscribe((event: ChainRealtimeEvent) => {

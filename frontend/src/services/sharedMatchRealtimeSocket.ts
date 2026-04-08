@@ -20,6 +20,19 @@ interface SharedSocketEntry {
 const sharedSocketEntries = new Map<string, SharedSocketEntry>();
 const RECONNECT_DELAY_SEQUENCE_MS = [250, 500, 1000, 2000, 5000];
 
+function resolveWebSocketOrigin() {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const isLocalFrontendDev =
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    window.location.port === '5173';
+
+  if (isLocalFrontendDev) {
+    return `${protocol}//${window.location.hostname}:3100`;
+  }
+
+  return `${protocol}//${window.location.host}`;
+}
+
 function notify(listeners: Set<Listener>) {
   for (const listener of listeners) {
     try {
@@ -151,8 +164,10 @@ export interface SharedMatchRealtimeSocketClient {
  * Build one authenticated websocket URL for realtime match subscriptions.
  */
 export function buildMatchRealtimeWebSocketUrl(matchId: string, sessionContext: MatchSessionContext) {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const url = new URL(`/ws/matches/${encodeURIComponent(matchId)}/turn-state`, `${protocol}//${window.location.host}`);
+  const url = new URL(
+    `/ws/matches/${encodeURIComponent(matchId)}/turn-state`,
+    resolveWebSocketOrigin()
+  );
   url.searchParams.set('participantId', sessionContext.participantId);
 
   if (sessionContext.playerType === 'registered_user') {

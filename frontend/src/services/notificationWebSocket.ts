@@ -13,7 +13,14 @@ export interface NotificationWebSocketClient {
 
 function buildWebSocketUrl(baseUrl: string, sessionId: string): string {
   const wsProtocol = baseUrl.startsWith('https') ? 'wss' : 'ws';
-  const host = baseUrl.replace(/^https?:\/\//, '');
+  const parsedUrl = new URL(baseUrl);
+  const isLocalFrontendDev =
+    (parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1') &&
+    parsedUrl.port === '5173';
+  const host = isLocalFrontendDev
+    ? `${parsedUrl.hostname}:3100`
+    : parsedUrl.host;
+
   return `${wsProtocol}://${host}/ws/notifications?sessionId=${encodeURIComponent(sessionId)}`;
 }
 
