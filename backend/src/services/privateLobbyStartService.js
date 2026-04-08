@@ -164,7 +164,7 @@ export function createPrivateLobbyStartService({
     matchId,
     participants,
     turnOwnerParticipantId,
-    turnTimerSeconds
+    turnTimerSeconds = 30
   }) {
     if (
       !realtimeMatchService ||
@@ -176,8 +176,8 @@ export function createPrivateLobbyStartService({
 
     let hasMatch = false;
     try {
-      realtimeMatchService.getMatch(matchId);
-      hasMatch = true;
+      const realtimeMatch = realtimeMatchService.getMatch(matchId);
+      hasMatch = Boolean(realtimeMatch);
     } catch {
       hasMatch = false;
     }
@@ -190,7 +190,7 @@ export function createPrivateLobbyStartService({
       matchId,
       participants,
       turnOwnerParticipantId,
-      timerRemainingMs: Math.max(0, Math.round((turnTimerSeconds ?? 30) * 1000))
+      timerRemainingMs: Math.max(0, Math.round(turnTimerSeconds * 1000))
     });
   }
 
@@ -255,7 +255,12 @@ export function createPrivateLobbyStartService({
   }
 
   function finalizePrematchForLobby(lobby) {
-    if (!prematchPowerupLoadoutService) {
+    if (
+      !prematchPowerupLoadoutService ||
+      typeof prematchPowerupLoadoutService.ensureSetupSession !== 'function' ||
+      typeof prematchPowerupLoadoutService.setSetupWindowState !== 'function' ||
+      typeof prematchPowerupLoadoutService.recordMatchStartLoadoutAssignment !== 'function'
+    ) {
       return;
     }
 
@@ -311,10 +316,16 @@ export function createPrivateLobbyStartService({
         status: LOBBY_STATUS.ACTIVE
       }));
 
-      ensureMatchRuntime(startedLobby, {
+      const runtimeLobby = startedLobby ?? {
+        ...lobby,
+        matchStartedAt: startedAt,
+        status: LOBBY_STATUS.ACTIVE
+      };
+
+      ensureMatchRuntime(runtimeLobby, {
         forceReset: true
       });
-      finalizePrematchForLobby(startedLobby);
+      finalizePrematchForLobby(runtimeLobby);
       lobbyEventsPublisher.publish({
         eventType: 'lobby.match_started',
         lobbyId,
@@ -324,7 +335,7 @@ export function createPrivateLobbyStartService({
         }
       });
 
-      return startedLobby;
+      return runtimeLobby;
     }
   };
 }

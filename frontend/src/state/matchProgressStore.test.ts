@@ -31,4 +31,35 @@ describe('matchProgressStore', () => {
     expect(store.getState().currentPlayerId).toBe(null);
     expect(store.getState().turnId).toBe(null);
   });
+
+  it('unsubscribes listeners returned from subscribe', () => {
+    const store = createMatchProgressStore();
+    const listener = vi.fn();
+
+    const unsubscribe = store.subscribe(listener);
+    unsubscribe();
+
+    store.applyAccepted({
+      canonicalPlayerId: 'player-3',
+      turnId: 'turn-4'
+    });
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('keeps existing turnId when accepted payload omits turnId', () => {
+    const store = createMatchProgressStore();
+
+    store.applyAccepted({
+      canonicalPlayerId: 'player-1',
+      turnId: 'turn-1'
+    });
+
+    store.applyAccepted({
+      canonicalPlayerId: 'player-2'
+    });
+
+    expect(store.getState().turnId).toBe('turn-1');
+    expect(store.getState().chainPlayerIds).toEqual(['player-1', 'player-2']);
+  });
 });

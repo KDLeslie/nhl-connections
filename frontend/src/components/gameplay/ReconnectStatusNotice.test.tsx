@@ -23,6 +23,9 @@ describe('ReconnectStatusNotice', () => {
     rerender(<ReconnectStatusNotice phase="resyncing" />);
     expect(screen.getByTestId('reconnect-status-notice')).toHaveTextContent(/resynchronizing/i);
 
+    rerender(<ReconnectStatusNotice phase="rejected_identity_mismatch" />);
+    expect(screen.getByTestId('reconnect-status-notice')).toHaveTextContent(/identity mismatch/i);
+
     rerender(
       <ReconnectStatusNotice
         phase="rejected_identity_mismatch"
@@ -30,6 +33,12 @@ describe('ReconnectStatusNotice', () => {
       />
     );
     expect(screen.getByTestId('reconnect-status-notice')).toHaveTextContent(/identity mismatch/i);
+
+    rerender(<ReconnectStatusNotice phase="rejected_match_not_active" />);
+    expect(screen.getByTestId('reconnect-status-notice')).toHaveTextContent(/no longer active/i);
+
+    rerender(<ReconnectStatusNotice phase="rejected_timer_expired" />);
+    expect(screen.getByTestId('reconnect-status-notice')).toHaveTextContent(/timer expired/i);
 
     rerender(<ReconnectStatusNotice phase={'unknown' as ReconnectPhase} message={null} />);
     expect(screen.queryByTestId('reconnect-status-notice')).not.toBeInTheDocument();

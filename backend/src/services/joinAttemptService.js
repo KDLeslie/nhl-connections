@@ -289,7 +289,7 @@ export function createJoinAttemptService({
     matchId,
     participants,
     turnOwnerParticipantId,
-    turnTimerSeconds,
+    turnTimerSeconds = 30,
   }) {
     if (
       !realtimeMatchService ||
@@ -317,7 +317,7 @@ export function createJoinAttemptService({
       turnOwnerParticipantId,
       timerRemainingMs: Math.max(
         0,
-        Math.round((turnTimerSeconds ?? 30) * 1000),
+        Math.round(turnTimerSeconds * 1000),
       ),
     });
   }

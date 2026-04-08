@@ -208,7 +208,6 @@ export function createMatchOutcomeProfileSyncService({
       const isRankedMatch = matchMode === 'ranked';
       const activeParticipants = (Array.isArray(match?.participants) ? match.participants : [])
         .filter((participant) => participant.role !== 'spectator');
-      const isRankedMatch = match?.matchMode === 'ranked';
 
       if (activeParticipants.length === 0) {
         return {
@@ -295,13 +294,11 @@ export function createMatchOutcomeProfileSyncService({
             return;
           }
 
-          if (shouldApplyEloUpdate) {
-            playerCompetitiveProfileModel.updateByAccountId({
-              accountId: participant.accountId,
-              eloRating: effectiveRating,
-              matchHistoryEnabled: profile.matchHistoryEnabled
-            });
-          }
+          playerCompetitiveProfileModel.updateByAccountId({
+            accountId: participant.accountId,
+            eloRating: effectiveRating,
+            matchHistoryEnabled: profile.matchHistoryEnabled
+          });
 
           if (profile.matchHistoryEnabled) {
             playerMatchHistoryModel.create({

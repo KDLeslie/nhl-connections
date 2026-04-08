@@ -5,7 +5,7 @@ function cloneValue(value) {
 }
 
 function hashChain(chainPlayerIds) {
-  return (chainPlayerIds ?? []).join('::');
+  return chainPlayerIds.join('::');
 }
 
 /**

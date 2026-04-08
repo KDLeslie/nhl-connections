@@ -17,6 +17,7 @@ describe('LoginPage', () => {
       previousSessionTerminated: true,
       reasonCode: 'concurrent_session_replaced',
       recommendedNextAction: null,
+      rememberMeToken: 'remember-me-token-1',
       role: 'registered_user',
       sessionId: 'session-1',
       sessionStatus: 'active',
@@ -54,6 +55,7 @@ describe('LoginPage', () => {
     expect(onSessionActivated).toHaveBeenCalledWith({
       accountId: 'account-1',
       playerType: 'registered_user',
+      rememberMeToken: 'remember-me-token-1',
       sessionId: 'session-1',
       username: 'registered_user_one'
     });
@@ -136,6 +138,7 @@ describe('LoginPage', () => {
 
   it('transitions from MFA verification into the success state', async () => {
     const user = userEvent.setup();
+    const onSessionActivated = vi.fn();
     const login = vi.fn().mockResolvedValue({
       kind: 'mfa_required',
       mfaChallengeId: 'challenge-success',
@@ -156,7 +159,7 @@ describe('LoginPage', () => {
       username: 'registered_user_two'
     });
 
-    render(<LoginPage login={login} verifyMfa={verifyMfa} />);
+    render(<LoginPage login={login} onSessionActivated={onSessionActivated} verifyMfa={verifyMfa} />);
 
     await user.type(screen.getByLabelText(/^email$/i), 'player@example.com');
     await user.type(screen.getByLabelText(/^password$/i), 'StrongPass1');
@@ -169,6 +172,12 @@ describe('LoginPage', () => {
     await user.click(screen.getByRole('button', { name: /verify code/i }));
     await waitFor(() => {
       expect(screen.getByText('Session Active')).toBeInTheDocument();
+    });
+    expect(onSessionActivated).toHaveBeenCalledWith({
+      accountId: 'account-2',
+      playerType: 'registered_user',
+      sessionId: 'session-2',
+      username: 'registered_user_two'
     });
   });
 

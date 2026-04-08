@@ -44,4 +44,21 @@ describe('submissionFeedbackStore', () => {
     expect(result.validationStatus).toBe('rejected');
     expect(store.getState().latestResult?.submissionId).toBe('submission-unavailable');
   });
+
+  it('unsubscribes listeners returned from subscribe', () => {
+    const store = createSubmissionFeedbackStore();
+    const listener = vi.fn();
+
+    const unsubscribe = store.subscribe(listener);
+    unsubscribe();
+
+    store.applyRealtimeResult({
+      stateChanged: false,
+      submissionId: 'submission-3',
+      turnAdvanced: false,
+      validationStatus: 'rejected'
+    });
+
+    expect(listener).not.toHaveBeenCalled();
+  });
 });

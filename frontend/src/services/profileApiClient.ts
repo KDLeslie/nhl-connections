@@ -9,6 +9,7 @@ export interface RecentGameSummaryItem {
 }
 
 export interface RegisteredProfileSessionContext {
+  accountId?: string;
   playerType: 'registered_user';
   sessionId: string;
 }

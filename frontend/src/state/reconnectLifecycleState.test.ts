@@ -45,4 +45,13 @@ describe('reconnectLifecycleState', () => {
     expect(observedPhase).toBe('reconnecting');
     unsubscribe();
   });
+
+  it('uses the default clock when now() is not provided', () => {
+    const store = createReconnectLifecycleStore();
+    const result = store.beginReconnect();
+
+    expect(result.phase).toBe('reconnecting');
+    expect(typeof result.lastUpdatedAt).toBe('string');
+    expect(result.lastUpdatedAt).not.toBeNull();
+  });
 });
