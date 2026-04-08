@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,6 +8,7 @@ const __dirname = path.dirname(__filename);
 const isCheckOnly = process.argv.includes('--check-only');
 const repoRoot = path.resolve(__dirname, '..');
 const backendRoot = path.resolve(repoRoot, 'backend');
+const requireBackendModule = createRequire(path.join(backendRoot, 'package.json'));
 
 const missingDependencyPatterns = [
   /ERR_MODULE_NOT_FOUND/i,
@@ -21,8 +23,8 @@ const nativeModuleMismatchPatterns = [
 ];
 
 async function verifyBackendModules() {
-  await import('argon2');
-  await import('better-sqlite3');
+  requireBackendModule('argon2');
+  requireBackendModule('better-sqlite3');
 }
 
 function matchesAnyPattern(error, patterns) {
