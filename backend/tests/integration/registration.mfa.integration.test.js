@@ -23,6 +23,7 @@ test('registration with MFA enabled provisions TOTP and requires authenticator v
       email: 'totp-player@example.com',
       username: 'totp_player'
     });
+    assert.equal(setupResponse.body.accountName, 'totp_player');
     const registrationCode = generateTotpCode({
       date: now,
       secret: setupResponse.body.manualEntryKey

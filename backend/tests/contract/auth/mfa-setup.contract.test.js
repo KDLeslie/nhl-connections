@@ -22,7 +22,7 @@ test('POST /api/auth/mfa/setup returns a pending TOTP setup payload', async () =
     assert.equal(typeof response.body.manualEntryKey, 'string');
     assert.equal(typeof response.body.provisioningUri, 'string');
     assert.equal(response.body.issuer, 'NHL Connect');
-    assert.equal(response.body.accountName, 'player@example.com');
+    assert.equal(response.body.accountName, 'player_one');
     assert.equal(response.body.periodSeconds, 30);
   } finally {
     await server.close();

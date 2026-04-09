@@ -27,12 +27,12 @@ export function createMfaTotpSetupService({
   totpSecretSealer
 }) {
   function resolveAccountName({ email, username }) {
-    if (email) {
-      return email;
-    }
-
     if (username) {
       return username;
+    }
+
+    if (email) {
+      return email;
     }
 
     return 'new-account';

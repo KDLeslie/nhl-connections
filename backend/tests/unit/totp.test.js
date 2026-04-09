@@ -7,6 +7,7 @@ import {
   decodeBase32,
   encodeBase32,
   generateTotpCode,
+  getTotpTimeStep,
   verifyTotpCode
 } from '../../src/security/totp.js';
 import { createTotpSecretSealer } from '../../src/security/totpSecretSealer.js';
@@ -106,6 +107,47 @@ test('TOTP helpers round-trip Base32 secrets, match RFC vectors, and detect repl
       secret: base32Secret
     }),
     'otpauth://totp/NHL%20Connect%3Aplayer%40example.com?algorithm=SHA1&digits=6&issuer=NHL+Connect&period=30&secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+  );
+});
+
+test('TOTP helpers reject invalid Base32 input and skip negative time steps safely', () => {
+  assert.throws(() => decodeBase32('NOT-VALID-BASE32!'), /Invalid Base32 secret supplied/u);
+  assert.equal(encodeBase32(Buffer.from([0xff])), '74');
+  assert.deepEqual(decodeBase32('74======'), Buffer.from([0xff]));
+
+  const base32Secret = encodeBase32(Buffer.from('12345678901234567890', 'utf8'));
+  const earlyDate = new Date('1970-01-01T00:00:05.000Z');
+  const earlyCode = generateTotpCode({
+    date: earlyDate,
+    secret: base32Secret
+  });
+
+  assert.equal(
+    getTotpTimeStep({
+      date: earlyDate
+    }),
+    0
+  );
+  assert.deepEqual(
+    verifyTotpCode({
+      code: earlyCode,
+      date: earlyDate,
+      secret: base32Secret,
+      verificationWindowSteps: 1
+    }),
+    {
+      isValid: true,
+      matchedTimeStep: 0,
+      reason: 'valid'
+    }
+  );
+  assert.equal(
+    verifyTotpCode({
+      code: '12345',
+      date: earlyDate,
+      secret: base32Secret
+    }).reason,
+    'invalid'
   );
 });
 

@@ -94,18 +94,6 @@ export function createAuthController({
     },
     async createMfaSetup(request, response, next) {
       const validation = validateMfaSetupRequest(request.body);
-      if (!validation.isValid) {
-        next(
-          new ApiError({
-            errorCode: 'AUTH_REQUEST_INVALID',
-            fieldErrors: validation.fieldErrors,
-            message: 'The MFA setup request is invalid.',
-            status: 400
-          })
-        );
-        return;
-      }
-
       try {
         const result = await mfaTotpSetupService.createSetup(validation.input);
         response.status(201).json(result);

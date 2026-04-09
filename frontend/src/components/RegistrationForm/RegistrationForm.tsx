@@ -1,5 +1,5 @@
 /* Purpose: Collect registration input and render field, throttle, and system-failure feedback. */
-import React, { FormEvent, useState } from 'react';
+import React, { FormEvent, useEffect, useState } from 'react';
 import type { FieldError, RegistrationPayload } from '../../services/registrationService';
 import {
   createMfaTotpSetup,
@@ -32,6 +32,8 @@ type RegistrationFormValues = Omit<
   mfaEnabled: boolean;
 };
 
+type RegistrationStep = 'details' | 'mfa_setup';
+
 /**
  * Render the registration form while preserving player-entered values across retries.
  */
@@ -45,8 +47,10 @@ export function RegistrationForm({
   throttleState = null
 }: RegistrationFormProps) {
   const [isPreparingMfa, setIsPreparingMfa] = useState(false);
+  const [localFieldErrors, setLocalFieldErrors] = useState<Record<string, string>>({});
   const [mfaSetup, setMfaSetup] = useState<MfaTotpSetup | null>(null);
   const [mfaSetupError, setMfaSetupError] = useState<string | null>(null);
+  const [registrationStep, setRegistrationStep] = useState<RegistrationStep>('details');
   const [values, setValues] = useState<RegistrationFormValues>({
     email: '',
     mfaCode: '',
@@ -56,8 +60,69 @@ export function RegistrationForm({
   });
 
   const fieldErrorMap = new Map(fieldErrors.map((fieldError) => [fieldError.field, fieldError.message]));
+  for (const [field, message] of Object.entries(localFieldErrors)) {
+    fieldErrorMap.set(field, message);
+  }
+
+  function clearLocalFieldError(field: string) {
+    setLocalFieldErrors((currentErrors) => {
+      if (!(field in currentErrors)) {
+        return currentErrors;
+      }
+
+      const nextErrors = { ...currentErrors };
+      delete nextErrors[field];
+      return nextErrors;
+    });
+  }
+
+  function resetMfaSetupFlow() {
+    setIsPreparingMfa(false);
+    setMfaSetup(null);
+    setMfaSetupError(null);
+    setRegistrationStep('details');
+  }
+
+  useEffect(() => {
+    if (
+      registrationStep !== 'mfa_setup' ||
+      !fieldErrors.some((fieldError) =>
+        ['email', 'password', 'username'].includes(fieldError.field)
+      )
+    ) {
+      return;
+    }
+
+    setIsPreparingMfa(false);
+    setMfaSetup(null);
+    setMfaSetupError(null);
+    setRegistrationStep('details');
+  }, [fieldErrors, registrationStep]);
+
+  function validateAccountDetailsForMfaSetup() {
+    const nextErrors: Record<string, string> = {};
+
+    if (!values.username.trim()) {
+      nextErrors.username = 'Enter a username before setting up MFA.';
+    }
+
+    if (!values.email.trim()) {
+      nextErrors.email = 'Enter an email before setting up MFA.';
+    }
+
+    if (!values.password) {
+      nextErrors.password = 'Enter a password before setting up MFA.';
+    }
+
+    setLocalFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  }
 
   async function handleMfaSetupRequest() {
+    if (!validateAccountDetailsForMfaSetup()) {
+      return;
+    }
+
     setIsPreparingMfa(true);
     setMfaSetupError(null);
 
@@ -67,6 +132,7 @@ export function RegistrationForm({
         username: values.username
       });
       setMfaSetup(nextSetup);
+      setRegistrationStep('mfa_setup');
     } catch {
       setMfaSetup(null);
       setMfaSetupError('We could not prepare MFA setup right now. Please try again.');
@@ -77,78 +143,111 @@ export function RegistrationForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (values.mfaEnabled && !mfaSetup) {
+      await handleMfaSetupRequest();
+      return;
+    }
+
     await onSubmit({
       ...values,
       mfaSetupId: mfaSetup?.setupId ?? ''
     });
   }
 
+  const showingMfaSetupStep = values.mfaEnabled && registrationStep === 'mfa_setup';
+
   return (
     <form onSubmit={handleSubmit}>
-      <div>
-        <label htmlFor="username">Username</label>
-        <input
-          id="username"
-          name="username"
-          onChange={(event) => {
-            setValues((currentValues) => ({
-              ...currentValues,
-              username: event.target.value
-            }));
-          }}
-          value={values.username}
-        />
-        {fieldErrorMap.has('username') ? <p role="alert">{fieldErrorMap.get('username')}</p> : null}
-      </div>
+      {!showingMfaSetupStep ? (
+        <>
+          <div>
+            <label htmlFor="username">Username</label>
+            <input
+              id="username"
+              name="username"
+              onChange={(event) => {
+                clearLocalFieldError('username');
+                setValues((currentValues) => ({
+                  ...currentValues,
+                  username: event.target.value
+                }));
+              }}
+              value={values.username}
+            />
+            {fieldErrorMap.has('username') ? <p role="alert">{fieldErrorMap.get('username')}</p> : null}
+          </div>
 
-      <div>
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          name="email"
-          onChange={(event) => {
-            setValues((currentValues) => ({
-              ...currentValues,
-              email: event.target.value
-            }));
-          }}
-          type="email"
-          value={values.email}
-        />
-        {fieldErrorMap.has('email') ? <p role="alert">{fieldErrorMap.get('email')}</p> : null}
-      </div>
+          <div>
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              name="email"
+              onChange={(event) => {
+                clearLocalFieldError('email');
+                setValues((currentValues) => ({
+                  ...currentValues,
+                  email: event.target.value
+                }));
+              }}
+              type="email"
+              value={values.email}
+            />
+            {fieldErrorMap.has('email') ? <p role="alert">{fieldErrorMap.get('email')}</p> : null}
+          </div>
 
-      <div>
-        <label htmlFor="mfa-enabled">Enable MFA on this account</label>
-        <input
-          checked={values.mfaEnabled === true}
-          id="mfa-enabled"
-          name="mfaEnabled"
-          onChange={async (event) => {
-            const nextEnabled = event.target.checked;
-            setValues((currentValues) => ({
-              ...currentValues,
-              mfaCode: nextEnabled ? currentValues.mfaCode : '',
-              mfaEnabled: nextEnabled
-            }));
-            if (!nextEnabled) {
-              setMfaSetup(null);
-              setMfaSetupError(null);
-              return;
-            }
+          <div>
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              name="password"
+              onChange={(event) => {
+                clearLocalFieldError('password');
+                setValues((currentValues) => ({
+                  ...currentValues,
+                  password: event.target.value
+                }));
+              }}
+              type="password"
+              value={values.password}
+            />
+            {fieldErrorMap.has('password') ? <p role="alert">{fieldErrorMap.get('password')}</p> : null}
+          </div>
 
-            await handleMfaSetupRequest();
-          }}
-          type="checkbox"
-        />
-      </div>
+          <div>
+            <label htmlFor="mfa-enabled">Enable MFA on this account</label>
+            <input
+              checked={values.mfaEnabled === true}
+              id="mfa-enabled"
+              name="mfaEnabled"
+              onChange={(event) => {
+                const nextEnabled = event.target.checked;
+                setValues((currentValues) => ({
+                  ...currentValues,
+                  mfaCode: nextEnabled ? currentValues.mfaCode : '',
+                  mfaEnabled: nextEnabled
+                }));
 
-      {values.mfaEnabled ? (
+                if (!nextEnabled) {
+                  resetMfaSetupFlow();
+                } else {
+                  setMfaSetupError(null);
+                }
+              }}
+              type="checkbox"
+            />
+          </div>
+        </>
+      ) : null}
+
+      {showingMfaSetupStep ? (
         <div>
+          <h2>Set Up Authenticator</h2>
           <p>
             Scan the authenticator setup below, then enter the current 6-digit code to confirm
             MFA during registration.
           </p>
+          <p>Account label: {mfaSetup?.accountName ?? values.username.trim()}</p>
           {isPreparingMfa ? <p>Preparing authenticator setup...</p> : null}
           {mfaSetup ? (
             <div>
@@ -161,7 +260,6 @@ export function RegistrationForm({
                 <p>QR code preview is unavailable, but manual entry is ready below.</p>
               )}
               <p>Issuer: {mfaSetup.issuer}</p>
-              <p>Account label: {mfaSetup.accountName}</p>
               <p>Manual entry key: {mfaSetup.manualEntryKey}</p>
               <button
                 onClick={() => {
@@ -173,7 +271,18 @@ export function RegistrationForm({
               </button>
             </div>
           ) : null}
-          {mfaSetupError ? <p role="alert">{mfaSetupError}</p> : null}
+          <button
+            onClick={() => {
+              resetMfaSetupFlow();
+              setValues((currentValues) => ({
+                ...currentValues,
+                mfaCode: ''
+              }));
+            }}
+            type="button"
+          >
+            Back to Account Details
+          </button>
           {fieldErrorMap.has('mfaSetupId') ? (
             <p role="alert">{fieldErrorMap.get('mfaSetupId')}</p>
           ) : null}
@@ -196,23 +305,7 @@ export function RegistrationForm({
         </div>
       ) : null}
 
-      <div>
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          onChange={(event) => {
-            setValues((currentValues) => ({
-              ...currentValues,
-              password: event.target.value
-            }));
-          }}
-          type="password"
-          value={values.password}
-        />
-        {fieldErrorMap.has('password') ? <p role="alert">{fieldErrorMap.get('password')}</p> : null}
-      </div>
-
+      {mfaSetupError ? <p role="alert">{mfaSetupError}</p> : null}
       {submissionError ? <p role="alert">{submissionError}</p> : null}
       {throttleState ? (
         <ThrottleNotice
@@ -222,8 +315,14 @@ export function RegistrationForm({
       ) : null}
       {creationFailureMessage ? <CreationFailureNotice message={creationFailureMessage} /> : null}
 
-      <button disabled={isSubmitting} type="submit">
-        {isSubmitting ? 'Creating Account...' : 'Create Account'}
+      <button disabled={isPreparingMfa || isSubmitting} type="submit">
+        {isSubmitting
+          ? 'Creating Account...'
+          : isPreparingMfa
+            ? 'Preparing MFA Setup...'
+          : values.mfaEnabled && !showingMfaSetupStep
+            ? 'Continue to MFA Setup'
+            : 'Create Account'}
       </button>
     </form>
   );

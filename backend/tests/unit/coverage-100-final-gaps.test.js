@@ -1259,6 +1259,137 @@ test('registration transaction service stores sealed TOTP secrets only for verif
   ]);
 });
 
+test('registration transaction service rejects expired MFA setup records and invalid authenticator codes', () => {
+  const totpConfig = getAuthTotpConfig();
+  const totpSecretSealer = createTotpSecretSealer({
+    encryptionKey: totpConfig.encryptionKey
+  });
+  const secret = generateBase32Secret(totpConfig.secretLengthBytes);
+  const now = new Date('2026-03-26T18:00:00.000Z');
+  const sealedSecret = totpSecretSealer.sealSecret(secret);
+  const baseDependencies = {
+    authTotpConfig: totpConfig,
+    clock: {
+      now() {
+        return now;
+      }
+    },
+    db: {
+      prepare() {
+        return {
+          run() {}
+        };
+      },
+      transaction(callback) {
+        return (registration) => callback(registration);
+      }
+    },
+    playerAccountModel: {
+      create(account) {
+        return account;
+      },
+      findById() {
+        return null;
+      },
+      findByIdentity() {
+        return {
+          byEmail: null,
+          byUsername: null
+        };
+      }
+    },
+    playerCompetitiveProfileModel: {
+      create(profile) {
+        return profile;
+      },
+      findByAccountId() {
+        return null;
+      }
+    },
+    registrationIdempotencyModel: {
+      create() {},
+      findRecentByFingerprint() {
+        return null;
+      }
+    },
+    totpSecretSealer
+  };
+
+  const expiredSetupService = createRegistrationTransactionService({
+    ...baseDependencies,
+    mfaTotpSetupModel: {
+      findById() {
+        return {
+          ...sealedSecret,
+          expiresAt: '2026-03-26T17:59:59.000Z',
+          setupId: 'setup-expired',
+          status: 'pending'
+        };
+      },
+      updateStatus() {
+        throw new Error('updateStatus should not run for invalid setup');
+      }
+    }
+  });
+
+  assert.throws(
+    () => expiredSetupService.create({
+      currentRole: ROLES.REGISTERED_USER,
+      fingerprint: 'expired-setup',
+      input: {
+        emailCanonical: 'expired@example.com',
+        mfaCode: '123456',
+        mfaEnabled: true,
+        mfaSetupId: 'setup-expired',
+        username: 'expired-user'
+      },
+      passwordHash: 'password-hash'
+    }),
+    (error) => {
+      assert.equal(error.errorCode, 'invalid_mfa_setup');
+      assert.equal(error.fieldErrors[0].field, 'mfaSetupId');
+      return true;
+    }
+  );
+
+  const invalidCodeService = createRegistrationTransactionService({
+    ...baseDependencies,
+    mfaTotpSetupModel: {
+      findById() {
+        return {
+          ...sealedSecret,
+          expiresAt: '2026-03-26T18:10:00.000Z',
+          setupId: 'setup-pending',
+          status: 'pending'
+        };
+      },
+      updateStatus() {
+        throw new Error('updateStatus should not run for invalid code');
+      }
+    }
+  });
+
+  assert.throws(
+    () => invalidCodeService.create({
+      currentRole: ROLES.REGISTERED_USER,
+      fingerprint: 'invalid-code',
+      input: {
+        emailCanonical: 'invalid@example.com',
+        mfaCode: '000000',
+        mfaEnabled: true,
+        mfaSetupId: 'setup-pending',
+        username: 'invalid-user'
+      },
+      passwordHash: 'password-hash'
+    }),
+    (error) => {
+      assert.equal(error.errorCode, 'invalid_mfa_code');
+      assert.equal(error.fieldErrors[0].field, 'mfaCode');
+      return true;
+    }
+  );
+});
+
 test('join attempt service omits blank participant display names when projecting lobby participants into a started match', () => {
   const clock = createFakeClock('2026-03-26T18:00:00.000Z');
   const lobbyRepository = createLobbyRepository();
