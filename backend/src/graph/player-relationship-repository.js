@@ -620,6 +620,7 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
         return cloneRecord(state);
       },
       writeCanonicalPlayer() {},
+      writeRelationships() {},
       writeQueryReadySnapshot() {},
       writeQueryReadyTimestamps() {},
       writeRelationship() {},
@@ -910,6 +911,51 @@ function createNeo4jPersistence({ config, logger, memoryRepository }) {
         );
       });
     },
+    writeRelationships(records) {
+      if (!Array.isArray(records) || records.length === 0) {
+        return;
+      }
+
+      queueWrite('upsertTeammateRelationships', async () => {
+        await withSession(neo4j.session.WRITE, async (session) => {
+          for (const recordChunk of chunkRecords(records)) {
+            await session.run(
+              `UNWIND $relationshipRecords AS row
+               MERGE (playerA:CanonicalPlayer {canonicalPlayerId: row.playerAId})
+               ON CREATE SET playerA.displayName = row.playerAId,
+                             playerA.lastGraphWriteAt = row.lastValidatedFromSourceAt,
+                             playerA.lastSourceUpdateAt = row.lastValidatedFromSourceAt,
+                             playerA.normalizedName = toLower(row.playerAId),
+                             playerA.sourceAttributesJson = '{}',
+                             playerA.status = 'active'
+               SET playerA.lastGraphWriteAt = row.lastValidatedFromSourceAt
+               MERGE (playerB:CanonicalPlayer {canonicalPlayerId: row.playerBId})
+               ON CREATE SET playerB.displayName = row.playerBId,
+                             playerB.lastGraphWriteAt = row.lastValidatedFromSourceAt,
+                             playerB.lastSourceUpdateAt = row.lastValidatedFromSourceAt,
+                             playerB.normalizedName = toLower(row.playerBId),
+                             playerB.sourceAttributesJson = '{}',
+                             playerB.status = 'active'
+               SET playerB.lastGraphWriteAt = row.lastValidatedFromSourceAt
+               MERGE (playerA)-[relationship:TEAMMATE {relationshipId: row.relationshipId}]->(playerB)
+               SET relationship.batchId = row.batchId,
+                   relationship.isInQueryReadySnapshot = false,
+                   relationship.lastQueryReadyAt = row.lastQueryReadyAt,
+                   relationship.lastValidatedFromSourceAt = row.lastValidatedFromSourceAt,
+                   relationship.relationshipStatus = row.relationshipStatus,
+                   relationship.sourceSnapshotId = row.sourceSnapshotId,
+                   relationship.supportingGameId = row.supportingGameId,
+                   relationship.supportingGameType = row.supportingGameType,
+                   relationship.supportingSeasonLabel = row.supportingSeasonLabel,
+                   relationship.supportingTeamId = row.supportingTeamId`,
+              {
+                relationshipRecords: recordChunk
+              }
+            );
+          }
+        });
+      });
+    },
     writeRelationshipReplacement({ occurredAt, relationshipRecords, removedRelationshipIds = [] }) {
       queueWrite('replaceActiveRelationships', async () => {
         await withSession(neo4j.session.WRITE, async (session) => {
@@ -1151,6 +1197,17 @@ export function createPlayerRelationshipRepository({ config = {}, logger = conso
       const relationship = memoryRepository.upsertTeammateRelationship(record);
       neo4jPersistence.writeRelationship(relationship);
       return relationship;
+    },
+    upsertTeammateRelationships(records) {
+      if (!Array.isArray(records) || records.length === 0) {
+        return [];
+      }
+
+      const storedRelationships = records.map((record) =>
+        memoryRepository.upsertTeammateRelationship(record)
+      );
+      neo4jPersistence.writeRelationships(cloneRecords(storedRelationships));
+      return storedRelationships;
     },
     waitForIdle: neo4jPersistence.waitForIdle
   };
