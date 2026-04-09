@@ -71,7 +71,42 @@ function toMatchParticipant(participant) {
   };
 }
 
-function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplementation }) {
+function isEligibleDemoAccount({ demoPlayerSelection, sessionAccountId }) {
+  if (
+    !demoPlayerSelection ||
+    demoPlayerSelection.enabled !== true ||
+    typeof sessionAccountId !== 'string' ||
+    sessionAccountId.trim().length === 0
+  ) {
+    return false;
+  }
+
+  const normalizedAccountId = sessionAccountId.trim();
+  if (typeof demoPlayerSelection.isEligibleAccountId === 'function') {
+    return demoPlayerSelection.isEligibleAccountId(normalizedAccountId);
+  }
+
+  const eligibleAccountIds = demoPlayerSelection.eligibleAccountIds;
+  if (eligibleAccountIds instanceof Set) {
+    return eligibleAccountIds.has(normalizedAccountId);
+  }
+
+  if (Array.isArray(eligibleAccountIds)) {
+    return eligibleAccountIds.includes(normalizedAccountId);
+  }
+
+  return false;
+}
+
+function resolveStartingPlayerId({
+  forcedStartingPlayerId,
+  playerRelationshipRepository,
+  randomIntImplementation
+}) {
+  if (typeof forcedStartingPlayerId === 'string' && forcedStartingPlayerId.trim().length > 0) {
+    return forcedStartingPlayerId.trim();
+  }
+
   if (typeof playerRelationshipRepository?.getRandomCanonicalPlayerId === 'function') {
     const randomCanonicalPlayerId = playerRelationshipRepository.getRandomCanonicalPlayerId({
       randomIntImplementation
@@ -123,6 +158,12 @@ function resolveStartingPlayerId({ playerRelationshipRepository, randomIntImplem
  *   realtimeMatchService?: ReturnType<import('./realtime/realtimeMatchService.js').createRealtimeMatchService> | null,
  *   prematchPowerupLoadoutService?: ReturnType<import('./matchSetup/prematchPowerupLoadoutService.js').createPrematchPowerupLoadoutService> | null,
  *   playerRelationshipRepository?: { listRelationships: () => Array<{ playerAId?: string, playerBId?: string }> },
+ *   demoPlayerSelection?: {
+ *     enabled: boolean,
+ *     eligibleAccountIds?: Set<string> | string[],
+ *     isEligibleAccountId?: (accountId: string) => boolean,
+ *     multiplayerStartPlayerId?: string
+ *   },
  *   timerService?: { clearTimersForMatch: (options: { matchId: string }) => number },
  *   timeoutResolutionService?: { clearForMatch: (options: { matchId: string }) => number },
  *   usedPlayerReservationStore?: { clearMatchReservations: (options: { matchId: string }) => number },
@@ -140,6 +181,7 @@ export function createPrivateLobbyStartService({
   realtimeMatchService = null,
   prematchPowerupLoadoutService = null,
   playerRelationshipRepository,
+  demoPlayerSelection = null,
   timerService = {
     clearTimersForMatch() {
       return 0;
@@ -200,7 +242,7 @@ export function createPrivateLobbyStartService({
     });
   }
 
-  function ensureMatchRuntime(lobby, { forceReset = false } = {}) {
+  function ensureMatchRuntime(lobby, { forceReset = false, sessionAccountId = null } = {}) {
     const existingMatch = matchRuntimeService.getMatch(lobby.lobbyId);
     if (existingMatch && !forceReset && existingMatch.status !== 'completed') {
       const realtimeParticipants = existingMatch.participants ?? listActiveParticipants(lobby).map(toMatchParticipant);
@@ -238,9 +280,17 @@ export function createPrivateLobbyStartService({
       turnTimerSeconds: Number(lobby.settings?.turnTimerSeconds) || 30
     };
 
+    const demoStartingPlayerId =
+      isEligibleDemoAccount({ demoPlayerSelection, sessionAccountId }) &&
+      typeof demoPlayerSelection?.multiplayerStartPlayerId === 'string' &&
+      demoPlayerSelection.multiplayerStartPlayerId.trim().length > 0
+        ? demoPlayerSelection.multiplayerStartPlayerId.trim()
+        : null;
+
     const match = matchRuntimeService.createMatch({
       activeTurnParticipantId: lobby.hostParticipantId,
       currentPlayerId: resolveStartingPlayerId({
+        forcedStartingPlayerId: demoStartingPlayerId,
         playerRelationshipRepository,
         randomIntImplementation
       }),
@@ -314,7 +364,9 @@ export function createPrivateLobbyStartService({
       }
 
       if (lobby.matchStartedAt) {
-        ensureMatchRuntime(lobby);
+        ensureMatchRuntime(lobby, {
+          sessionAccountId
+        });
         return lobby;
       }
 
@@ -332,7 +384,8 @@ export function createPrivateLobbyStartService({
       };
 
       ensureMatchRuntime(runtimeLobby, {
-        forceReset: true
+        forceReset: true,
+        sessionAccountId
       });
       finalizePrematchForLobby(runtimeLobby);
       lobbyEventsPublisher.publish({

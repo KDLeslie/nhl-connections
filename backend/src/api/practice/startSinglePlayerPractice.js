@@ -11,6 +11,7 @@ export function createStartSinglePlayerPracticeHandler({
 }) {
   return (request, response) => {
     const result = startPracticeAttemptService.start({
+      accountId: request.practiceActor.accountId,
       sessionKey: request.practiceActor.sessionKey
     });
 

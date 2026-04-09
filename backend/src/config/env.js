@@ -33,6 +33,12 @@ const TURN_SUBMISSION_DEFAULTS = Object.freeze({
   validationUnavailableAlertSeconds: 30
 });
 
+const DEMO_PLAYER_SELECTION_DEFAULTS = Object.freeze({
+  multiplayerStartPlayerId: '8478402',
+  practiceEndPlayerId: '8471214',
+  practiceStartPlayerId: '8478402'
+});
+
 function parsePositiveInteger(value, fallback) {
   const parsed = Number.parseInt(value ?? '', 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
@@ -73,6 +79,26 @@ function parseOptionalBoolean(value) {
   }
 
   return null;
+}
+
+function parseCommaDelimitedList(value) {
+  if (typeof value !== 'string') {
+    return [];
+  }
+
+  return value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+function parseOptionalString(value, fallback) {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+
+  const normalized = value.trim();
+  return normalized.length > 0 ? normalized : fallback;
 }
 
 /**
@@ -202,6 +228,29 @@ export function getTurnSubmissionEnv() {
     validationUnavailableAlertSeconds: parsePositiveInteger(
       process.env.TURN_SUBMISSION_UNAVAILABLE_ALERT_SECONDS,
       TURN_SUBMISSION_DEFAULTS.validationUnavailableAlertSeconds
+    )
+  });
+}
+
+/**
+ * Return environment configuration for demo-only fixed-player behavior.
+ */
+export function getDemoPlayerSelectionEnv() {
+  return Object.freeze({
+    eligibleAccountIds: parseCommaDelimitedList(process.env.DEMO_FIXED_PLAYERS_ACCOUNT_IDS),
+    eligibleUsernames: parseCommaDelimitedList(process.env.DEMO_FIXED_PLAYERS_USERNAMES),
+    enabled: parseBoolean(process.env.DEMO_FIXED_PLAYERS_ENABLED, false),
+    multiplayerStartPlayerId: parseOptionalString(
+      process.env.DEMO_MULTIPLAYER_START_PLAYER_ID,
+      DEMO_PLAYER_SELECTION_DEFAULTS.multiplayerStartPlayerId
+    ),
+    practiceEndPlayerId: parseOptionalString(
+      process.env.DEMO_PRACTICE_END_PLAYER_ID,
+      DEMO_PLAYER_SELECTION_DEFAULTS.practiceEndPlayerId
+    ),
+    practiceStartPlayerId: parseOptionalString(
+      process.env.DEMO_PRACTICE_START_PLAYER_ID,
+      DEMO_PLAYER_SELECTION_DEFAULTS.practiceStartPlayerId
     )
   });
 }

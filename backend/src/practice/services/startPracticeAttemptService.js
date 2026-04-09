@@ -23,10 +23,10 @@ export function createStartPracticeAttemptService({
   return {
     /**
      * Start one new practice attempt for the current caller session.
-     * @param {{ sessionKey: string }} options
+     * @param {{ accountId?: string, sessionKey: string }} options
      */
-    start({ sessionKey }) {
-      const generationResult = challengeGenerationPolicy.generateChallenge();
+    start({ accountId, sessionKey }) {
+      const generationResult = challengeGenerationPolicy.generateChallenge({ accountId });
 
       if (generationResult.kind === 'timeout') {
         return {
