@@ -866,6 +866,15 @@ test('repository teammate upsert derives storage keys from fallback field values
   assert.equal(repository.listRelationships({ includeInactive: true }).length, 1);
 });
 
+test('repository bulk teammate upsert returns early for nullish or empty input', () => {
+  const repository = createPlayerRelationshipRepository();
+
+  assert.deepEqual(repository.upsertTeammateRelationships(), []);
+  assert.deepEqual(repository.upsertTeammateRelationships(null), []);
+  assert.deepEqual(repository.upsertTeammateRelationships([]), []);
+  assert.equal(repository.listRelationships({ includeInactive: true }).length, 0);
+});
+
 test('repository hydration from Neo4j snapshot keeps only active query-ready relationships', async () => {
   const originalDriver = neo4j.driver;
   const originalAuthBasic = neo4j.auth.basic;

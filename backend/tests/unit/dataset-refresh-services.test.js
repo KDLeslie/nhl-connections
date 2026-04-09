@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCandidateDatasetService } from '../../src/services/datasetRefresh/candidateDatasetService.js';
+import { createDatasetPublicationService } from '../../src/services/datasetRefresh/datasetPublicationService.js';
 import { createDatasetRefreshMetricsService } from '../../src/services/datasetRefresh/datasetRefreshMetricsService.js';
 import { createDatasetVersionRepository } from '../../src/services/datasetRefresh/datasetVersionRepository.js';
 import { createRefreshRunAuditService } from '../../src/services/datasetRefresh/refreshRunAuditService.js';
@@ -26,6 +27,83 @@ import {
   createSourceRecord
 } from '../helpers/dataset-refresh-fixtures.js';
 import { createFakeClock } from '../helpers/test-app.js';
+
+test('scheduled dataset publication uses bulk relationship upsert when available', async () => {
+  const clock = createFakeClock('2026-03-15T12:00:00.000Z');
+  const datasetVersionRepository = createDatasetVersionRepository({
+    clock,
+    maxDatasetStalenessHours: 24
+  });
+  datasetVersionRepository.seedPublishedDataset({
+    datasetVersionId: 'dataset-publication-base',
+    publishedAt: '2026-03-15T00:00:00.000Z',
+    publishedFromRefreshRunId: 'refresh-base',
+    relationshipSnapshot: [],
+    sourceCutoffAt: '2026-03-15T00:00:00.000Z',
+    stalenessDeadlineAt: '2026-03-16T00:00:00.000Z'
+  });
+  datasetVersionRepository.createCandidateVersion({
+    appliedAt: '2026-03-15T12:00:00.000Z',
+    candidateVersionId: 'candidate-publication-bulk',
+    changeRecordCount: 2,
+    integrityStatus: 'passed',
+    refreshRunId: 'refresh-publication-bulk',
+    relationshipSnapshot: [
+      createSourceRecord({
+        supportingGameId: '2025021001'
+      }),
+      createSourceRecord({
+        supportingGameId: '2025021002'
+      })
+    ],
+    sourceWindowEndAt: '2026-03-15T12:00:00.000Z',
+    sourceWindowStartAt: '2026-03-15T00:00:00.000Z',
+    validationStatus: 'validated'
+  });
+
+  const calls = {
+    commitQueryReadySnapshot: 0,
+    upsertTeammateRelationship: 0,
+    upsertTeammateRelationships: []
+  };
+  const playerRelationshipRepository = {
+    commitQueryReadySnapshot() {
+      calls.commitQueryReadySnapshot += 1;
+    },
+    findCanonicalPlayer() {
+      return null;
+    },
+    upsertCanonicalPlayer() {},
+    upsertTeammateRelationship() {
+      calls.upsertTeammateRelationship += 1;
+    },
+    upsertTeammateRelationships(records) {
+      calls.upsertTeammateRelationships.push(records);
+    },
+    async waitForIdle() {}
+  };
+
+  const datasetPublicationService = createDatasetPublicationService({
+    clock,
+    datasetVersionRepository,
+    playerRelationshipRepository,
+    refreshFailureAlertService: {
+      resolveOpenAlerts() {}
+    }
+  });
+
+  await datasetPublicationService.publishCandidate({
+    candidateVersion: datasetVersionRepository.getCandidateVersion('candidate-publication-bulk'),
+    refreshRunId: 'refresh-publication-bulk',
+    refreshRunTriggerType: 'scheduled_daily',
+    sourceCutoffAt: '2026-03-15T12:00:00.000Z'
+  });
+
+  assert.equal(calls.upsertTeammateRelationship, 0);
+  assert.equal(calls.upsertTeammateRelationships.length, 1);
+  assert.equal(calls.upsertTeammateRelationships[0].length, 2);
+  assert.equal(calls.commitQueryReadySnapshot, 1);
+});
 
 test('source ingestion filters by cutoff, supports live NHL payloads, and source normalization rejects malformed payloads', async () => {
   const sourceIngestionClient = createSourceIngestionClient({

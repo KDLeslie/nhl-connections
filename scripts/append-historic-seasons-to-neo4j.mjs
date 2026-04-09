@@ -2,9 +2,12 @@
 /* Purpose: Additively merge historical teammate relationships from a SQLite active snapshot into Neo4j without deleting existing data. */
 
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import Database from 'better-sqlite3';
-import neo4j from 'neo4j-driver';
+
+const requireFromBackend = createRequire(new URL('../backend/package.json', import.meta.url));
+const Database = requireFromBackend('better-sqlite3');
+const neo4j = requireFromBackend('neo4j-driver');
 
 const DEFAULT_ENV_FILE = 'deploy/production/backend.env';
 const DEFAULT_START_YEAR = 1980;

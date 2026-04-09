@@ -12,6 +12,7 @@ const sharedIgnores = [
   '**/coverage/**',
   '**/.vite/**',
   '**/.cache/**',
+  '**/ops-data/**',
   '**/.vscode/**',
   '**/.idea/**',
   '**/.DS_Store',
