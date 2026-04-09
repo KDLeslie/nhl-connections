@@ -30,15 +30,30 @@ function toDisplayName({ participant, playerAccountModel }) {
     return participant.playerLabel.trim();
   }
 
-  if (typeof participant?.displayName === 'string' && participant.displayName.trim().length > 0) {
-    return participant.displayName.trim();
+  const normalizedDisplayName =
+    typeof participant?.displayName === 'string' && participant.displayName.trim().length > 0
+      ? participant.displayName.trim()
+      : null;
+  const normalizedAccountId =
+    typeof participant?.accountId === 'string' && participant.accountId.trim().length > 0
+      ? participant.accountId.trim()
+      : null;
+
+  if (normalizedAccountId) {
+    const account = playerAccountModel.findById(normalizedAccountId);
+    const username =
+      typeof account?.username === 'string' && account.username.trim().length > 0
+        ? account.username.trim()
+        : null;
+
+    // Avoid leaking internal account ids to the UI when the match runtime stored them as display names.
+    if (username && (!normalizedDisplayName || normalizedDisplayName === normalizedAccountId)) {
+      return username;
+    }
   }
 
-  if (typeof participant?.accountId === 'string' && participant.accountId.trim().length > 0) {
-    const account = playerAccountModel.findById(participant.accountId);
-    if (typeof account?.username === 'string' && account.username.trim().length > 0) {
-      return account.username.trim();
-    }
+  if (normalizedDisplayName) {
+    return normalizedDisplayName;
   }
 
   if (participant?.role === 'guest_user') {

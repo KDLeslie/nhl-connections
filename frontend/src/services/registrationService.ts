@@ -11,6 +11,7 @@ export interface RegistrationPayload {
   email: string;
   mfaCode?: string;
   mfaEnabled?: boolean;
+  mfaSetupId?: string;
   password: string;
   username: string;
 }

@@ -42,6 +42,8 @@ For a full beginner walkthrough, use:
    - `cp deploy/production/neo4j.env.example deploy/production/neo4j.env`
 4. Fill secrets in env files.
 
+   At minimum, `deploy/production/backend.env` needs `AUTH_TOTP_ENCRYPTION_KEY` in addition to the graph and dataset-refresh secrets already listed in the env template.
+
 ## First Bring-Up
 
 ```bash

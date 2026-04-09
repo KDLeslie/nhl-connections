@@ -555,6 +555,14 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
             turnId: currentTurnId
           });
           setTimeoutResult((current) => (areTimeoutResultsEqual(current, resolved) ? current : resolved));
+
+          // Pull the authoritative snapshot immediately after timeout resolution,
+          // because duplicate resolutions may not emit a new realtime event.
+          const refreshedTurnState = await loadCurrentTurnState();
+          setTurnState(refreshedTurnState);
+          updateTurnId(refreshedTurnState.turnId);
+          setTurnStateSyncError(null);
+          setTurnStateSyncState('idle');
         } catch {
           timeoutResolutionTurnRef.current = null;
         } finally {
@@ -575,7 +583,7 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
         // Ignore timeout lookup failures while polling; the next poll retries.
       }
     },
-    [enableTimeoutEndgameFeedback, matchId, sessionContext]
+    [enableTimeoutEndgameFeedback, loadCurrentTurnState, matchId, sessionContext, updateTurnId]
   );
 
   const refreshFromRealtimeEvent = useCallback(
@@ -823,8 +831,15 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     void resolveMatchTimeout(matchId, sessionContext, {
       turnId: turnState.turnId
     })
-      .then((resolved) => {
+      .then(async (resolved) => {
         setTimeoutResult((current) => (areTimeoutResultsEqual(current, resolved) ? current : resolved));
+
+        // Pull the latest turn snapshot after resolving timeout to avoid stale 0s UI.
+        const refreshedTurnState = await loadCurrentTurnState();
+        setTurnState(refreshedTurnState);
+        updateTurnId(refreshedTurnState.turnId);
+        setTurnStateSyncError(null);
+        setTurnStateSyncState('idle');
       })
       .catch(() => {
         timeoutResolutionTurnRef.current = null;
@@ -838,7 +853,9 @@ export function TurnSubmissionPanel(props: TurnSubmissionPanelProps) {
     matchId,
     readOnly,
     sessionContext,
-    turnState
+    turnState,
+    loadCurrentTurnState,
+    updateTurnId
   ]);
 
   useEffect(() => {

@@ -39,6 +39,7 @@ export function createRequirePracticeAccess({
 
     const refreshedSession = sessionPresenceService?.touchSession(session) ?? session;
     return {
+      accountId: refreshedSession.accountId ?? session.accountId,
       role: ROLES.REGISTERED_USER,
       sessionId: refreshedSession.sessionId ?? sessionId
     };

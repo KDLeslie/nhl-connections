@@ -13,16 +13,95 @@ function chooseRandomItem(items, random) {
   return items[Math.floor(random() * items.length)];
 }
 
+function isEligibleDemoAccount({ accountId, demoPlayerSelection }) {
+  if (
+    !demoPlayerSelection ||
+    demoPlayerSelection.enabled !== true ||
+    typeof accountId !== 'string' ||
+    accountId.trim().length === 0
+  ) {
+    return false;
+  }
+
+  if (typeof demoPlayerSelection.isEligibleAccountId === 'function') {
+    return demoPlayerSelection.isEligibleAccountId(accountId.trim());
+  }
+
+  const eligibleAccountIds = demoPlayerSelection.eligibleAccountIds;
+  if (eligibleAccountIds instanceof Set) {
+    return eligibleAccountIds.has(accountId.trim());
+  }
+
+  if (Array.isArray(eligibleAccountIds)) {
+    return eligibleAccountIds.includes(accountId.trim());
+  }
+
+  return false;
+}
+
+function buildDemoChallenge({ accountId, clock, demoPlayerSelection, nhlValidationGateway }) {
+  if (!isEligibleDemoAccount({ accountId, demoPlayerSelection })) {
+    return null;
+  }
+
+  const startPlayerId = demoPlayerSelection.practiceStartPlayerId;
+  const endPlayerId = demoPlayerSelection.practiceEndPlayerId;
+  if (
+    typeof startPlayerId !== 'string' ||
+    typeof endPlayerId !== 'string' ||
+    startPlayerId.trim().length === 0 ||
+    endPlayerId.trim().length === 0
+  ) {
+    return null;
+  }
+
+  const normalizedStartPlayerId = startPlayerId.trim();
+  const normalizedEndPlayerId = endPlayerId.trim();
+  if (normalizedStartPlayerId === normalizedEndPlayerId) {
+    return null;
+  }
+
+  const startPlayer = nhlValidationGateway.getPlayerById(normalizedStartPlayerId);
+  const endPlayer = nhlValidationGateway.getPlayerById(normalizedEndPlayerId);
+  if (!startPlayer || !endPlayer) {
+    return null;
+  }
+
+  const shortestPathLength = nhlValidationGateway.findShortestPathLength({
+    endPlayerId: normalizedEndPlayerId,
+    startPlayerId: normalizedStartPlayerId
+  });
+  if (!Number.isInteger(shortestPathLength) || shortestPathLength <= 0) {
+    return null;
+  }
+
+  return {
+    challengeId: `challenge_${randomUUID()}`,
+    endPlayerId: normalizedEndPlayerId,
+    generatedAt: clock.now().toISOString(),
+    shortestPathLength,
+    startPlayerId: normalizedStartPlayerId
+  };
+}
+
 /**
  * Create the UC-30 challenge-generation policy service.
  * @param {{
  *   clock: { now: () => Date },
+ *   demoPlayerSelection?: {
+ *     enabled: boolean,
+ *     eligibleAccountIds?: Set<string> | string[],
+ *     isEligibleAccountId?: (accountId: string) => boolean,
+ *     practiceEndPlayerId?: string,
+ *     practiceStartPlayerId?: string
+ *   },
  *   nhlValidationGateway: ReturnType<import('./nhlValidationGateway.js').createNhlValidationGateway>,
  *   random?: () => number
  * }} options
  */
 export function createChallengeGenerationPolicy({
   clock,
+  demoPlayerSelection = null,
   nhlValidationGateway,
   random = Math.random
 }) {
@@ -146,7 +225,14 @@ export function createChallengeGenerationPolicy({
     /**
      * Generate one practice challenge or return the documented failure state.
      */
-    generateChallenge() {
+    generateChallenge({ accountId } = {}) {
+      const demoChallenge = buildDemoChallenge({
+        accountId,
+        clock,
+        demoPlayerSelection,
+        nhlValidationGateway
+      });
+
       for (let attemptIndex = 1; attemptIndex <= PRACTICE_AUTOMATIC_ATTEMPTS; attemptIndex += 1) {
         const startedAt = clock.now().toISOString();
         const queuedOutcome = queuedOutcomes.shift() ?? null;
@@ -198,7 +284,7 @@ export function createChallengeGenerationPolicy({
                   }),
                 startPlayerId: queuedOutcome.startPlayerId
               }
-            : drawRandomChallenge();
+            : demoChallenge ?? drawRandomChallenge();
 
         if (
           !challenge ||

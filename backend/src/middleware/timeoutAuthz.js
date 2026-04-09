@@ -128,14 +128,6 @@ export function createTimeoutAuthz({
             });
           }
 
-          if (match.activeTurnParticipantId !== participantId) {
-            throw new ApiError({
-              errorCode: 'turn_not_owned_by_participant',
-              message: 'Only the active participant can trigger timeout resolution.',
-              status: 409
-            });
-          }
-
           request.timeoutActor = actor;
           request.timeoutParticipant = {
             participantId

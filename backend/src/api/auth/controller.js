@@ -1,16 +1,22 @@
 /* Purpose: Translate HTTP auth requests into secure-login service calls and stable response payloads. */
 import { ApiError } from '../error-handler.js';
-import { validateLoginRequest, validateMfaVerifyRequest } from './schemas.js';
+import {
+  validateLoginRequest,
+  validateMfaSetupRequest,
+  validateMfaVerifyRequest
+} from './schemas.js';
 
 /**
  * Create the auth controller.
  * @param {{
  *   loginService: ReturnType<import('../../services/auth/LoginService.js').createLoginService>,
+ *   mfaTotpSetupService: ReturnType<import('../../services/auth/MfaTotpSetupService.js').createMfaTotpSetupService>,
  *   mfaVerificationService: ReturnType<import('../../services/auth/MfaVerificationService.js').createMfaVerificationService>
  * }} options
  */
 export function createAuthController({
   loginService,
+  mfaTotpSetupService,
   mfaVerificationService
 }) {
   return {
@@ -82,6 +88,15 @@ export function createAuthController({
       try {
         const result = await mfaVerificationService.verifyChallenge(validation.input);
         response.status(200).json(result);
+      } catch (error) {
+        next(error);
+      }
+    },
+    async createMfaSetup(request, response, next) {
+      const validation = validateMfaSetupRequest(request.body);
+      try {
+        const result = await mfaTotpSetupService.createSetup(validation.input);
+        response.status(201).json(result);
       } catch (error) {
         next(error);
       }

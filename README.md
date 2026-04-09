@@ -477,7 +477,7 @@ Linux or macOS:
 
 ```bash
 curl -i \
-  -X POST http://localhost:3100/api/register \
+  -X POST http://localhost:3100/api/players/register \
   -H "Content-Type: application/json" \
   -d '{
     "username": "dev_user",
@@ -491,7 +491,7 @@ Windows PowerShell:
 ```powershell
 Invoke-RestMethod `
   -Method Post `
-  -Uri http://localhost:3100/api/register `
+  -Uri http://localhost:3100/api/players/register `
   -ContentType "application/json" `
   -Body '{"username":"dev_user","email":"dev_user@example.com","password":"StrongPass123"}'
 ```
@@ -745,7 +745,24 @@ npm run dev -w backend
 
 If the production connection fails but fallback is configured correctly, the backend can use the fallback target instead.
 
-## 14. Running The Project For Development
+## 14. How To Reset Your Local Neo4j Database
+
+For the simple local Neo4j setup, the Neo4j data is stored in the Docker container.
+
+If you remove the container, you delete that local Neo4j data.
+
+To reset it:
+
+```bash
+docker rm -f ece493-neo4j
+docker run --name ece493-neo4j \
+  -p 7474:7474 \
+  -p 7687:7687 \
+  -e NEO4J_AUTH=neo4j/change_me \
+  -d neo4j:5.26-community
+```
+
+## 15. Running The Project For Development
 
 Once everything is installed, the normal daily workflow is:
 
@@ -773,7 +790,7 @@ Browser:
 http://localhost:5173
 ```
 
-## 15. How To Stop Development Servers
+## 16. How To Stop Development Servers
 
 In each terminal where a dev server is running, press:
 
@@ -781,11 +798,11 @@ In each terminal where a dev server is running, press:
 Ctrl+C
 ```
 
-## 16. Tests
+## 17. Tests
 
 You do not need to manually start the backend or frontend before running the automated tests.
 
-### 16.1 Run All Tests
+### 17.1 Run All Tests
 
 From the repository root:
 
@@ -798,7 +815,7 @@ What this runs:
 - backend test suite
 - frontend test suite
 
-### 16.2 Run Backend Tests Only
+### 17.2 Run Backend Tests Only
 
 ```bash
 npm run test -w backend
@@ -806,7 +823,7 @@ npm run test -w backend
 
 The backend uses Node’s built-in test runner.
 
-### 16.3 Run Frontend Tests Only
+### 17.3 Run Frontend Tests Only
 
 ```bash
 npm run test -w frontend
@@ -814,7 +831,7 @@ npm run test -w frontend
 
 The frontend uses Vitest with a `jsdom` environment.
 
-### 16.4 Run The Profile-Focused Test Subsets
+### 17.4 Run The Profile-Focused Test Subsets
 
 Backend:
 
@@ -828,7 +845,7 @@ Frontend:
 npm run test:profile -w frontend
 ```
 
-## 17. Coverage
+## 18. Coverage
 
 This repository enforces very strict coverage thresholds.
 
@@ -846,7 +863,7 @@ Frontend coverage thresholds:
 - lines: `100`
 - statements: `100`
 
-### 17.1 Run Full Coverage For The Whole Repository
+### 18.1 Run Full Coverage For The Whole Repository
 
 From the repository root:
 
@@ -859,7 +876,7 @@ This runs:
 - `npm run coverage -w backend`
 - `npm run coverage -w frontend`
 
-### 17.2 Run Backend Coverage Only
+### 18.2 Run Backend Coverage Only
 
 ```bash
 npm run coverage -w backend
@@ -867,7 +884,7 @@ npm run coverage -w backend
 
 The backend coverage command uses `c8`.
 
-### 17.3 Run Frontend Coverage Only
+### 18.3 Run Frontend Coverage Only
 
 ```bash
 npm run coverage -w frontend
@@ -875,7 +892,7 @@ npm run coverage -w frontend
 
 The frontend coverage command uses Vitest with the V8 coverage provider.
 
-### 17.4 Coverage Output
+### 18.4 Coverage Output
 
 Built-in behavior today:
 
@@ -884,7 +901,7 @@ Built-in behavior today:
 
 The frontend Vitest config is explicitly set to `reporter: ['text', 'lcov']`.
 
-## 18. Linting
+## 19. Linting
 
 Run the full repo lint from the root:
 
@@ -894,7 +911,7 @@ npm run lint
 
 This uses the root ESLint configuration.
 
-## 19. Build
+## 20. Build
 
 Run the full repo build from the root:
 
@@ -919,7 +936,7 @@ The frontend production build output goes to:
 frontend/dist
 ```
 
-## 20. Pre-Push Gate
+## 21. Pre-Push Gate
 
 If you want to run the same main checks expected before pushing:
 
@@ -940,7 +957,7 @@ There is also an alias:
 npm run prepush:full
 ```
 
-## 21. Local Deployment On Your Own Computer With Docker Compose
+## 22. Local Deployment On Your Own Computer With Docker Compose
 
 This is the best way to run the whole stack locally in a production-like way.
 
@@ -952,7 +969,7 @@ This stack includes:
 - `scheduler`
 - `neo4j`
 
-### 21.1 What This Deployment Is Good For
+### 22.1 What This Deployment Is Good For
 
 Use Docker Compose deployment when you want:
 
@@ -962,7 +979,7 @@ Use Docker Compose deployment when you want:
 - Neo4j running as part of the same stack
 - something closer to production than `npm run dev`
 
-### 21.2 Linux Deployment Setup
+### 22.2 Linux Deployment Setup
 
 From the repository root:
 
@@ -1039,7 +1056,7 @@ Important note:
 - the checked-in `deploy/production/Caddyfile` has `auto_https off`
 - if you later want scheduled refreshes in this local stack, set `DATASET_REFRESH_SCHEDULER_ENABLED=true` after you finish configuring the refresh-related env values
 
-### 21.3 Windows PowerShell Deployment Setup
+### 22.3 Windows PowerShell Deployment Setup
 
 From the repository root:
 
@@ -1088,7 +1105,7 @@ Important note:
 - the checked-in `deploy/production/Caddyfile` has `auto_https off`
 - if you later want scheduled refreshes in this local stack, set `DATASET_REFRESH_SCHEDULER_ENABLED=true` after you finish configuring the refresh-related env values
 
-### 21.4 Stop The Docker Compose Stack
+### 22.4 Stop The Docker Compose Stack
 
 Linux or Windows:
 
@@ -1096,13 +1113,13 @@ Linux or Windows:
 docker compose -f docker-compose.production.yml down --remove-orphans
 ```
 
-### 21.5 Rebuild And Restart The Stack
+### 22.5 Rebuild And Restart The Stack
 
 ```bash
 docker compose -f docker-compose.production.yml up -d --build
 ```
 
-### 21.6 View Logs
+### 22.6 View Logs
 
 Backend:
 
@@ -1134,17 +1151,17 @@ Neo4j:
 docker compose -f docker-compose.production.yml logs --tail=100 neo4j
 ```
 
-## 22. How To Reset The Local Docker Deployment Data
+## 23. How To Reset The Local Docker Deployment Data
 
 Be careful with this section because it deletes local data.
 
-### 22.1 Reset The Compose Stack And Remove Neo4j Named Volume
+### 23.1 Reset The Compose Stack And Remove Neo4j Named Volume
 
 ```bash
 docker compose -f docker-compose.production.yml down --remove-orphans --volumes
 ```
 
-### 22.2 Remove The SQLite File Stored On The Host
+### 23.2 Remove The SQLite File Stored On The Host
 
 Linux:
 
@@ -1164,7 +1181,7 @@ Then bring the stack back up:
 docker compose -f docker-compose.production.yml up -d --build
 ```
 
-## 23. Scheduler Notes
+## 24. Scheduler Notes
 
 The Compose deployment starts a separate scheduler container.
 
@@ -1177,7 +1194,7 @@ Important facts:
 
 If you are just doing local-only experiments and do not care about scheduled refreshes, you can still leave the scheduler service in the stack, but you should understand it can trigger graph updates if enabled.
 
-## 24. Common Daily Commands
+## 25. Common Daily Commands
 
 Install dependencies:
 
@@ -1239,9 +1256,9 @@ Stop production-like Docker deployment:
 docker compose -f docker-compose.production.yml down --remove-orphans
 ```
 
-## 25. Troubleshooting
+## 26. Troubleshooting
 
-### 25.1 `npm install` Fails On Backend Native Modules
+### 26.1 `npm install` Fails On Backend Native Modules
 
 Make sure:
 
@@ -1261,7 +1278,7 @@ rm -rf node_modules backend/node_modules frontend/node_modules
 npm install
 ```
 
-### 25.2 Backend Starts But Graph Features Do Not Work
+### 26.2 Backend Starts But Graph Features Do Not Work
 
 Check:
 
@@ -1272,7 +1289,7 @@ Check:
 
 Also make sure your Neo4j instance actually contains `CanonicalPlayer` and `TEAMMATE` data.
 
-### 25.3 Frontend Loads But API Calls Fail
+### 26.3 Frontend Loads But API Calls Fail
 
 Check:
 
@@ -1280,7 +1297,7 @@ Check:
 - frontend is running on port `5173`
 - no other process is already occupying those ports
 
-### 25.4 Docker Compose App Does Not Open At `http://localhost`
+### 26.4 Docker Compose App Does Not Open At `http://localhost`
 
 Check:
 
@@ -1291,7 +1308,7 @@ docker compose -f docker-compose.production.yml logs --tail=100 frontend
 docker compose -f docker-compose.production.yml logs --tail=100 backend
 ```
 
-### 25.5 You Changed Node Versions And Backend Suddenly Broke
+### 26.5 You Changed Node Versions And Backend Suddenly Broke
 
 That usually means native modules were built for a different Node version.
 
@@ -1301,9 +1318,9 @@ Run:
 npm rebuild -w backend argon2 better-sqlite3
 ```
 
-## 26. Recommended Safe Development Setups
+## 27. Recommended Safe Development Setups
 
-### 26.1 Safest General Setup
+### 27.1 Safest General Setup
 
 Use this for most contributors:
 
@@ -1313,7 +1330,7 @@ Use this for most contributors:
 - local backend
 - no production database access
 
-### 26.2 Safest Way To Use Production Neo4j
+### 27.2 Safest Way To Use Production Neo4j
 
 Use this only when you need production graph data:
 
@@ -1322,7 +1339,7 @@ Use this only when you need production graph data:
 - do not run graph-writing admin flows
 - do not run dataset refresh or backfill scripts against production
 
-### 26.3 Simplest No-Graph Setup
+### 27.3 Simplest No-Graph Setup
 
 Use this when working on frontend, auth, SQLite-backed features, or tests:
 
@@ -1331,7 +1348,7 @@ Use this when working on frontend, auth, SQLite-backed features, or tests:
 - local backend
 - local frontend
 
-## 27. Related Documentation
+## 28. Related Documentation
 
 If you need more deployment detail after this README:
 
@@ -1340,7 +1357,7 @@ If you need more deployment detail after this README:
 - `backend/docs/graph-maintenance-operations.md`
 - `backend/docs/dataset-refresh-scheduler-operations.md`
 
-## 28. Final Notes
+## 29. Final Notes
 
 If you only want the fastest working local setup:
 

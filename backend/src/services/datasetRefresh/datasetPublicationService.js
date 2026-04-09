@@ -271,9 +271,13 @@ export function createDatasetPublicationService({
         );
 
         if (refreshRunTriggerType === DAILY_REFRESH_TRIGGER_TYPES.SCHEDULED_DAILY) {
-          relationshipRecords.forEach((relationshipRecord) => {
-            playerRelationshipRepository.upsertTeammateRelationship(relationshipRecord);
-          });
+          if (typeof playerRelationshipRepository.upsertTeammateRelationships === 'function') {
+            playerRelationshipRepository.upsertTeammateRelationships(relationshipRecords);
+          } else {
+            relationshipRecords.forEach((relationshipRecord) => {
+              playerRelationshipRepository.upsertTeammateRelationship(relationshipRecord);
+            });
+          }
 
           if (typeof playerRelationshipRepository.commitQueryReadySnapshot === 'function') {
             playerRelationshipRepository.commitQueryReadySnapshot({ occurredAt });

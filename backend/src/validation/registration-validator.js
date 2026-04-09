@@ -15,6 +15,8 @@ export function normalizeRegistrationInput(payload = {}) {
   const password = typeof payload.password === 'string' ? payload.password : '';
   const mfaEnabled = payload.mfaEnabled === true;
   const mfaCode = typeof payload.mfaCode === 'string' ? payload.mfaCode.trim() : '';
+  const mfaSetupId =
+    typeof payload.mfaSetupId === 'string' ? payload.mfaSetupId.trim() : '';
 
   return {
     username,
@@ -22,6 +24,7 @@ export function normalizeRegistrationInput(payload = {}) {
     emailCanonical: email.toLowerCase(),
     password,
     mfaCode,
+    mfaSetupId,
     mfaEnabled
   };
 }
@@ -85,16 +88,24 @@ export function validateRegistrationInput(payload = {}) {
   }
 
   if (input.mfaEnabled) {
+    if (!input.mfaSetupId) {
+      fieldErrors.push({
+        field: 'mfaSetupId',
+        message: 'Scan or provision your authenticator app before enabling MFA.',
+        reason: 'missing_required_field'
+      });
+    }
+
     if (!input.mfaCode) {
       fieldErrors.push({
         field: 'mfaCode',
-        message: 'A one-time MFA code is required when MFA is enabled.',
+        message: 'Enter the current authenticator code to confirm MFA setup.',
         reason: 'missing_required_field'
       });
     } else if (!/^\d{6}$/u.test(input.mfaCode)) {
       fieldErrors.push({
         field: 'mfaCode',
-        message: 'MFA code must be exactly 6 digits.',
+        message: 'Authenticator codes must be exactly 6 digits.',
         reason: 'invalid_format'
       });
     }
