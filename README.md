@@ -2,6 +2,12 @@
 
 This README is a full from-scratch setup and operations guide for this repository.
 
+If you are just looking for a general user guide, please go to `docs/User-Guide.pdf`.
+
+If you just want to try using the application without the hassle of setting up, please visit http://ece493group09.duckdns.org/.
+Only continue if you want to learn how to set up the repository to run tests, or if you truly are interested in running it locally.
+The production site works just fine, we promise :)
+
 It covers:
 
 - Linux development setup
@@ -41,6 +47,10 @@ Before you start, these are the most important facts about this project:
    - use your own local Neo4j instance
    - populate it with the provided dataset refresh tooling
 8. If you connect to production Neo4j from your dev machine, do not run graph-writing admin flows unless you intentionally want to change production data.
+9. We suggest that you do NOT try hosting this locally using Docker. We provide the steps, but it is not worth the hassle. Instead, we suggest that you access the app in the following order (in case the earlier ones do not work for whatever reason):
+   - Access the application using the URL http://ece493group09.duckdns.org/
+   - Run the app locally, just using the standard `npm run dev` commands. Please use this way to run tests as well.
+   - Deploy the app using Docker.
 
 ## 2. Repository Layout
 
@@ -110,6 +120,9 @@ If you use a different Node version, native backend packages such as `argon2` an
 These steps assume a bash-compatible shell.
 
 ### 5.1 Clone The Repository
+
+Please use the ECE Git server repository: `ece493_2026w_group09@gitrepo.ece.ualberta.ca:ece493_2026w_group09.git`.
+Ensure you have proper SSH access.
 
 ```bash
 git clone <YOUR_REPOSITORY_URL>
@@ -715,9 +728,9 @@ Edit `backend/.env` like this:
 ```env
 GRAPH_NEO4J_ENABLED=true
 GRAPH_NEO4J_DATABASE=neo4j
-GRAPH_NEO4J_URI=neo4j://<PRODUCTION_HOST>:7687
-GRAPH_NEO4J_USERNAME=<PRODUCTION_USERNAME>
-GRAPH_NEO4J_PASSWORD=<PRODUCTION_PASSWORD>
+GRAPH_NEO4J_URI=http://ece493group09.duckdns.org/:7687
+GRAPH_NEO4J_USERNAME=neo4j
+GRAPH_NEO4J_PASSWORD=74613f6d687a8a0993c92ca288aa30c762df2c8c64a65b0d
 
 GRAPH_NEO4J_FALLBACK_ENABLED=true
 GRAPH_NEO4J_FALLBACK_DATABASE=neo4j
@@ -801,6 +814,8 @@ Ctrl+C
 ## 17. Tests
 
 You do not need to manually start the backend or frontend before running the automated tests.
+
+NOTE: Running tests is not currently supported on Windows. Please use Linux to properly run tests.
 
 ### 17.1 Run All Tests
 
