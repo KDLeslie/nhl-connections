@@ -93,6 +93,7 @@ import {
 import { getAuthPolicy } from "../config/authPolicy.js";
 import { getAuthTotpConfig } from "../config/authTotp.js";
 import {
+  getDemoPlayerSelectionEnv,
   getDatasetRefreshEnv,
   getJoinMatchEnv,
   getTurnSubmissionEnv,
@@ -462,6 +463,44 @@ function parsePositiveInteger(rawValue, fallback) {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+function createDemoPlayerSelectionPolicy({ demoPlayerSelectionEnv, playerAccountModel }) {
+  const eligibleAccountIds = new Set(
+    demoPlayerSelectionEnv.eligibleAccountIds
+      .filter((value) => typeof value === "string" && value.trim().length > 0)
+      .map((value) => value.trim())
+  );
+
+  const eligibleUsernames = new Set(
+    demoPlayerSelectionEnv.eligibleUsernames
+      .filter((value) => typeof value === "string" && value.trim().length > 0)
+      .map((value) => value.trim().toLowerCase())
+  );
+
+  if (eligibleUsernames.size > 0) {
+    for (const account of playerAccountModel.listAll()) {
+      const normalizedUsername = String(account.username ?? "").trim().toLowerCase();
+      if (normalizedUsername.length > 0 && eligibleUsernames.has(normalizedUsername)) {
+        eligibleAccountIds.add(account.accountId);
+      }
+    }
+  }
+
+  return Object.freeze({
+    eligibleAccountIds,
+    enabled: demoPlayerSelectionEnv.enabled,
+    isEligibleAccountId(accountId) {
+      if (typeof accountId !== "string" || accountId.trim().length === 0) {
+        return false;
+      }
+
+      return eligibleAccountIds.has(accountId.trim());
+    },
+    multiplayerStartPlayerId: demoPlayerSelectionEnv.multiplayerStartPlayerId,
+    practiceEndPlayerId: demoPlayerSelectionEnv.practiceEndPlayerId,
+    practiceStartPlayerId: demoPlayerSelectionEnv.practiceStartPlayerId,
+  });
+}
+
 /**
  * Build the Express application with all registration dependencies wired together.
  * @param {{
@@ -517,6 +556,7 @@ export function createApp(options = {}) {
   const authPolicy = getAuthPolicy();
   const authTotpConfig = getAuthTotpConfig();
   const datasetRefreshEnv = getDatasetRefreshEnv();
+  const demoPlayerSelectionEnv = getDemoPlayerSelectionEnv();
   const joinMatchEnv = getJoinMatchEnv();
   const turnSubmissionEnv = getTurnSubmissionEnv();
   const graphMaintenanceConfig = getGraphMaintenanceConfig();
@@ -594,6 +634,10 @@ export function createApp(options = {}) {
   const refreshResponseMapper = createRefreshResponseMapper();
 
   const playerAccountModel = createPlayerAccountModel({ db });
+  const demoPlayerSelectionPolicy = createDemoPlayerSelectionPolicy({
+    demoPlayerSelectionEnv,
+    playerAccountModel,
+  });
   const playerCompetitiveProfileModel = createPlayerCompetitiveProfileModel({
     db,
   });
@@ -2149,6 +2193,7 @@ export function createApp(options = {}) {
   });
   const challengeGenerationPolicy = createChallengeGenerationPolicy({
     clock,
+    demoPlayerSelection: demoPlayerSelectionPolicy,
     nhlValidationGateway,
   });
   const rejectionPayloadBuilder = createRejectionPayloadBuilder();
@@ -2363,6 +2408,7 @@ export function createApp(options = {}) {
   });
   const privateLobbyStartService = createPrivateLobbyStartService({
     clock,
+    demoPlayerSelection: demoPlayerSelectionPolicy,
     errorCatalog: lobbyErrorCatalog,
     lobbyConnectionService,
     lobbyEventsPublisher,
