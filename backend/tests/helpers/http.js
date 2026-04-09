@@ -522,6 +522,22 @@ export async function postMfaVerify(baseUrl, payload, headers = {}) {
 }
 
 /**
+ * Create a pending TOTP setup for registration MFA provisioning.
+ * @param {import('express').Express} baseUrl
+ * @param {Record<string, unknown>} payload
+ * @param {Record<string, string>} headers
+ */
+export async function postMfaSetup(baseUrl, payload = {}, headers = {}) {
+  return sendJsonRequest({
+    baseUrl,
+    body: payload,
+    headers,
+    method: 'POST',
+    url: '/api/auth/mfa/setup'
+  });
+}
+
+/**
  * Submit a logout request for an authenticated session.
  * @param {import('express').Express} baseUrl
  * @param {string} sessionId

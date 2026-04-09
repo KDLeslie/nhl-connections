@@ -1,6 +1,6 @@
-/* Purpose: Verify the registration form renders player feedback and submits current field values. */
+/* Purpose: Verify the registration form renders player feedback and provisions optional TOTP MFA setup. */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RegistrationForm } from './RegistrationForm';
@@ -21,6 +21,7 @@ describe('RegistrationForm', () => {
       email: 'demo@example.com',
       mfaCode: '',
       mfaEnabled: false,
+      mfaSetupId: '',
       password: 'StrongPass1',
       username: 'demo_user'
     });
@@ -71,45 +72,76 @@ describe('RegistrationForm', () => {
   it('supports optional MFA entry and clears the code when MFA is disabled', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const requestMfaSetup = vi.fn().mockResolvedValue({
+      accountName: 'new-account',
+      expiresAt: '2026-04-09T18:10:00.000Z',
+      issuer: 'NHL Connect',
+      manualEntryKey: 'JBSWY3DPEHPK3PXP',
+      mfaMethod: 'totp',
+      periodSeconds: 30,
+      provisioningUri: 'otpauth://totp/NHL%20Connect%3Anew-account?secret=JBSWY3DPEHPK3PXP',
+      qrCodeSvg: '<svg><rect /></svg>',
+      setupId: 'setup-1'
+    });
 
     render(
       <RegistrationForm
         fieldErrors={[
           {
             field: 'mfaCode',
-            message: 'Enter the current one-time code.',
+            message: 'Enter the current authenticator code.',
             reason: 'invalid_mfa_code'
           }
         ]}
         onSubmit={onSubmit}
+        requestMfaSetup={requestMfaSetup}
       />
     );
 
     await user.click(screen.getByLabelText(/enable mfa on this account/i));
-    expect(screen.getByLabelText(/mfa one-time code/i)).toBeInTheDocument();
-    expect(screen.getByText('Enter the current one-time code.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText(/authenticator code/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('Enter the current authenticator code.')).toBeInTheDocument();
+    expect(screen.getByText(/manual entry key: JBSWY3DPEHPK3PXP/i)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/mfa one-time code/i), '123456');
+    await user.type(screen.getByLabelText(/authenticator code/i), '123456');
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
     expect(onSubmit).toHaveBeenCalledWith({
       email: '',
       mfaCode: '123456',
       mfaEnabled: true,
+      mfaSetupId: 'setup-1',
       password: '',
       username: ''
     });
 
     await user.click(screen.getByLabelText(/enable mfa on this account/i));
-    expect(screen.queryByLabelText(/mfa one-time code/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/authenticator code/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByLabelText(/enable mfa on this account/i));
-    expect(screen.getByLabelText(/mfa one-time code/i)).toHaveValue('');
-    expect(screen.getByText('Enter the current one-time code.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText(/authenticator code/i)).toHaveValue('');
+    });
+    expect(
+      screen.getByText('Enter the current authenticator code.')
+    ).toBeInTheDocument();
   });
 
   it('does not render an MFA error when the field is enabled without one', async () => {
     const user = userEvent.setup();
+    const requestMfaSetup = vi.fn().mockResolvedValue({
+      accountName: 'new-account',
+      expiresAt: '2026-04-09T18:10:00.000Z',
+      issuer: 'NHL Connect',
+      manualEntryKey: 'JBSWY3DPEHPK3PXP',
+      mfaMethod: 'totp',
+      periodSeconds: 30,
+      provisioningUri: 'otpauth://totp/NHL%20Connect%3Anew-account?secret=JBSWY3DPEHPK3PXP',
+      qrCodeSvg: null,
+      setupId: 'setup-2'
+    });
 
     render(
       <RegistrationForm
@@ -121,12 +153,17 @@ describe('RegistrationForm', () => {
           }
         ]}
         onSubmit={() => undefined}
+        requestMfaSetup={requestMfaSetup}
       />
     );
 
     await user.click(screen.getByLabelText(/enable mfa on this account/i));
 
-    expect(screen.getByLabelText(/mfa one-time code/i)).toBeInTheDocument();
-    expect(screen.queryByText('Enter the current one-time code.')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText(/authenticator code/i)).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByText('Enter the current authenticator code.')
+    ).not.toBeInTheDocument();
   });
 });

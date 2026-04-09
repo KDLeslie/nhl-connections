@@ -14,7 +14,12 @@ function sanitizeValue(value) {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => {
         const loweredKey = key.toLowerCase();
-        if (loweredKey.includes('password') || loweredKey.includes('secret')) {
+        if (
+          loweredKey.includes('password') ||
+          loweredKey.includes('secret') ||
+          loweredKey.includes('code') ||
+          loweredKey.includes('token')
+        ) {
           return [key, '[REDACTED]'];
         }
 

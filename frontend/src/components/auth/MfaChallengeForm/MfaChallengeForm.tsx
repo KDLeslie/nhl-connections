@@ -25,7 +25,7 @@ export function MfaChallengeForm({
   return (
     <form onSubmit={handleSubmit}>
       <div>
-        <label htmlFor="mfa-one-time-code">One-Time Code</label>
+        <label htmlFor="mfa-one-time-code">Authenticator Code</label>
         <input
           id="mfa-one-time-code"
           onChange={(event) => {

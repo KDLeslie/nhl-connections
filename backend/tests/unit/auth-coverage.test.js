@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAuthController } from '../../src/api/auth/controller.js';
+import { getAuthTotpConfig } from '../../src/config/authTotp.js';
 import { createSqliteConnection } from '../../src/db/sqlite.js';
 import { createMockRequest, createMockResponse } from '../helpers/mock-http.js';
 import { createAuthenticatedSessionModel } from '../../src/models/auth/AuthenticatedSession.js';
@@ -14,6 +15,7 @@ import { createLockoutPolicyService } from '../../src/services/auth/LockoutPolic
 import { createLoginService } from '../../src/services/auth/LoginService.js';
 import { createMfaVerificationService } from '../../src/services/auth/MfaVerificationService.js';
 import { createSessionReplacementService } from '../../src/services/auth/SessionReplacementService.js';
+import { createTotpSecretSealer } from '../../src/security/totpSecretSealer.js';
 import { ApiError, toErrorResponse } from '../../src/api/error-handler.js';
 
 function createResponse() {
@@ -677,6 +679,7 @@ test('mfa verification service covers missing, expired, terminal-failure, and su
     ]
   ]);
   const mfaService = createMfaVerificationService({
+    authTotpConfig: getAuthTotpConfig(),
     clock: {
       now: () => new Date('2026-03-14T12:00:00.000Z')
     },
@@ -708,7 +711,10 @@ test('mfa verification service covers missing, expired, terminal-failure, and su
           accountId: 'account-1'
         };
       }
-    }
+    },
+    totpSecretSealer: createTotpSecretSealer({
+      encryptionKey: getAuthTotpConfig().encryptionKey
+    })
   });
 
   await assert.rejects(

@@ -1,6 +1,10 @@
 /* Purpose: Collect registration input and render field, throttle, and system-failure feedback. */
 import React, { FormEvent, useState } from 'react';
 import type { FieldError, RegistrationPayload } from '../../services/registrationService';
+import {
+  createMfaTotpSetup,
+  type MfaTotpSetup
+} from '../../services/mfaSetupService';
 import { CreationFailureNotice } from './CreationFailureNotice';
 import { ThrottleNotice } from './ThrottleNotice';
 
@@ -9,6 +13,10 @@ export interface RegistrationFormProps {
   fieldErrors?: FieldError[];
   isSubmitting?: boolean;
   onSubmit: (payload: RegistrationPayload) => Promise<void> | void;
+  requestMfaSetup?: (payload: {
+    email?: string;
+    username?: string;
+  }) => Promise<MfaTotpSetup>;
   submissionError?: string | null;
   throttleState?: {
     retryAfterHuman?: string;
@@ -16,7 +24,10 @@ export interface RegistrationFormProps {
   } | null;
 }
 
-type RegistrationFormValues = Omit<RegistrationPayload, 'mfaCode' | 'mfaEnabled'> & {
+type RegistrationFormValues = Omit<
+  RegistrationPayload,
+  'mfaCode' | 'mfaEnabled' | 'mfaSetupId'
+> & {
   mfaCode: string;
   mfaEnabled: boolean;
 };
@@ -29,9 +40,13 @@ export function RegistrationForm({
   fieldErrors = [],
   isSubmitting = false,
   onSubmit,
+  requestMfaSetup = createMfaTotpSetup,
   submissionError = null,
   throttleState = null
 }: RegistrationFormProps) {
+  const [isPreparingMfa, setIsPreparingMfa] = useState(false);
+  const [mfaSetup, setMfaSetup] = useState<MfaTotpSetup | null>(null);
+  const [mfaSetupError, setMfaSetupError] = useState<string | null>(null);
   const [values, setValues] = useState<RegistrationFormValues>({
     email: '',
     mfaCode: '',
@@ -42,9 +57,30 @@ export function RegistrationForm({
 
   const fieldErrorMap = new Map(fieldErrors.map((fieldError) => [fieldError.field, fieldError.message]));
 
+  async function handleMfaSetupRequest() {
+    setIsPreparingMfa(true);
+    setMfaSetupError(null);
+
+    try {
+      const nextSetup = await requestMfaSetup({
+        email: values.email,
+        username: values.username
+      });
+      setMfaSetup(nextSetup);
+    } catch {
+      setMfaSetup(null);
+      setMfaSetupError('We could not prepare MFA setup right now. Please try again.');
+    } finally {
+      setIsPreparingMfa(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await onSubmit(values);
+    await onSubmit({
+      ...values,
+      mfaSetupId: mfaSetup?.setupId ?? ''
+    });
   }
 
   return (
@@ -88,13 +124,20 @@ export function RegistrationForm({
           checked={values.mfaEnabled === true}
           id="mfa-enabled"
           name="mfaEnabled"
-          onChange={(event) => {
+          onChange={async (event) => {
             const nextEnabled = event.target.checked;
             setValues((currentValues) => ({
               ...currentValues,
               mfaCode: nextEnabled ? currentValues.mfaCode : '',
               mfaEnabled: nextEnabled
             }));
+            if (!nextEnabled) {
+              setMfaSetup(null);
+              setMfaSetupError(null);
+              return;
+            }
+
+            await handleMfaSetupRequest();
           }}
           type="checkbox"
         />
@@ -102,7 +145,40 @@ export function RegistrationForm({
 
       {values.mfaEnabled ? (
         <div>
-          <label htmlFor="mfa-code">MFA One-Time Code (6 digits)</label>
+          <p>
+            Scan the authenticator setup below, then enter the current 6-digit code to confirm
+            MFA during registration.
+          </p>
+          {isPreparingMfa ? <p>Preparing authenticator setup...</p> : null}
+          {mfaSetup ? (
+            <div>
+              {mfaSetup.qrCodeSvg ? (
+                <div
+                  aria-label="Authenticator QR code"
+                  dangerouslySetInnerHTML={{ __html: mfaSetup.qrCodeSvg }}
+                />
+              ) : (
+                <p>QR code preview is unavailable, but manual entry is ready below.</p>
+              )}
+              <p>Issuer: {mfaSetup.issuer}</p>
+              <p>Account label: {mfaSetup.accountName}</p>
+              <p>Manual entry key: {mfaSetup.manualEntryKey}</p>
+              <button
+                onClick={() => {
+                  void handleMfaSetupRequest();
+                }}
+                type="button"
+              >
+                Refresh MFA Setup
+              </button>
+            </div>
+          ) : null}
+          {mfaSetupError ? <p role="alert">{mfaSetupError}</p> : null}
+          {fieldErrorMap.has('mfaSetupId') ? (
+            <p role="alert">{fieldErrorMap.get('mfaSetupId')}</p>
+          ) : null}
+
+          <label htmlFor="mfa-code">Authenticator Code (6 digits)</label>
           <input
             id="mfa-code"
             inputMode="numeric"

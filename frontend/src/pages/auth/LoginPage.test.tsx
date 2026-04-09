@@ -109,7 +109,7 @@ describe('LoginPage', () => {
       expect(screen.getByRole('button', { name: /verify code/i })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByLabelText(/one-time code/i), '111111');
+    await user.type(screen.getByLabelText(/authenticator code/i), '111111');
     await user.click(screen.getByRole('button', { name: /verify code/i }));
     await waitFor(() => {
       expect(screen.getByText('The one-time code is invalid.')).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe('LoginPage', () => {
       expect(screen.getByRole('button', { name: /verify code/i })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByLabelText(/one-time code/i), '222222');
+    await user.type(screen.getByLabelText(/authenticator code/i), '222222');
     await user.click(screen.getByRole('button', { name: /verify code/i }));
     await waitFor(() => {
       expect(screen.getByText(/profile access delayed/i)).toBeInTheDocument();
@@ -168,7 +168,7 @@ describe('LoginPage', () => {
       expect(screen.getByRole('button', { name: /verify code/i })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByLabelText(/one-time code/i), '246810');
+    await user.type(screen.getByLabelText(/authenticator code/i), '246810');
     await user.click(screen.getByRole('button', { name: /verify code/i }));
     await waitFor(() => {
       expect(screen.getByText('Session Active')).toBeInTheDocument();
@@ -214,7 +214,7 @@ describe('LoginPage', () => {
       expect(screen.getByRole('button', { name: /verify code/i })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByLabelText(/one-time code/i), '111111');
+    await user.type(screen.getByLabelText(/authenticator code/i), '111111');
     await user.click(screen.getByRole('button', { name: /verify code/i }));
     await waitFor(() => {
       expect(screen.getByText('The one-time code is invalid.')).toBeInTheDocument();

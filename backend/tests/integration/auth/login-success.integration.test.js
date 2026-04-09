@@ -21,6 +21,11 @@ test('valid login creates an active registered-user session and clears failure s
     lockoutUntil: null,
     mfaCodeHash: null,
     mfaEnabled: false,
+    mfaTotpLastUsedStep: null,
+    mfaTotpSecretCiphertext: null,
+    mfaTotpSecretCreatedAt: null,
+    mfaTotpSecretIv: null,
+    mfaTotpSecretTag: null,
     updatedAt: '2026-03-14T12:00:00.000Z'
   });
   const server = await startTestServer(app);
