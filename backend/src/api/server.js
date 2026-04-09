@@ -1844,11 +1844,12 @@ export function createApp(options = {}) {
     realtimeMatchService,
     testControls: options.testControls,
   });
-  const rankedMatchmakingMatchService = createRankedMatchmakingMatchService({
-    clock,
-    joinAttemptService,
-    lobbyRepository,
-  });
+	  const rankedMatchmakingMatchService = createRankedMatchmakingMatchService({
+	    clock,
+	    joinAttemptService,
+	    lobbyRepository,
+	    playerAccountModel,
+	  });
   rankedMatchmakingRecoveryService.setMatchAssignmentService(
     rankedMatchmakingMatchService,
   );

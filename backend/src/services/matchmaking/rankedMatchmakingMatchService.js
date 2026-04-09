@@ -6,25 +6,43 @@ import {
   createPublicLobbyRecord,
   PUBLIC_LOBBY_STATUS
 } from '../../models/publicLobby.js';
+import { resolveRegisteredPlayerDisplayName } from '../registeredPlayerDisplayName.js';
 
 const ACCOUNT_PLAYER_ID_PREFIX = 'account:';
+const ACCOUNT_PLAYER_ID_PREFIX_REGEX = new RegExp(`^${ACCOUNT_PLAYER_ID_PREFIX}`);
 const DEFAULT_RANKED_MAX_PLAYERS = 2;
 
 function cloneValue(value) {
   return structuredClone(value);
 }
 
-function resolveDisplayName(playerId) {
-  if (typeof playerId === 'string' && playerId.startsWith(ACCOUNT_PLAYER_ID_PREFIX)) {
-    return playerId.slice(ACCOUNT_PLAYER_ID_PREFIX.length);
-  }
-
-  return String(playerId ?? 'Player');
+function normalizeOptionalString(value) {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
-function buildParticipant({ joinedAt, playerId }) {
+function resolveDisplayName(playerId, playerAccountModel) {
+  const normalizedPlayerId = normalizeOptionalString(playerId);
+  if (!normalizedPlayerId) {
+    return 'Player';
+  }
+
+  const strippedPlayerId = normalizedPlayerId.replace(ACCOUNT_PLAYER_ID_PREFIX_REGEX, '');
+  const hasAccountPrefix = ACCOUNT_PLAYER_ID_PREFIX_REGEX.test(normalizedPlayerId);
+  const fallback = [normalizedPlayerId, strippedPlayerId][Number(hasAccountPrefix)];
+  const accountId = normalizeOptionalString([null, strippedPlayerId][Number(hasAccountPrefix)]);
+  // Prefer username for ranked matches (avoid leaking internal account ids to the UI).
+  return resolveRegisteredPlayerDisplayName({
+    accountId,
+    // When account lookups are unavailable (for example in unit tests), fall back to the raw
+    // account id (or the original player id when not prefixed) so behavior stays deterministic.
+    fallback,
+    playerAccountModel
+  });
+}
+
+function buildParticipant({ joinedAt, playerId, playerAccountModel }) {
   return createPublicLobbyParticipant({
-    displayName: resolveDisplayName(playerId),
+    displayName: resolveDisplayName(playerId, playerAccountModel),
     joinedAt,
     participantId: randomUUID(),
     playerId,
@@ -51,7 +69,12 @@ function mapParticipantsByPlayerId(lobby) {
 export function createRankedMatchmakingMatchService({
   clock,
   joinAttemptService,
-  lobbyRepository
+  lobbyRepository,
+  playerAccountModel = {
+    findById() {
+      return null;
+    }
+  }
 }) {
   function ensureLobby({ matchId, playerIds }) {
     const existingLobby = lobbyRepository.getLobby(matchId);
@@ -80,7 +103,7 @@ export function createRankedMatchmakingMatchService({
 
       const joinedAt = clock.now().toISOString();
       const newParticipants = missingPlayerIds.map((playerId) =>
-        buildParticipant({ joinedAt, playerId })
+        buildParticipant({ joinedAt, playerId, playerAccountModel })
       );
       const updatedLobby = lobbyRepository.updateLobby(matchId, (currentLobby) => ({
         ...currentLobby,
@@ -101,7 +124,9 @@ export function createRankedMatchmakingMatchService({
     }
 
     const createdAt = clock.now().toISOString();
-    const participants = playerIds.map((playerId) => buildParticipant({ joinedAt: createdAt, playerId }));
+    const participants = playerIds.map((playerId) =>
+      buildParticipant({ joinedAt: createdAt, playerId, playerAccountModel })
+    );
     const lobby = {
       ...createPublicLobbyRecord({
       createdAt,

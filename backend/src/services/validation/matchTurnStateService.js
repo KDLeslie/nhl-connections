@@ -7,6 +7,8 @@ import { createTurnState } from '../../models/turnState.js';
 import { resolveRegisteredPlayerDisplayName } from '../registeredPlayerDisplayName.js';
 import { createPlayerSearchService } from './playerSearchService.js';
 
+const ACCOUNT_PLAYER_ID_PREFIX = 'account:';
+
 function clampLimit(rawLimit, fallback = 8, max = 20) {
   const parsed = Number(rawLimit);
   if (!Number.isInteger(parsed) || parsed <= 0) {
@@ -24,24 +26,43 @@ function toPlayerDisplayName(player, fallbackId) {
   return fallbackId;
 }
 
+function normalizeOptionalString(value) {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
 function toParticipantLabel(participant, playerAccountModel) {
   if (typeof participant?.playerLabel === 'string' && participant.playerLabel.trim().length > 0) {
     return participant.playerLabel.trim();
   }
 
-  if (typeof participant?.displayName === 'string' && participant.displayName.trim().length > 0) {
-    return participant.displayName.trim();
+  const displayName = normalizeOptionalString(participant?.displayName);
+  const playerId = normalizeOptionalString(participant?.playerId);
+  const accountIdFromPlayerId =
+    playerId && playerId.startsWith(ACCOUNT_PLAYER_ID_PREFIX)
+      ? normalizeOptionalString(playerId.slice(ACCOUNT_PLAYER_ID_PREFIX.length))
+      : null;
+  const resolvedUsername =
+    accountIdFromPlayerId
+      ? resolveRegisteredPlayerDisplayName({
+          accountId: accountIdFromPlayerId,
+          fallback: null,
+          playerAccountModel
+        })
+      : null;
+
+  // If the lobby stored an internal account id as the display name, prefer the public username.
+  if (
+    typeof resolvedUsername === 'string' &&
+    resolvedUsername.trim().length > 0 &&
+    accountIdFromPlayerId &&
+    resolvedUsername !== accountIdFromPlayerId &&
+    (!displayName || displayName === accountIdFromPlayerId)
+  ) {
+    return resolvedUsername.trim();
   }
 
-  if (
-    typeof participant?.accountId === 'string' &&
-    participant.accountId.trim().length > 0
-  ) {
-    return resolveRegisteredPlayerDisplayName({
-      accountId: participant.accountId,
-      fallback: 'Registered player',
-      playerAccountModel
-    });
+  if (displayName) {
+    return displayName;
   }
 
   if (
@@ -49,6 +70,14 @@ function toParticipantLabel(participant, playerAccountModel) {
     participant.participantId.trim().length > 0
   ) {
     return 'Guest player';
+  }
+
+  if (accountIdFromPlayerId) {
+    return resolveRegisteredPlayerDisplayName({
+      accountId: accountIdFromPlayerId,
+      fallback: 'Registered player',
+      playerAccountModel
+    });
   }
 
   return 'Unknown player';

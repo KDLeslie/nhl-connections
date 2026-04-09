@@ -38,7 +38,7 @@ export const PRIVATE_LOBBY_POWERUP_OPTIONS = Object.freeze([
     powerupId: 'list_teams'
   }),
   Object.freeze({
-    description: 'Block selected players or teams from being used on this turn.',
+    description: 'Block selected years or teams from being used on this turn',
     displayName: 'Block',
     powerupId: 'block'
   }),

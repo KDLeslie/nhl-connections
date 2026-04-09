@@ -13,7 +13,7 @@ export const privateLobbyPowerupOptions = [
     powerupId: 'list_teams'
   },
   {
-    description: 'Block selected players or teams from being used on this turn.',
+    description: 'Block selected years or teams from being used on this turn',
     displayName: 'Block',
     powerupId: 'block'
   },
