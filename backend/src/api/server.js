@@ -91,6 +91,7 @@ import {
   createTurnSubmissionLogger,
 } from "../observability/logger.js";
 import { getAuthPolicy } from "../config/authPolicy.js";
+import { getAuthTotpConfig } from "../config/authTotp.js";
 import {
   getDatasetRefreshEnv,
   getJoinMatchEnv,
@@ -113,6 +114,7 @@ import { createTimeoutAuthz } from "../middleware/timeoutAuthz.js";
 import { createAuthenticatedSessionModel } from "../models/auth/AuthenticatedSession.js";
 import { createAuthenticationAttemptModel } from "../models/auth/AuthenticationAttempt.js";
 import { createMfaChallengeModel } from "../models/auth/MfaChallenge.js";
+import { createMfaTotpSetupModel } from "../models/auth/MfaTotpSetup.js";
 import { createRegisteredPlayerAccountModel } from "../models/auth/RegisteredPlayerAccount.js";
 import { createCompetitiveLeaderboardOperationalEventModel } from "../models/leaderboards/competitiveLeaderboardOperationalEventModel.js";
 import { createCompetitiveRatingOperationalEventModel } from "../models/competitiveRating/competitiveRatingOperationalEventModel.js";
@@ -381,8 +383,10 @@ import { createFriendsMetrics } from "../services/friends/friendsMetrics.js";
 import { createAuthOperationalEventLogger } from "../services/auth/AuthOperationalEventLogger.js";
 import { createLockoutPolicyService } from "../services/auth/LockoutPolicyService.js";
 import { createLoginService } from "../services/auth/LoginService.js";
+import { createMfaTotpSetupService } from "../services/auth/MfaTotpSetupService.js";
 import { createMfaVerificationService } from "../services/auth/MfaVerificationService.js";
 import { createProfileCompletenessService } from "../services/auth/ProfileCompletenessService.js";
+import { createQrCodeSvgRenderer } from "../services/auth/QrCodeSvgRenderer.js";
 import { createRegistrationCreateService } from "../services/registration-create-service.js";
 import { createRegistrationThrottleService } from "../services/registration-throttle-service.js";
 import { createRegistrationTransactionService } from "../services/registration-transaction-service.js";
@@ -428,6 +432,7 @@ import { createGetActiveValidationDatasetService } from "../validation/datasetVe
 import { createMatchValidationBindingRepository } from "../validation/datasetVersion/matchValidationBindingRepository.js";
 import { verifyPassword } from "../security/password-hasher.js";
 import { verifyMfaCode } from "../security/mfa-code-hasher.js";
+import { createTotpSecretSealer } from "../security/totpSecretSealer.js";
 import { createTurnEventsPublisher } from "../events/turnEventsPublisher.js";
 import { createTurnStateEventsPublisher } from "../events/turnStateEventsPublisher.js";
 
@@ -510,6 +515,7 @@ export function createApp(options = {}) {
   });
 
   const authPolicy = getAuthPolicy();
+  const authTotpConfig = getAuthTotpConfig();
   const datasetRefreshEnv = getDatasetRefreshEnv();
   const joinMatchEnv = getJoinMatchEnv();
   const turnSubmissionEnv = getTurnSubmissionEnv();
@@ -598,20 +604,27 @@ export function createApp(options = {}) {
   const authenticationAttemptModel = createAuthenticationAttemptModel({ db });
   const authenticatedSessionModel = createAuthenticatedSessionModel({ db });
   const mfaChallengeModel = createMfaChallengeModel({ db });
+  const mfaTotpSetupModel = createMfaTotpSetupModel({ db });
   const registrationAttemptWindowModel = createRegistrationAttemptWindowModel({
     db,
   });
   const registrationIdempotencyModel = createRegistrationIdempotencyModel({
     db,
   });
+  const totpSecretSealer = createTotpSecretSealer({
+    encryptionKey: authTotpConfig.encryptionKey,
+  });
   const friendRequestRepository = createFriendRequestRepository({ db });
   const friendshipRepository = createFriendshipRepository({ db });
   const registrationTransactionService = createRegistrationTransactionService({
+    authTotpConfig,
     clock,
     db,
+    mfaTotpSetupModel,
     playerAccountModel,
     playerCompetitiveProfileModel,
     registrationIdempotencyModel,
+    totpSecretSealer,
     testControls: options.testControls,
   });
 
@@ -635,6 +648,14 @@ export function createApp(options = {}) {
 
   const registrationValidationService = createRegistrationValidationService({
     playerAccountModel,
+  });
+  const qrCodeRenderer = createQrCodeSvgRenderer();
+  const mfaTotpSetupService = createMfaTotpSetupService({
+    clock,
+    mfaTotpSetupModel,
+    qrCodeRenderer,
+    totpConfig: authTotpConfig,
+    totpSecretSealer,
   });
   const roleAccessService = createRoleAccessService();
   const lockoutPolicyService = createLockoutPolicyService({
@@ -669,12 +690,14 @@ export function createApp(options = {}) {
       options.testControls?.authVerifyPasswordImplementation ?? verifyPassword,
   });
   const mfaVerificationService = createMfaVerificationService({
+    authTotpConfig,
     clock,
     loginService,
     logger: authOperationalEventLogger,
     mfaChallengeModel,
     policy: authPolicy,
     registeredPlayerAccountModel,
+    totpSecretSealer,
     verifySecretImplementation:
       options.testControls?.verifyMfaSecretImplementation ?? verifyMfaCode,
   });
@@ -2553,6 +2576,7 @@ export function createApp(options = {}) {
     "/api/auth",
     createAuthRouter({
       loginService,
+      mfaTotpSetupService,
       mfaVerificationService,
       sessionValidityGuard,
     }),
@@ -2817,6 +2841,7 @@ export function createApp(options = {}) {
     db,
     metricCollector,
     models: {
+      mfaTotpSetupModel,
       playerAccountModel,
       playerCompetitiveProfileModel,
       registrationAttemptWindowModel,
@@ -3002,6 +3027,7 @@ export function createApp(options = {}) {
     services: {
       lockoutPolicyService,
       loginService,
+      mfaTotpSetupService,
       mfaVerificationService,
       profileCompletenessService,
       roleAccessService,

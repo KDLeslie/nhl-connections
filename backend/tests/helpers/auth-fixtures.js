@@ -1,5 +1,8 @@
 /* Purpose: Seed reusable secure-login accounts, profiles, and sessions for backend auth tests. */
 import { randomUUID } from 'node:crypto';
+import { getAuthTotpConfig } from '../../src/config/authTotp.js';
+import { generateBase32Secret, generateTotpCode } from '../../src/security/totp.js';
+import { createTotpSecretSealer } from '../../src/security/totpSecretSealer.js';
 import { fastHashPassword } from './registration-fixtures.js';
 
 /**
@@ -20,10 +23,12 @@ export async function verifyFastHash(storedHash, value) {
  *   createProfile?: boolean,
  *   email?: string,
  *   eloRating?: number,
+ *   legacyMfa?: boolean,
  *   lockoutUntil?: string | null,
  *   matchHistoryEnabled?: boolean,
  *   mfaCode?: string,
  *   mfaEnabled?: boolean,
+ *   mfaSecret?: string,
  *   password?: string,
  *   role?: string,
  *   status?: string,
@@ -38,9 +43,27 @@ export async function seedRegisteredAccount(context, options = {}) {
   const password = options.password ?? `Strong${suffix.replace(/[^a-z0-9]/gi, '')}1`;
   const email = options.email ?? `${suffix}@example.com`;
   const username = options.username ?? `user_${suffix.replace(/[^a-z0-9]/gi, '_')}`;
-  const mfaCode = options.mfaCode ?? '246810';
+  const totpConfig = getAuthTotpConfig();
+  const mfaSecret =
+    options.mfaSecret ?? (options.mfaEnabled ? generateBase32Secret(totpConfig.secretLengthBytes) : null);
+  const mfaCode =
+    options.mfaCode ??
+    (options.mfaEnabled && mfaSecret
+      ? generateTotpCode({
+          date: context.auth.clock.now(),
+          digits: totpConfig.digits,
+          periodSeconds: totpConfig.periodSeconds,
+          secret: mfaSecret
+        })
+      : '246810');
   const passwordHash = await fastHashPassword(password);
-  const mfaCodeHash = options.mfaEnabled ? await fastHashPassword(mfaCode) : null;
+  const totpSecretSealer = createTotpSecretSealer({
+    encryptionKey: totpConfig.encryptionKey
+  });
+  const sealedSecret =
+    options.mfaEnabled && mfaSecret ? totpSecretSealer.sealSecret(mfaSecret) : null;
+  const mfaCodeHash =
+    options.mfaEnabled && options.legacyMfa ? await fastHashPassword(mfaCode) : null;
 
   const account = context.models.registeredPlayerAccountModel.create({
     accountId,
@@ -51,6 +74,11 @@ export async function seedRegisteredAccount(context, options = {}) {
     lockoutUntil: options.lockoutUntil ?? null,
     mfaCodeHash,
     mfaEnabled: options.mfaEnabled ?? false,
+    mfaTotpLastUsedStep: null,
+    mfaTotpSecretCiphertext: sealedSecret?.secretCiphertext ?? null,
+    mfaTotpSecretCreatedAt: options.mfaEnabled ? createdAt : null,
+    mfaTotpSecretIv: sealedSecret?.secretIv ?? null,
+    mfaTotpSecretTag: sealedSecret?.secretTag ?? null,
     passwordHash,
     role: options.role ?? 'registered_user',
     status: options.status ?? 'active',
@@ -72,6 +100,7 @@ export async function seedRegisteredAccount(context, options = {}) {
     ...account,
     email,
     mfaCode,
+    mfaSecret,
     password
   };
 }

@@ -29,7 +29,7 @@ export interface AuthSuccessResult {
 export interface AuthMfaRequiredResult {
   kind: 'mfa_required';
   mfaChallengeId: string;
-  mfaMethod: 'one_time_code';
+  mfaMethod: 'one_time_code' | 'totp';
   mfaRequired: true;
 }
 
@@ -83,7 +83,7 @@ interface AuthApiSuccessPayload {
   accountId: string;
   displacedSessionAt?: string | null;
   mfaChallengeId?: string;
-  mfaMethod?: 'one_time_code';
+  mfaMethod?: 'one_time_code' | 'totp';
   mfaRequired?: true;
   previousSessionTerminated?: boolean;
   reasonCode?: string | null;

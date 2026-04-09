@@ -26,6 +26,11 @@ export function createLockoutPolicyService({
         lockoutUntil: null,
         mfaCodeHash: account.mfaCodeHash,
         mfaEnabled: account.mfaEnabled,
+        mfaTotpLastUsedStep: account.mfaTotpLastUsedStep,
+        mfaTotpSecretCiphertext: account.mfaTotpSecretCiphertext,
+        mfaTotpSecretCreatedAt: account.mfaTotpSecretCreatedAt,
+        mfaTotpSecretIv: account.mfaTotpSecretIv,
+        mfaTotpSecretTag: account.mfaTotpSecretTag,
         updatedAt: nowIso
       });
       authenticationAttemptModel.create({
@@ -64,6 +69,11 @@ export function createLockoutPolicyService({
         lockoutUntil,
         mfaCodeHash: account.mfaCodeHash,
         mfaEnabled: account.mfaEnabled,
+        mfaTotpLastUsedStep: account.mfaTotpLastUsedStep,
+        mfaTotpSecretCiphertext: account.mfaTotpSecretCiphertext,
+        mfaTotpSecretCreatedAt: account.mfaTotpSecretCreatedAt,
+        mfaTotpSecretIv: account.mfaTotpSecretIv,
+        mfaTotpSecretTag: account.mfaTotpSecretTag,
         updatedAt: nowIso
       });
       authenticationAttemptModel.create({

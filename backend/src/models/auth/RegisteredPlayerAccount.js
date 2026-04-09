@@ -15,6 +15,12 @@ function hydrateAccount(row) {
     lockoutUntil: row.lockoutUntil ?? null,
     mfaCodeHash: row.mfaCodeHash ?? null,
     mfaEnabled: Boolean(row.mfaEnabled),
+    mfaTotpLastUsedStep:
+      Number.isInteger(row.mfaTotpLastUsedStep) ? row.mfaTotpLastUsedStep : null,
+    mfaTotpSecretCiphertext: row.mfaTotpSecretCiphertext ?? null,
+    mfaTotpSecretCreatedAt: row.mfaTotpSecretCreatedAt ?? null,
+    mfaTotpSecretIv: row.mfaTotpSecretIv ?? null,
+    mfaTotpSecretTag: row.mfaTotpSecretTag ?? null,
     securityUpdatedAt: row.securityUpdatedAt ?? row.createdAt,
     status: row.accountStatus ?? row.status
   };
@@ -40,6 +46,11 @@ export function createRegisteredPlayerAccountModel({ db }) {
       player_account_security.lockout_until AS lockoutUntil,
       player_account_security.mfa_enabled AS mfaEnabled,
       player_account_security.mfa_code_hash AS mfaCodeHash,
+      player_account_security.mfa_totp_last_used_step AS mfaTotpLastUsedStep,
+      player_account_security.mfa_totp_secret_ciphertext AS mfaTotpSecretCiphertext,
+      player_account_security.mfa_totp_secret_created_at AS mfaTotpSecretCreatedAt,
+      player_account_security.mfa_totp_secret_iv AS mfaTotpSecretIv,
+      player_account_security.mfa_totp_secret_tag AS mfaTotpSecretTag,
       player_account_security.updated_at AS securityUpdatedAt
     FROM player_accounts
     LEFT JOIN player_account_security
@@ -77,6 +88,11 @@ export function createRegisteredPlayerAccountModel({ db }) {
       lockout_until,
       mfa_enabled,
       mfa_code_hash,
+      mfa_totp_last_used_step,
+      mfa_totp_secret_ciphertext,
+      mfa_totp_secret_created_at,
+      mfa_totp_secret_iv,
+      mfa_totp_secret_tag,
       updated_at
     ) VALUES (
       @accountId,
@@ -85,6 +101,11 @@ export function createRegisteredPlayerAccountModel({ db }) {
       @lockoutUntil,
       @mfaEnabled,
       @mfaCodeHash,
+      @mfaTotpLastUsedStep,
+      @mfaTotpSecretCiphertext,
+      @mfaTotpSecretCreatedAt,
+      @mfaTotpSecretIv,
+      @mfaTotpSecretTag,
       @updatedAt
     )
     ON CONFLICT(account_id) DO UPDATE SET
@@ -93,6 +114,11 @@ export function createRegisteredPlayerAccountModel({ db }) {
       lockout_until = excluded.lockout_until,
       mfa_enabled = excluded.mfa_enabled,
       mfa_code_hash = excluded.mfa_code_hash,
+      mfa_totp_last_used_step = excluded.mfa_totp_last_used_step,
+      mfa_totp_secret_ciphertext = excluded.mfa_totp_secret_ciphertext,
+      mfa_totp_secret_created_at = excluded.mfa_totp_secret_created_at,
+      mfa_totp_secret_iv = excluded.mfa_totp_secret_iv,
+      mfa_totp_secret_tag = excluded.mfa_totp_secret_tag,
       updated_at = excluded.updated_at
   `);
 
@@ -111,6 +137,11 @@ export function createRegisteredPlayerAccountModel({ db }) {
         lockoutUntil: account.lockoutUntil ?? null,
         mfaCodeHash: account.mfaCodeHash ?? null,
         mfaEnabled: account.mfaEnabled ?? false,
+        mfaTotpLastUsedStep: account.mfaTotpLastUsedStep ?? null,
+        mfaTotpSecretCiphertext: account.mfaTotpSecretCiphertext ?? null,
+        mfaTotpSecretCreatedAt: account.mfaTotpSecretCreatedAt ?? null,
+        mfaTotpSecretIv: account.mfaTotpSecretIv ?? null,
+        mfaTotpSecretTag: account.mfaTotpSecretTag ?? null,
         updatedAt: account.updatedAt ?? account.createdAt
       });
       return this.findById(account.accountId);
@@ -128,6 +159,11 @@ export function createRegisteredPlayerAccountModel({ db }) {
       lockoutUntil = null,
       mfaCodeHash = null,
       mfaEnabled = false,
+      mfaTotpLastUsedStep = null,
+      mfaTotpSecretCiphertext = null,
+      mfaTotpSecretCreatedAt = null,
+      mfaTotpSecretIv = null,
+      mfaTotpSecretTag = null,
       updatedAt
     }) {
       upsertSecurityStatement.run({
@@ -137,6 +173,11 @@ export function createRegisteredPlayerAccountModel({ db }) {
         lockoutUntil,
         mfaCodeHash,
         mfaEnabled: mfaEnabled ? 1 : 0,
+        mfaTotpLastUsedStep,
+        mfaTotpSecretCiphertext,
+        mfaTotpSecretCreatedAt,
+        mfaTotpSecretIv,
+        mfaTotpSecretTag,
         updatedAt
       });
       return this.findById(accountId);

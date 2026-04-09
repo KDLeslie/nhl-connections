@@ -2,25 +2,31 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../api/error-handler.js';
 import { resolveRegistrationRole } from '../security/registration-role-guard.js';
-import { hashMfaCode } from '../security/mfa-code-hasher.js';
+import { verifyTotpCode } from '../security/totp.js';
 
 /**
  * Create the transactional registration write service.
  * @param {{
+ *   authTotpConfig: ReturnType<import('../config/authTotp.js').getAuthTotpConfig>,
  *   db: import('better-sqlite3').Database,
  *   clock: { now: () => Date },
+ *   mfaTotpSetupModel: ReturnType<import('../models/auth/MfaTotpSetup.js').createMfaTotpSetupModel>,
  *   playerAccountModel: ReturnType<import('../models/player-account.js').createPlayerAccountModel>,
  *   playerCompetitiveProfileModel: ReturnType<import('../models/player-competitive-profile.js').createPlayerCompetitiveProfileModel>,
  *   registrationIdempotencyModel: ReturnType<import('../models/registration-idempotency.js').createRegistrationIdempotencyModel>,
+ *   totpSecretSealer: ReturnType<import('../security/totpSecretSealer.js').createTotpSecretSealer>,
  *   testControls?: { failNextCreation?: boolean }
  * }} options
  */
 export function createRegistrationTransactionService({
+  authTotpConfig,
   db,
   clock,
+  mfaTotpSetupModel,
   playerAccountModel,
   playerCompetitiveProfileModel,
   registrationIdempotencyModel,
+  totpSecretSealer,
   testControls = {}
 }) {
   const performTransaction = db.transaction((registration) => {
@@ -32,6 +38,11 @@ export function createRegistrationTransactionService({
         lockout_until,
         mfa_enabled,
         mfa_code_hash,
+        mfa_totp_last_used_step,
+        mfa_totp_secret_ciphertext,
+        mfa_totp_secret_created_at,
+        mfa_totp_secret_iv,
+        mfa_totp_secret_tag,
         updated_at
       ) VALUES (
         @accountId,
@@ -40,6 +51,11 @@ export function createRegistrationTransactionService({
         @lockoutUntil,
         @mfaEnabled,
         @mfaCodeHash,
+        @mfaTotpLastUsedStep,
+        @mfaTotpSecretCiphertext,
+        @mfaTotpSecretCreatedAt,
+        @mfaTotpSecretIv,
+        @mfaTotpSecretTag,
         @updatedAt
       )
       ON CONFLICT(account_id) DO UPDATE SET
@@ -48,6 +64,11 @@ export function createRegistrationTransactionService({
         lockout_until = excluded.lockout_until,
         mfa_enabled = excluded.mfa_enabled,
         mfa_code_hash = excluded.mfa_code_hash,
+        mfa_totp_last_used_step = excluded.mfa_totp_last_used_step,
+        mfa_totp_secret_ciphertext = excluded.mfa_totp_secret_ciphertext,
+        mfa_totp_secret_created_at = excluded.mfa_totp_secret_created_at,
+        mfa_totp_secret_iv = excluded.mfa_totp_secret_iv,
+        mfa_totp_secret_tag = excluded.mfa_totp_secret_tag,
         updated_at = excluded.updated_at
     `);
     const replaySince = new Date(clock.now().getTime() - 10 * 60 * 1000);
@@ -107,18 +128,96 @@ export function createRegistrationTransactionService({
       username: registration.input.username
     });
 
+    let mfaSecurityState = {
+      mfaCodeHash: null,
+      mfaEnabled: registration.input.mfaEnabled ? 1 : 0,
+      mfaTotpLastUsedStep: null,
+      mfaTotpSecretCiphertext: null,
+      mfaTotpSecretCreatedAt: null,
+      mfaTotpSecretIv: null,
+      mfaTotpSecretTag: null
+    };
+
+    if (registration.input.mfaEnabled) {
+      const setup = mfaTotpSetupModel.findById(registration.input.mfaSetupId);
+      const now = clock.now();
+
+      if (
+        !setup ||
+        setup.status !== 'pending' ||
+        new Date(setup.expiresAt).getTime() <= now.getTime()
+      ) {
+        throw new ApiError({
+          status: 400,
+          errorCode: 'invalid_mfa_setup',
+          fieldErrors: [
+            {
+              field: 'mfaSetupId',
+              message:
+                'Your authenticator setup expired. Generate a new MFA setup and try again.',
+              reason: 'invalid_mfa_setup'
+            }
+          ],
+          message: 'The registration request is invalid.'
+        });
+      }
+
+      const sharedSecret = totpSecretSealer.unsealSecret({
+        secretCiphertext: setup.secretCiphertext,
+        secretIv: setup.secretIv,
+        secretTag: setup.secretTag
+      });
+      const verification = verifyTotpCode({
+        code: registration.input.mfaCode,
+        date: now,
+        digits: authTotpConfig.digits,
+        periodSeconds: authTotpConfig.periodSeconds,
+        secret: sharedSecret,
+        verificationWindowSteps: authTotpConfig.verificationWindowSteps
+      });
+
+      if (!verification.isValid) {
+        throw new ApiError({
+          status: 400,
+          errorCode: 'invalid_mfa_code',
+          fieldErrors: [
+            {
+              field: 'mfaCode',
+              message:
+                'The authenticator code is invalid or expired. Confirm setup with a current code.',
+              reason: 'invalid_mfa_code'
+            }
+          ],
+          message: 'The registration request is invalid.'
+        });
+      }
+
+      mfaSecurityState = {
+        mfaCodeHash: null,
+        mfaEnabled: 1,
+        mfaTotpLastUsedStep: null,
+        mfaTotpSecretCiphertext: setup.secretCiphertext,
+        mfaTotpSecretCreatedAt: createdAt,
+        mfaTotpSecretIv: setup.secretIv,
+        mfaTotpSecretTag: setup.secretTag
+      };
+    }
+
     upsertSecurityStatement.run({
       accountId,
       accountStatus: account.status,
       consecutiveFailedCount: 0,
       lockoutUntil: null,
-      mfaCodeHash:
-        registration.input.mfaEnabled && registration.input.mfaCode
-          ? hashMfaCode(registration.input.mfaCode)
-          : null,
-      mfaEnabled: registration.input.mfaEnabled ? 1 : 0,
+      ...mfaSecurityState,
       updatedAt: createdAt
     });
+
+    if (registration.input.mfaEnabled) {
+      mfaTotpSetupModel.updateStatus({
+        setupId: registration.input.mfaSetupId,
+        status: 'consumed'
+      });
+    }
 
     if (testControls.failNextCreation) {
       testControls.failNextCreation = false;

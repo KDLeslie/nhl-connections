@@ -28,7 +28,25 @@ export function runMigrations(db) {
 
   for (const fileName of migrationFiles) {
     const sql = fs.readFileSync(new URL(fileName, migrationsDir), 'utf8');
-    db.exec(sql);
+    const statements = sql
+      .split(/;\s*(?:\r?\n|$)/u)
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+
+    for (const statement of statements) {
+      try {
+        db.exec(`${statement};`);
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          /duplicate column name/iu.test(error.message)
+        ) {
+          continue;
+        }
+
+        throw error;
+      }
+    }
   }
 }
 

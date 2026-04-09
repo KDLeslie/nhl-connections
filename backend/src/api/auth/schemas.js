@@ -80,6 +80,24 @@ export function validateMfaVerifyRequest(payload) {
 }
 
 /**
+ * Validate optional metadata used to label a TOTP provisioning request.
+ * @param {unknown} payload
+ */
+export function validateMfaSetupRequest(payload) {
+  const body = payload && typeof payload === 'object' ? payload : {};
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  const username = typeof body.username === 'string' ? body.username.trim() : '';
+
+  return {
+    input: {
+      email,
+      username
+    },
+    isValid: true
+  };
+}
+
+/**
  * Convert a profile load result into the response details mandated by the feature contract.
  * @param {import('../../models/auth/ProfileLoadResult.js').ProfileLoadResult} profileLoadResult
  */

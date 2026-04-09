@@ -191,11 +191,12 @@ export function createLoginService({
         const expiresAt = new Date(
           issuedAt.getTime() + policy.mfaChallengeLifetimeMinutes * 60 * 1000
         ).toISOString();
+        const isTotpAccount = Boolean(account.mfaTotpSecretCiphertext);
         const challenge = mfaChallengeModel.create({
           accountId: account.accountId,
           attemptCount: 0,
           challengeId: randomUUID(),
-          codeHash: account.mfaCodeHash,
+          codeHash: account.mfaCodeHash ?? account.mfaTotpSecretCiphertext ?? 'totp',
           expiresAt,
           issuedAt: issuedAt.toISOString(),
           rememberMe,
@@ -204,7 +205,7 @@ export function createLoginService({
 
         return {
           mfaChallengeId: challenge.challengeId,
-          mfaMethod: 'one_time_code',
+          mfaMethod: isTotpAccount ? 'totp' : 'one_time_code',
           mfaRequired: true
         };
       }

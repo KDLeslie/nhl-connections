@@ -22,8 +22,11 @@ import {
   NOTIFICATION_EVENT_TYPES
 } from '../../src/realtime/notificationPublisher.js';
 import { createNotificationWebSocketServer } from '../../src/realtime/notificationWebSocketServer.js';
+import { getAuthTotpConfig } from '../../src/config/authTotp.js';
 import { hashMfaCode, verifyMfaCode } from '../../src/security/mfa-code-hasher.js';
 import { ROLES } from '../../src/security/roles.js';
+import { generateBase32Secret, generateTotpCode } from '../../src/security/totp.js';
+import { createTotpSecretSealer } from '../../src/security/totpSecretSealer.js';
 import { createDirectMessageRepository } from '../../src/services/directMessages/directMessageRepository.js';
 import { createJoinAttemptService } from '../../src/services/joinAttemptService.js';
 import { createLobbyErrorCatalog } from '../../src/services/lobbyErrorCatalog.js';
@@ -1106,8 +1109,13 @@ test('registration validator reports MFA-specific missing and format errors', ()
   assert.equal(missingCode.isValid, false);
   assert.deepEqual(missingCode.fieldErrors, [
     {
+      field: 'mfaSetupId',
+      message: 'Scan or provision your authenticator app before enabling MFA.',
+      reason: 'missing_required_field'
+    },
+    {
       field: 'mfaCode',
-      message: 'A one-time MFA code is required when MFA is enabled.',
+      message: 'Enter the current authenticator code to confirm MFA setup.',
       reason: 'missing_required_field'
     }
   ]);
@@ -1115,6 +1123,7 @@ test('registration validator reports MFA-specific missing and format errors', ()
   const invalidCode = validateRegistrationInput({
     email: 'player@example.com',
     mfaCode: '12ab',
+    mfaSetupId: 'setup-1',
     mfaEnabled: true,
     password: 'StrongPass1',
     username: 'player'
@@ -1123,18 +1132,38 @@ test('registration validator reports MFA-specific missing and format errors', ()
   assert.deepEqual(invalidCode.fieldErrors, [
     {
       field: 'mfaCode',
-      message: 'MFA code must be exactly 6 digits.',
+      message: 'Authenticator codes must be exactly 6 digits.',
       reason: 'invalid_format'
     }
   ]);
 });
 
-test('registration transaction service stores hashed MFA codes only for enabled registrations', () => {
+test('registration transaction service stores sealed TOTP secrets only for verified MFA setups', () => {
+  const totpConfig = getAuthTotpConfig();
+  const totpSecretSealer = createTotpSecretSealer({
+    encryptionKey: totpConfig.encryptionKey
+  });
+  const secret = generateBase32Secret(totpConfig.secretLengthBytes);
+  const now = new Date('2026-03-26T18:00:00.000Z');
+  const code = generateTotpCode({
+    date: now,
+    digits: totpConfig.digits,
+    periodSeconds: totpConfig.periodSeconds,
+    secret
+  });
+  const setupRecord = {
+    ...totpSecretSealer.sealSecret(secret),
+    expiresAt: '2026-03-26T18:10:00.000Z',
+    setupId: 'setup-enabled',
+    status: 'pending'
+  };
   const securityWrites = [];
+  const setupStatusWrites = [];
   const registrationTransactionService = createRegistrationTransactionService({
+    authTotpConfig: totpConfig,
     clock: {
       now() {
-        return new Date('2026-03-26T18:00:00.000Z');
+        return now;
       }
     },
     db: {
@@ -1143,6 +1172,112 @@ test('registration transaction service stores hashed MFA codes only for enabled 
           run(parameters) {
             securityWrites.push(parameters);
           }
+        };
+      },
+      transaction(callback) {
+        return (registration) => callback(registration);
+      }
+    },
+    mfaTotpSetupModel: {
+      findById(setupId) {
+        return setupId === setupRecord.setupId ? setupRecord : null;
+      },
+      updateStatus(update) {
+        setupStatusWrites.push(update);
+        return update;
+      }
+    },
+    playerAccountModel: {
+      create(account) {
+        return account;
+      },
+      findById() {
+        return null;
+      },
+      findByIdentity() {
+        return {
+          byEmail: null,
+          byUsername: null
+        };
+      }
+    },
+    playerCompetitiveProfileModel: {
+      create(profile) {
+        return profile;
+      },
+      findByAccountId() {
+        return null;
+      }
+    },
+    registrationIdempotencyModel: {
+      create() {},
+      findRecentByFingerprint() {
+        return null;
+      }
+    },
+    totpSecretSealer
+  });
+
+  registrationTransactionService.create({
+    currentRole: ROLES.REGISTERED_USER,
+    fingerprint: 'fingerprint-mfa-enabled',
+    input: {
+      emailCanonical: 'enabled@example.com',
+      mfaCode: code,
+      mfaEnabled: true,
+      mfaSetupId: 'setup-enabled',
+      username: 'enabled-user'
+    },
+    passwordHash: 'password-hash'
+  });
+  registrationTransactionService.create({
+    currentRole: ROLES.REGISTERED_USER,
+    fingerprint: 'fingerprint-mfa-disabled',
+    input: {
+      emailCanonical: 'disabled@example.com',
+      mfaCode: '',
+      mfaEnabled: false,
+      mfaSetupId: '',
+      username: 'disabled-user'
+    },
+    passwordHash: 'password-hash'
+  });
+
+  assert.equal(securityWrites[0].mfaEnabled, 1);
+  assert.equal(securityWrites[0].mfaCodeHash, null);
+  assert.equal(
+    securityWrites[0].mfaTotpSecretCiphertext,
+    setupRecord.secretCiphertext
+  );
+  assert.equal(securityWrites[1].mfaEnabled, 0);
+  assert.equal(securityWrites[1].mfaCodeHash, null);
+  assert.deepEqual(setupStatusWrites, [
+    {
+      setupId: 'setup-enabled',
+      status: 'consumed'
+    }
+  ]);
+});
+
+test('registration transaction service rejects expired MFA setup records and invalid authenticator codes', () => {
+  const totpConfig = getAuthTotpConfig();
+  const totpSecretSealer = createTotpSecretSealer({
+    encryptionKey: totpConfig.encryptionKey
+  });
+  const secret = generateBase32Secret(totpConfig.secretLengthBytes);
+  const now = new Date('2026-03-26T18:00:00.000Z');
+  const sealedSecret = totpSecretSealer.sealSecret(secret);
+  const baseDependencies = {
+    authTotpConfig: totpConfig,
+    clock: {
+      now() {
+        return now;
+      }
+    },
+    db: {
+      prepare() {
+        return {
+          run() {}
         };
       },
       transaction(callback) {
@@ -1176,36 +1311,83 @@ test('registration transaction service stores hashed MFA codes only for enabled 
       findRecentByFingerprint() {
         return null;
       }
+    },
+    totpSecretSealer
+  };
+
+  const expiredSetupService = createRegistrationTransactionService({
+    ...baseDependencies,
+    mfaTotpSetupModel: {
+      findById() {
+        return {
+          ...sealedSecret,
+          expiresAt: '2026-03-26T17:59:59.000Z',
+          setupId: 'setup-expired',
+          status: 'pending'
+        };
+      },
+      updateStatus() {
+        throw new Error('updateStatus should not run for invalid setup');
+      }
     }
   });
 
-  registrationTransactionService.create({
-    currentRole: ROLES.REGISTERED_USER,
-    fingerprint: 'fingerprint-mfa-enabled',
-    input: {
-      emailCanonical: 'enabled@example.com',
-      mfaCode: '123456',
-      mfaEnabled: true,
-      username: 'enabled-user'
-    },
-    passwordHash: 'password-hash'
-  });
-  registrationTransactionService.create({
-    currentRole: ROLES.REGISTERED_USER,
-    fingerprint: 'fingerprint-mfa-disabled',
-    input: {
-      emailCanonical: 'disabled@example.com',
-      mfaCode: '',
-      mfaEnabled: false,
-      username: 'disabled-user'
-    },
-    passwordHash: 'password-hash'
+  assert.throws(
+    () => expiredSetupService.create({
+      currentRole: ROLES.REGISTERED_USER,
+      fingerprint: 'expired-setup',
+      input: {
+        emailCanonical: 'expired@example.com',
+        mfaCode: '123456',
+        mfaEnabled: true,
+        mfaSetupId: 'setup-expired',
+        username: 'expired-user'
+      },
+      passwordHash: 'password-hash'
+    }),
+    (error) => {
+      assert.equal(error.errorCode, 'invalid_mfa_setup');
+      assert.equal(error.fieldErrors[0].field, 'mfaSetupId');
+      return true;
+    }
+  );
+
+  const invalidCodeService = createRegistrationTransactionService({
+    ...baseDependencies,
+    mfaTotpSetupModel: {
+      findById() {
+        return {
+          ...sealedSecret,
+          expiresAt: '2026-03-26T18:10:00.000Z',
+          setupId: 'setup-pending',
+          status: 'pending'
+        };
+      },
+      updateStatus() {
+        throw new Error('updateStatus should not run for invalid code');
+      }
+    }
   });
 
-  assert.equal(securityWrites[0].mfaEnabled, 1);
-  assert.equal(securityWrites[0].mfaCodeHash, hashMfaCode('123456'));
-  assert.equal(securityWrites[1].mfaEnabled, 0);
-  assert.equal(securityWrites[1].mfaCodeHash, null);
+  assert.throws(
+    () => invalidCodeService.create({
+      currentRole: ROLES.REGISTERED_USER,
+      fingerprint: 'invalid-code',
+      input: {
+        emailCanonical: 'invalid@example.com',
+        mfaCode: '000000',
+        mfaEnabled: true,
+        mfaSetupId: 'setup-pending',
+        username: 'invalid-user'
+      },
+      passwordHash: 'password-hash'
+    }),
+    (error) => {
+      assert.equal(error.errorCode, 'invalid_mfa_code');
+      assert.equal(error.fieldErrors[0].field, 'mfaCode');
+      return true;
+    }
+  );
 });
 
 test('join attempt service omits blank participant display names when projecting lobby participants into a started match', () => {
