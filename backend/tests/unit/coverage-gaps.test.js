@@ -9,7 +9,11 @@ import dotenv from 'dotenv';
 import express from 'express';
 import { ApiError, errorHandler } from '../../src/api/error-handler.js';
 import { createRegistrationRouter } from '../../src/api/routes/registration.routes.js';
-import { createApp, runCliEntry, startServer } from '../../src/api/server.js';
+import {
+  createApp,
+  runCliEntry,
+  startServer
+} from '../../src/api/server.js';
 import { createSqliteConnection } from '../../src/db/sqlite.js';
 import { createPlayerAccountModel } from '../../src/models/player-account.js';
 import { createPlayerCompetitiveProfileModel } from '../../src/models/player-competitive-profile.js';

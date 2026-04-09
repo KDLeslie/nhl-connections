@@ -463,7 +463,7 @@ function parsePositiveInteger(rawValue, fallback) {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function createDemoPlayerSelectionPolicy({ demoPlayerSelectionEnv, playerAccountModel }) {
+export function createDemoPlayerSelectionPolicy({ demoPlayerSelectionEnv, playerAccountModel }) {
   const eligibleAccountIds = new Set(
     demoPlayerSelectionEnv.eligibleAccountIds
       .filter((value) => typeof value === "string" && value.trim().length > 0)

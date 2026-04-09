@@ -663,7 +663,7 @@ test('timer resync service works without an explicit realtime publisher dependen
   assert.equal(snapshot.version, 1);
 });
 
-test('timeout authz middleware supports registered visibility, admin resolution bypass, and active-participant enforcement', async () => {
+test('timeout authz middleware supports participant visibility and resolution for any authorized match participant', async () => {
   const authenticatedSessionModel = {
     findById(sessionId) {
       if (sessionId !== 'session-1') {
@@ -780,7 +780,8 @@ test('timeout authz middleware supports registered visibility, admin resolution 
     nonActiveError = error ?? null;
   });
 
-  assert.equal(nonActiveError?.errorCode, 'turn_not_owned_by_participant');
+  assert.equal(nonActiveError, null);
+  assert.equal(nonActiveRequest.timeoutParticipant.participantId, 'participant-2');
 
   const missingSessionRequest = {
     headers: {
