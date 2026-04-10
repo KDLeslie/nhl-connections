@@ -1,6 +1,6 @@
 /* Purpose: Verify the private-lobby page handles auth gating, retryable connection failures, and host controls. */
 import React from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLobbyEventsClient } from '../services/realtime/lobbyEvents';
@@ -112,6 +112,7 @@ function createInviteableFriends(): InviteableLobbyFriend[] {
 
 describe('PrivateLobbyPage', () => {
   afterEach(() => {
+    cleanup();
     vi.useRealTimers();
     window.localStorage.clear();
   });
