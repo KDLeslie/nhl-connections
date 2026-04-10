@@ -815,8 +815,6 @@ Ctrl+C
 
 You do not need to manually start the backend or frontend before running the automated tests.
 
-NOTE: Running tests is not currently supported on Windows. Please use Linux to properly run tests.
-
 ### 17.1 Run All Tests
 
 From the repository root:
